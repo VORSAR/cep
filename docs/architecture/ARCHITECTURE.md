@@ -169,6 +169,8 @@ api/exports.golden                        the hand-written public-export law fil
 7. Public packages (`cep`, `rule`, `io`) never appear in an `internal/*` import list — the engine never imports its own facade.
 8. No package anywhere imports `cmd/*`.
 
+*(Annotated 2026-12-10, owner decision 2026-12-04: a package's test files may import, beyond what its production code imports, only the packages `tools/importcheck/rules.json`'s `test_imports` lists for it; `internal/runtime`'s tests may import `internal/parser`, `internal/validate` and `internal/plan`, so they build their programs from rule text, and still may not import `internal/playback`.)*
+
 ## 4. The canonical event (normative)
 
 Defined in `internal/event`; the public `cep.Event` is a thin view over it.

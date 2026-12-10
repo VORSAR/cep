@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): TestActivateRacingRemoveOfAnInactiveApp is removed; TestBreakitActivateRacesRemove holds each of its checks",
+  "removed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/runtime.TestActivateRacingRemoveOfAnInactiveApp",
+      "what": "test",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G2-1.json"
+        ]
+      }
+    }
+  ]
+}

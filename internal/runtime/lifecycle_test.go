@@ -13,130 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vorsar/cep/internal/clock"
 	"github.com/vorsar/cep/internal/event"
 	"github.com/vorsar/cep/internal/partition"
 	"github.com/vorsar/cep/internal/runtime"
 )
-
-// lcFwd forwards every event of stream 0 to stream 1 (a plain, key-less body).
-type lcFwd struct {
-	partition.TimerFree
-	emit runtime.Emit
-}
-
-type lcState struct{}
-
-func (lcState) Walk(func(component, key string, state any)) {}
-func (lcState) Timers(dst []clock.Timer) []clock.Timer      { return dst }
-
-func (b *lcFwd) NewState(*partition.Instance) partition.OpState { return lcState{} }
-func (b *lcFwd) OnEvent(_ *partition.Instance, e event.Event) {
-	b.emit(event.Event{StreamID: 1, Ts: e.Ts, Values: []event.Value{e.Values[0], {Kind: event.TTimestamp, T: e.Ts}}})
-}
-
-// lcApp is one event-time source S (k string, ts timestamp), a forwarding rule on O and the sinks given.
-func lcApp(t testing.TB, sinks ...runtime.Sink) runtime.App {
-	t.Helper()
-	a := runtime.App{
-		Streams: []clock.StreamSpec{rtSrc("S", 0), rtDerived("O")},
-		Schemas: []event.Schema{rtSchema(t, "S", rtA("k", event.TString)), rtSchema(t, "O", rtA("k", event.TString))},
-		Rules: []runtime.Rule{{Name: "Fwd", Inputs: []int{0}, KeyTypes: []event.Type{event.TString}, OnArrival: true, // on arrival, as plan's plain rules are, so one event reaches the sink
-			NewBody: func(emit runtime.Emit) partition.Body { return &lcFwd{emit: emit} }}},
-	}
-	for _, s := range sinks {
-		a.Sinks = append(a.Sinks, runtime.SinkBinding{Stream: 1, Sink: s})
-	}
-	return a
-}
-
-// lcCount is a sink counting its outputs.
-func lcCount(n *atomic.Int64) runtime.Sink { return func(event.Event) error { n.Add(1); return nil } }
-
-// lcNew starts an empty runtime (Now injected when nil) and closes it at the test's end.
-func lcNew(t testing.TB, cfg runtime.Config) *runtime.Runtime {
-	t.Helper()
-	if cfg.Now == nil {
-		cfg.Now = rtNow
-	}
-	r, err := runtime.New(cfg)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), rtCeilingDur)
-		defer cancel()
-		if err := r.Close(ctx); err != nil {
-			t.Errorf("Close at cleanup: %v (state: every goroutine of the runtime stopped)", err)
-		}
-	})
-	return r
-}
-
-// lcAdd adds app, failing the test on an error.
-func lcAdd(t testing.TB, ctx context.Context, r *runtime.Runtime, app runtime.App) runtime.AppID {
-	t.Helper()
-	id, err := r.Add(ctx, app)
-	if err != nil {
-		t.Fatalf("Add: %v", err)
-	}
-	return id
-}
-
-// lcActivate activates app, failing the test on an error.
-func lcActivate(t testing.TB, ctx context.Context, r *runtime.Runtime, app runtime.AppID) {
-	t.Helper()
-	if err := r.Activate(ctx, app); err != nil {
-		t.Fatalf("Activate(app %d): %v", app, err)
-	}
-}
-
-// lcStarted adds and activates app.
-func lcStarted(t testing.TB, ctx context.Context, r *runtime.Runtime, app runtime.App) runtime.AppID {
-	t.Helper()
-	id := lcAdd(t, ctx, r, app)
-	lcActivate(t, ctx, r, id)
-	return id
-}
-
-// lcRemove removes app, failing the test on an error.
-func lcRemove(t testing.TB, ctx context.Context, r *runtime.Runtime, app runtime.AppID) {
-	t.Helper()
-	if err := r.Remove(ctx, app); err != nil {
-		t.Fatalf("Remove(app %d): %v", app, err)
-	}
-}
-
-// lcRec is a Recorder double logging each call's kind and the header's stamp.
-type lcRec struct {
-	mu     sync.Mutex
-	calls  []string
-	header int64
-}
-
-func (d *lcRec) add(kind string) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.calls = append(d.calls, kind)
-	return nil
-}
-func (d *lcRec) log() []string {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	return append([]string(nil), d.calls...)
-}
-func (d *lcRec) Header(start int64) error {
-	d.mu.Lock()
-	d.header = start
-	d.mu.Unlock()
-	return d.add("header")
-}
-func (d *lcRec) Event(*event.Event, int64, []byte) error           { return d.add("event") }
-func (d *lcRec) Rejected(int, int64, *event.DecodeError) error     { return d.add("rejected") }
-func (d *lcRec) Tick(int64) error                                  { return d.add("tick") }
-func (d *lcRec) Table(int, runtime.TableOp, [][]event.Value) error { return d.add("table") }
-func (d *lcRec) Stop() error                                       { return d.add("stop") }
-func (d *lcRec) BatchEnd(int, string) error                        { return d.add("batch_end") }
 
 // TestAddRemoveSendUnderLoadHasNoRace: apps come and go on four goroutines while a fifth reads Stats;
 // under -race no write to the app list, a shard's state or the routes is shared. Every Send returns nil or a state
@@ -271,8 +151,8 @@ func TestRemovedAppKeepsItsSlot(t *testing.T) {
 	}
 }
 
-// TestAppStateErrors: every entry point reads the phase on the caller's goroutine.
-func TestAppStateErrors(t *testing.T) {
+// TestEachEntryPointAnswersTheAppsPhase: every entry point reads the phase on the caller's goroutine.
+func TestEachEntryPointAnswersTheAppsPhase(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
 	r := lcNew(t, runtime.Config{Shards: 2})
@@ -326,8 +206,8 @@ func TestAppStateErrors(t *testing.T) {
 	}
 }
 
-// TestClosedRuntimeIsErrClosedFirst: on a closed runtime every entry point is ErrClosed.
-func TestClosedRuntimeIsErrClosedFirst(t *testing.T) {
+// TestEveryEntryPointOfAClosedRuntimeIsErrClosed: on a closed runtime every entry point is ErrClosed.
+func TestEveryEntryPointOfAClosedRuntimeIsErrClosed(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
 	r, err := runtime.New(runtime.Config{Shards: 1, Now: rtNow})
@@ -341,17 +221,8 @@ func TestClosedRuntimeIsErrClosedFirst(t *testing.T) {
 	if err := r.Close(ctx); err != nil {
 		t.Errorf("second Close: %v; want nil", err)
 	}
-	for name, call := range map[string]func() error{
-		"Add":      func() error { _, err := r.Add(ctx, lcApp(t)); return err },
-		"Activate": func() error { return r.Activate(ctx, id) },
-		"Run":      func() error { return r.Run(ctx, id, func(context.Context) error { return nil }) },
-		"Send":     func() error { return r.Send(ctx, id, rtEv(0, rtAt(1), rtStr("a"))) },
-		"BatchEnd": func() error { return r.BatchEnd(ctx, id, 0, "b") },
-		"Remove":   func() error { return r.Remove(ctx, id) },
-	} {
-		if err := call(); !errors.Is(err, runtime.ErrClosed) {
-			t.Errorf("%s after Close: %v; want ErrClosed", name, err)
-		}
+	if err := checkEveryEntryPointErrClosed(ctx, r, id); err != nil {
+		t.Errorf("a quiet runtime, closed:\n%v", err)
 	}
 }
 
@@ -362,7 +233,7 @@ func TestAddStartsNoGoroutine(t *testing.T) {
 	d := &lcRec{}
 	r := lcNew(t, runtime.Config{Shards: 1})
 	// The goroutines started since this snapshot, by id: a goroutine an earlier test left behind, exiting meanwhile,
-	// moves nothing, where a bare count would read one short (the gr helpers: goroutines_s3_3_2_test.go).
+	// moves nothing, where a bare count would read one short (the gr helpers: goroutine_helpers_test.go).
 	base := grTake()
 	app := lcApp(t, func(event.Event) error { return nil }, func(event.Event) error { return nil })
 	app.Recorder = d
@@ -470,9 +341,9 @@ func TestCloseHonoursTheDeadline(t *testing.T) {
 	}
 }
 
-// TestRemoveDeliversNothingAfterTheFlush: a queue is never closed; the last marker travels behind every
+// TestRemoveAfterADrainDeliversEveryQueuedOutput: a queue is never closed; the last marker travels behind every
 // output queued before it, so a Remove after a Drain delivers every output and the flusher returns.
-func TestRemoveDeliversNothingAfterTheFlush(t *testing.T) {
+func TestRemoveAfterADrainDeliversEveryQueuedOutput(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
 	var n atomic.Int64
@@ -667,9 +538,9 @@ func TestDrainWithARunThatIgnoresCancel(t *testing.T) {
 	lcRemove(t, ctx, r, id)
 }
 
-// TestAddedAppStartIsItsHeaders: the router stamps the app at install; the header carries that stamp
+// TestAnAddedAppsHeaderCarriesItsInstallStamp: the router stamps the app at install; the header carries that stamp
 // (t0+1h at Add, not t0 at New).
-func TestAddedAppStartIsItsHeaders(t *testing.T) {
+func TestAnAddedAppsHeaderCarriesItsInstallStamp(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
 	var now atomic.Int64
@@ -805,9 +676,9 @@ func TestBatchEndReplaysToTheSameStats(t *testing.T) {
 	}
 }
 
-// TestStopQuietsTicksBeforeSources: a Drain quiets the app's ticks before it cancels the
+// TestDrainQuietsTicksBeforeCancellingTheSources: a Drain quiets the app's ticks before it cancels the
 // sources, so a tick a source issues on its way out is not recorded; the tick before the drain is (the witness).
-func TestStopQuietsTicksBeforeSources(t *testing.T) {
+func TestDrainQuietsTicksBeforeCancellingTheSources(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
 	d := &lcRec{}
@@ -840,4 +711,61 @@ func TestStopQuietsTicksBeforeSources(t *testing.T) {
 	if ticks != 1 {
 		t.Errorf("recorder log %v: %d ticks; want exactly 1 (the one before the drain; the app was quiet when the source ticked)", log, ticks)
 	}
+}
+
+// TestInactiveAppGetsNoTicks: an app's clock starts at its Start: ticks before Activate never reach an app, so its
+// recording holds no tick from before its Start.
+func TestInactiveAppGetsNoTicks(t *testing.T) {
+	t.Parallel()
+	ctx := rtCeiling(t)
+	r := lcNew(t, runtime.Config{Shards: 1})
+	rec := &lcRec{}
+	app := lcApp(t)
+	app.Recorder = rec
+	id := lcAdd(t, ctx, r, app)
+	for i := 1; i <= 5; i++ {
+		if err := r.Tick(ctx, rtAt(float64(i))); err != nil {
+			t.Fatalf("Tick: %v", err)
+		}
+	}
+	lcActivate(t, ctx, r, id)
+	rtDrain(t, ctx, r, id)
+	for _, k := range rec.log() {
+		if k == "tick" {
+			t.Fatalf("recording %v; want no tick: the app's clock starts at Activate", rec.log())
+		}
+	}
+}
+
+// TestAddWhoseContextEndsAfterQueuingReturnsItsID: once Add's item is queued, Add returns the router's answer whatever
+// its context does, so an installed app always has an id its caller holds.
+func TestAddWhoseContextEndsAfterQueuingReturnsItsID(t *testing.T) {
+	t.Parallel()
+	ctx := rtCeiling(t)
+	r := lcNew(t, runtime.Config{Shards: 1})
+	entered, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	app := lcApp(t)
+	app.Rules[0].NewBody = func(emit runtime.Emit) partition.Body {
+		once.Do(func() { close(entered) })
+		<-release // the shard installs the app only when the test lets it
+		return &lcFwd{emit: emit}
+	}
+	addCtx, cancel := context.WithCancel(ctx)
+	type result struct {
+		id  runtime.AppID
+		err error
+	}
+	done := make(chan result, 1)
+	go func() { id, err := r.Add(addCtx, app); done <- result{id, err} }()
+	rtWait(t, ctx, entered, "the shard to start installing the app")
+	cancel() // the item is queued and being installed
+	close(release)
+	res := <-done
+	if res.err != nil {
+		t.Fatalf("Add whose context ended after queuing: %v; want the app's id (the router installed it)", res.err)
+	}
+	lcActivate(t, ctx, r, res.id)
+	rtDrain(t, ctx, r, res.id)
+	lcRemove(t, ctx, r, res.id)
 }

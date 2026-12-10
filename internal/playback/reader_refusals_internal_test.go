@@ -9,52 +9,8 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// The reader nets' times: cnT0 is the recording's start, cnBefore one millisecond earlier.
-const (
-	cnT0     = "2026-01-01T10:00:00.000Z"
-	cnBefore = "2026-01-01T09:59:59.999Z"
-	cnHeader = `{"recording":{"start":"` + cnT0 + `"}}`
-)
-
-// cnReaderApp reads against S(k string, ts timestamp) timed by ts, A(k string) of `time arrival`, a derived D(k
-// string), and the table T(k string, v int) keyed by k.
-func cnReaderApp(t testing.TB) *App {
-	t.Helper()
-	k := event.Attr{Name: "k", Type: event.TString}
-	return &App{
-		Streams: []Stream{
-			{Schema: cnSchema(t, "S", 1, k, event.Attr{Name: "ts", Type: event.TTimestamp})},
-			{Schema: cnSchema(t, "A", event.ArrivalTime, k)},
-			{Schema: cnSchema(t, "D", event.ArrivalTime, k), Derived: true},
-		},
-		Tables: []Table{{Name: "T", Attrs: []event.Attr{k, {Name: "v", Type: event.TInt}}, Key: []string{"k"}}},
-	}
-}
-
-// cnFault reads log to its first fault and returns it as a *LoadError; the test fails if there is none.
-func cnFault(t testing.TB, app *App, log string) *LoadError {
-	t.Helper()
-	rd, err := NewReader(strings.NewReader(log), app)
-	if err != nil {
-		t.Fatalf("NewReader: %v", err)
-	}
-	for {
-		_, err := rd.Next()
-		if errors.Is(err, io.EOF) {
-			t.Fatalf("log %q read to its end; want a fault", log)
-		}
-		if err != nil {
-			le, ok := errors.AsType[*LoadError](err)
-			if !ok {
-				t.Fatalf("log %q: %v (%T); want a *LoadError", log, err, err)
-			}
-			return le
-		}
-	}
-}
-
-// cnRecords reads every record of log; the test fails at a fault.
-func cnRecords(t testing.TB, app *App, log string) []Record {
+// readAllRecords reads every record of log; the test fails at a fault.
+func readAllRecords(t testing.TB, app *App, log string) []Record {
 	t.Helper()
 	rd, err := NewReader(strings.NewReader(log), app)
 	if err != nil {
@@ -70,27 +26,6 @@ func cnRecords(t testing.TB, app *App, log string) []Record {
 			t.Fatalf("log %q: %v; want no fault", log, err)
 		}
 		out = append(out, rec)
-	}
-}
-
-// cnFaultCase is a log and the fault it must stop at.
-type cnFaultCase struct {
-	name string
-	log  string
-	line int
-	msg  string
-}
-
-func cnCheckFaults(t *testing.T, cases []cnFaultCase) {
-	t.Helper()
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			le := cnFault(t, cnReaderApp(t), c.log)
-			if le.Line != c.line || le.Msg != c.msg {
-				t.Errorf("fault = line %d %q; want line %d %q", le.Line, le.Msg, c.line, c.msg)
-			}
-		})
 	}
 }
 
@@ -136,7 +71,7 @@ func TestNewReaderRefusesAKeyNamedTwice(t *testing.T) {
 func TestNewReaderRefusesAnAppItCannotRead(t *testing.T) {
 	t.Parallel()
 	s := func(delay, idle int64) Stream {
-		return Stream{Schema: cnSchema(t, "S", event.ArrivalTime, event.Attr{Name: "k", Type: event.TString}),
+		return Stream{Schema: mustSchema(t, "S", event.ArrivalTime, event.Attr{Name: "k", Type: event.TString}),
 			Delay: delay, IdleAfter: idle}
 	}
 	tbl := Table{Name: "T", Attrs: []event.Attr{{Name: "k", Type: event.TString}}, Key: []string{"k"}}
@@ -163,14 +98,14 @@ func TestNewReaderRefusesAnAppItCannotRead(t *testing.T) {
 	}
 }
 
-// cnEndless yields 'a' forever until it has yielded limit bytes, then fails with errCnEndless.
+// cnEndless yields 'a' forever until it has yielded limit bytes, then fails with errEndlessReaderDone.
 type cnEndless struct{ n, limit int }
 
-var errCnEndless = errors.New("the endless reader ran out")
+var errEndlessReaderDone = errors.New("the endless reader ran out")
 
 func (r *cnEndless) Read(p []byte) (int, error) {
 	if r.n >= r.limit {
-		return 0, errCnEndless
+		return 0, errEndlessReaderDone
 	}
 	m := min(len(p), r.limit-r.n)
 	for i := range m {
@@ -184,7 +119,7 @@ func (r *cnEndless) Read(p []byte) (int, error) {
 // (rawLine's maxLine+2 check): a LoadError at line 1, never the reader's own error, which comes only after twice maxLine.
 func TestReaderStopsAnEndlessLine(t *testing.T) {
 	t.Parallel()
-	rd, err := NewReader(&cnEndless{limit: 2 * maxLine}, cnReaderApp(t))
+	rd, err := NewReader(&cnEndless{limit: 2 * maxLine}, readerTestApp(t))
 	if err != nil {
 		t.Fatalf("NewReader: %v", err)
 	}
@@ -195,14 +130,14 @@ func TestReaderStopsAnEndlessLine(t *testing.T) {
 	}
 }
 
-// cnFailing yields its text, then fails with errCnRead.
+// cnFailing yields its text, then fails with errTestRead.
 type cnFailing struct{ text string }
 
-var errCnRead = errors.New("the test reader's failure")
+var errTestRead = errors.New("the test reader's failure")
 
 func (r *cnFailing) Read(p []byte) (int, error) {
 	if r.text == "" {
-		return 0, errCnRead
+		return 0, errTestRead
 	}
 	n := copy(p, r.text)
 	r.text = r.text[n:]
@@ -216,7 +151,7 @@ func TestReaderReturnsAReadError(t *testing.T) {
 	t.Parallel()
 	line := `{"table":"T","op":"put","row":{"k":"a","v":1}}` + "\n"
 	for _, text := range []string{line + `{"tab`, line} {
-		rd, err := NewReader(&cnFailing{text: text}, cnReaderApp(t))
+		rd, err := NewReader(&cnFailing{text: text}, readerTestApp(t))
 		if err != nil {
 			t.Fatalf("NewReader: %v", err)
 		}
@@ -225,7 +160,7 @@ func TestReaderReturnsAReadError(t *testing.T) {
 		}
 		for range 2 {
 			_, err := rd.Next()
-			if _, isLoad := errors.AsType[*LoadError](err); !errors.Is(err, errCnRead) || isLoad {
+			if _, isLoad := errors.AsType[*LoadError](err); !errors.Is(err, errTestRead) || isLoad {
 				t.Fatalf("text %q: Next = %v; want the reader's own error", text, err)
 			}
 		}
@@ -247,7 +182,7 @@ func TestReaderReadsEachLineEnding(t *testing.T) {
 		{"d\r\n", []string{"d"}},
 	}
 	for _, c := range cases {
-		rd, err := NewReader(strings.NewReader(c.in), cnReaderApp(t))
+		rd, err := NewReader(strings.NewReader(c.in), readerTestApp(t))
 		if err != nil {
 			t.Fatalf("NewReader: %v", err)
 		}
@@ -275,22 +210,22 @@ func TestReaderReadsEachLineEnding(t *testing.T) {
 func TestReaderNamesTheFirstFaultOfALine(t *testing.T) {
 	t.Parallel()
 	stop := `{"stop":true}`
-	cnCheckFaults(t, []cnFaultCase{
-		{"an unknown key after the stop names the unknown key", cnHeader + "\n" + stop + "\n" + `{"bogus":1}`, 3,
+	checkFaults(t, []faultCase{
+		{"an unknown key after the stop names the unknown key", recordingHeader + "\n" + stop + "\n" + `{"bogus":1}`, 3,
 			"a key the log format does not define"},
-		{"no choosing key after the stop names the stop", cnHeader + "\n" + stop + "\n" + `{"attrs":{}}`, 3,
+		{"no choosing key after the stop names the stop", recordingHeader + "\n" + stop + "\n" + `{"attrs":{}}`, 3,
 			"a record after the stop record"},
 		{"a table with a stream key names the key", `{"table":"T","op":"put","row":{"k":"a","v":1},"stream":"S"}`, 1,
 			`a table record takes no "stream" key`},
-		{"a tick with a stream key and no header names the key", `{"tick":"` + cnT0 + `","stream":"S"}`, 1,
+		{"a tick with a stream key and no header names the key", `{"tick":"` + recordingStart + `","stream":"S"}`, 1,
 			`a tick record takes no "stream" key`},
 		{"no choosing key", `{"attrs":{}}`, 1,
 			"a record names none of recording, table, batch_end, tick, stop, rejected or stream"},
 	})
 }
 
-// cnRej is a rejected record on stream with the fault object fault, arriving at arrival.
-func cnRej(stream, fault, arrival string) string {
+// rejectedLine is a rejected record on stream with the fault object fault, arriving at arrival.
+func rejectedLine(stream, fault, arrival string) string {
 	return `{"rejected":` + fault + `,"stream":"` + stream + `","arrival":"` + arrival + `"}`
 }
 
@@ -298,33 +233,33 @@ func cnRej(stream, fault, arrival string) string {
 // `!present(eStream) || !present(eArrival)`, and the valid forms.
 func TestReaderRefusesAMalformedRejectedRecord(t *testing.T) {
 	t.Parallel()
-	h := cnHeader + "\n"
+	h := recordingHeader + "\n"
 	const carries = "a rejected record carries stream and arrival"
-	cnCheckFaults(t, []cnFaultCase{
-		{"no header", cnRej("S", `{"reason":"syntax"}`, cnT0), 1, "a rejected record in a log without a recording header"},
-		{"no stream", h + `{"rejected":{"reason":"syntax"},"arrival":"` + cnT0 + `"}`, 2, carries},
+	checkFaults(t, []faultCase{
+		{"no header", rejectedLine("S", `{"reason":"syntax"}`, recordingStart), 1, "a rejected record in a log without a recording header"},
+		{"no stream", h + `{"rejected":{"reason":"syntax"},"arrival":"` + recordingStart + `"}`, 2, carries},
 		{"no arrival", h + `{"rejected":{"reason":"syntax"},"stream":"S"}`, 2, carries},
 		{"neither", h + `{"rejected":{"reason":"syntax"}}`, 2, carries},
-		{"an unknown stream", h + cnRej("Z", `{"reason":"syntax"}`, cnT0), 2, `unknown stream "Z"`},
-		{"a derived stream", h + cnRej("D", `{"reason":"syntax"}`, cnT0), 2,
+		{"an unknown stream", h + rejectedLine("Z", `{"reason":"syntax"}`, recordingStart), 2, `unknown stream "Z"`},
+		{"a derived stream", h + rejectedLine("D", `{"reason":"syntax"}`, recordingStart), 2,
 			`stream "D" is a rule's output; a log holds source streams only`},
-		{"a nested decode fault", h + cnRej("S", `{"reason":1}`, cnT0), 2,
+		{"a nested decode fault", h + rejectedLine("S", `{"reason":1}`, recordingStart), 2,
 			`the rejected record: attribute "reason" (string) at offset 10: want a string, found a number "1"`},
-		{"a nested unknown key", h + cnRej("S", `{"reason":"syntax","x":1}`, cnT0), 2,
+		{"a nested unknown key", h + rejectedLine("S", `{"reason":"syntax","x":1}`, recordingStart), 2,
 			"the rejected record has a key other than reason and attr"},
-		{"a bogus reason", h + cnRej("S", `{"reason":"bogus"}`, cnT0), 2,
+		{"a bogus reason", h + rejectedLine("S", `{"reason":"bogus"}`, recordingStart), 2,
 			`the rejected record's reason "bogus" is none of syntax, type, missing, null`},
-		{"syntax with an attr", h + cnRej("S", `{"attr":"k","reason":"syntax"}`, cnT0), 2,
+		{"syntax with an attr", h + rejectedLine("S", `{"attr":"k","reason":"syntax"}`, recordingStart), 2,
 			"a syntax fault names no attribute"},
-		{"type without an attr", h + cnRej("S", `{"reason":"type"}`, cnT0), 2, "a type fault names its attribute"},
-		{"an arrival before the start", h + cnRej("S", `{"attr":"k","reason":"type"}`, cnBefore), 2,
+		{"type without an attr", h + rejectedLine("S", `{"reason":"type"}`, recordingStart), 2, "a type fault names its attribute"},
+		{"an arrival before the start", h + rejectedLine("S", `{"attr":"k","reason":"type"}`, beforeStart), 2,
 			"an arrival before the previous arrival or tick"},
 	})
 	ms := func(s string) int64 { // the header's start, read the reader's own way
-		recs := cnRecords(t, cnReaderApp(t), `{"recording":{"start":"`+s+`"}}`)
+		recs := readAllRecords(t, readerTestApp(t), `{"recording":{"start":"`+s+`"}}`)
 		return recs[0].Time
 	}
-	t0 := ms(cnT0)
+	t0 := ms(recordingStart)
 	cases := []struct {
 		fault  string
 		reason event.DecodeReason
@@ -336,7 +271,7 @@ func TestReaderRefusesAMalformedRejectedRecord(t *testing.T) {
 		{`{"attr":"k","reason":"null"}`, event.DecodeNull, "k"},
 	}
 	for _, c := range cases {
-		recs := cnRecords(t, cnReaderApp(t), h+cnRej("A", c.fault, cnT0))
+		recs := readAllRecords(t, readerTestApp(t), h+rejectedLine("A", c.fault, recordingStart))
 		want := Record{Line: 2, Kind: RecRejected, Stream: 1, Arrival: t0, Reason: c.reason, Attr: c.attr}
 		if len(recs) != 2 || recs[1].Line != want.Line || recs[1].Kind != want.Kind || recs[1].Stream != want.Stream ||
 			recs[1].Arrival != want.Arrival || recs[1].Reason != want.Reason || recs[1].Attr != want.Attr {
@@ -350,18 +285,18 @@ func TestReaderRefusesAMalformedRejectedRecord(t *testing.T) {
 // attribute rules, then advance).
 func TestReaderNamesTheFirstFaultOfARejectedRecord(t *testing.T) {
 	t.Parallel()
-	h := cnHeader + "\n"
-	cnCheckFaults(t, []cnFaultCase{
-		{"an unknown stream before a decode fault", h + cnRej("Z", `{"reason":1}`, cnT0), 2, `unknown stream "Z"`},
-		{"a decode fault before an unknown key", h + cnRej("S", `{"reason":1,"x":1}`, cnT0), 2,
+	h := recordingHeader + "\n"
+	checkFaults(t, []faultCase{
+		{"an unknown stream before a decode fault", h + rejectedLine("Z", `{"reason":1}`, recordingStart), 2, `unknown stream "Z"`},
+		{"a decode fault before an unknown key", h + rejectedLine("S", `{"reason":1,"x":1}`, recordingStart), 2,
 			`the rejected record: attribute "reason" (string) at offset 10: want a string, found a number "1"`},
-		{"an unknown key before a bogus reason", h + cnRej("S", `{"reason":"bogus","x":1}`, cnT0), 2,
+		{"an unknown key before a bogus reason", h + rejectedLine("S", `{"reason":"bogus","x":1}`, recordingStart), 2,
 			"the rejected record has a key other than reason and attr"},
-		{"a bogus reason before the attribute rule", h + cnRej("S", `{"attr":"k","reason":"bogus"}`, cnT0), 2,
+		{"a bogus reason before the attribute rule", h + rejectedLine("S", `{"attr":"k","reason":"bogus"}`, recordingStart), 2,
 			`the rejected record's reason "bogus" is none of syntax, type, missing, null`},
-		{"syntax with an attr before an early arrival", h + cnRej("S", `{"attr":"k","reason":"syntax"}`, cnBefore), 2,
+		{"syntax with an attr before an early arrival", h + rejectedLine("S", `{"attr":"k","reason":"syntax"}`, beforeStart), 2,
 			"a syntax fault names no attribute"},
-		{"type without an attr before an early arrival", h + cnRej("S", `{"reason":"type"}`, cnBefore), 2,
+		{"type without an attr before an early arrival", h + rejectedLine("S", `{"reason":"type"}`, beforeStart), 2,
 			"a type fault names its attribute"},
 	})
 }
@@ -370,42 +305,35 @@ func TestReaderNamesTheFirstFaultOfARejectedRecord(t *testing.T) {
 // (tableRow, the put side).
 func TestReaderRefusesAPutRowWithAnUndeclaredColumn(t *testing.T) {
 	t.Parallel()
-	cnCheckFaults(t, []cnFaultCase{{"undeclared column", `{"table":"T","op":"put","row":{"k":"a","v":1,"z":2}}`, 1,
+	checkFaults(t, []faultCase{{"undeclared column", `{"table":"T","op":"put","row":{"k":"a","v":1,"z":2}}`, 1,
 		`table "T": the row has a column the table does not declare`}})
-}
-
-// TestReaderRefusesAnEventWithAnEmptyBatch: a present but empty batch id is refused (eventKeys).
-func TestReaderRefusesAnEventWithAnEmptyBatch(t *testing.T) {
-	t.Parallel()
-	cnCheckFaults(t, []cnFaultCase{{"empty batch", `{"stream":"S","attrs":{"k":"a","ts":"` + cnT0 + `"},"batch":""}`, 1,
-		"an empty batch id"}})
 }
 
 // TestReaderChecksAnEventsKeys: every operand of the seven checks in eventKeys and arrivalKeys, refused
 // and accepted.
 func TestReaderChecksAnEventsKeys(t *testing.T) {
 	t.Parallel()
-	h := cnHeader + "\n"
-	sEv := `{"stream":"S","attrs":{"k":"a","ts":"` + cnT0 + `"}`
+	h := recordingHeader + "\n"
+	sEv := `{"stream":"S","attrs":{"k":"a","ts":"` + recordingStart + `"}`
 	aEv := `{"stream":"A","attrs":{"k":"a"}`
-	cnCheckFaults(t, []cnFaultCase{
+	checkFaults(t, []faultCase{
 		{"an arrival stream without ts", aEv + `}`, 1, "stream \"A\" is `time arrival`: its events carry ts"},
-		{"an attribute stream with ts", sEv + `,"ts":"` + cnT0 + `"}`, 1,
+		{"an attribute stream with ts", sEv + `,"ts":"` + recordingStart + `"}`, 1,
 			`ts on stream "S", whose time is its attribute "ts"`},
-		{"arrival with no header", sEv + `,"arrival":"` + cnT0 + `"}`, 1, "arrival in a log without a recording header"},
-		{"arrival on an arrival stream in a recording", h + aEv + `,"ts":"` + cnT0 + `","arrival":"` + cnT0 + `"}`, 2,
+		{"arrival with no header", sEv + `,"arrival":"` + recordingStart + `"}`, 1, "arrival in a log without a recording header"},
+		{"arrival on an arrival stream in a recording", h + aEv + `,"ts":"` + recordingStart + `","arrival":"` + recordingStart + `"}`, 2,
 			"arrival on `time arrival` stream \"A\": its ts is the arrival"},
 		{"a recording's attribute-time event without arrival", h + sEv + `}`, 2, "an event in a recording carries arrival"},
 		{"a present but empty batch", sEv + `,"batch":""}`, 1, "an empty batch id"},
 	})
 	for _, log := range []string{
-		aEv + `,"ts":"` + cnT0 + `"}`,                      // an arrival stream with ts
-		sEv + `}`,                                          // an attribute stream without ts
-		sEv + `,"batch":"b"}`,                              // a non-empty batch
-		h + aEv + `,"ts":"` + cnT0 + `"}`,                  // a recording's arrival-stream event
-		h + sEv + `,"arrival":"` + cnT0 + `","batch":"b"}`, // a recording's attribute-time event with arrival
+		aEv + `,"ts":"` + recordingStart + `"}`,     // an arrival stream with ts
+		sEv + `}`,                                   // an attribute stream without ts
+		sEv + `,"batch":"b"}`,                       // a non-empty batch
+		h + aEv + `,"ts":"` + recordingStart + `"}`, // a recording's arrival-stream event
+		h + sEv + `,"arrival":"` + recordingStart + `","batch":"b"}`, // a recording's attribute-time event with arrival
 	} {
-		recs := cnRecords(t, cnReaderApp(t), log)
+		recs := readAllRecords(t, readerTestApp(t), log)
 		last := recs[len(recs)-1]
 		wantBatch := ""
 		if strings.Contains(log, `"batch":"b"`) {
@@ -421,28 +349,28 @@ func TestReaderChecksAnEventsKeys(t *testing.T) {
 // two-fault case per adjacent boundary of the stream check, eventKeys, arrivalKeys, the payload and the arrival.
 func TestReaderNamesTheFirstFaultOfAnEvent(t *testing.T) {
 	t.Parallel()
-	h := cnHeader + "\n"
-	cnCheckFaults(t, []cnFaultCase{
+	h := recordingHeader + "\n"
+	checkFaults(t, []faultCase{
 		{"an unknown stream before no attrs", `{"stream":"Z"}`, 1, `unknown stream "Z"`},
 		{"no attrs before an empty batch", `{"stream":"S","batch":""}`, 1, "an event needs attrs"},
 		{"no attrs before an arrival stream without ts", `{"stream":"A"}`, 1, "an event needs attrs"},
-		{"no ts before arrival with no header", `{"stream":"A","attrs":{"k":"a"},"arrival":"` + cnT0 + `"}`, 1,
+		{"no ts before arrival with no header", `{"stream":"A","attrs":{"k":"a"},"arrival":"` + recordingStart + `"}`, 1,
 			"stream \"A\" is `time arrival`: its events carry ts"},
 		{"ts on an attribute stream before arrival with no header",
-			`{"stream":"S","attrs":{"k":"a","ts":"` + cnT0 + `"},"ts":"` + cnT0 + `","arrival":"` + cnT0 + `"}`, 1,
+			`{"stream":"S","attrs":{"k":"a","ts":"` + recordingStart + `"},"ts":"` + recordingStart + `","arrival":"` + recordingStart + `"}`, 1,
 			`ts on stream "S", whose time is its attribute "ts"`},
 		{"arrival with no header before an empty batch",
-			`{"stream":"S","attrs":{"k":"a","ts":"` + cnT0 + `"},"arrival":"` + cnT0 + `","batch":""}`, 1,
+			`{"stream":"S","attrs":{"k":"a","ts":"` + recordingStart + `"},"arrival":"` + recordingStart + `","batch":""}`, 1,
 			"arrival in a log without a recording header"},
 		{"arrival on an arrival stream before an empty batch",
-			h + `{"stream":"A","attrs":{"k":"a"},"ts":"` + cnT0 + `","arrival":"` + cnT0 + `","batch":""}`, 2,
+			h + `{"stream":"A","attrs":{"k":"a"},"ts":"` + recordingStart + `","arrival":"` + recordingStart + `","batch":""}`, 2,
 			"arrival on `time arrival` stream \"A\": its ts is the arrival"},
 		{"no arrival in a recording before an empty batch",
-			h + `{"stream":"S","attrs":{"k":"a","ts":"` + cnT0 + `"},"batch":""}`, 2, "an event in a recording carries arrival"},
-		{"an empty batch before a payload fault", `{"stream":"A","attrs":{"k":null},"ts":"` + cnT0 + `","batch":""}`, 1,
+			h + `{"stream":"S","attrs":{"k":"a","ts":"` + recordingStart + `"},"batch":""}`, 2, "an event in a recording carries arrival"},
+		{"an empty batch before a payload fault", `{"stream":"A","attrs":{"k":null},"ts":"` + recordingStart + `","batch":""}`, 1,
 			"an empty batch id"},
 		{"a payload fault before an early arrival",
-			h + `{"stream":"A","attrs":{"k":null},"ts":"` + cnBefore + `"}`, 2,
+			h + `{"stream":"A","attrs":{"k":null},"ts":"` + beforeStart + `"}`, 2,
 			`the payload fails stream "A"'s schema: attribute "k" (string) at offset 5 is null`},
 	})
 }

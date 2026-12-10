@@ -1,0 +1,108 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the live error-semantics and invisibles-flag tests are named for what they assert, in live_error_semantics_test.go; the zero-width-space and attribute helpers join live_helpers_test.go",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestErrorSemanticsTable",
+      "to": "TestEachErrorClassMovesOnlyItsOwnCounters"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestIngestFlagUndeclaredStream",
+      "to": "TestInvisiblesFlagIsReadableOnEveryStream"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "qeZWSP",
+      "to": "zeroWidthSpaceEscape"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "qeAttr",
+      "to": "attrOf"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "qeErrSrc",
+      "to": "errorClassesProgram"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "qeS",
+      "to": "streamSPayload"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "qeFlagSrc",
+      "to": "invisiblesFlagProgram"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "qeFlagCase",
+      "to": "flagCase"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "qeFlagCases",
+      "to": "flagCases"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "qeFlagRun",
+      "to": "runFlagCases"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "qeCheckFlags",
+      "to": "checkFlags"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/playback",
+      "from": [
+        "s3_2b_2_errors_test.go"
+      ],
+      "to": [
+        "live_error_semantics_test.go",
+        "live_helpers_test.go"
+      ]
+    }
+  ],
+  "literals": [
+    {
+      "file": "gate/timing.json",
+      "line": 16,
+      "from": "\"TestErrorSemanticsTable\"",
+      "to": "\"TestEachErrorClassMovesOnlyItsOwnCounters\""
+    },
+    {
+      "file": "gate/timing.json",
+      "line": 17,
+      "from": "\"TestIngestFlagUndeclaredStream\"",
+      "to": "\"TestInvisiblesFlagIsReadableOnEveryStream\""
+    },
+    {
+      "file": "gate/bench/tests/test_load.py",
+      "line": 39,
+      "from": "\"TestErrorSemanticsTable\"",
+      "to": "\"TestEachErrorClassMovesOnlyItsOwnCounters\""
+    },
+    {
+      "file": "gate/bench/tests/test_load.py",
+      "line": 41,
+      "from": "\"TestIngestFlagUndeclaredStream\"",
+      "to": "\"TestInvisiblesFlagIsReadableOnEveryStream\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-13-plan-check-architecture.md",
+    "docs/reviews/s1-1c-13-table-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-11-record.md",
+    "docs/sprints/s1-1c-13-plants/G3-2.json",
+    "docs/sprints/s1-1c-7-design-b.md",
+    "docs/sprints/s3-2b-2-record.md"
+  ]
+}

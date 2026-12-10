@@ -1,6 +1,6 @@
 package playback_test
 
-// TestBatchEndRoundTrip: the recorder's BatchEnd writes the batch_end record the reader
+// TestRecorderBatchEndReadsBackAsABatchEndRecord: the recorder's BatchEnd writes the batch_end record the reader
 // already defines; a recording with one BatchEnd(0, "b1") reads back as Record{Kind: RecBatchEnd, Stream: 0, Batch: "b1"}.
 
 import (
@@ -24,9 +24,9 @@ rule Fwd
   insert into O;
 `
 
-func TestBatchEndRoundTrip(t *testing.T) {
+func TestRecorderBatchEndReadsBackAsABatchEndRecord(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "batchend.cep", beSrc)
+	p := buildProgram(t, "batchend.cep", beSrc)
 	var buf bytes.Buffer
 	rec := playback.NewRecorder(&buf, p)
 	if err := rec.Header(ldT0); err != nil {

@@ -14,7 +14,7 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// TestSaturationProgress.
+// TestTheRouterAndShardsKeepProgressingWhenSaturated.
 //
 // The world: G = 4 source streams s0..s3 (Delay 0, no idleness; schema [k string]) and a derived stream "out" (id G;
 // schema [k string, stream int, seq int, j int]). One rule "burst" reads all four, keyed by k, TTL 24 h (no purge:
@@ -50,7 +50,7 @@ import (
 //   - Stats: no stream-late, key error, panic, construct-late or sink error; MailboxHigh: 2 entries, each ≤ 1;
 //     SaturatedParks: 2 entries, their sum ≥ 1 (phase 1); PendingHigh ≥ Burst − 2 = 6 (phase 2: a handoff of ≥ 8
 //     outputs behind the held sink; at most 2 leave the FIFO, one in the held call and one in the queue).
-func TestSaturationProgress(t *testing.T) {
+func TestTheRouterAndShardsKeepProgressingWhenSaturated(t *testing.T) {
 	const (
 		G     = 4
 		M     = 200
@@ -68,11 +68,11 @@ func TestSaturationProgress(t *testing.T) {
 		keyAttrs[g] = []int{0}
 		name := fmt.Sprintf("s%d", g)
 		streams = append(streams, rtSrc(name, 0))
-		schemas = append(schemas, rtSchema(t, name, rtA("k", event.TString)))
+		schemas = append(schemas, rtSchema(t, name, rtAttr("k", event.TString)))
 		inputs[g] = g
 	}
 	streams = append(streams, rtDerived("out"))
-	schemas = append(schemas, rtSchema(t, "out", rtA("k", event.TString), rtA("stream", event.TInt), rtA("seq", event.TInt), rtA("j", event.TInt)))
+	schemas = append(schemas, rtSchema(t, "out", rtAttr("k", event.TString), rtAttr("stream", event.TInt), rtAttr("seq", event.TInt), rtAttr("j", event.TInt)))
 
 	got := newRTLog()
 	hold := newRTHold()
@@ -218,7 +218,7 @@ func TestSaturationProgress(t *testing.T) {
 		}
 	}
 	if st.SaturatedParks[0]+st.SaturatedParks[1] < 1 {
-		t.Errorf("SaturatedParks %v, want a sum ≥ 1: phase 1 parked w0's shard with a non-empty outbox and a full mailbox (F16)", st.SaturatedParks)
+		t.Errorf("SaturatedParks %v, want a sum ≥ 1: phase 1 parked w0's shard with a non-empty outbox and a full mailbox", st.SaturatedParks)
 	}
 	if st.PendingHigh < Burst-2 {
 		t.Errorf("PendingHigh %d, want ≥ %d: phase 2 held ≥ Burst − 2 outputs in the FIFO behind the held sink", st.PendingHigh, Burst-2)

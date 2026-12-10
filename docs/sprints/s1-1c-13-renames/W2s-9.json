@@ -1,0 +1,219 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the recording-limit and recorder tests are named for what they assert, in recording_limits_test.go and recorder_test.go, and their programs and recorder doubles for what they are",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitInvisiblesSlotAsKeyPartReplays",
+      "to": "TestATextInvisiblesKeyPartReplaysAsLive"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitMalformedUTF8PayloadStaysRecordable",
+      "to": "TestAPayloadWhoseCleanedTextOutgrowsTheLineIsRejectedOrReplays"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitTableWriteBeyondTheLineIsRefused",
+      "to": "TestTableWriteRefusesARowLongerThanARecordingLine"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitRecordsCountsEveryLine",
+      "to": "TestRecordingStatsCountOneRecordPerWrittenLine"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitSendBatchIDBeyondTheLine",
+      "to": "TestSendRefusesABatchIDLongerThanARecordingLine"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitDepthLimitsRoundTrip",
+      "to": "TestTheDeepestAcceptedPayloadAndObjectRecordAndReplay"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitConcurrentPayloadsReplay",
+      "to": "TestConcurrentPayloadSendsReplayToTheLiveOutputs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitTickBeyondYear9999StaysReadable",
+      "to": "TestATickPastTheYear9999NeverLeavesAnUnreadableRecording"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "bk2InvisKeySrc",
+      "to": "invisiblesKeySrc"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "bk2FwdSrc",
+      "to": "forwardSrc"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "bk2ObjSrc",
+      "to": "objectSrc"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "bk2KeyedSrc",
+      "to": "keyedRecordingSrc"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "rcArrivalSrc",
+      "to": "arrivalStreamProgram"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "rcR",
+      "to": "typedArrivalEvent"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "rcSrc",
+      "to": "keyedRecorderProgram"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "rcS",
+      "to": "keyedPayload"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "rcScript",
+      "to": "sendMixedFaults"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "rcCounters",
+      "to": "assertCountersEqual"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestRecorderCallOrder#live2",
+      "to": "failingRun"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/playback",
+      "from": [
+        "breakit_s3_2b_2_test.go",
+        "s3_2b_2_recorder_test.go"
+      ],
+      "to": [
+        "recording_limits_test.go",
+        "recorder_test.go"
+      ]
+    }
+  ],
+  "literals": [
+    {
+      "file": "gate/timing.json",
+      "line": 7,
+      "from": "\"TestBreakitConcurrentPayloadsReplay\"",
+      "to": "\"TestConcurrentPayloadSendsReplayToTheLiveOutputs\""
+    },
+    {
+      "file": "gate/timing.json",
+      "line": 8,
+      "from": "\"TestBreakitDepthLimitsRoundTrip\"",
+      "to": "\"TestTheDeepestAcceptedPayloadAndObjectRecordAndReplay\""
+    },
+    {
+      "file": "gate/timing.json",
+      "line": 10,
+      "from": "\"TestBreakitInvisiblesSlotAsKeyPartReplays\"",
+      "to": "\"TestATextInvisiblesKeyPartReplaysAsLive\""
+    },
+    {
+      "file": "gate/timing.json",
+      "line": 11,
+      "from": "\"TestBreakitMalformedUTF8PayloadStaysRecordable\"",
+      "to": "\"TestAPayloadWhoseCleanedTextOutgrowsTheLineIsRejectedOrReplays\""
+    },
+    {
+      "file": "gate/timing.json",
+      "line": 12,
+      "from": "\"TestBreakitRecordsCountsEveryLine\"",
+      "to": "\"TestRecordingStatsCountOneRecordPerWrittenLine\""
+    },
+    {
+      "file": "gate/timing.json",
+      "line": 13,
+      "from": "\"TestBreakitSendBatchIDBeyondTheLine\"",
+      "to": "\"TestSendRefusesABatchIDLongerThanARecordingLine\""
+    },
+    {
+      "file": "gate/timing.json",
+      "line": 14,
+      "from": "\"TestBreakitTableWriteBeyondTheLineIsRefused\"",
+      "to": "\"TestTableWriteRefusesARowLongerThanARecordingLine\""
+    },
+    {
+      "file": "gate/timing.json",
+      "line": 15,
+      "from": "\"TestBreakitTickBeyondYear9999StaysReadable\"",
+      "to": "\"TestATickPastTheYear9999NeverLeavesAnUnreadableRecording\""
+    },
+    {
+      "file": "gate/bench/tests/test_load.py",
+      "line": 30,
+      "from": "\"TestBreakitConcurrentPayloadsReplay\"",
+      "to": "\"TestConcurrentPayloadSendsReplayToTheLiveOutputs\""
+    },
+    {
+      "file": "gate/bench/tests/test_load.py",
+      "line": 31,
+      "from": "\"TestBreakitDepthLimitsRoundTrip\"",
+      "to": "\"TestTheDeepestAcceptedPayloadAndObjectRecordAndReplay\""
+    },
+    {
+      "file": "gate/bench/tests/test_load.py",
+      "line": 33,
+      "from": "\"TestBreakitInvisiblesSlotAsKeyPartReplays\"",
+      "to": "\"TestATextInvisiblesKeyPartReplaysAsLive\""
+    },
+    {
+      "file": "gate/bench/tests/test_load.py",
+      "line": 34,
+      "from": "\"TestBreakitMalformedUTF8PayloadStaysRecordable\"",
+      "to": "\"TestAPayloadWhoseCleanedTextOutgrowsTheLineIsRejectedOrReplays\""
+    },
+    {
+      "file": "gate/bench/tests/test_load.py",
+      "line": 35,
+      "from": "\"TestBreakitRecordsCountsEveryLine\"",
+      "to": "\"TestRecordingStatsCountOneRecordPerWrittenLine\""
+    },
+    {
+      "file": "gate/bench/tests/test_load.py",
+      "line": 36,
+      "from": "\"TestBreakitSendBatchIDBeyondTheLine\"",
+      "to": "\"TestSendRefusesABatchIDLongerThanARecordingLine\""
+    },
+    {
+      "file": "gate/bench/tests/test_load.py",
+      "line": 37,
+      "from": "\"TestBreakitTableWriteBeyondTheLineIsRefused\"",
+      "to": "\"TestTableWriteRefusesARowLongerThanARecordingLine\""
+    },
+    {
+      "file": "gate/bench/tests/test_load.py",
+      "line": 38,
+      "from": "\"TestBreakitTickBeyondYear9999StaysReadable\"",
+      "to": "\"TestATickPastTheYear9999NeverLeavesAnUnreadableRecording\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2b-2-breakit-qa.md",
+    "docs/sprints/s1-1c-7-design-b.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s3-2b-2-record.md"
+  ]
+}

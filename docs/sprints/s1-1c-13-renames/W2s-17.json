@@ -1,0 +1,36 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the integer overflow test joins rule_expression_overflow_test.go, its program, events and key helper named for what they are",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ovSrc",
+      "to": "intOverflowProgram"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ovEvents",
+      "to": "intOverflowEvents"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ovKey",
+      "to": "outputKey"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/playback",
+      "from": [
+        "s3_2c_overflow_test.go",
+        "rule_expression_overflow_test.go"
+      ],
+      "to": [
+        "rule_expression_overflow_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md"
+  ]
+}

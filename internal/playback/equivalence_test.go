@@ -6,7 +6,7 @@ package playback_test
 // and key-error counts. The construct-late count is compared but not exercised: no seed drops an event
 // construct-late, and TestLiveEqualsReplay's coverage guard does not ask for one. Each rule has its own derived
 // stream with the key projected into it, so an output names its rule and key. No stream here is `time arrival`:
-// arrival stamping is pinned in s3_2b_2_recorder_test.go. Teeth: a planted body whose output depends on the shard
+// arrival stamping is pinned in recorder_test.go. Teeth: a planted body whose output depends on the shard
 // that built it turns the comparison red for N > 1.
 
 import (
@@ -27,9 +27,9 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// qaEqSrc: A (nullable key k, divisor d), B (idle after 1 min), table T; Keyed (partitioned, rate-limited, can
+// liveReplaySrc: A (nullable key k, divisor d), B (idle after 1 min), table T; Keyed (partitioned, rate-limited, can
 // divide by zero, reads T), Global (key-less, rate-limited), Double (replaced by the buffered test double).
-const qaEqSrc = `language cep/0.1;
+const liveReplaySrc = `language cep/0.1;
 
 stream A (k string optional, v int, d int, ts timestamp)
   time ts watermark bounded 1 min;
@@ -39,7 +39,7 @@ stream B (k string, v int, ts timestamp)
 
 table T (k string) primary key (k);
 
-stream OK (k string optional, v int, ts timestamp); -- k can be null on A: optional (E-NULL-003, owner D4)
+stream OK (k string optional, v int, ts timestamp); -- k can be null on A: optional (E-NULL-003)
 stream OG (k string, v int, ts timestamp);
 stream OD (k string, n int, ts timestamp);
 
@@ -87,7 +87,7 @@ type eqDouble struct {
 
 func (b *eqDouble) NewState(*partition.Instance) partition.OpState { return &eqState{} }
 func (b *eqDouble) OnEvent(in *partition.Instance, e event.Event) {
-	tm := clock.Timer{Due: e.Ts + 20*ldSec, Kind: clock.Completion, Ref: e.Seq*10 + uint64(e.StreamID)}
+	tm := clock.Timer{Due: e.Ts + 20*rtSec, Kind: clock.Completion, Ref: e.Seq*10 + uint64(e.StreamID)}
 	in.Clock.Schedule(tm.Due, tm.Kind, tm.Ref)
 	st := in.Op.(*eqState)
 	st.timers = append(st.timers, tm)
@@ -106,14 +106,14 @@ func (b *eqDouble) OnTimers(in *partition.Instance, fires []clock.Timer, _ any) 
 func (b *eqDouble) OnDiscard(*partition.Instance, []uint64) {}
 func (b *eqDouble) OnPurge(*partition.Instance)             {}
 
-// eqPlan builds qaEqSrc and replaces rule Double with the buffered double reading A and B by k. NewBody numbers its
+// eqPlan builds liveReplaySrc and replaces rule Double with the buffered double reading A and B by k. NewBody numbers its
 // bodies in call order: the runtime builds one per shard, shard by shard.
 func eqPlan(t testing.TB, plant bool) *plan.App {
 	t.Helper()
-	p := pbBuild(t, "qa-eq.cep", qaEqSrc)
+	p := buildProgram(t, "qa-eq.cep", liveReplaySrc)
 	var mu sync.Mutex
 	n := int64(0)
-	p.Rules[2] = plan.Rule{Name: "Double", Inputs: []int{eqA, eqB}, KeyAttrs: [][]int{{0}, {0}}, KeyTypes: []event.Type{event.TString}, TTL: 3 * ldMin,
+	p.Rules[2] = plan.Rule{Name: "Double", Inputs: []int{eqA, eqB}, KeyAttrs: [][]int{{0}, {0}}, KeyTypes: []event.Type{event.TString}, TTL: 3 * rtMin,
 		NewBody: func(emit func(event.Event)) partition.Body {
 			mu.Lock()
 			defer mu.Unlock()
@@ -124,39 +124,26 @@ func eqPlan(t testing.TB, plant bool) *plan.App {
 	return p
 }
 
-// eqReaderApp is the format layer's view of qaEqSrc, written by hand so a generated log can be read before Build.
-func eqReaderApp(t testing.TB) *playback.App {
-	t.Helper()
-	ts := ldAttr("ts", event.TTimestamp)
-	return &playback.App{
-		Streams: []playback.Stream{
-			{Schema: ldSchema(t, "A", 3, ldOpt("k", event.TString), ldAttr("v", event.TInt), ldAttr("d", event.TInt), ts), Delay: ldMin},
-			{Schema: ldSchema(t, "B", 2, ldAttr("k", event.TString), ldAttr("v", event.TInt), ts), Delay: 30 * ldSec, IdleAfter: ldMin},
-		},
-		Tables: []playback.Table{{Name: "T", Attrs: []event.Attr{ldAttr("k", event.TString)}, Key: []string{"k"}}},
-	}
-}
-
 // eqGenerate writes a recording: a header at 10:00, 40 records (events on A and B with arrival stamps that never
 // go back, event times up to 90 s behind the arrival — some stream-late —, keys a–e and, on A, a null key; a
 // divisor that is sometimes 0; puts and deletes on T; ticks), then a stop.
 func eqGenerate(seed uint64) string {
 	rng := rand.New(rand.NewPCG(seed, 0x5eed))
 	keys := []string{"a", "b", "c", "d", "e"}
-	lines := []string{fmt.Sprintf(`{"recording":{"start":%q}}`, ldRFC(ldT0))}
+	lines := []string{fmt.Sprintf(`{"recording":{"start":%q}}`, rfc3339Millis(ldT0))}
 	wall := ldT0
 	for range 40 {
-		wall += rng.Int64N(20 * ldSec)
+		wall += rng.Int64N(20 * rtSec)
 		switch r := rng.IntN(100); {
 		case r < 55:
-			attrs := fmt.Sprintf(`"v":%d,"d":%d,"ts":%q`, rng.IntN(10), rng.IntN(4), ldRFC(wall-rng.Int64N(90*ldSec)))
+			attrs := fmt.Sprintf(`"v":%d,"d":%d,"ts":%q`, rng.IntN(10), rng.IntN(4), rfc3339Millis(wall-rng.Int64N(90*rtSec)))
 			if rng.IntN(10) > 0 {
 				attrs += fmt.Sprintf(`,"k":%q`, keys[rng.IntN(len(keys))])
 			}
-			lines = append(lines, fmt.Sprintf(`{"stream":"A","arrival":%q,"attrs":{%s}}`, ldRFC(wall), attrs))
+			lines = append(lines, fmt.Sprintf(`{"stream":"A","arrival":%q,"attrs":{%s}}`, rfc3339Millis(wall), attrs))
 		case r < 88:
 			lines = append(lines, fmt.Sprintf(`{"stream":"B","arrival":%q,"attrs":{"k":%q,"v":%d,"ts":%q}}`,
-				ldRFC(wall), keys[rng.IntN(len(keys))], rng.IntN(10), ldRFC(wall-rng.Int64N(60*ldSec))))
+				rfc3339Millis(wall), keys[rng.IntN(len(keys))], rng.IntN(10), rfc3339Millis(wall-rng.Int64N(60*rtSec))))
 		case r < 94:
 			op := "put"
 			if rng.IntN(2) == 0 {
@@ -164,7 +151,7 @@ func eqGenerate(seed uint64) string {
 			}
 			lines = append(lines, fmt.Sprintf(`{"table":"T","op":%q,"row":{"k":%q}}`, op, keys[rng.IntN(len(keys))]))
 		default:
-			lines = append(lines, fmt.Sprintf(`{"tick":%q}`, ldRFC(wall)))
+			lines = append(lines, fmt.Sprintf(`{"tick":%q}`, rfc3339Millis(wall)))
 		}
 	}
 	return ldLog(append(lines, `{"stop":true}`)...)
@@ -185,7 +172,7 @@ func eqKey(e event.Event) string {
 	return fmt.Sprintf("s%d/%s", e.StreamID, k.Str)
 }
 
-func eqRender(e event.Event) string { return fmt.Sprintf("@%s %v", ldRFC(e.Ts), e.Values[1:]) }
+func eqRender(e event.Event) string { return fmt.Sprintf("@%s %v", rfc3339Millis(e.Ts), e.Values[1:]) }
 
 func (r *eqResult) add(e event.Event) {
 	r.out[eqKey(e)] = append(r.out[eqKey(e)], eqRender(e))
@@ -220,7 +207,7 @@ func eqLive(t testing.TB, p *plan.App, recs []playback.Record, n int) (*eqResult
 	}
 	sink := func(e event.Event) error { mu.Lock(); res.add(e); mu.Unlock(); return nil }
 	sinks := []runtime.SinkBinding{{Stream: eqOK, Sink: sink}, {Stream: eqOG, Sink: sink}, {Stream: eqOD, Sink: sink}}
-	r, err := runtime.Start(runtime.Config{Shards: n, Now: now, TickEvery: 0}, []runtime.App{runtime.FromPlan(p, pbTables(t, p), sinks)})
+	r, err := runtime.Start(runtime.Config{Shards: n, Now: now, TickEvery: 0}, []runtime.App{runtime.FromPlan(p, freshTables(t, p), sinks)})
 	if err != nil {
 		return nil, err
 	}
@@ -257,10 +244,10 @@ func eqLive(t testing.TB, p *plan.App, recs []playback.Record, n int) (*eqResult
 	mu.Lock()
 	defer mu.Unlock()
 	if extra > 0 {
-		return nil, fmt.Errorf("Config.Now read %d times beyond once at Start and once per event (design §7.8)", extra)
+		return nil, fmt.Errorf("Config.Now read %d times beyond once at Start and once per event", extra)
 	}
 	if len(stamps) != 0 {
-		return nil, fmt.Errorf("Config.Now read %d times short of once at Start and once per event (design §7.8)", len(stamps))
+		return nil, fmt.Errorf("Config.Now read %d times short of once at Start and once per event", len(stamps))
 	}
 	res.streamLate, res.rules = lateRow(st.Streams[0]), st.Rules[0]
 	return res, nil
@@ -281,14 +268,14 @@ func eqSync(t testing.TB, p *plan.App, recs []playback.Record) *eqResult {
 					}
 				}()
 				var err error
-				s, err = runtime.NewSync(runtime.FromPlan(p, pbTables(t, p), nil), rec.Time, false, res.add)
+				s, err = runtime.NewSync(runtime.FromPlan(p, freshTables(t, p), nil), rec.Time, false, res.add)
 				if err != nil {
 					t.Fatalf("NewSync: %v", err)
 				}
 			}()
 		case playback.RecEvent:
 			e := rec.Event
-			pbSyncEvent(s, &e, rec.Arrival)
+			stepSyncEvent(s, &e, rec.Arrival)
 		case playback.RecTable:
 			op := runtime.TablePut
 			if rec.Op == playback.OpDelete {
@@ -312,7 +299,7 @@ func eqSync(t testing.TB, p *plan.App, recs []playback.Record) *eqResult {
 func eqDriver(t testing.TB, p *plan.App, log string) *eqResult {
 	t.Helper()
 	res := &eqResult{out: map[string][]string{}, streamLate: make([]int64, len(p.Streams))}
-	outs, steps := pbReplay(t, p, log)
+	outs, steps := replayWithLines(t, p, log)
 	for _, o := range outs {
 		res.add(o.Ev)
 	}
@@ -362,7 +349,7 @@ func eqDiff(a, b *eqResult, counters bool) string {
 func eqCompare(t testing.TB, seed uint64, n int, plant bool) (diff, log string) {
 	t.Helper()
 	log = eqGenerate(seed)
-	recs := ldRecordsOK(t, eqReaderApp(t), log)
+	recs := readAllRecords(t, buildProgram(t, "qa-eq.cep", liveReplaySrc), log)
 	live, err := eqLive(t, eqPlan(t, plant), recs, n)
 	if err != nil {
 		t.Fatalf("seed %d, %d shards: live: %v\nrecording:\n%s", seed, n, err, log)
@@ -390,7 +377,7 @@ func TestLiveEqualsReplay(t *testing.T) {
 				t.Fatalf("seed %d, %d shards: %s\nrecording:\n%s", seed, n, d, log)
 			}
 		}
-		res := eqSync(t, eqPlan(t, false), ldRecordsOK(t, eqReaderApp(t), eqGenerate(seed)))
+		res := eqSync(t, eqPlan(t, false), readAllRecords(t, buildProgram(t, "qa-eq.cep", liveReplaySrc), eqGenerate(seed)))
 		for _, rs := range res.rules {
 			total.Suppressed += rs.Suppressed
 			total.Errored += rs.Errored
@@ -409,9 +396,9 @@ func TestLiveEqualsReplay(t *testing.T) {
 	}
 }
 
-// TestLiveEqualsReplayTeeth: the planted shard-dependent body makes the comparison fail for every N > 1 within
+// TestLiveEqualsReplayCatchesAShardDependentBody: the planted shard-dependent body makes the comparison fail for every N > 1 within
 // the first 20 seeds, and never for N = 1 (one shard: the replay's).
-func TestLiveEqualsReplayTeeth(t *testing.T) {
+func TestLiveEqualsReplayCatchesAShardDependentBody(t *testing.T) {
 	t.Parallel()
 	for _, n := range []int{1, 2, 4, 7} {
 		caught := false

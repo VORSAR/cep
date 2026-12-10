@@ -1,16 +1,14 @@
 package cep_test
 
-// Sinks and emitters.
+// Sinks and emitters, and the row reader a sink reads each output through.
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/vorsar/cep"
 	"github.com/vorsar/cep/internal/event"
@@ -65,25 +63,6 @@ func TestEmitIsSafeForConcurrentUse(t *testing.T) {
 	}
 	if n := len(sink.Received()); n != 8000 {
 		t.Errorf("%d outputs; want 8000", n)
-	}
-}
-
-// TestEmitRespectsCtx: an expired ctx on SendRow is its error, nothing sent.
-func TestEmitRespectsCtx(t *testing.T) {
-	t.Parallel()
-	ctx := fcCeiling(t)
-	r := fcNew(t, cep.Config{Intake: 1, SinkQueue: 1})
-	sink, bind := fcSink("O")
-	h := fcDeploy(t, ctx, r, "fwd", fcFwdSrc, bind)
-	fcStart(t, ctx, h)
-	expired, cancel := context.WithDeadline(ctx, time.Unix(0, 0))
-	defer cancel()
-	if err := fcInput(t, h, "S").SendRow(expired, "", fcRow("a", 1, fcAt(1))); !errors.Is(err, context.DeadlineExceeded) {
-		t.Errorf("SendRow with an expired ctx: %v; want DeadlineExceeded", err)
-	}
-	fcStop(t, ctx, h)
-	if n := len(sink.Received()); n != 0 {
-		t.Errorf("%d outputs; want 0", n)
 	}
 }
 
@@ -205,32 +184,67 @@ func TestKeptCanonicalSurvivesTheNextWrite(t *testing.T) {
 	}
 }
 
-// TestInmemorySinkCopiesCanonical: after 1000 outputs every record's Canonical still parses and matches its row.
-func TestInmemorySinkCopiesCanonical(t *testing.T) {
+// TestRowReaderNullsAndTypes: a null reads as (zero, false) and IsNull; a wrong type is false; Len is
+// the schema's; an unknown name is -1; outside the schema is Invalid and null.
+func TestRowReaderNullsAndTypes(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
 	r := fcNew(t, cep.Config{})
-	sink, bind := fcSink("O")
-	h := fcDeploy(t, ctx, r, "fwd", fcFwdSrc, bind)
+	var mu sync.Mutex
+	var fails []string
+	var writes int
+	sink := &fcFuncSink{mode: cepio.Append, write: func(_ context.Context, e cepio.OutEvent) error {
+		mu.Lock()
+		defer mu.Unlock()
+		writes++
+		row := e.Row
+		f, s, i := row.AttrIndex("f"), row.AttrIndex("s"), row.AttrIndex("i")
+		if v, ok := row.Float(f); v != 0 || ok {
+			fails = append(fails, fmt.Sprintf("Float(f) = %v, %v; want 0, false", v, ok))
+		}
+		if !row.IsNull(f) {
+			fails = append(fails, "IsNull(f) false; want true")
+		}
+		if v, ok := row.Int(s); v != 0 || ok {
+			fails = append(fails, fmt.Sprintf("Int(s) = %v, %v; want 0, false (wrong type)", v, ok))
+		}
+		if v, ok := row.String(s); v != "a" || !ok {
+			fails = append(fails, fmt.Sprintf("String(s) = %q, %v; want a, true", v, ok))
+		}
+		if v, ok := row.Int(i); v != 7 || !ok {
+			fails = append(fails, fmt.Sprintf("Int(i) = %v, %v; want 7, true", v, ok))
+		}
+		if row.Len() != 5 {
+			fails = append(fails, fmt.Sprintf("Len() = %d; want 5", row.Len()))
+		}
+		if row.AttrIndex("zzz") != -1 {
+			fails = append(fails, "AttrIndex(zzz) != -1")
+		}
+		if row.AttrType(s) != cepio.String || row.AttrType(f) != cepio.Float || row.AttrType(99) != cepio.Invalid {
+			fails = append(fails, "AttrType wrong for s, f or 99")
+		}
+		if !row.IsNull(99) {
+			fails = append(fails, "IsNull(99) false; want true outside the schema")
+		}
+		if v, ok := row.Timestamp(row.AttrIndex("ts")); v != fcAt(1) || !ok {
+			fails = append(fails, fmt.Sprintf("Timestamp(ts) = %v, %v; want %d, true", v, ok, fcAt(1)))
+		}
+		return nil
+	}}
+	h := fcDeploy(t, ctx, r, "fwd", fcFwdSrc, cep.WithSink("O", sink))
 	fcStart(t, ctx, h)
-	in := fcInput(t, h, "S")
-	for i := 0; i < 1000; i++ {
-		fcSend(t, ctx, in, fcRow(fmt.Sprint(i), int64(i), fcAt(float64(i))))
-	}
+	fcSend(t, ctx, fcInput(t, h, "S"), fcRow("a", 7, fcAt(1)))
 	fcStop(t, ctx, h)
-	recs := sink.Received()
-	if len(recs) != 1000 {
-		t.Fatalf("%d records; want 1000", len(recs))
+	mu.Lock()
+	defer mu.Unlock()
+	if writes != 1 {
+		t.Errorf("the sink's Write ran %d times; want 1 (every check runs inside it)", writes)
 	}
-	for i, rec := range recs {
-		var m map[string]any
-		if err := json.Unmarshal(rec.Canonical, &m); err != nil {
-			t.Fatalf("record %d: Canonical %q does not parse: %v", i, rec.Canonical, err)
-		}
-		attrs, _ := m["attrs"].(map[string]any) // Canonical is the whole canonical line (ADR-0003/0005), the attrs inside it
-		if attrs["s"] != fmt.Sprint(i) || rec.Values[0] != fmt.Sprint(i) {
-			t.Fatalf("record %d: Canonical s %v, Values[0] %v; want %d", i, attrs["s"], rec.Values[0], i)
-		}
+	for _, f := range fails {
+		t.Error(f)
 	}
-	_ = inmemory.Record{}
+	if st := fcStats(t, ctx, h); st.Sinks["O"][0].Errors != 0 {
+		t.Errorf("sink errors %d; want 0", st.Sinks["O"][0].Errors)
+	}
+	_ = inmemory.Sink{}
 }

@@ -25,8 +25,8 @@ import (
 
 // ---- TestIngestMatchesDriver ----
 
-// igStep is what one ingest step yields, for comparison.
-type igStep struct {
+// ingestStepView is what one ingest step yields, for comparison.
+type ingestStepView struct {
 	kind   string
 	seq    uint64
 	late   bool
@@ -45,27 +45,27 @@ type igStep struct {
 // the step's Tables; at the end, Walk's "seq" holders and the registry's Walk equal the driver's.
 func TestIngestMatchesDriver(t *testing.T) {
 	app := &playback.App{
-		Streams: []playback.Stream{ldStd(t, "S0", 1*ldMin, 30*ldSec), ldStd(t, "S1", 10*ldSec, 0)},
+		Streams: []playback.Stream{eventTimeStream(t, "S0", 1*rtMin, 30*rtSec), eventTimeStream(t, "S1", 10*rtSec, 0)},
 		Tables:  []playback.Table{ldTableT()},
 	}
-	at := func(s float64) string { return fmt.Sprintf(`,"arrival":%q`, ldRFC(ldAt(s))) }
+	at := func(s float64) string { return fmt.Sprintf(`,"arrival":%q`, rfc3339Millis(ldAt(s))) }
 	fixture := ldLog(
-		ldE("S0", ldAt(0), "a", "", ""),
+		eventLine("S0", ldAt(0), "a", "", ""),
 		`{"table":"T","op":"put","row":{"x":"p"}}`,
-		ldE("S1", ldAt(5), "b", "", ""),
-		ldE("S0", ldAt(70), "a", "", ""),
-		ldE("S0", ldAt(1), "c", "", ""), // stream-late on S0 (1 s < 70 s − 60 s)
+		eventLine("S1", ldAt(5), "b", "", ""),
+		eventLine("S0", ldAt(70), "a", "", ""),
+		eventLine("S0", ldAt(1), "c", "", ""), // stream-late on S0 (1 s < 70 s − 60 s)
 		`{"table":"T","op":"delete","row":{"x":"p"}}`,
-		ldE("S1", ldAt(80), "b", "", ""),
+		eventLine("S1", ldAt(80), "b", "", ""),
 	)
 	recording := ldLog(
-		fmt.Sprintf(`{"recording":{"start":%q}}`, ldRFC(ldT0)),
-		ldE("S0", ldAt(0), "a", "", at(1)),
+		fmt.Sprintf(`{"recording":{"start":%q}}`, rfc3339Millis(ldT0)),
+		eventLine("S0", ldAt(0), "a", "", at(1)),
 		`{"table":"T","op":"put","row":{"x":"p"}}`,
-		ldE("S1", ldAt(5), "b", "", at(6)),
-		fmt.Sprintf(`{"tick":%q}`, ldRFC(ldAt(60))),
-		ldE("S0", ldAt(70), "a", "", at(71)),
-		ldE("S0", ldAt(1), "c", "", at(72)),
+		eventLine("S1", ldAt(5), "b", "", at(6)),
+		fmt.Sprintf(`{"tick":%q}`, rfc3339Millis(ldAt(60))),
+		eventLine("S0", ldAt(70), "a", "", at(71)),
+		eventLine("S0", ldAt(1), "c", "", at(72)),
 		`{"stop":true}`,
 	)
 	for _, tc := range []struct{ name, log string }{{"fixture", fixture}, {"recording", recording}} {
@@ -84,7 +84,7 @@ func TestIngestMatchesDriver(t *testing.T) {
 			}
 			g := runtime.NewIngest(specs, 0, d.Tables(), true)
 			recording := false
-			var want, got []igStep
+			var want, got []ingestStepView
 			for _, rec := range recs {
 				st := d.Step(rec)
 				switch st.Kind {
@@ -92,29 +92,29 @@ func TestIngestMatchesDriver(t *testing.T) {
 					recording = true
 					g = runtime.NewIngest(specs, rec.Time, d.Tables(), false)
 				case playback.StepEvent, playback.StepStreamLate:
-					want = append(want, igStep{"event", st.Event.Seq, st.Kind == playback.StepStreamLate, st.Event.Tables, slices.Clone(st.Advances)})
+					want = append(want, ingestStepView{"event", st.Event.Seq, st.Kind == playback.StepStreamLate, st.Event.Tables, slices.Clone(st.Advances)})
 					e := rec.Event
 					arrival := e.Ts
 					if recording {
 						arrival = rec.Arrival
 					}
 					late, adv := g.Event(&e, arrival, event.Decoded{})
-					got = append(got, igStep{"event", e.Seq, late, e.Tables, slices.Clone(adv)})
+					got = append(got, ingestStepView{"event", e.Seq, late, e.Tables, slices.Clone(adv)})
 					if snap := g.Snapshot(); snap != st.Tables {
 						t.Errorf("line %d: Snapshot() %p, want the step's %p", rec.Line, snap, st.Tables)
 					}
 				case playback.StepTick:
-					want = append(want, igStep{kind: "tick", adv: slices.Clone(st.Advances)})
-					got = append(got, igStep{kind: "tick", adv: slices.Clone(g.Tick(rec.Time))})
+					want = append(want, ingestStepView{kind: "tick", adv: slices.Clone(st.Advances)})
+					got = append(got, ingestStepView{kind: "tick", adv: slices.Clone(g.Tick(rec.Time))})
 				case playback.StepStop:
-					want = append(want, igStep{kind: "stop", adv: slices.Clone(st.Advances)})
-					got = append(got, igStep{kind: "stop", adv: slices.Clone(g.Drain())})
+					want = append(want, ingestStepView{kind: "stop", adv: slices.Clone(st.Advances)})
+					got = append(got, ingestStepView{kind: "stop", adv: slices.Clone(g.Drain())})
 				}
 			}
 			end := d.End()
 			if !recording {
-				want = append(want, igStep{kind: "end", adv: slices.Clone(end.Advances)})
-				got = append(got, igStep{kind: "end", adv: slices.Clone(g.End())})
+				want = append(want, ingestStepView{kind: "end", adv: slices.Clone(end.Advances)})
+				got = append(got, ingestStepView{kind: "end", adv: slices.Clone(g.End())})
 			}
 			if len(got) != len(want) {
 				t.Fatalf("steps: %d, want %d", len(got), len(want))
@@ -164,7 +164,7 @@ type lvBody struct {
 func (b *lvBody) NewState(*partition.Instance) partition.OpState { return &ldState{} }
 
 func (b *lvBody) OnEvent(in *partition.Instance, e event.Event) {
-	b.log.add(b.spec.Name+"/"+in.Key.First.Str, lvEv(e.StreamID, e.Seq, e.Ts))
+	b.log.add(b.spec.Name+"/"+in.Key.First.Str, eventEntry(e.StreamID, e.Seq, e.Ts))
 	st := in.Op.(*ldState)
 	st.n++
 	if b.spec.Sched != nil {
@@ -179,7 +179,7 @@ func (b *lvBody) OnEvent(in *partition.Instance, e event.Event) {
 func (b *lvBody) OnTimers(in *partition.Instance, fires []clock.Timer, _ any) {
 	st := in.Op.(*ldState)
 	for _, tm := range fires {
-		b.log.add(b.spec.Name+"/"+in.Key.First.Str, lvTm(tm))
+		b.log.add(b.spec.Name+"/"+in.Key.First.Str, timerEntry(tm))
 		st.drop(tm.Kind, tm.Ref)
 	}
 }
@@ -187,16 +187,16 @@ func (b *lvBody) OnTimers(in *partition.Instance, fires []clock.Timer, _ any) {
 func (b *lvBody) OnDiscard(*partition.Instance, []uint64) {}
 
 func (b *lvBody) OnPurge(in *partition.Instance) {
-	b.log.add(b.spec.Name+"/"+in.Key.First.Str, lvPurge(in.LastActivity+b.spec.TTL))
+	b.log.add(b.spec.Name+"/"+in.Key.First.Str, purgeEntry(in.LastActivity+b.spec.TTL))
 }
 
-func lvEv(sid int, seq uint64, ts int64) string {
+func eventEntry(sid int, seq uint64, ts int64) string {
 	return fmt.Sprintf("ev s%d#%d @%d", sid, seq, ts-ldT0)
 }
-func lvTm(tm clock.Timer) string {
+func timerEntry(tm clock.Timer) string {
 	return fmt.Sprintf("tm k%d @%d r%d", tm.Kind, tm.Due-ldT0, tm.Ref)
 }
-func lvPurge(due int64) string { return fmt.Sprintf("purge @%d", due-ldT0) }
+func purgeEntry(due int64) string { return fmt.Sprintf("purge @%d", due-ldT0) }
 
 // TestLiveOrderPerKeyEqualsReplay: per key, events reach the body in the order the clock releases them, which equals
 // replay's for the same admitted events (SEMANTICS §2.1, §2.2).
@@ -216,13 +216,13 @@ func lvPurge(due int64) string { return fmt.Sprintf("purge @%d", due-ldT0) }
 // Expected: for Shards 1 and 4, every "rule/key" sequence equals the replay's; stream_late counts 1 on A; the
 // replay shows at least one purge (the comparison covers resets too).
 func TestLiveOrderPerKeyEqualsReplay(t *testing.T) {
-	app := &playback.App{Streams: []playback.Stream{ldStd(t, "A", 5*ldSec, 0), ldStd(t, "B", 5*ldSec, 0)}}
+	app := &playback.App{Streams: []playback.Stream{eventTimeStream(t, "A", 5*rtSec, 0), eventTimeStream(t, "B", 5*rtSec, 0)}}
 	specs := []ldRuleSpec{
-		{Name: "R1", Inputs: []int{0, 1}, Key: "k", TTL: 20 * ldSec, Sched: func(e event.Event, n uint64) []clock.Timer {
-			return []clock.Timer{{Due: e.Ts + 3*ldSec, Kind: clock.Completion, Ref: n}}
+		{Name: "R1", Inputs: []int{0, 1}, Key: "k", TTL: 20 * rtSec, Sched: func(e event.Event, n uint64) []clock.Timer {
+			return []clock.Timer{{Due: e.Ts + 3*rtSec, Kind: clock.Completion, Ref: n}}
 		}},
-		{Name: "R2", Inputs: []int{0}, Key: "k", TTL: 30 * ldSec, Sched: func(e event.Event, n uint64) []clock.Timer {
-			return []clock.Timer{{Due: e.Ts + 7*ldSec, Kind: clock.DelayDue, Ref: 1}}
+		{Name: "R2", Inputs: []int{0}, Key: "k", TTL: 30 * rtSec, Sched: func(e event.Event, n uint64) []clock.Timer {
+			return []clock.Timer{{Due: e.Ts + 7*rtSec, Kind: clock.DelayDue, Ref: 1}}
 		}},
 	}
 	type ev struct {
@@ -233,14 +233,14 @@ func TestLiveOrderPerKeyEqualsReplay(t *testing.T) {
 	evs := []ev{{"A", 0, "k1"}, {"B", 1, "k2"}, {"A", 3, "k1"}, {"A", 2, "k3"}, {"B", 4, "k1"}, {"A", 6, "k2"},
 		{"B", 5, "k3"}, {"A", 10, "k1"}, {"B", 9, "k2"}, {"A", 12, "k4"}, {"B", 13, "k1"}, {"A", 4, "k1"},
 		{"A", 40, "k2"}, {"B", 38, "k4"}, {"A", 41, "k4"}, {"B", 42, "k2"}}
-	lines := []string{fmt.Sprintf(`{"recording":{"start":%q}}`, ldRFC(ldT0))}
+	lines := []string{fmt.Sprintf(`{"recording":{"start":%q}}`, rfc3339Millis(ldT0))}
 	for i, e := range evs {
-		lines = append(lines, ldE(e.s, ldAt(e.ts), e.k, "", fmt.Sprintf(`,"arrival":%q`, ldRFC(ldAt(float64(i))))))
+		lines = append(lines, eventLine(e.s, ldAt(e.ts), e.k, "", fmt.Sprintf(`,"arrival":%q`, rfc3339Millis(ldAt(float64(i))))))
 	}
 	lines = append(lines, `{"stop":true}`)
 	log := ldLog(lines...)
 
-	w := ldRun(t, app, log, specs...)
+	w := replayThroughRules(t, app, log, specs...)
 	if cl := ldFilter(w.log, "construct_late"); len(cl) != 0 {
 		t.Fatalf("the recording is not construct-late free under replay:%s", ldEntries(cl))
 	}
@@ -255,11 +255,11 @@ func TestLiveOrderPerKeyEqualsReplay(t *testing.T) {
 		k := e.Rule + "/" + e.Key
 		switch e.K {
 		case "event":
-			want[k] = append(want[k], lvEv(e.Stream, e.Seq, e.Ts))
+			want[k] = append(want[k], eventEntry(e.Stream, e.Seq, e.Ts))
 		case "timer":
-			want[k] = append(want[k], lvTm(clock.Timer{Due: e.Due, Kind: e.Kind, Ref: e.Ref}))
+			want[k] = append(want[k], timerEntry(clock.Timer{Due: e.Due, Kind: e.Kind, Ref: e.Ref}))
 		case "purge":
-			want[k] = append(want[k], lvPurge(e.Due))
+			want[k] = append(want[k], purgeEntry(e.Due))
 		}
 	}
 
@@ -277,7 +277,7 @@ func TestLiveOrderPerKeyEqualsReplay(t *testing.T) {
 				spec := &specs[i]
 				keyAttrs := make([][]int, len(spec.Inputs))
 				for j := range keyAttrs {
-					keyAttrs[j] = []int{1} // ldStd: ts, k, x, v
+					keyAttrs[j] = []int{1} // eventTimeStream: ts, k, x, v
 				}
 				rules = append(rules, runtime.Rule{Name: spec.Name, Inputs: spec.Inputs, KeyAttrs: keyAttrs,
 					KeyTypes: []event.Type{event.TString}, TTL: spec.TTL,
@@ -318,7 +318,7 @@ func TestLiveOrderPerKeyEqualsReplay(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Stats: %v", err)
 			}
-			if q2StreamStats(t, st, 0).Late != 1 || q2StreamStats(t, st, 1).Late != 0 {
+			if streamStatsOf(t, st, 0).Late != 1 || streamStatsOf(t, st, 1).Late != 0 {
 				t.Errorf("stream_late %v, want [1 0] (A4 k1)", lateRow(st.Streams[0]))
 			}
 			live.mu.Lock()

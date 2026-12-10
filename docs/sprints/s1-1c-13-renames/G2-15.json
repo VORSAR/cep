@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the shared recorder, router and route-stop helpers and the starting rows join helpers_internal_test.go, the hot path's bench world hotpath_helpers_internal_test.go; the moved helpers that had prefixes are named for what they are",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "ldRecorderIdle",
+      "to": "isRecorderIdle"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "rdGated",
+      "to": "gatedRecorder"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "newRDGated",
+      "to": "newGatedRecorder"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "rdOverflowed",
+      "to": "overflowedRecording"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "igWorld",
+      "to": "inPlaceRouter"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "hpWorld.hpCheck",
+      "to": "assertRejectedAndEmitted"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/runtime",
+      "from": [
+        "recorder_stop_internal_test.go",
+        "recorder_drain_test.go",
+        "router_intake_internal_test.go",
+        "route_stop_internal_test.go",
+        "starting_rows_internal_test.go",
+        "hotpath_bench_test.go"
+      ],
+      "to": [
+        "helpers_internal_test.go",
+        "hotpath_helpers_internal_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-design-recorder-wait.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-design-e1.md",
+    "docs/sprints/s1-1c-7-record.md"
+  ]
+}

@@ -5,10 +5,13 @@ package runtime_test
 // Helpers are helpers_test.go's (rt*); syncNew turns a panic in NewSync into a failure naming the call.
 
 import (
+	"errors"
+	"fmt"
 	"reflect"
 	goruntime "runtime"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -45,8 +48,8 @@ func syncEvent(s *runtime.Sync, e event.Event, arrival int64) (bool, []clock.WMA
 // one OB event (k, the timer's Ref) when it fires.
 func syncApp(t testing.TB, d, ttl int64, log, births *rtLog) runtime.App {
 	t.Helper()
-	k := rtA("k", event.TString)
-	n := rtA("n", event.TInt)
+	k := rtAttr("k", event.TString)
+	n := rtAttr("n", event.TInt)
 	return runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("S", d), rtDerived("OA"), rtDerived("OB")},
 		Schemas: []event.Schema{rtSchema(t, "S", k), rtSchema(t, "OA", k, n), rtSchema(t, "OB", k, n)},
@@ -83,7 +86,7 @@ func TestShardStepWalksBeforeOffers(t *testing.T) {
 		rtSend(t, ctx, r, 0, rtEv(0, rtAt(0), rtStr("a")))
 		rtStats(t, ctx, r)
 		if got := log.get("A/a"); !rtEqual(got, []string{"ev s0#1 @0"}) {
-			t.Fatalf("shards %d: after a@0, A/a saw %v; want [ev s0#1 @0] at its own step (owner Q1)", shards, got)
+			t.Fatalf("shards %d: after a@0, A/a saw %v; want [ev s0#1 @0] at its own step", shards, got)
 		}
 		rtSend(t, ctx, r, 0, rtEv(0, rtAt(120), rtStr("a")))
 		st := rtStats(t, ctx, r)
@@ -120,7 +123,7 @@ func TestSyncStartsNoGoroutine(t *testing.T) {
 		after = goruntime.NumGoroutine()
 	}
 	if after > before {
-		t.Errorf("%d goroutines after Sync's steps, %d before: Sync started goroutines (design §7.6)", after, before)
+		t.Errorf("%d goroutines after Sync's steps, %d before: Sync started goroutines; want none: Sync runs on the caller's goroutine", after, before)
 	}
 }
 
@@ -154,7 +157,7 @@ func TestSyncMatchesLiveOneShard(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		if len(stamps) == 0 {
-			t.Error("Config.Now read more than once at Start and once per event (design §7.8)")
+			t.Error("Config.Now read more than once at Start and once per event")
 			return rtT0
 		}
 		v := stamps[0]
@@ -214,9 +217,9 @@ type qaCounted struct{ rtBody }
 
 func (qaCounted) Stats() plan.Stats { return plan.Stats{Suppressed: 3, Errored: 2} }
 
-// TestRuleStatsSumCounted: RuleStats' Suppressed and Errored are summed from each body's plan.Counted: one body per
+// TestRuleStatsSumEachBodysCountedStats: RuleStats' Suppressed and Errored are summed from each body's plan.Counted: one body per
 // shard, so with 2 shards 6 and 4; Sync (one shard) 3 and 2.
-func TestRuleStatsSumCounted(t *testing.T) {
+func TestRuleStatsSumEachBodysCountedStats(t *testing.T) {
 	t.Parallel()
 	app := syncApp(t, 0, 60*rtSec, nil, nil)
 	app.Rules = app.Rules[:1]
@@ -232,12 +235,12 @@ func TestRuleStatsSumCounted(t *testing.T) {
 	}
 }
 
-// TestFromPlan: FromPlan maps plan.App onto runtime.App: per stream its spec (name, bound, idleness, derived) and
+// TestFromPlanMapsStreamsRulesAndSinks: FromPlan maps plan.App onto runtime.App: per stream its spec (name, bound, idleness, derived) and
 // schema; per rule its routing, TTL, OnArrival and body; the tables and sinks as given.
-func TestFromPlan(t *testing.T) {
+func TestFromPlanMapsStreamsRulesAndSinks(t *testing.T) {
 	t.Parallel()
-	sch := rtSchema(t, "S", rtA("k", event.TString))
-	osch := rtSchema(t, "O", rtA("k", event.TString))
+	sch := rtSchema(t, "S", rtAttr("k", event.TString))
+	osch := rtSchema(t, "O", rtAttr("k", event.TString))
 	emitted := 0
 	p := &plan.App{
 		Streams: []plan.Stream{{Schema: sch, Delay: 5 * rtSec, IdleAfter: 60 * rtSec}, {Schema: osch, Derived: true}},
@@ -276,5 +279,150 @@ func TestFromPlan(t *testing.T) {
 		if emitted != 1 {
 			t.Errorf("the rule's NewBody did not pass emit through to plan's NewBody (%d emits)", emitted)
 		}
+	}
+}
+
+// TestSyncWalksBeforeOffers: through Sync, the shard step walks before it offers an event, as it does live: rule A (on
+// arrival, TTL 1 min, delay 0) sees a@0; a@2 min's advance passes a's TTL due, so the first walk purges a before the
+// offer and a@2 min starts a fresh instance.
+func TestSyncWalksBeforeOffers(t *testing.T) {
+	t.Parallel()
+	log, births := newRTLog(), newRTLog()
+	app := syncApp(t, 0, 60*rtSec, log, births)
+	app.Rules = app.Rules[:1]
+	s := syncNew(t, app, rtAt(0), false, func(event.Event) {})
+	syncEvent(s, rtEv(0, rtAt(0), rtStr("a")), rtAt(0))
+	syncEvent(s, rtEv(0, rtAt(120), rtStr("a")), rtAt(120))
+	if got := log.get("A/a"); !rtEqual(got, []string{"ev s0#1 @0", "purge", "ev s0#2 @120000"}) {
+		t.Errorf("A/a saw %v; want the purge before a@2 min", got)
+	}
+	if got := births.get("A/a"); len(got) != 2 {
+		t.Errorf("births %v, want 2", got)
+	}
+	if rs := s.Stats().Rules[0][0]; rs.Purged != 1 || rs.ConstructLate != 0 {
+		t.Errorf("rule stats %+v, want Purged 1, ConstructLate 0", rs)
+	}
+}
+
+// TestSyncClampsTheStamp: a direct Sync caller's arrival stamps are made monotone, as the router's are: an event
+// stamped before the last arrival is taken at the last arrival.
+func TestSyncClampsTheStamp(t *testing.T) {
+	t.Parallel()
+	app := syncApp(t, 0, 60*rtSec, newRTLog(), newRTLog())
+	s := syncNew(t, app, rtAt(0), false, func(event.Event) {})
+	syncEvent(s, rtEv(0, rtAt(10), rtStr("a")), rtAt(10))
+	syncEvent(s, rtEv(0, rtAt(11), rtStr("b")), rtAt(5)) // an earlier stamp
+	var last int64
+	s.Registry().Walk(func(_, key string, state any) {
+		if key == "S" {
+			last = state.(clock.StreamState).LastArrival
+		}
+	})
+	if last != rtAt(10) {
+		t.Errorf("S's last arrival %d, want %d (the earlier stamp raised to the last)", last, rtAt(10))
+	}
+}
+
+// TestSyncReplaysARecordingsSteps: the replay loop takes a recording's steps — the header's start, events with their
+// decode report, a rejected record, a tick, a table write, the stop — and counts as live ingest does; a drained Sync
+// counts what follows in AfterDrain.
+func TestSyncReplaysARecordingsSteps(t *testing.T) {
+	t.Parallel()
+	var outs []event.Event
+	app := rrApp(t, nil, nil)
+	app.Sinks = nil
+	s, err := runtime.NewSync(app, rtAt(0), false, func(e event.Event) { outs = append(outs, e) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Begin(rtAt(0))
+	e := rtEv(0, rtAt(1), rtStr("a"))
+	s.Event(&e, rtAt(1), event.Decoded{Unknown: 2, Reserved: true})
+	s.Reject(0, rtAt(2))
+	s.Tick(rtAt(3))
+	if err := s.TableWrite(0, runtime.TablePut, [][]event.Value{{rtStr("x")}}); err != nil {
+		t.Fatal(err)
+	}
+	if s.Snapshot() == nil {
+		t.Error("no table snapshot")
+	}
+	walked := 0
+	s.Walk(func(string, string, any) { walked++ })
+	s.Drain()
+	s.Reject(0, rtAt(4))
+	e2 := rtEv(0, rtAt(5), rtStr("b"))
+	s.Event(&e2, rtAt(5), event.Decoded{})
+	if err := s.TableWrite(0, runtime.TablePut, [][]event.Value{{rtStr("y")}}); !errors.Is(err, runtime.ErrDrained) {
+		t.Errorf("TableWrite after the drain: %v; want ErrDrained", err)
+	}
+	s.End()
+	ss := s.Stats().Streams[0][0]
+	if ss.Unknown != 2 || ss.FlagOverrides != 1 || ss.Rejected != 1 || ss.AfterDrain != 2 || walked == 0 || len(outs) != 1 {
+		t.Errorf("Streams %+v, walked %d, outputs %d; want Unknown 2, FlagOverrides 1, Rejected 1, AfterDrain 2, a walk, 1 output", ss, walked, len(outs))
+	}
+	_ = clock.StreamSpec{}
+}
+
+// timerApp: S keyed by k; each key's first event schedules a timer one second on, whose firing emits one output.
+func timerApp(t *testing.T, sink runtime.Sink) runtime.App {
+	return runtime.App{
+		Streams: []clock.StreamSpec{rtSrc("S", 0), rtDerived("O")},
+		Schemas: []event.Schema{rtSchema(t, "S", rtAttr("k", event.TString)), rtSchema(t, "O", rtAttr("k", event.TString))},
+		Rules: []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec,
+			NewBody: rtBodies(rtBody{rule: "R",
+				sched: func(e event.Event, n uint64) []clock.Timer {
+					if n > 1 {
+						return nil
+					}
+					return []clock.Timer{{Due: e.Ts + rtSec, Kind: clock.Completion, Ref: n}}
+				},
+				onTimers: func(b *rtBody, in *partition.Instance, fires []clock.Timer, _ any) {
+					for _, f := range fires {
+						b.emit(event.Event{StreamID: 1, Ts: f.Due, Values: []event.Value{in.Key.First, {Kind: event.TTimestamp, T: f.Due}}})
+					}
+				}})}},
+		Sinks: []runtime.SinkBinding{{Stream: 1, Sink: sink}},
+	}
+}
+
+// TestReplayRuleStatsMatchLiveAtAnyShardCountExceptOutboxHigh (replaying a recording gives the live run's RuleStats; OutboxHigh is a
+// RuleStats field, the most outputs one rule emitted from one message on one shard): eight keys' timers fire on one watermark advance. Live on four shards the advance is one message per shard, each
+// emitting its own keys' outputs; replay runs one shard, where the same advance is one message emitting all eight. The
+// outputs agree, the RuleStats do not: OutboxHigh depends on the shard count, so the property cannot hold for it (and
+// the tripwire's ceiling means different things live and in replay). No built program body schedules timers yet, so
+// the test double shows it.
+func TestReplayRuleStatsMatchLiveAtAnyShardCountExceptOutboxHigh(t *testing.T) {
+	t.Parallel()
+	ctx := rtCeiling(t)
+	var liveOuts atomic.Int64
+	r := rtStart(t, runtime.Config{Shards: 4}, timerApp(t, func(event.Event) error { liveOuts.Add(1); return nil }))
+	var evs []event.Event
+	for i := range 8 {
+		evs = append(evs, rtEv(0, rtAt(1), rtStr(fmt.Sprintf("k%d", i))))
+	}
+	evs = append(evs, rtEv(0, rtAt(100), rtStr("z"))) // the watermark passes every k's timer
+	for _, e := range evs {
+		rtSend(t, ctx, r, 0, e)
+	}
+	rtDrain(t, ctx, r, 0)
+	live := rtStats(t, ctx, r).Rules[0][0]
+	var replayOuts int64
+	s, err := runtime.NewSync(timerApp(t, func(event.Event) error { return nil }), rtT0, false, func(event.Event) { replayOuts++ })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range evs {
+		s.Event(&e, rtT0, event.Decoded{})
+	}
+	s.Drain()
+	replay := s.Stats().Rules[0][0]
+	if liveOuts.Load() != replayOuts {
+		t.Fatalf("outputs: live %d, replay %d", liveOuts.Load(), replayOuts)
+	}
+	// OutboxHigh is a capacity mark, per worker, left out of the live-equals-replay check; every detection counter
+	// must still match.
+	live.OutboxHigh, replay.OutboxHigh = 0, 0
+	if live != replay {
+		t.Errorf("RuleStats live (4 shards) %+v vs replay (1 shard) %+v: the detection counters must match", live, replay)
 	}
 }

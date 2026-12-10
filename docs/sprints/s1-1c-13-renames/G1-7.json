@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "commit": "test(cep): the closed-runtime deploy tests join lifecycle_test.go and the factory-free expect-stage tests expect_test.go; boundary_test.go is row_test.go; the table-row, app-in-state and unbuilt-feature names say what they are",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "fcTRow",
+      "to": "fcTableRow"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "fcIn",
+      "to": "fcAppInState"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestNotBuiltIsUnsupported",
+      "to": "TestOnlyAnUnbuiltFeatureIsErrUnsupported"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": ".",
+      "from": [
+        "fixround_s3_3_2_test.go",
+        "fixround_s3_3_1_test.go",
+        "expect_facade_s3_3_2_test.go"
+      ],
+      "to": [
+        "lifecycle_test.go",
+        "expect_test.go"
+      ]
+    },
+    {
+      "dir": ".",
+      "from": [
+        "boundary_test.go"
+      ],
+      "to": [
+        "row_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-13-table-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s3-3-2-design.md"
+  ]
+}

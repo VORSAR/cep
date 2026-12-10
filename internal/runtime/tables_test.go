@@ -11,7 +11,7 @@ import (
 	"github.com/vorsar/cep/internal/table"
 )
 
-// TestTimerTablesIndependentOfShards: a timer reads the snapshot of the message whose walk fires it — the ingest
+// TestATimerReadsTheSnapshotOfTheMessageThatFiresIt: a timer reads the snapshot of the message whose walk fires it — the ingest
 // position whose advance fired it — so its result does not depend on Shards. A shard that holds a timer's key but not
 // the triggering event's gets an advance-only message, which MUST carry that event's snapshot.
 //
@@ -26,7 +26,7 @@ import (
 // FNV-1a puts a1-a8 on shards 2,3,0,1,2,3,0,1 and c on shard 1 at 4 shards, so a1, a2, a3, a5, a6 and a7 always
 // land off c's shard: the advance-only path is taken.
 // Expected, with 1 and with 4 shards: R/a1..R/a8 each ["has=true"], R/b ["has=false"], no other note.
-func TestTimerTablesIndependentOfShards(t *testing.T) {
+func TestATimerReadsTheSnapshotOfTheMessageThatFiresIt(t *testing.T) {
 	for _, shards := range []int{1, 4} {
 		t.Run(fmt.Sprintf("shards=%d", shards), func(t *testing.T) {
 			ctx := rtCeiling(t)
@@ -49,7 +49,7 @@ func TestTimerTablesIndependentOfShards(t *testing.T) {
 				}})
 			app := runtime.App{
 				Streams: []clock.StreamSpec{rtSrc("in", 0)},
-				Schemas: []event.Schema{rtSchema(t, "in", rtA("k", event.TString))},
+				Schemas: []event.Schema{rtSchema(t, "in", rtAttr("k", event.TString))},
 				Tables:  table.NewSet([]*table.Table{tb}),
 				Rules:   []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec, NewBody: body}},
 			}

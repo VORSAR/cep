@@ -17,8 +17,8 @@ const rkShards = 4
 // router, not at go test's timeout.
 func TestRouterKeepsRoutingAfterAHeadSend(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r, err := New(Config{Shards: rkShards, Mailbox: 1, Intake: 1, SinkQueue: 1, Now: func() int64 { return cgT0 }})
+	ctx := ceilingCtx(t)
+	r, err := New(Config{Shards: rkShards, Mailbox: 1, Intake: 1, SinkQueue: 1, Now: func() int64 { return fixedStartMs }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestRouterKeepsRoutingAfterAHeadSend(t *testing.T) {
 	}
 	for want := range AppID(2) {
 		done := make(chan added, 1)
-		app := cgApp(t, func(event.Event) error { return nil })
+		app := passThroughApp(t, func(event.Event) error { return nil })
 		go func() {
 			id, err := r.Add(ctx, app)
 			done <- added{id, err}
@@ -46,7 +46,7 @@ func TestRouterKeepsRoutingAfterAHeadSend(t *testing.T) {
 			}
 		case <-ctx.Done():
 			t.Fatalf("Add %d got no answer by the test's deadline (%v): the router stopped routing after a head send, "+
-				"leaving the install's other heads, the shards' acks and the reply unsent", want, cgCeiling)
+				"leaving the install's other heads, the shards' acks and the reply unsent", want, ceilingDur)
 		}
 	}
 }

@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): TestBkSendAdmitsNullInRequiredAttribute is removed; TestSendRefusesANullRequiredAttribute's required case holds its check",
+  "removed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/runtime.TestBkSendAdmitsNullInRequiredAttribute",
+      "what": "test",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G2-3.json"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(inmemory): the Source's parked-Push Close and second-Open tests open source_test.go",
+  "reshapes": [
+    {
+      "dir": "io/inmemory",
+      "from": [
+        "breakit_s3_3_1_test.go"
+      ],
+      "to": [
+        "source_test.go"
+      ]
+    }
+  ]
+}

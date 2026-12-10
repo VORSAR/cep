@@ -11,9 +11,9 @@ import (
 	"github.com/vorsar/cep/internal/playback"
 )
 
-// enTraceApp: stream 0 "S" (event time), stream 1 "A" (`time arrival`), table 0 "T". The trace names streams and
+// traceTestApp: stream 0 "S" (event time), stream 1 "A" (`time arrival`), table 0 "T". The trace names streams and
 // tables by name, resolved through the App given to NewTrace.
-func enTraceApp(t testing.TB) *playback.App {
+func traceTestApp(t testing.TB) *playback.App {
 	return &playback.App{
 		Streams: []playback.Stream{
 			{Schema: enSchema(t, "S", 0, enReq("ts", event.TTimestamp), enReq("user", event.TString))},
@@ -23,7 +23,7 @@ func enTraceApp(t testing.TB) *playback.App {
 	}
 }
 
-func enTraceBytes(t testing.TB, tr *playback.Trace) string {
+func traceText(t testing.TB, tr *playback.Trace) string {
 	t.Helper()
 	b, err := tr.Bytes()
 	if err != nil {
@@ -32,21 +32,21 @@ func enTraceBytes(t testing.TB, tr *playback.Trace) string {
 	return string(b)
 }
 
-// enEntry is one entry written alone and the exact line the trace format gives it: canonical JSON, keys sorted
+// traceEntryCase is one entry written alone and the exact line the trace format gives it: canonical JSON, keys sorted
 // bytewise, "at" and "k" on every entry, times as canonical timestamps, one line ending in "\n".
-type enEntry struct {
+type traceEntryCase struct {
 	name  string
 	write func(tr *playback.Trace)
 	want  string
 }
 
-var enEntries = []enEntry{
+var traceEntryCases = []traceEntryCase{
 	{"recording", func(tr *playback.Trace) {
-		tr.Step(&playback.Step{Kind: playback.StepHeader, Line: 1, Time: enMs20261104T10})
+		tr.Step(&playback.Step{Kind: playback.StepHeader, Line: 1, Time: enT0})
 	}, `{"at":1,"k":"recording","start":"2026-11-04T10:00:00.000Z"}`},
 	{"stream_late", func(tr *playback.Trace) {
 		tr.Step(&playback.Step{Kind: playback.StepStreamLate, Line: 3, Event: event.Event{StreamID: 0,
-			Ts: enMs20261104T10_1_5, Seq: 2, Values: []event.Value{enTs(enMs20261104T10_1_5), enStr("u1")}}})
+			Ts: enT0Plus1500ms, Seq: 2, Values: []event.Value{enTs(enT0Plus1500ms), ldStr("u1")}}})
 	}, `{"at":3,"k":"stream_late","seq":2,"stream":"S","ts":"2026-11-04T10:00:01.500Z"}`},
 	{"table put", func(tr *playback.Trace) {
 		tr.Step(&playback.Step{Kind: playback.StepTable, Line: 4, Table: 0, Op: playback.OpPut})
@@ -58,7 +58,7 @@ var enEntries = []enEntry{
 		tr.Step(&playback.Step{Kind: playback.StepBatchEnd, Line: 5, Stream: 1, Batch: "b1"})
 	}, `{"at":5,"batch":"b1","k":"batch_end","stream":"A"}`},
 	{"tick", func(tr *playback.Trace) {
-		tr.Step(&playback.Step{Kind: playback.StepTick, Line: 6, Time: enMs20261104T1001})
+		tr.Step(&playback.Step{Kind: playback.StepTick, Line: 6, Time: enT0PlusMinute})
 	}, `{"at":6,"k":"tick","time":"2026-11-04T10:01:00.000Z"}`},
 	{"stop", func(tr *playback.Trace) {
 		tr.Step(&playback.Step{Kind: playback.StepStop, Line: 7})
@@ -67,22 +67,22 @@ var enEntries = []enEntry{
 		tr.Step(&playback.Step{Kind: playback.StepEnd, Line: 8})
 	}, `{"at":8,"k":"end"}`},
 	{"event", func(tr *playback.Trace) {
-		tr.Released(3, "r1", enStr("u1"), event.Event{StreamID: 0, Ts: enMs20261104T10, Seq: 1})
+		tr.Released(3, "r1", ldStr("u1"), event.Event{StreamID: 0, Ts: enT0, Seq: 1})
 	}, `{"at":3,"k":"event","key":"u1","rule":"r1","seq":1,"stream":"S","ts":"2026-11-04T10:00:00.000Z"}`},
 	{"construct_late", func(tr *playback.Trace) {
-		tr.ConstructLate(4, "r1", enInt(42), event.Event{StreamID: 1, Ts: enMs20261104T10_1_5, Seq: 3})
+		tr.ConstructLate(4, "r1", enInt(42), event.Event{StreamID: 1, Ts: enT0Plus1500ms, Seq: 3})
 	}, `{"at":4,"k":"construct_late","key":42,"rule":"r1","seq":3,"stream":"A","ts":"2026-11-04T10:00:01.500Z"}`},
 	{"timer", func(tr *playback.Trace) {
-		tr.Fired(5, "r2", enStr("u1"), clock.Timer{Due: enMs20261104T1001, Kind: clock.Completion, Ref: 7})
+		tr.Fired(5, "r2", ldStr("u1"), clock.Timer{Due: enT0PlusMinute, Kind: clock.Completion, Ref: 7})
 	}, `{"at":5,"due":"2026-11-04T10:01:00.000Z","k":"timer","key":"u1","kind":"completion","ref":7,"rule":"r2"}`},
 	{"discard", func(tr *playback.Trace) {
-		tr.Discarded(6, "r2", enStr("u1"), math.MaxUint64)
+		tr.Discarded(6, "r2", ldStr("u1"), math.MaxUint64)
 	}, `{"at":6,"k":"discard","key":"u1","ref":18446744073709551615,"rule":"r2"}`},
 	{"purge", func(tr *playback.Trace) { // a null key is a canonical null
-		tr.Purged(8, "r2", enNull(event.TString), enMs20261104T1001)
+		tr.Purged(8, "r2", enNull(event.TString), enT0PlusMinute)
 	}, `{"at":8,"due":"2026-11-04T10:01:00.000Z","k":"purge","key":null,"rule":"r2"}`},
 	{"note", func(tr *playback.Trace) {
-		tr.Note(5, "r3", enStr("u\"1"), "count", enFloat(0.75))
+		tr.Note(5, "r3", ldStr("u\"1"), "count", enFloat(0.75))
 	}, `{"at":5,"k":"note","key":"u\"1","name":"count","rule":"r3","value":0.75}`},
 	{"note, escaped rule and name, timestamp value", func(tr *playback.Trace) {
 		tr.Note(2, "r\"x", enInt(-1), "w\u2028", enTs(enMsYear0Start))
@@ -91,11 +91,11 @@ var enEntries = []enEntry{
 
 // TestTraceEntries writes each entry kind once, alone, and compares the exact line.
 func TestTraceEntries(t *testing.T) {
-	for _, c := range enEntries {
+	for _, c := range traceEntryCases {
 		t.Run(c.name, func(t *testing.T) {
-			tr := playback.NewTrace(enTraceApp(t))
+			tr := playback.NewTrace(traceTestApp(t))
 			c.write(tr)
-			if got := enTraceBytes(t, tr); got != c.want+"\n" {
+			if got := traceText(t, tr); got != c.want+"\n" {
 				t.Fatalf("got  %q\nwant %q", got, c.want+"\n")
 			}
 		})
@@ -113,10 +113,10 @@ func TestTraceTimerKinds(t *testing.T) {
 		{clock.BatchClose, "batchclose"}, {clock.TTLPurge, "ttlpurge"}, {clock.Discard, "discard"},
 	}
 	for _, c := range kinds {
-		tr := playback.NewTrace(enTraceApp(t))
+		tr := playback.NewTrace(traceTestApp(t))
 		tr.Fired(2, "r", enInt(1), clock.Timer{Due: 0, Kind: c.k, Ref: 1})
 		want := `{"at":2,"due":"1970-01-01T00:00:00.000Z","k":"timer","key":1,"kind":"` + c.name + `","ref":1,"rule":"r"}` + "\n"
-		if got := enTraceBytes(t, tr); got != want {
+		if got := traceText(t, tr); got != want {
 			t.Errorf("kind %d: got %q; want %q", c.k, got, want)
 		}
 	}
@@ -125,30 +125,30 @@ func TestTraceTimerKinds(t *testing.T) {
 // TestTraceStepEventWritesNothing: Trace.Step records the driver's own entries only; an admitted event's line is
 // the rules' (Released), so a StepEvent adds no entry.
 func TestTraceStepEventWritesNothing(t *testing.T) {
-	tr := playback.NewTrace(enTraceApp(t))
-	tr.Step(&playback.Step{Kind: playback.StepEvent, Line: 2, Event: event.Event{StreamID: 0, Ts: enMs20261104T10, Seq: 1}})
-	if got := enTraceBytes(t, tr); got != "" {
+	tr := playback.NewTrace(traceTestApp(t))
+	tr.Step(&playback.Step{Kind: playback.StepEvent, Line: 2, Event: event.Event{StreamID: 0, Ts: enT0, Seq: 1}})
+	if got := traceText(t, tr); got != "" {
 		t.Fatalf("StepEvent wrote %q; want nothing", got)
 	}
 }
 
-// enByName is the enEntries entry named name.
-func enByName(t testing.TB, name string) enEntry {
+// traceEntryCaseNamed is the traceEntryCases entry named name.
+func traceEntryCaseNamed(t testing.TB, name string) traceEntryCase {
 	t.Helper()
-	for _, e := range enEntries {
+	for _, e := range traceEntryCases {
 		if e.name == name {
 			return e
 		}
 	}
-	t.Fatalf("no enEntries entry %q", name)
-	return enEntry{}
+	t.Fatalf("no traceEntryCases entry %q", name)
+	return traceEntryCase{}
 }
 
 // TestTraceOrder: entries come out in the order recorded, the driver's and the rules' interleaved; Bytes is the
 // trace so far, so a mid-way Bytes is a prefix of the final one. An empty trace is empty.
 func TestTraceOrder(t *testing.T) {
-	tr := playback.NewTrace(enTraceApp(t))
-	if got := enTraceBytes(t, tr); got != "" {
+	tr := playback.NewTrace(traceTestApp(t))
+	if got := traceText(t, tr); got != "" {
 		t.Fatalf("empty trace: %q; want empty", got)
 	}
 	// The driver's and the rules' entries interleaved, in an order sorted neither by at nor by k: the trace keeps the
@@ -158,17 +158,17 @@ func TestTraceOrder(t *testing.T) {
 	var want strings.Builder
 	var mid string
 	for i, name := range order {
-		e := enByName(t, name)
+		e := traceEntryCaseNamed(t, name)
 		e.write(tr)
 		want.WriteString(e.want + "\n")
 		if i == 5 {
-			mid = enTraceBytes(t, tr)
+			mid = traceText(t, tr)
 			if mid != want.String() {
 				t.Fatalf("mid-way Bytes:\n got  %q\n want %q", mid, want.String())
 			}
 		}
 	}
-	got := enTraceBytes(t, tr)
+	got := traceText(t, tr)
 	if got != want.String() {
 		t.Fatalf("trace:\n got  %q\n want %q", got, want.String())
 	}
@@ -185,7 +185,7 @@ func TestTraceBytesFirstError(t *testing.T) {
 	late := func(tr *playback.Trace) { tr.Note(3, "r", enInt(1), "far", enTs(enMsYear9999End+1)) }
 	ok := func(tr *playback.Trace) { tr.Note(4, "r", enInt(1), "fine", enInt(5)) }
 	run := func(fs ...func(*playback.Trace)) error {
-		tr := playback.NewTrace(enTraceApp(t))
+		tr := playback.NewTrace(traceTestApp(t))
 		for _, f := range fs {
 			f(tr)
 		}
@@ -207,15 +207,15 @@ func TestTraceBytesFirstError(t *testing.T) {
 	}
 }
 
-// TestTraceLateCounters: the late counters are the stream_late and construct_late entries' counts.
-func TestTraceLateCounters(t *testing.T) {
-	tr := playback.NewTrace(enTraceApp(t))
+// TestTraceWritesOneEntryPerLateEvent: the late counters are the stream_late and construct_late entries' counts.
+func TestTraceWritesOneEntryPerLateEvent(t *testing.T) {
+	tr := playback.NewTrace(traceTestApp(t))
 	for _, name := range []string{"recording", "stream_late", "construct_late", "event", "stream_late", "construct_late",
 		"timer", "construct_late", "end"} { // stream_late x2, construct_late x3
-		enByName(t, name).write(tr)
+		traceEntryCaseNamed(t, name).write(tr)
 	}
 	counts := map[string]int{}
-	for _, line := range strings.Split(strings.TrimSuffix(enTraceBytes(t, tr), "\n"), "\n") {
+	for _, line := range strings.Split(strings.TrimSuffix(traceText(t, tr), "\n"), "\n") {
 		var m map[string]any
 		if err := json.Unmarshal([]byte(line), &m); err != nil {
 			t.Fatalf("line %q is not JSON: %v", line, err)

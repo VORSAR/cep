@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G2-30#0",
+      "assertion": "internal/runtime/lifecycle_test.go:237",
+      "successor": "internal/runtime/lifecycle_test.go:225",
+      "file": "internal/runtime/requests.go",
+      "find": "return nil, ErrClosed",
+      "replace": "return nil, ErrRemoved",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestEveryEntryPointOfAClosedRuntimeIsErrClosed"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestEveryEntryPointOfAClosedRuntimeIsErrClosed"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-30#1",
+      "assertion": "internal/runtime/shutdown_test.go:111",
+      "added": true,
+      "file": "internal/runtime/requests.go",
+      "find": "\tif r.isStopped() {\n\t\treturn ErrClosed\n\t}\n\treturn r.enqueue(ctx, item{kind: iTick, now: now})",
+      "replace": "\tif r.isStopped() {\n\t\tfor _, a := range r.appList() {\n\t\t\tif a == nil {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\ta.runMu.Lock()\n\t\t\ttwo := a.holds > 1\n\t\t\ta.runMu.Unlock()\n\t\t\tif two {\n\t\t\t\treturn nil\n\t\t\t}\n\t\t}\n\t\treturn ErrClosed\n\t}\n\treturn r.enqueue(ctx, item{kind: iTick, now: now})",
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseDuringTrafficReturnsNilAndLeaksNoGoroutine"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-30#2",
+      "assertion": "internal/runtime/shutdown_test.go:111",
+      "added": true,
+      "file": "internal/runtime/requests.go",
+      "find": "\tif r.isStopped() {\n\t\treturn ErrClosed\n\t}\n\treturn r.enqueue(ctx, item{kind: iTick, now: now})",
+      "replace": "\tif r.isStopped() {\n\t\tif r.cfg.TickEvery > 0 {\n\t\t\treturn nil\n\t\t}\n\t\treturn ErrClosed\n\t}\n\treturn r.enqueue(ctx, item{kind: iTick, now: now})",
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseDuringTrafficReturnsNilAndLeaksNoGoroutine"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-30#3",
+      "assertion": "internal/runtime/shutdown_test.go:89",
+      "file": "internal/runtime/requests.go",
+      "find": "\tif r.isStopped() {\n\t\treturn nil, ErrClosed\n\t}\n\tapps := r.appList()",
+      "replace": "\tif r.isStopped() {\n\t\treturn nil, fmt.Errorf(\"planted\")\n\t}\n\tapps := r.appList()",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseDuringTrafficReturnsNilAndLeaksNoGoroutine"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseDuringTrafficReturnsNilAndLeaksNoGoroutine"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-30#4",
+      "assertion": "internal/runtime/shutdown_test.go:108",
+      "file": "internal/runtime/shutdown.go",
+      "find": "func (r *Runtime) Close(ctx context.Context) error {\n",
+      "replace": "func (r *Runtime) Close(ctx context.Context) error {\n\tgo func() { select {} }()\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseDuringTrafficReturnsNilAndLeaksNoGoroutine"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseDuringTrafficReturnsNilAndLeaksNoGoroutine"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

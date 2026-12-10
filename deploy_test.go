@@ -3,9 +3,11 @@ package cep_test
 // Deploy's pipeline, options and binding.
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"strings"
 	"testing"
@@ -120,7 +122,7 @@ func TestWithParamIsTheLanguagesLiteral(t *testing.T) {
 	h := fcDeploy(t, ctx, r, "09", fcExampleWithoutExpects(t, "09-params-and-quoting.cep"), bind,
 		cep.WithParam("threshold", "0.5"), cep.WithParam("label", "'prod'"))
 	fcStart(t, ctx, h)
-	fcSend(t, ctx, fcInput(t, h, "agent-events"), fc09("a1", 0.6, "prod", fcAt(1)))
+	fcSend(t, ctx, fcInput(t, h, "agent-events"), fcAgentEvent("a1", 0.6, "prod", fcAt(1)))
 	fcStop(t, ctx, h)
 	if n := len(sink.Received()); n != 1 {
 		t.Errorf("%d outputs with threshold 0.5 and risk 0.6; want 1", n)
@@ -147,8 +149,8 @@ func TestStatsAreKeyedByName(t *testing.T) {
 	h := fcDeploy(t, ctx, r, "09", fcExample(t, "09-params-and-quoting.cep"), bind)
 	fcStart(t, ctx, h)
 	in := fcInput(t, h, "agent-events")
-	fcSend(t, ctx, in, fc09("a1", 0.9, "prod", fcAt(1)))
-	fcSend(t, ctx, in, fc09("a1", 0.9, "prod", fcAt(2)))
+	fcSend(t, ctx, in, fcAgentEvent("a1", 0.9, "prod", fcAt(1)))
+	fcSend(t, ctx, in, fcAgentEvent("a1", 0.9, "prod", fcAt(2)))
 	fcStop(t, ctx, h)
 	st := fcStats(t, ctx, h)
 	if st.Rules["HighRisk"].Suppressed != 1 {
@@ -200,8 +202,8 @@ func TestWithSinkRefusesAChangelogOnlySink(t *testing.T) {
 	}
 }
 
-// TestUnknownNames: unknown stream and table names, and the wrong stream kind, each its sentinel.
-func TestUnknownNames(t *testing.T) {
+// TestUnknownNamesAndWrongStreamKindsReturnTheirSentinels: unknown stream and table names, and the wrong stream kind, each its sentinel.
+func TestUnknownNamesAndWrongStreamKindsReturnTheirSentinels(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
 	r := fcNew(t, cep.Config{})
@@ -248,31 +250,7 @@ func TestUnbuiltConnectorAnnotation(t *testing.T) {
 		t.Errorf("an @sink(type = 'http') program without a Go sink: %v; want ErrConnectorNotBuilt with %q", err, want)
 	}
 	if _, err := r.Deploy(ctx, "ann", src, cep.WithSink("O", &inmemory.Sink{})); err != nil {
-		t.Errorf("the same program with WithSink(O): %v; want a handle (owner, design 5)", err)
-	}
-}
-
-// TestRepeatedOptionIsAnError: WithSource twice on one stream, WithParam twice on one name,
-// WithRecording twice → ErrRepeatedOption, a plain error naming the option.
-func TestRepeatedOptionIsAnError(t *testing.T) {
-	t.Parallel()
-	ctx := fcCeiling(t)
-	r := fcNew(t, cep.Config{})
-	src09 := fcExample(t, "09-params-and-quoting.cep")
-	_, bind := fcSink("RiskAlerts")
-	var de *cep.DeployError
-	for name, opts := range map[string][]cep.DeployOption{
-		"WithSource":    {cep.WithSource("agent-events", inmemory.NewSource(0)), cep.WithSource("agent-events", inmemory.NewSource(0))},
-		"WithParam":     {cep.WithParam("threshold", "0.5"), cep.WithParam("threshold", "0.6")},
-		"WithRecording": {cep.WithRecording(&strings.Builder{}), cep.WithRecording(&strings.Builder{})},
-	} {
-		_, err := r.Deploy(ctx, "09", src09, append(opts, bind)...)
-		if !errors.Is(err, cep.ErrRepeatedOption) || !strings.Contains(err.Error(), name) || errors.As(err, &de) {
-			t.Errorf("%s twice: %v; want ErrRepeatedOption naming %s, not a DeployError", name, err, name)
-		}
-	}
-	if _, err := r.Deploy(ctx, "09", src09, bind, cep.WithSink("RiskAlerts", &inmemory.Sink{})); err != nil {
-		t.Errorf("WithSink twice: %v; want allowed", err)
+		t.Errorf("the same program with WithSink(O): %v; want a handle: a bound Go sink stands in for the unbuilt connector", err)
 	}
 }
 
@@ -360,5 +338,161 @@ func TestAStartingRowWithANullKeyFailsDeployWithTheFacadesText(t *testing.T) {
 	want := `cep: deploy tbl: WithTableRows("T"): cep: attribute "k" is not optional; SetNull was called`
 	if err == nil || err.Error() != want {
 		t.Errorf("Deploy with a null key in a starting row: %v; want %q", err, want)
+	}
+}
+
+// boundaryTableSrc: a table whose columns can carry every value the engine's boundary refuses.
+const boundaryTableSrc = `language cep/0.1;
+
+stream S (k string, ts timestamp)
+  time ts watermark bounded 1 min;
+
+table T (k string, f float optional, o object optional, t timestamp optional) primary key (k);
+
+stream O (k string, ts timestamp);
+
+rule NotIn
+  intent 'Keys not in T.'
+  from S[k not in T]
+  select k
+  insert into O;
+`
+
+// twoTablesSrc: two tables, A declared first.
+const twoTablesSrc = `language cep/0.1;
+
+stream S (k string, ts timestamp)
+  time ts watermark bounded 1 min;
+
+table A (k string, v int) primary key (k);
+
+table B (k string, v int) primary key (k);
+
+stream O (k string, ts timestamp);
+
+rule NotIn
+  intent 'Keys in neither table.'
+  from S[k not in A and k not in B]
+  select k
+  insert into O;
+`
+
+// TestWithTableRowsBadValueFailsTheDeploy: a starting row is checked as Table.Upsert checks it, so a NaN,
+// malformed UTF-8, an object that is not compact JSON or a timestamp past year 9999 in WithTableRows fails Deploy, not
+// Start.
+func TestWithTableRowsBadValueFailsTheDeploy(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	key := func(w cepio.RowWriter) { w.SetString(w.AttrIndex("k"), "a") }
+	for _, c := range []struct {
+		name string
+		fill func(cepio.RowWriter) error
+	}{
+		{"NaN", func(w cepio.RowWriter) error { key(w); w.SetFloat(w.AttrIndex("f"), math.NaN()); return nil }},
+		{"+Inf", func(w cepio.RowWriter) error { key(w); w.SetFloat(w.AttrIndex("f"), math.Inf(1)); return nil }},
+		{"malformed UTF-8 key", func(w cepio.RowWriter) error { w.SetString(w.AttrIndex("k"), "\xff"); return nil }},
+		{"object not compact", func(w cepio.RowWriter) error { key(w); w.SetObject(w.AttrIndex("o"), `{ "a": 1 }`); return nil }},
+		{"object not JSON", func(w cepio.RowWriter) error { key(w); w.SetObject(w.AttrIndex("o"), `[1,`); return nil }},
+		{"year 10000", func(w cepio.RowWriter) error { key(w); w.SetTimestamp(w.AttrIndex("t"), 253402300800000); return nil }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, bind := fcSink("O")
+			h, err := r.Deploy(ctx, "tbl", boundaryTableSrc, bind, cep.WithTableRows("T", c.fill))
+			if err != nil {
+				return // refused at Deploy: the contract
+			}
+			serr := h.Start(ctx)
+			t.Errorf("Deploy accepted a starting row with %s; Start then returned %v; want Deploy to refuse it: a row TableWrite would refuse fails the deploy, not the start", c.name, serr)
+			_ = h.Undeploy(ctx)
+		})
+	}
+}
+
+// TestStartingTableRowsAreWrittenInTableOrder: starting rows are written table by table in declaration order, so the
+// recording of two identical deploys is the same bytes, A's starting rows before B's, whatever order the options came
+// in.
+func TestStartingTableRowsAreWrittenInTableOrder(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	row := func(k string) func(cepio.RowWriter) error {
+		return func(w cepio.RowWriter) error {
+			w.SetString(w.AttrIndex("k"), k)
+			w.SetInt(w.AttrIndex("v"), 1)
+			return nil
+		}
+	}
+	bad := 0
+	const runs = 24
+	for range runs {
+		var buf bytes.Buffer
+		_, bind := fcSink("O")
+		h := fcDeploy(t, ctx, r, "two", twoTablesSrc, bind, cep.WithRecording(&buf),
+			cep.WithTableRows("B", row("b")), cep.WithTableRows("A", row("a")))
+		fcStart(t, ctx, h)
+		fcStop(t, ctx, h)
+		if err := h.Undeploy(ctx); err != nil {
+			t.Fatalf("Undeploy: %v", err)
+		}
+		rec := buf.String()
+		ia, ib := strings.Index(rec, `"table":"A"`), strings.Index(rec, `"table":"B"`)
+		if ia < 0 || ib < 0 {
+			t.Fatalf("recording has no table records for A and B:\n%s", rec)
+		}
+		if ia > ib {
+			bad++
+		}
+	}
+	if bad > 0 {
+		t.Errorf("in %d of %d identical deploys B's starting rows were recorded before A's; want A first every time (table order)", bad, runs)
+	}
+}
+
+// TestWithParamRefusesUndeclaredAndMistypedOverrides (SPEC §2.4): an override of a param the program does not
+// declare, and an override of the wrong literal kind, are Deploy errors; every literal kind the language writes is
+// accepted for a param of that kind; two malformed overrides are reported together, in a stable order.
+func TestWithParamRefusesUndeclaredAndMistypedOverrides(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	src := fcExampleWithoutExpects(t, "09-params-and-quoting.cep")
+	_, bind := fcSink("RiskAlerts")
+	if h, err := r.Deploy(ctx, "09", src, bind, cep.WithParam("threshhold", "0.5")); err == nil {
+		t.Errorf("WithParam of an undeclared param (threshhold, a typo of threshold) deployed; want a Deploy error naming it, not a silently ignored override")
+		_ = h.Undeploy(ctx)
+	}
+	if h, err := r.Deploy(ctx, "09", src, bind, cep.WithParam("threshold", "'high'")); err == nil {
+		t.Errorf("WithParam(threshold float, a string literal) deployed; want a Deploy error")
+		_ = h.Undeploy(ctx)
+	}
+	for _, c := range []struct{ name, lit string }{
+		{"threshold", "-0.5"}, {"threshold", "1"}, {"lookback", "5 min"}, {"lookback", "1 hour 30 min"},
+		{"label", `'it\'s'`}, {"strict", "false"},
+	} {
+		h, err := r.Deploy(ctx, "09", src, bind, cep.WithParam(c.name, c.lit))
+		if err != nil {
+			t.Errorf("WithParam(%s, %s): %v; want a handle", c.name, c.lit, err)
+			continue
+		}
+		_ = h.Undeploy(ctx)
+	}
+	var first string
+	for i := range 16 {
+		_, err := r.Deploy(ctx, "09", src, bind, cep.WithParam("threshold", "abc"), cep.WithParam("label", "x y"))
+		var de *cep.DeployError
+		if !errors.As(err, &de) || len(de.Diagnostics) != 2 {
+			t.Fatalf("two malformed overrides: %v; want one DeployError with two E-PARAM-001", err)
+		}
+		got := de.Diagnostics[0].Message + " | " + de.Diagnostics[1].Message
+		if i == 0 && strings.Contains(got, "pragma") {
+			t.Errorf("a malformed override's message: %s\nwant it to say why the text is not a literal, not that a file lacks its version pragma (parser.ParseLiteral maps the grammar's error as a file's)", got)
+		}
+		if i == 0 {
+			first = got
+		} else if got != first {
+			t.Errorf("two malformed overrides reported in a different order on deploy %d:\n%s\nfirst:\n%s\nwant one stable order (the overrides range over a map)", i, got, first)
+			break
+		}
 	}
 }

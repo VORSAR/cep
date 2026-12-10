@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the Sync path's allocation and rate-limit tests and the concurrent on-arrival test move from playback to runtime, which they test; the program helpers they use are copied",
+  "moves": [
+    {
+      "from": "internal/playback",
+      "to": "internal/runtime",
+      "decls": [
+        "internal/playback/playback_test.concurrentRulesProgram",
+        "internal/playback/playback_test.TestOnArrivalRulesCountNoFaultUnderConcurrentSendsTableWritesTicksAndStats",
+        "internal/playback/playback_test.keyedAlertProgram",
+        "internal/playback/playback_test.keyedEvent",
+        "internal/playback/playback_test.TestSyncEventStepAllocatesNothingForANonMatchingResidentKeyAsTimeAdvances",
+        "internal/playback/playback_test.TestFirstEverySuppressesTiesOlderEventsAndExactlyTheIntervalsEnd",
+        "internal/playback/playback_test.TestSyncNoMatchAllocatesNothing",
+        "internal/playback/playback_test.TestSyncSuppressedMatchAllocatesNothing"
+      ],
+      "qualifiers": {},
+      "copies": [
+        {
+          "from": "internal/playback/playback_test.buildProgram",
+          "to": "internal/runtime/runtime_test.buildProgram"
+        },
+        {
+          "from": "internal/playback/playback_test.exampleSource",
+          "to": "internal/runtime/runtime_test.exampleSource"
+        },
+        {
+          "from": "internal/playback/playback_test.newFixtureSync",
+          "to": "internal/runtime/runtime_test.newFixtureSync"
+        },
+        {
+          "from": "internal/playback/playback_test.stepSyncEvent",
+          "to": "internal/runtime/runtime_test.stepSyncEvent"
+        },
+        {
+          "from": "internal/playback/playback_test.freshTables",
+          "to": "internal/runtime/runtime_test.freshTables"
+        },
+        {
+          "from": "internal/playback/playback_test.rfc3339Millis",
+          "to": "internal/runtime/runtime_test.rfc3339Millis"
+        },
+        {
+          "from": "internal/playback/playback_test.rtMin",
+          "to": "internal/runtime/runtime_test.rtMin"
+        },
+        {
+          "from": "internal/playback/playback_test.rtSec",
+          "to": "internal/runtime/runtime_test.rtSec"
+        },
+        {
+          "from": "internal/playback/playback_test.ldT0",
+          "to": "internal/runtime/runtime_test.rtT0"
+        },
+        {
+          "from": "internal/playback/playback_test.ldStr",
+          "to": "internal/runtime/runtime_test.rtStr"
+        }
+      ]
+    }
+  ]
+}

@@ -3,8 +3,10 @@ package cep_test
 // The app lifecycle through the facade: Deploy, Start, Stop, Undeploy and Close, and the transition table.
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -15,25 +17,6 @@ import (
 	"github.com/vorsar/cep/io/inmemory"
 )
 
-// TestDeployAfterCloseIsErrClosed: Close twice is nil; Deploy after Close is ErrClosed.
-func TestDeployAfterCloseIsErrClosed(t *testing.T) {
-	t.Parallel()
-	ctx := fcCeiling(t)
-	r, err := cep.New(cep.Config{Now: fcNow})
-	if err != nil {
-		t.Fatalf("cep.New: %v", err)
-	}
-	if err := r.Close(ctx); err != nil {
-		t.Fatalf("Close: %v", err)
-	}
-	if err := r.Close(ctx); err != nil {
-		t.Errorf("second Close: %v; want nil", err)
-	}
-	if _, err := r.Deploy(ctx, "x", fcExample(t, "09-params-and-quoting.cep")); !errors.Is(err, cep.ErrClosed) {
-		t.Errorf("Deploy after Close: %v; want ErrClosed", err)
-	}
-}
-
 // TestLifecycleErrors: inactive at Deploy; Start activates; Stop reports; Start after Stop is ErrStopped (a restart
 // is a new Deploy); SendRow after Stop is ErrStopped, after Undeploy ErrUndeployed; Undeploy twice.
 func TestLifecycleErrors(t *testing.T) {
@@ -43,14 +26,14 @@ func TestLifecycleErrors(t *testing.T) {
 	sink, bind := fcSink("RiskAlerts")
 	h := fcDeploy(t, ctx, r, "09", fcExample(t, "09-params-and-quoting.cep"), bind)
 	in := fcInput(t, h, "agent-events")
-	if err := in.SendRow(ctx, "", fc09("a1", 0.9, "prod", fcAt(1))); !errors.Is(err, cep.ErrNotStarted) {
+	if err := in.SendRow(ctx, "", fcAgentEvent("a1", 0.9, "prod", fcAt(1))); !errors.Is(err, cep.ErrNotStarted) {
 		t.Errorf("SendRow before Start: %v; want ErrNotStarted", err)
 	}
 	fcStart(t, ctx, h)
 	if err := h.Start(ctx); !errors.Is(err, cep.ErrStarted) {
 		t.Errorf("Start twice: %v; want ErrStarted", err)
 	}
-	fcSend(t, ctx, in, fc09("a1", 0.9, "prod", fcAt(1)))
+	fcSend(t, ctx, in, fcAgentEvent("a1", 0.9, "prod", fcAt(1)))
 	rep := fcStop(t, ctx, h)
 	if rep.UnfiredTimers != 0 || len(rep.SourceErrors) != 0 {
 		t.Errorf("StopReport %+v; want UnfiredTimers 0 and no source errors", rep)
@@ -58,11 +41,11 @@ func TestLifecycleErrors(t *testing.T) {
 	if n := len(sink.Received()); n != 1 {
 		t.Errorf("%d outputs after Stop; want 1", n)
 	}
-	if err := in.SendRow(ctx, "", fc09("a1", 0.9, "prod", fcAt(2))); !errors.Is(err, cep.ErrStopped) {
+	if err := in.SendRow(ctx, "", fcAgentEvent("a1", 0.9, "prod", fcAt(2))); !errors.Is(err, cep.ErrStopped) {
 		t.Errorf("SendRow after Stop: %v; want ErrStopped", err)
 	}
 	if err := h.Start(ctx); !errors.Is(err, cep.ErrStopped) {
-		t.Errorf("Start after Stop: %v; want ErrStopped (owner, design 1)", err)
+		t.Errorf("Start after Stop: %v; want ErrStopped: a stopped app does not start again", err)
 	}
 	if rep2, err := h.Stop(ctx); err != nil || rep2.UnfiredTimers != rep.UnfiredTimers {
 		t.Errorf("Stop twice: %+v, %v; want the same report, nil", rep2, err)
@@ -70,7 +53,7 @@ func TestLifecycleErrors(t *testing.T) {
 	if err := h.Undeploy(ctx); err != nil {
 		t.Fatalf("Undeploy: %v", err)
 	}
-	if err := in.SendRow(ctx, "", fc09("a1", 0.9, "prod", fcAt(3))); !errors.Is(err, cep.ErrUndeployed) {
+	if err := in.SendRow(ctx, "", fcAgentEvent("a1", 0.9, "prod", fcAt(3))); !errors.Is(err, cep.ErrUndeployed) {
 		t.Errorf("SendRow after Undeploy: %v; want ErrUndeployed", err)
 	}
 	if err := h.Undeploy(ctx); !errors.Is(err, cep.ErrUndeployed) {
@@ -78,7 +61,7 @@ func TestLifecycleErrors(t *testing.T) {
 	}
 	h2 := fcDeploy(t, ctx, r, "09b", fcExample(t, "09-params-and-quoting.cep"), bind)
 	if err := h2.Undeploy(ctx); err != nil {
-		t.Errorf("Undeploy without Start: %v; want nil (§3.7)", err)
+		t.Errorf("Undeploy without Start: %v; want nil: an app never started undeploys", err)
 	}
 }
 
@@ -92,7 +75,7 @@ const (
 	fcUndeployed fcState = "undeployed"
 )
 
-func fcIn(t *testing.T, ctx context.Context, r *cep.Runtime, s fcState) *cep.AppHandle {
+func fcAppInState(t *testing.T, ctx context.Context, r *cep.Runtime, s fcState) *cep.AppHandle {
 	t.Helper()
 	_, bind := fcSink("O")
 	h := fcDeploy(t, ctx, r, "tbl-"+string(s), fcTableSrc, bind)
@@ -118,7 +101,7 @@ func TestLifecycleTable(t *testing.T) {
 	want := map[fcState]error{fcDeployed: cep.ErrNotStarted, fcStopped: cep.ErrStopped, fcUndeployed: cep.ErrUndeployed}
 	for _, s := range []fcState{fcDeployed, fcStarted, fcStopped, fcUndeployed} {
 		t.Run(string(s), func(t *testing.T) {
-			h := fcIn(t, ctx, r, s)
+			h := fcAppInState(t, ctx, r, s)
 			in, err := h.Input("S")
 			if err != nil {
 				t.Fatalf("Input in %s: %v; want the handle", s, err)
@@ -186,7 +169,7 @@ func TestLifecycleTable(t *testing.T) {
 		})
 	}
 	t.Run("deployed/Stop", func(t *testing.T) {
-		h := fcIn(t, ctx, r, fcDeployed)
+		h := fcAppInState(t, ctx, r, fcDeployed)
 		rep, err := h.Stop(ctx)
 		if err != nil || rep.UnfiredTimers != 0 || len(rep.SourceErrors) != 0 {
 			t.Errorf("Stop in deployed: %+v, %v; want StopReport{}, nil", rep, err)
@@ -196,13 +179,13 @@ func TestLifecycleTable(t *testing.T) {
 		}
 	})
 	t.Run("deployed/Undeploy", func(t *testing.T) {
-		h := fcIn(t, ctx, r, fcDeployed)
+		h := fcAppInState(t, ctx, r, fcDeployed)
 		if err := h.Undeploy(ctx); err != nil {
 			t.Errorf("Undeploy in deployed: %v; want undeployed", err)
 		}
 	})
 	t.Run("started/Undeploy", func(t *testing.T) {
-		h := fcIn(t, ctx, r, fcStarted)
+		h := fcAppInState(t, ctx, r, fcStarted)
 		if err := h.Undeploy(ctx); err != nil {
 			t.Errorf("Undeploy in started: %v; want stop, then undeployed", err)
 		}
@@ -215,7 +198,7 @@ func TestLifecycleTable(t *testing.T) {
 		if err != nil {
 			t.Fatalf("cep.New: %v", err)
 		}
-		h := fcIn(t, ctx, r2, fcStarted)
+		h := fcAppInState(t, ctx, r2, fcStarted)
 		in := fcInput(t, h, "S")
 		if err := r2.Close(ctx); err != nil {
 			t.Fatalf("Close: %v", err)
@@ -254,12 +237,12 @@ func TestStopClosesSourcesBeforeTheDrain(t *testing.T) {
 	var last atomic.Value
 	emitted := make(chan struct{})
 	src := fcFuncSource(func(sctx context.Context, emit cepio.Emitter) error {
-		if err := emit.Emit(sctx, "", fc09("a1", 0.9, "prod", fcAt(1))); err != nil {
+		if err := emit.Emit(sctx, "", fcAgentEvent("a1", 0.9, "prod", fcAt(1))); err != nil {
 			return err
 		}
 		close(emitted)
 		<-sctx.Done()
-		last.Store(emit.Emit(context.Background(), "", fc09("a2", 0.9, "prod", fcAt(2))))
+		last.Store(emit.Emit(context.Background(), "", fcAgentEvent("a2", 0.9, "prod", fcAt(2))))
 		returned.Store(true)
 		return sctx.Err()
 	})
@@ -278,7 +261,7 @@ func TestStopClosesSourcesBeforeTheDrain(t *testing.T) {
 		t.Errorf("SourceErrors %v; want none (context.Canceled excluded)", rep.SourceErrors)
 	}
 	if err, _ := last.Load().(error); !errors.Is(err, cep.ErrStopped) {
-		t.Errorf("the Emit after ctx ended: %v; want ErrStopped (MUST 3: draining)", err)
+		t.Errorf("the Emit after ctx ended: %v; want ErrStopped (the app is draining)", err)
 	}
 	if n := len(sink.Received()); n != 1 {
 		t.Errorf("%d outputs; want 1", n)
@@ -304,9 +287,9 @@ func TestOpenErrorIsReported(t *testing.T) {
 	}
 }
 
-// TestCloseCancelsTheSinksContext: a sink that blocks until its ctx ends; Undeploy returns nil and
+// TestUndeployCancelsTheSinksContext: a sink that blocks until its ctx ends; Undeploy returns nil and
 // the sink saw ctx done (after the drain's flush markers passed).
-func TestCloseCancelsTheSinksContext(t *testing.T) {
+func TestUndeployCancelsTheSinksContext(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
 	r := fcNew(t, cep.Config{})
@@ -320,7 +303,7 @@ func TestCloseCancelsTheSinksContext(t *testing.T) {
 	}}
 	h := fcDeploy(t, ctx, r, "09", fcExample(t, "09-params-and-quoting.cep"), cep.WithSink("RiskAlerts", sink))
 	fcStart(t, ctx, h)
-	fcSend(t, ctx, fcInput(t, h, "agent-events"), fc09("a1", 0.9, "prod", fcAt(1)))
+	fcSend(t, ctx, fcInput(t, h, "agent-events"), fcAgentEvent("a1", 0.9, "prod", fcAt(1)))
 	select {
 	case <-entered:
 	case <-ctx.Done():
@@ -329,7 +312,7 @@ func TestCloseCancelsTheSinksContext(t *testing.T) {
 	short, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	if _, err := h.Stop(short); !errors.Is(err, context.DeadlineExceeded) {
-		t.Errorf("Stop with a Write that never returns: %v; want DeadlineExceeded (§3.6)", err)
+		t.Errorf("Stop with a Write that never returns: %v; want DeadlineExceeded: Stop ends at its deadline while the sink still blocks", err)
 	}
 	if err := h.Undeploy(ctx); err != nil { // removes the stopped app: its sinks' context ends before the flushers are awaited
 		t.Errorf("Undeploy: %v; want nil", err)
@@ -367,7 +350,7 @@ func TestCloseStopsAppsInReverseDeployOrder(t *testing.T) {
 		}}
 		src := fcFuncSource(func(sctx context.Context, emit cepio.Emitter) error {
 			for j, agent := range []string{"a1", "a2", "a3"} {
-				if err := emit.Emit(sctx, "", fc09(agent, 0.9, "prod", fcAt(float64(j+1)))); err != nil {
+				if err := emit.Emit(sctx, "", fcAgentEvent(agent, 0.9, "prod", fcAt(float64(j+1)))); err != nil {
 					return err
 				}
 			}
@@ -485,5 +468,361 @@ func TestAStartWhoseContextEndsMidwayLeavesTheAppStartable(t *testing.T) {
 	fcStop(t, ctx, h)
 	if recs := sink.Received(); len(recs) != 1 || recs[0].Values[0] != "b" {
 		t.Errorf("outputs %+v; want exactly b (a was in T before the first event)", recs)
+	}
+}
+
+// TestCloseRefusesADeployOnceItHasBegun: Close refuses new apps from the moment it starts,
+// before its snapshot of the apps. The window is forced: app "held" has a source that waits for its cancellation
+// and a sink whose Write holds the drain; once the source is cancelled, Close has taken its snapshot and is inside
+// held's drain, and a Deploy then must get ErrClosed, not be registered after the snapshot and never drained.
+func TestCloseRefusesADeployOnceItHasBegun(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r, err := cep.New(cep.Config{Now: fcNow})
+	if err != nil {
+		t.Fatalf("cep.New: %v", err)
+	}
+	release := make(chan struct{})
+	var once sync.Once
+	free := func() { once.Do(func() { close(release) }) }
+	t.Cleanup(free)
+	entered := make(chan struct{}, 1)
+	sink := &fcFuncSink{mode: cepio.Append, write: func(wctx context.Context, e cepio.OutEvent) error {
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
+		select {
+		case <-release:
+			return nil
+		case <-wctx.Done():
+			return wctx.Err()
+		}
+	}}
+	cancelled := make(chan struct{})
+	src := fcFuncSource(func(sctx context.Context, emit cepio.Emitter) error {
+		if err := emit.Emit(sctx, "", fcAgentEvent("a1", 0.9, "prod", fcAt(1))); err != nil {
+			return err
+		}
+		<-sctx.Done()
+		close(cancelled)
+		return nil
+	})
+	h := fcDeploy(t, ctx, r, "held", fcExample(t, ex09), cep.WithSink("RiskAlerts", sink), cep.WithSource("agent-events", src))
+	fcStart(t, ctx, h)
+	select {
+	case <-entered: // the alert is in the sink's Write, held
+	case <-ctx.Done():
+		t.Fatalf("ceiling hit waiting for the sink to hold the alert: %v", ctx.Err())
+	}
+	// idle is deployed and never started: Close has begun when its Start comes (the Start case).
+	idle := fcDeploy(t, ctx, r, "idle", fcExample(t, ex07))
+	closed := make(chan error, 1)
+	go func() { closed <- r.Close(ctx) }()
+	select {
+	case <-cancelled: // Close is draining held: its snapshot is taken
+	case <-ctx.Done():
+		t.Fatalf("ceiling hit waiting for Close to cancel held's source: %v", ctx.Err())
+	}
+	late, err := r.Deploy(ctx, "late", fcExample(t, ex09))
+	if !errors.Is(err, cep.ErrClosed) || late != nil {
+		t.Errorf("Deploy while Close drains: handle %v, error %v; want ErrClosed and no handle", late != nil, err)
+	}
+	if err := idle.Start(ctx); !errors.Is(err, cep.ErrClosed) {
+		t.Errorf("Start while Close drains: %v; want ErrClosed", err)
+	}
+	free()
+	select {
+	case err := <-closed:
+		if err != nil {
+			t.Errorf("Close: %v", err)
+		}
+	case <-ctx.Done():
+		t.Fatalf("ceiling hit waiting for Close: %v", ctx.Err())
+	}
+}
+
+// TestDeployOnAClosedRuntimeIsErrClosed: Deploy after Close is ErrClosed, whatever the program —
+// an invalid one included; the closed runtime is checked before the program is read.
+func TestDeployOnAClosedRuntimeIsErrClosed(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r, err := cep.New(cep.Config{Now: fcNow})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for name, src := range map[string]string{"valid": fcFwdSrc, "invalid": "language cep/0.1;\nrule R from Nowhere;\n"} {
+		if _, err := r.Deploy(ctx, name, src); !errors.Is(err, cep.ErrClosed) {
+			t.Errorf("Deploy of a %s program after Close: %v; want ErrClosed", name, err)
+		}
+	}
+}
+
+func TestDeployDuringCloseCallsNoFactory(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r, err := cep.New(cep.Config{Now: fcNow})
+	if err != nil {
+		t.Fatalf("cep.New: %v", err)
+	}
+	release := make(chan struct{})
+	var once sync.Once
+	free := func() { once.Do(func() { close(release) }) }
+	t.Cleanup(free)
+	entered := make(chan struct{}, 1)
+	sink := &fcFuncSink{mode: cepio.Append, write: func(wctx context.Context, e cepio.OutEvent) error {
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
+		select {
+		case <-release:
+			return nil
+		case <-wctx.Done():
+			return wctx.Err()
+		}
+	}}
+	cancelled := make(chan struct{})
+	src := fcFuncSource(func(sctx context.Context, emit cepio.Emitter) error {
+		if err := emit.Emit(sctx, "", fcAgentEvent("a1", 0.9, "prod", fcAt(1))); err != nil {
+			return err
+		}
+		<-sctx.Done()
+		close(cancelled)
+		return nil
+	})
+	h := fcDeploy(t, ctx, r, "held", fcExample(t, ex09), cep.WithSink("RiskAlerts", sink), cep.WithSource("agent-events", src))
+	fcStart(t, ctx, h)
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatalf("ceiling hit waiting for the sink to hold the alert: %v", ctx.Err())
+	}
+	closed := make(chan error, 1)
+	go func() { closed <- r.Close(ctx) }()
+	select {
+	case <-cancelled: // Close is in its walk, draining held
+	case <-ctx.Done():
+		t.Fatalf("ceiling hit waiting for Close to cancel held's source: %v", ctx.Err())
+	}
+	f := &efCounting{}
+	if _, err := r.Deploy(ctx, "late", efAnnotated(t), cep.WithConnectors(f)); !errors.Is(err, cep.ErrClosed) {
+		t.Errorf("Deploy during Close: %v; want ErrClosed", err)
+	}
+	if n := f.sources.Load() + f.sinks.Load(); n != 0 {
+		t.Errorf("Deploy during Close called the connector factory %d time(s); want none", n)
+	}
+	free()
+	select {
+	case err := <-closed:
+		if err != nil {
+			t.Errorf("Close: %v", err)
+		}
+	case <-ctx.Done():
+		t.Fatalf("ceiling hit waiting for Close: %v", ctx.Err())
+	}
+}
+
+// TestARepeatedCloseWaitsForAStuckSinkThenReturnsNil (cep.Runtime.Close's doc): a Close
+// that gave up at its deadline on a sink ignoring its context, then a second Close.
+func TestARepeatedCloseWaitsForAStuckSinkThenReturnsNil(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r, err := cep.New(cep.Config{Now: fcNow})
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := make(chan struct{})
+	entered := make(chan struct{}, 1)
+	stuck := &fcFuncSink{mode: cepio.Append, write: func(_ context.Context, _ cepio.OutEvent) error {
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
+		<-release // ignores its context
+		return nil
+	}}
+	h := fcDeploy(t, ctx, r, "stuck", fcFwdSrc, cep.WithSink("O", stuck))
+	fcStart(t, ctx, h)
+	fcSend(t, ctx, fcInput(t, h, "S"), fcRow("x", 1, fcAt(1)))
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatal("the sink was never called")
+	}
+	c1, cancel1 := context.WithTimeout(ctx, 100*time.Millisecond)
+	err1 := r.Close(c1)
+	cancel1()
+	c2, cancel2 := context.WithTimeout(ctx, 100*time.Millisecond)
+	err2 := r.Close(c2)
+	cancel2()
+	close(release)
+	c3, cancel3 := context.WithTimeout(ctx, 10*time.Second)
+	err3 := r.Close(c3)
+	cancel3()
+	if !errors.Is(err1, context.DeadlineExceeded) {
+		t.Errorf("first Close past its deadline: %v; want DeadlineExceeded", err1)
+	}
+	// Close's doc states the contract: a second Close waits for the goroutines the first left running until its own
+	// deadline, nil once they have returned, ctx's error otherwise
+	if !errors.Is(err2, context.DeadlineExceeded) {
+		t.Errorf("second Close with the sink still stuck: %v; want DeadlineExceeded (the stuck flusher still runs)", err2)
+	}
+	if err3 != nil {
+		t.Errorf("third Close after the sink returned: %v; want nil", err3)
+	}
+}
+
+// TestConcurrentUndeploysBothReturn: two Undeploy calls on one stopped app, at once, both return promptly, one nil
+// and the other nil or ErrUndeployed (Undeploy on an undeployed app); neither waits on sink queues whose flushers
+// the first removal already ended.
+func TestConcurrentUndeploysBothReturn(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	for i := range 40 {
+		_, bind := fcSink("O")
+		h := fcDeploy(t, ctx, r, fmt.Sprintf("u%d", i), fcFwdSrc, bind)
+		fcStart(t, ctx, h)
+		fcStop(t, ctx, h)
+		uctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		errs := make([]error, 2)
+		var wg sync.WaitGroup
+		for j := range errs {
+			wg.Add(1)
+			go func() { defer wg.Done(); errs[j] = h.Undeploy(uctx) }()
+		}
+		wg.Wait()
+		cancel()
+		for j, err := range errs {
+			if err != nil && !errors.Is(err, cep.ErrUndeployed) {
+				t.Fatalf("iteration %d: concurrent Undeploy %d returned %v; want nil or ErrUndeployed (a second remove waited for last markers no flusher will close)", i, j, err)
+			}
+		}
+	}
+}
+
+// TestCloseDuringUndeployReturns: Close and Undeploy of a stopped app at once; Close returns nil before its
+// deadline, whichever of the two removes the app.
+func TestCloseDuringUndeployReturns(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	for i := range 40 {
+		r, err := cep.New(cep.Config{Now: fcNow})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, bind := fcSink("O")
+		h := fcDeploy(t, ctx, r, "c", fcFwdSrc, bind)
+		fcStart(t, ctx, h)
+		fcStop(t, ctx, h)
+		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		var uerr, cerr error
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() { defer wg.Done(); uerr = h.Undeploy(cctx) }()
+		go func() { defer wg.Done(); cerr = r.Close(cctx) }()
+		wg.Wait()
+		cancel()
+		if cerr != nil {
+			t.Fatalf("iteration %d: Close while Undeploy ran: %v (Undeploy: %v); want nil", i, cerr, uerr)
+		}
+		if uerr != nil && !errors.Is(uerr, cep.ErrUndeployed) && !errors.Is(uerr, cep.ErrClosed) {
+			t.Fatalf("iteration %d: Undeploy while Close ran: %v; want nil, ErrUndeployed or ErrClosed", i, uerr)
+		}
+	}
+}
+
+// TestStartRacingUndeployIsSafe: Start and Undeploy of a deployed, recorded app at once; the race detector sees no
+// race between the app's activation, which reads its recorder and starts its flushers, and its removal, which clears
+// them.
+func TestStartRacingUndeployIsSafe(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	for i := range 60 {
+		_, bind := fcSink("O")
+		var buf bytes.Buffer
+		h := fcDeploy(t, ctx, r, fmt.Sprintf("s%d", i), fcFwdSrc, bind, cep.WithRecording(&buf))
+		lctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		var serr, uerr error
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() { defer wg.Done(); serr = h.Start(lctx) }()
+		go func() { defer wg.Done(); uerr = h.Undeploy(lctx) }()
+		wg.Wait()
+		cancel()
+		if serr != nil && !errors.Is(serr, cep.ErrUndeployed) && !errors.Is(serr, cep.ErrStopped) {
+			t.Fatalf("iteration %d: Start racing Undeploy: %v; want nil, ErrUndeployed or ErrStopped", i, serr)
+		}
+		if uerr != nil && !errors.Is(uerr, cep.ErrUndeployed) {
+			t.Fatalf("iteration %d: Undeploy racing Start: %v; want nil", i, uerr)
+		}
+		if err := h.Undeploy(ctx); !errors.Is(err, cep.ErrUndeployed) && err != nil {
+			t.Fatalf("iteration %d: a final Undeploy: %v", i, err)
+		}
+	}
+}
+
+// TestUndeployAfterACancelledStopWaitsForTheHeldOutput (guard): the guard above with its unlucky timing
+// forced. A Stop cancelled before it began is undone, so the app is still running; its Undeploy stops it first, and a
+// sink holding its Write keeps that stop until Undeploy's deadline: the app is not removed and the held output is not
+// dropped. Once the sink returns, Undeploy completes and the output was delivered.
+func TestUndeployAfterACancelledStopWaitsForTheHeldOutput(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	entered, release := make(chan struct{}, 1), make(chan struct{})
+	var mu sync.Mutex
+	delivered := 0
+	hold := &fcFuncSink{mode: cepio.Append, write: func(c context.Context, _ cepio.OutEvent) error {
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
+		select {
+		case <-release:
+			mu.Lock()
+			delivered++
+			mu.Unlock()
+			return nil
+		case <-c.Done():
+			return c.Err()
+		}
+	}}
+	releaseOnce := sync.OnceFunc(func() { close(release) })
+	t.Cleanup(releaseOnce) // a failure before the release must not hold the sink to Close's deadline
+	a := fcDeploy(t, ctx, r, "A", fcFwdSrc, cep.WithSink("O", hold))
+	fcStart(t, ctx, a)
+	fcSend(t, ctx, fcInput(t, a, "S"), fcRow("a", 1, fcAt(1)))
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatal("A's sink was never called")
+	}
+	gone, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := a.Stop(gone); !errors.Is(err, context.Canceled) {
+		t.Fatalf("A's Stop with its ctx already cancelled: %v; want context.Canceled", err)
+	}
+	short, done := context.WithTimeout(ctx, 500*time.Millisecond)
+	defer done()
+	if err := a.Undeploy(short); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("A's Undeploy while the sink holds its Write: %v; want context.DeadlineExceeded (it stops A first and waits for the sink)", err)
+	}
+	if _, err := a.Stats(ctx); err != nil {
+		t.Fatalf("A's Stats after the Undeploy that ran out of time: %v; want A still deployed", err)
+	}
+	releaseOnce()
+	if err := a.Undeploy(ctx); err != nil {
+		t.Fatalf("A's Undeploy once the sink returned: %v; want nil", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if delivered != 1 {
+		t.Errorf("the sink delivered %d outputs; want 1 (the held output is delivered, never dropped)", delivered)
 	}
 }

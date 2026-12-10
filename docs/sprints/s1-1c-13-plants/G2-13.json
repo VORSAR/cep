@@ -1,0 +1,186 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G2-13#0",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/runtime.TestRouterActivateAnswersByTheAppsState/drained",
+      "file": "internal/runtime/router_lifecycle.go",
+      "find": "\tcase a.drained:\n\t\tit.reply <- reply{err: ErrDrained}\n",
+      "replace": "\tcase a.drained:\n\t\tit.reply <- reply{err: ErrStarted}\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestRouterActivateAnswersByTheAppsState"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestRouterActivatesADrainedAppWithErrDrained",
+        "subtest": "never_activated"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-13#1",
+      "assertion": "internal/runtime/router_intake_internal_test.go:515",
+      "successor": "internal/runtime/router_intake_internal_test.go:404",
+      "file": "internal/runtime/shard.go",
+      "find": "\t\t\tif arrival[ri] {\n\t\t\t\trules[ri].Apply(adv)\n",
+      "replace": "\t\t\tif arrival[ri] || true {\n\t\t\t\trules[ri].Apply(adv)\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestShardAppliesAnAdmissionOnlyToOnArrivalRules"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestShardAppliesAnAdmissionOnlyWithAStreamAndAValue"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-13#2",
+      "assertion": "internal/runtime/router_intake_internal_test.go:91",
+      "file": "internal/runtime/build.go",
+      "find": "\tcase len(rule.Inputs) == 0:",
+      "replace": "\tcase len(rule.Inputs) > 0:",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestRouterActivateAnswersByTheAppsState"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestRouterActivateAnswersByTheAppsState"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-13#3",
+      "assertion": "internal/runtime/router_intake_internal_test.go:94",
+      "file": "internal/runtime/router_lifecycle.go",
+      "find": "\tcase a == nil || a.ing == nil || a.removing:\n\t\tit.reply <- reply{err: ErrRemoved}\n",
+      "replace": "\tcase a == nil || a.ing == nil || a.removing:\n\t\tit.reply <- reply{err: ErrDrained}\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestRouterActivateAnswersByTheAppsState"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestRouterActivateAnswersByTheAppsState"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-13#4",
+      "assertion": "internal/runtime/router_intake_internal_test.go:97",
+      "file": "internal/runtime/router_lifecycle.go",
+      "find": "\t\ta.activated = true\n\t\ta.started.Store(true)\n",
+      "replace": "\t\ta.started.Store(true)\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestRouterActivateAnswersByTheAppsState"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestRouterActivateAnswersByTheAppsState"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-13#5",
+      "assertion": "internal/runtime/router_intake_internal_test.go:398",
+      "successor": "internal/runtime/router_intake_internal_test.go:400",
+      "file": "internal/runtime/build.go",
+      "find": "|| b.Sink == nil {",
+      "replace": "|| b.Sink != nil {",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestShardAppliesAnAdmissionOnlyWithAStreamAndAValue"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestShardAppliesAnAdmissionOnlyWithAStreamAndAValue"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-13#6",
+      "assertion": "internal/runtime/router_intake_internal_test.go:402",
+      "successor": "internal/runtime/router_intake_internal_test.go:404",
+      "file": "internal/runtime/shard.go",
+      "find": "\tif stream >= 0 && adm != math.MinInt64 {\n",
+      "replace": "\tif stream > 0 && adm != math.MinInt64 {\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestShardAppliesAnAdmissionOnlyWithAStreamAndAValue"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestShardAppliesAnAdmissionOnlyWithAStreamAndAValue"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-13#7",
+      "assertion": "internal/runtime/router_intake_internal_test.go:316",
+      "file": "internal/event/event.go",
+      "find": "func NewSchema(stream string, attrs []Attr, timeAttr int) (Schema, error) {\n\tif stream == \"\" {",
+      "replace": "func NewSchema(stream string, attrs []Attr, timeAttr int) (Schema, error) {\n\tif stream == \"s\" {\n\t\treturn Schema{}, errors.New(\"event: planted refusal\")\n\t}\n\tif stream == \"\" {",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestRouterActivatesADrainedAppWithErrDrained"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestRouterActivatesADrainedAppWithErrDrained"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-13#8",
+      "assertion": "internal/runtime/router_intake_internal_test.go:320",
+      "file": "internal/runtime/router_lifecycle.go",
+      "find": "\tcase a.drained:\n\t\tit.reply <- reply{err: ErrDrained}\n",
+      "replace": "\tcase a.drained:\n\t\tit.reply <- reply{err: ErrRemoved}\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestRouterActivatesADrainedAppWithErrDrained"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestRouterActivatesADrainedAppWithErrDrained"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-13#9",
+      "assertion": "internal/runtime/router_intake_internal_test.go:323",
+      "file": "internal/runtime/router_lifecycle.go",
+      "find": "\tcase a.drained:\n\t\tit.reply <- reply{err: ErrDrained}\n",
+      "replace": "\tcase a.drained:\n\t\ta.activated = true\n\t\tit.reply <- reply{err: ErrDrained}\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestRouterActivatesADrainedAppWithErrDrained"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestRouterActivatesADrainedAppWithErrDrained"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-13#10",
+      "assertion": "internal/runtime/router_intake_internal_test.go:511",
+      "successor": "internal/runtime/router_intake_internal_test.go:400",
+      "file": "internal/runtime/build.go",
+      "find": "\tcase rule.NewBody == nil:",
+      "replace": "\tcase rule.NewBody == nil || !rule.OnArrival:",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestShardAppliesAnAdmissionOnlyToOnArrivalRules"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestShardAppliesAnAdmissionOnlyWithAStreamAndAValue"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

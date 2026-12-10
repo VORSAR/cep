@@ -1,0 +1,26 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the history-named admission, goroutine-helper and recorder files and the package-runtime bench file take names for what they hold; the recording replay test joins sync_test.go",
+  "reshapes": [
+    {
+      "dir": "internal/runtime",
+      "from": [
+        "fixround_s3_2b_1_test.go",
+        "goroutines_s3_3_2_test.go",
+        "hotpath_bench_test.go",
+        "recorder_drain_test.go",
+        "recorder_stop_internal_test.go",
+        "s3_2b_2_recorder_test.go"
+      ],
+      "to": [
+        "admission_test.go",
+        "goroutine_helpers_test.go",
+        "hotpath_bench_internal_test.go",
+        "recorder_drain_internal_test.go",
+        "recorder_goroutine_internal_test.go",
+        "s3_2b_2_recorder_test.go",
+        "sync_test.go"
+      ]
+    }
+  ]
+}

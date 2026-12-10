@@ -9,18 +9,6 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// cnSchema builds a schema the test needs, failing the test if event.NewSchema refuses it.
-func cnSchema(t testing.TB, stream string, timeAttr int, attrs ...event.Attr) event.Schema {
-	t.Helper()
-	s, err := event.NewSchema(stream, attrs, timeAttr)
-	if err != nil {
-		t.Fatalf("event.NewSchema(%q): %v", stream, err)
-	}
-	return s
-}
-
-func cnInt(i int64) event.Value { return event.Value{Kind: event.TInt, I: i} }
-
 // TestAppendValueRefusesAValueOfNoType: AppendValue writes null only for a null of a real type (AppendValue's
 // `v.Kind != event.TInvalid` operand); a value of no type, null or not, and a type outside the seven, are refused with
 // "a value of type <type> is not encodable", dst returned as it was.
@@ -53,8 +41,8 @@ func TestAppendValueRefusesAValueOfNoType(t *testing.T) {
 // before anything is written (appendEvent's value-count check).
 func TestAppendEventRefusesAWrongValueCount(t *testing.T) {
 	t.Parallel()
-	s := cnSchema(t, "S", event.ArrivalTime, event.Attr{Name: "a", Type: event.TInt}, event.Attr{Name: "b", Type: event.TInt})
-	for _, vals := range [][]event.Value{{cnInt(1)}, {cnInt(1), cnInt(2), cnInt(3)}} {
+	s := mustSchema(t, "S", event.ArrivalTime, event.Attr{Name: "a", Type: event.TInt}, event.Attr{Name: "b", Type: event.TInt})
+	for _, vals := range [][]event.Value{{intValue(1)}, {intValue(1), intValue(2), intValue(3)}} {
 		got, err := appendEvent([]byte("x"), s, event.Event{Values: vals}, "")
 		want := fmt.Sprintf(`playback: stream "S": an event with %d values for 2 attributes`, len(vals))
 		if err == nil || err.Error() != want {
@@ -76,9 +64,9 @@ func TestAppendEventOrdersMoreThan64Attributes(t *testing.T) {
 	vals := make([]event.Value, n)
 	for i := range n {
 		attrs[i] = event.Attr{Name: fmt.Sprintf("x%02d", n-1-i), Type: event.TInt}
-		vals[i] = cnInt(int64(i))
+		vals[i] = intValue(int64(i))
 	}
-	s := cnSchema(t, "S", event.ArrivalTime, attrs...)
+	s := mustSchema(t, "S", event.ArrivalTime, attrs...)
 	var want strings.Builder
 	want.WriteString(`{"attrs":{`)
 	for k := range n { // key x<k> is attribute n-1-k, which holds the value n-1-k
@@ -107,9 +95,9 @@ func TestAppendEventOrdersMoreThan64Attributes(t *testing.T) {
 // leaves out nothing.
 func TestAppendEventLeavesOutTheSkippedAttribute(t *testing.T) {
 	t.Parallel()
-	s := cnSchema(t, "S", event.ArrivalTime, event.Attr{Name: "a", Type: event.TInt}, event.Attr{Name: "b", Type: event.TInt},
+	s := mustSchema(t, "S", event.ArrivalTime, event.Attr{Name: "a", Type: event.TInt}, event.Attr{Name: "b", Type: event.TInt},
 		event.Attr{Name: "c", Type: event.TInt})
-	e := event.Event{Values: []event.Value{cnInt(1), cnInt(2), cnInt(3)}}
+	e := event.Event{Values: []event.Value{intValue(1), intValue(2), intValue(3)}}
 	cases := []struct{ skip, want string }{
 		{"", `{"attrs":{"a":1,"b":2,"c":3},"stream":"S","ts":"1970-01-01T00:00:00.000Z"}`},
 		{"b", `{"attrs":{"a":1,"c":3},"stream":"S","ts":"1970-01-01T00:00:00.000Z"}`},
@@ -127,26 +115,26 @@ func TestAppendEventLeavesOutTheSkippedAttribute(t *testing.T) {
 // the years 0000-9999 is refused, on either side (appendEventTail's range check).
 func TestAppendEventRefusesAnArrivalTsOutOfRange(t *testing.T) {
 	t.Parallel()
-	s := cnSchema(t, "A", event.ArrivalTime, event.Attr{Name: "v", Type: event.TInt})
+	s := mustSchema(t, "A", event.ArrivalTime, event.Attr{Name: "v", Type: event.TInt})
 	const want = `playback: stream "A": ts: a timestamp outside the years 0000-9999 is not encodable in RFC 3339`
 	for _, ts := range []int64{minTimestamp - 1, maxTimestamp + 1} {
-		_, err := appendEvent(nil, s, event.Event{Ts: ts, Values: []event.Value{cnInt(1)}}, "")
+		_, err := appendEvent(nil, s, event.Event{Ts: ts, Values: []event.Value{intValue(1)}}, "")
 		if err == nil || err.Error() != want || !errors.Is(err, errTimeRange) {
 			t.Errorf("appendEvent(ts %d) = %v; want %q", ts, err, want)
 		}
 	}
 	for _, ts := range []int64{minTimestamp, maxTimestamp} {
-		if _, err := appendEvent(nil, s, event.Event{Ts: ts, Values: []event.Value{cnInt(1)}}, ""); err != nil {
+		if _, err := appendEvent(nil, s, event.Event{Ts: ts, Values: []event.Value{intValue(1)}}, ""); err != nil {
 			t.Errorf("appendEvent(ts %d) = %v; want nil", ts, err)
 		}
 	}
 }
 
-// TestEveryEnvelopeSchemaIsValid guards three blocks no test can reach, each "defensive: guaranteed by <the named
+// TestEnvelopeSchemasAreValid guards three blocks no test can reach, each "defensive: guaranteed by <the named
 // contract>": envelopeSchemas' error returns after event.NewSchema on its three constant schemas (the
 // envelope, the header, the rejected record). Contract: each of those constant schemas is valid. This test calls
 // envelopeSchemas itself and fails if one stops being valid.
-func TestEveryEnvelopeSchemaIsValid(t *testing.T) {
+func TestEnvelopeSchemasAreValid(t *testing.T) {
 	t.Parallel()
 	if _, _, _, err := envelopeSchemas(); err != nil {
 		t.Fatalf("envelopeSchemas: %v", err)
@@ -169,13 +157,3 @@ func TestNewSchemaRefusesAStreamWithNoAttributes(t *testing.T) {
 		t.Errorf("the zero schema: stream %q, %d attributes; want \"\" and 0", zero.Stream(), zero.NumAttrs())
 	}
 }
-
-// cnFailWriter fails every Write with err and counts the calls.
-type cnFailWriter struct {
-	err    error
-	writes int
-}
-
-func (w *cnFailWriter) Write([]byte) (int, error) { w.writes++; return 0, w.err }
-
-var errCnWrite = errors.New("the test writer's failure")

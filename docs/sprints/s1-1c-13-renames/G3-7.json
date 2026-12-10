@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the reader fault cases and the payload-fault message drop their review and decision ids",
+  "literals": [
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 55,
+      "from": "\"forbidden batch on a batch end's sibling kind\"",
+      "to": "\"a batch on a table record\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestReaderFaults"
+      ]
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 49,
+      "from": "\"wrong-typed stream (review F7)\"",
+      "to": "\"wrong-typed stream\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestReaderFaults"
+      ]
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 50,
+      "from": "\"ts not RFC 3339 (review F7)\"",
+      "to": "\"ts not RFC 3339\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestReaderFaults"
+      ]
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 67,
+      "from": "\"ts on an event-time stream (D2)\"",
+      "to": "\"ts on an event-time stream\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestReaderFaults"
+      ]
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 68,
+      "from": "\"no ts on a time-arrival stream (D2)\"",
+      "to": "\"no ts on a time-arrival stream\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestReaderFaults"
+      ]
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 92,
+      "from": "\"delete null key (review F5)\"",
+      "to": "\"delete null key\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestReaderFaults"
+      ]
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 120,
+      "from": "\"a payload fault without its *event.DecodeError (design \u00a75.2, D6): %q\"",
+      "to": "\"a payload fault without its *event.DecodeError: %q\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestReaderFaults"
+      ]
+    }
+  ]
+}

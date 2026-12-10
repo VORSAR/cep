@@ -1,0 +1,37 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the invalid-app test keeps only its NewDriver half, as TestNewDriverRefusesAnInvalidApp; NewReader's refusals are TestNewReaderRefusesAnAppItCannotRead's",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestNewReaderRejectsAnInvalidApp",
+      "finding": "G8-150",
+      "into": [
+        "go:github.com/vorsar/cep/internal/playback.TestNewDriverRefusesAnInvalidApp",
+        "go:github.com/vorsar/cep/internal/playback.TestNewReaderRefusesAnAppItCannotRead"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G3-8.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestNewDriverRefusesAnInvalidApp",
+      "finding": "G8-150",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G3-8.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestNewReaderRefusesAnAppItCannotRead",
+      "finding": "G8-150",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G3-8.json"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the hand-off allocation test and the package-runtime table-write bench take file names for what they hold",
+  "reshapes": [
+    {
+      "dir": "internal/runtime",
+      "from": [
+        "s3_2b_2_alloc_test.go",
+        "table_write_bench_test.go"
+      ],
+      "to": [
+        "handoff_allocs_test.go",
+        "table_write_bench_internal_test.go"
+      ]
+    }
+  ]
+}

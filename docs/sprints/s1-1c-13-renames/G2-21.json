@@ -1,0 +1,132 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the break-it and coverage tests join the files of what they test under names that say what each asserts; the allocation pins and the hot-path router are named for what they pin and build",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestBkCloseDeliversAfterStop",
+      "to": "TestCloseStopsAHeldFlusherFromDeliveringQueuedOutputs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestBkGuardAfterCloseAndLeaks",
+      "to": "TestCloseDuringTrafficReturnsNilAndLeaksNoGoroutine"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestBkGuardTinyCapacityDrainFlushesEverything",
+      "to": "TestDrainFlushesEveryOutputAtTinyCapacities"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestBkGuardSendRacingDrainNeverLost",
+      "to": "TestASendRacingDrainIsNeverLostSilently"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestBkGuardEveryKeyTypeOneInstance",
+      "to": "TestEachKeyValueIsBornOnceOnOneShard"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestBkGuardPanicStorm",
+      "to": "TestAPanicStormCrashesNothingAndIsCounted"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestCvIngestVirtualAndEnd",
+      "to": "TestIngestInFixtureModeEndsEveryStreamAtInfinity"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestCvInternalTicker",
+      "to": "TestTheInternalTickerMovesAQuietStreamsFloor"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestCvDefaults",
+      "to": "TestStartDefaultsShardsToGOMAXPROCSAndNowToTheWallClock"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestCvStreamLateAndRedrain",
+      "to": "TestAStreamLateEventIsCountedAndOfferedToNothing"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestCvStartRefusesMore",
+      "to": "TestStartRefusesANewBodyThatReturnsANilBody"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestCvCallerContextsAndClose",
+      "to": "TestEachCallReturnsItsContextsErrorWhileTheRouterIsStalled"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "TestRouterIngestAllocations",
+      "to": "TestRouterIngestAllocatesOnlyAMultiPartKeysRestAndTheLiveSendsCopies"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "TestShardProcessAllocations",
+      "to": "TestShardProcessOfAResidentKeysWalkAllocatesNothing"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "TestRouterTakeAllocations",
+      "to": "TestRouterTakeOfOneOutputAllocatesOnlyTheFIFOsRegrow"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "TestRouterBroadcastAllocations",
+      "to": "TestRouterTickAtFourShardsAllocatesNothing"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "TestRouteKeyAllocations",
+      "to": "TestRouteKeyAllocatesOnlyAMultiPartKeysRest"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "cvKey",
+      "to": "scalarKeyText"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "hpIg",
+      "to": "newHotPathRouter"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/runtime",
+      "from": [
+        "breakit_test.go",
+        "coverage_test.go"
+      ],
+      "to": [
+        "drain_test.go",
+        "keys_test.go",
+        "panic_recovery_test.go",
+        "shutdown_test.go",
+        "ingest_test.go",
+        "requests_test.go",
+        "router_intake_test.go",
+        "runtime_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-plan-check-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2a-2-breakit-qa.md",
+    "docs/sprints/s1-1c-13-plants/G2-11.json",
+    "docs/sprints/s1-1c-13-plants/G2-12.json",
+    "docs/sprints/s1-1c-13-plants/G2-8.json",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-plan-check.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s3-3-1-record.md"
+  ]
+}

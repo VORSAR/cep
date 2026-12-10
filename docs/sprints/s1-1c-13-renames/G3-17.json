@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the replay harness helpers and the program-replay helpers are named for what they are, and the program-replay helpers get program_helpers_test.go",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "pbApp",
+      "to": "playbackAppOf"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "pbOut",
+      "to": "replayedOutput"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "pbReplay",
+      "to": "replayWithLines"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "pbGrant",
+      "to": "consentGrantLine"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldRecordsOK",
+      "to": "readAllRecords"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "q2RuleStats",
+      "to": "comparableRuleStats"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldE",
+      "to": "eventLine"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldStd",
+      "to": "eventTimeStream"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldRun",
+      "to": "replayThroughRules"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/playback",
+      "from": [
+        "plandriver_test.go",
+        "replay_helpers_test.go"
+      ],
+      "to": [
+        "program_helpers_test.go",
+        "replay_helpers_test.go",
+        "plandriver_test.go"
+      ]
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 20,
+      "index": 0,
+      "text": "\"pbReplay\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-7-design-b.md",
+    "docs/sprints/s1-1c-7-design-w0.md",
+    "docs/sprints/s1-1c-7-plan-check.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}

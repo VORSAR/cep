@@ -1,0 +1,25 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the multi-part key tests' sort helper is sortedStrings, not a name local variables shadow",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "sorted",
+      "to": "sortedStrings"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/proofs/drivers/test_regen_baseline.py",
+      "line": 72,
+      "index": 0,
+      "text": "\"\"\"The baseline line form: keys sorted, no spaces. Equal to the stored text for 10's lines (ASCII strings only).\"\"\""
+    },
+    {
+      "file": "internal/playback/expect_test.go",
+      "line": 230,
+      "index": 0,
+      "text": "\"one list, a later event with a smaller ts: %v; want [x y] (the list was sorted)\""
+    }
+  ]
+}

@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	goruntime "runtime"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -41,7 +44,7 @@ import (
 //     A Tick once every app is drained or draining is not asserted here.
 func TestDrainBarrier(t *testing.T) {
 	ctx := rtCeiling(t)
-	tb, err := table.New("T", []event.Attr{rtA("x", event.TString)}, []string{"x"})
+	tb, err := table.New("T", []event.Attr{rtAttr("x", event.TString)}, []string{"x"})
 	if err != nil {
 		t.Fatalf("table.New: %v", err)
 	}
@@ -57,7 +60,7 @@ func TestDrainBarrier(t *testing.T) {
 	}
 	app0 := runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("in", 0), rtDerived("out")},
-		Schemas: []event.Schema{rtSchema(t, "in", rtA("k", event.TString)), rtSchema(t, "out", rtA("what", event.TString))},
+		Schemas: []event.Schema{rtSchema(t, "in", rtAttr("k", event.TString)), rtSchema(t, "out", rtAttr("what", event.TString))},
 		Tables:  table.NewSet([]*table.Table{tb}),
 		Rules: []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec,
 			NewBody: rtBodies(rtBody{rule: "R",
@@ -69,7 +72,7 @@ func TestDrainBarrier(t *testing.T) {
 	}
 	app1 := runtime.App{
 		Streams: []clock.StreamSpec{{Name: "q", IdleAfter: 5 * rtSec}, rtDerived("out1")},
-		Schemas: []event.Schema{rtSchema(t, "q", rtA("k", event.TString)), rtSchema(t, "out1", rtA("what", event.TString))},
+		Schemas: []event.Schema{rtSchema(t, "q", rtAttr("k", event.TString)), rtSchema(t, "out1", rtAttr("what", event.TString))},
 		Rules: []runtime.Rule{{Name: "Q", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec,
 			NewBody: rtBodies(rtBody{rule: "Q",
 				sched: func(e event.Event, n uint64) []clock.Timer {
@@ -123,7 +126,7 @@ func TestDrainBarrier(t *testing.T) {
 	}
 	rtWait(t, ctx, hold1.entered, "app 1's tick output at its sink (the tick ran)")
 	if got := out0.get("out"); !rtEqual(got, want0) {
-		t.Errorf("sink 0 after a tick: %v, want still %v (no tick reaches a drained app: F2)", got, want0)
+		t.Errorf("sink 0 after a tick: %v, want still %v (no tick reaches a drained app)", got, want0)
 	}
 
 	// 4.
@@ -143,7 +146,7 @@ func TestDrainWithExpiredContextLeavesTheAppLive(t *testing.T) {
 	ctx := rtCeiling(t)
 	app := runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("in", 0), rtDerived("out")},
-		Schemas: []event.Schema{rtSchema(t, "in", rtA("k", event.TString)), rtSchema(t, "out", rtA("what", event.TString))},
+		Schemas: []event.Schema{rtSchema(t, "in", rtAttr("k", event.TString)), rtSchema(t, "out", rtAttr("what", event.TString))},
 		Rules: []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec,
 			NewBody: rtBodies(rtBody{rule: "R"})}},
 		Sinks: []runtime.SinkBinding{{Stream: 1, Sink: func(event.Event) error { return nil }}},
@@ -162,5 +165,226 @@ func TestDrainWithExpiredContextLeavesTheAppLive(t *testing.T) {
 	}
 	if _, err := r.Drain(ctx, 0); err != nil {
 		t.Fatalf("a real Drain afterwards: %v, want nil", err)
+	}
+}
+
+// TestRetriedDrainWaitsForTheSameFlush: the first Drain is cancelled while its flush is held at a slow sink; a second
+// Drain started then returns only after the flush, with the same Pending, and every output is through the sink when it
+// returns. By hand: a@1 s, a@2 s, a@3 s; the drain (to 3.001 s) releases all three: three outputs; Pending 0 (no body
+// timers).
+func TestRetriedDrainWaitsForTheSameFlush(t *testing.T) {
+	ctx := rtCeiling(t)
+	out := newRTLog()
+	hold := newRTHold()
+	r := rtStart(t, runtime.Config{Shards: 2}, emittingApp(t, func(e event.Event) error {
+		hold.at()
+		out.add("out", e.Values[0].Str)
+		return nil
+	}))
+	t.Cleanup(hold.free)
+	for _, s := range []float64{1, 2, 3} {
+		rtSend(t, ctx, r, 0, rtEv(0, rtAt(s), rtStr("a")))
+	}
+	hold.arm()
+	first, cancelFirst := context.WithCancel(ctx)
+	firstDone := make(chan error, 1)
+	go func() { _, err := r.Drain(first, 0); firstDone <- err }()
+	rtWait(t, ctx, hold.entered, "the drain's first output held at the sink")
+	cancelFirst()
+	if err := <-firstDone; !errors.Is(err, context.Canceled) {
+		t.Fatalf("first Drain, cancelled during its flush: %v, want context.Canceled", err)
+	}
+	type result struct {
+		res runtime.DrainResult
+		err error
+	}
+	second := make(chan result, 1)
+	go func() { res, err := r.Drain(ctx, 0); second <- result{res, err} }()
+	hold.free()
+	got := <-second
+	if got.err != nil {
+		t.Fatalf("second Drain: %v, want nil: it waits for the first drain's flush", got.err)
+	}
+	if want := []string{"ev@1", "ev@2", "ev@3"}; !rtEqual(out.get("out"), want) {
+		t.Errorf("sink when the second Drain returned: %v, want %v", out.get("out"), want)
+	}
+	if got.res.Pending != 0 {
+		t.Errorf("Pending %d, want 0", got.res.Pending)
+	}
+}
+
+// TestDrainWaitsForTheRecordingOnlyUntilItsDeadline: with a recorder stuck in a write, the drain still delivers every
+// alert and returns success at its deadline, the recording marked failed.
+func TestDrainWaitsForTheRecordingOnlyUntilItsDeadline(t *testing.T) {
+	t.Parallel()
+	ctx := rtCeiling(t)
+	d := &rrDouble{hold: make(chan struct{})}
+	var outs atomic.Int64
+	r := rtStart(t, runtime.Config{Shards: 1}, rrApp(t, d, func(event.Event) error { outs.Add(1); return nil }))
+	t.Cleanup(func() { close(d.hold) }) // runs before rtStart's Close: the stuck write returns
+	for i := range 3 {
+		rtSend(t, ctx, r, 0, rtEv(0, rtAt(float64(1+i)), rtStr("a")))
+	}
+	dctx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
+	defer cancel()
+	if _, err := r.Drain(dctx, 0); err != nil {
+		t.Fatalf("Drain: %v; want success: every alert went out", err)
+	}
+	if outs.Load() != 3 {
+		t.Errorf("%d outputs; want 3", outs.Load())
+	}
+	if rs := rtStats(t, ctx, r).Recording[0]; !rs.Failed || !strings.Contains(rs.Err, "deadline") {
+		t.Errorf("Recording %+v; want Failed: the stop not written by the drain's deadline", rs)
+	}
+}
+
+// Tiny capacities, many apps and shards, bursty senders, Stats and Ticks interleaved: every Send's output has been
+// through the sink when its app's Drain returns, per key in seq order; nothing is lost.
+func TestDrainFlushesEveryOutputAtTinyCapacities(t *testing.T) {
+	const apps, keys, perApp = 4, 9, 300
+	ctx := rtCeiling(t)
+	type rec struct {
+		mu   sync.Mutex
+		last map[string]int64
+		n    int
+		bad  string
+	}
+	recs := make([]*rec, apps)
+	var as []runtime.App
+	for a := 0; a < apps; a++ {
+		rc := &rec{last: map[string]int64{}}
+		recs[a] = rc
+		as = append(as, keyedEchoApp(t, 0, 1, func(e event.Event) error {
+			rc.mu.Lock()
+			defer rc.mu.Unlock()
+			k, s := e.Values[0].Str, e.Values[1].I
+			if s <= rc.last[k] && rc.bad == "" {
+				rc.bad = fmt.Sprintf("key %s: seq %d after %d", k, s, rc.last[k])
+			}
+			rc.last[k] = s
+			rc.n++
+			if s%17 == 0 {
+				goruntime.Gosched()
+			}
+			return nil
+		}))
+	}
+	r := rtStart(t, runtime.Config{Shards: 7, Mailbox: 1, Intake: 1, SinkQueue: 1}, as...)
+	stop := make(chan struct{})
+	var side sync.WaitGroup
+	side.Add(1)
+	go func() {
+		defer side.Done()
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			_, _ = r.Stats(ctx)
+			_ = r.Tick(ctx, rtAt(0))
+		}
+	}()
+	var wg sync.WaitGroup
+	for a := 0; a < apps; a++ {
+		wg.Add(1)
+		go func(a int) {
+			defer wg.Done()
+			for i := 0; i < perApp; i++ {
+				if err := r.Send(ctx, runtime.AppID(a), rtEv(0, rtAt(float64(i)), rtStr(fmt.Sprint(i%keys)))); err != nil {
+					t.Errorf("app %d Send %d: %v", a, i, err)
+					return
+				}
+			}
+			if _, err := r.Drain(ctx, runtime.AppID(a)); err != nil {
+				t.Errorf("app %d Drain: %v", a, err)
+				return
+			}
+			rc := recs[a]
+			rc.mu.Lock()
+			defer rc.mu.Unlock()
+			if rc.n != perApp || rc.bad != "" {
+				t.Errorf("app %d: at Drain's return the sink saw %d outputs (want %d); order: %q", a, rc.n, perApp, rc.bad)
+			}
+		}(a)
+	}
+	wg.Wait()
+	close(stop)
+	side.Wait()
+	st := rtStats(t, ctx, r)
+	for a := 0; a < apps; a++ {
+		if st.Streams[a][0].AfterDrain != 0 || st.Streams[a][0].Late != 0 {
+			t.Errorf("app %d: AfterDrain %d, StreamLate %d, want 0", a, st.Streams[a][0].AfterDrain, st.Streams[a][0].Late)
+		}
+	}
+}
+
+// A Send racing its app's Drain is refused (ErrDrained), or accepted and then either through the sink by Drain's
+// return or counted in AfterDrain: never lost silently.
+func TestASendRacingDrainIsNeverLostSilently(t *testing.T) {
+	for try := 0; try < 40; try++ {
+		ctx := rtCeiling(t)
+		var got atomic.Int64
+		r := rtStart(t, runtime.Config{Shards: 3, Mailbox: 1, Intake: 2, SinkQueue: 1}, keyedEchoApp(t, 0, 1, func(event.Event) error { got.Add(1); return nil }))
+		var ok atomic.Int64
+		started := make(chan struct{})
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			for i := 0; ; i++ {
+				if i == 50 {
+					close(started)
+				}
+				err := r.Send(ctx, 0, rtEv(0, rtAt(float64(i)), rtStr(fmt.Sprint(i%5))))
+				if errors.Is(err, runtime.ErrDrained) {
+					return
+				}
+				if err != nil {
+					t.Errorf("Send: %v", err)
+					return
+				}
+				ok.Add(1)
+			}
+		}()
+		rtWait(t, ctx, started, "50 sends")
+		rtDrain(t, ctx, r, 0)
+		atDrain := got.Load()
+		rtWait(t, ctx, done, "the sender seeing ErrDrained")
+		st := rtStats(t, ctx, r)
+		if atDrain+st.Streams[0][0].AfterDrain != ok.Load() {
+			t.Fatalf("try %d: %d Sends returned nil; %d outputs by Drain's return + %d AfterDrain = %d", try, ok.Load(), atDrain, st.Streams[0][0].AfterDrain, atDrain+st.Streams[0][0].AfterDrain)
+		}
+	}
+}
+
+// TestAFailedSecondDrainKeepsADrainedAppRefusingSend: after an app's drain has completed, a second Drain whose context has already
+// passed returns DeadlineExceeded and leaves the app's input closed: Send returns ErrDrained to its caller and nothing
+// reaches the router. The failed Drain queued nothing; the first Drain already queued the quiet item, so
+// releaseDraining leaves the app draining.
+// Stream "in" ([k string]); rule R keyed by k. Steps: a@1 s; Drain (completes); Send a@2 s → ErrDrained; Drain under a
+// passed deadline → DeadlineExceeded; then Send a@3 s → ErrDrained; Stats: AfterDrain [0] (nothing reached the router).
+func TestAFailedSecondDrainKeepsADrainedAppRefusingSend(t *testing.T) {
+	ctx := rtCeiling(t)
+	app := runtime.App{
+		Streams: []clock.StreamSpec{rtSrc("in", 0)},
+		Schemas: []event.Schema{rtSchema(t, "in", rtAttr("k", event.TString))},
+		Rules:   []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec, NewBody: rtBodies(rtBody{rule: "R"})}},
+	}
+	r := rtStart(t, runtime.Config{Shards: 2}, app)
+	rtSend(t, ctx, r, 0, rtEv(0, rtAt(1), rtStr("a")))
+	rtDrain(t, ctx, r, 0)
+	if err := r.Send(ctx, 0, rtEv(0, rtAt(2), rtStr("a"))); !errors.Is(err, runtime.ErrDrained) {
+		t.Fatalf("Send after a completed Drain: %v, want ErrDrained", err)
+	}
+	passed, cancel := context.WithDeadline(context.Background(), time.Unix(0, 0))
+	defer cancel()
+	if _, err := r.Drain(passed, 0); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("a second Drain under a passed deadline: %v, want DeadlineExceeded", err)
+	}
+	if err := r.Send(ctx, 0, rtEv(0, rtAt(3), rtStr("a"))); !errors.Is(err, runtime.ErrDrained) {
+		t.Errorf("Send after the drain, behind a failed second Drain: %v, want ErrDrained: a failed second Drain leaves the input ended", err)
+	}
+	if n := rtStats(t, ctx, r).Streams[0][0].AfterDrain; n != 0 {
+		t.Errorf("AfterDrain %d, want 0: the Send should have been refused in its caller", n)
 	}
 }

@@ -1,0 +1,107 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the oracle, trace and record-aliasing tests and their helpers are named for what they assert and hold, and the internal recorder test file is recorder_internal_test.go",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestOracleTinyCasesByHand",
+      "to": "TestDriverLatenessAndAbsenceOnHandWorkedCases"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestTraceLateCounters",
+      "to": "TestTraceWritesOneEntryPerLateEvent"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "TestRecordsDoNotAlias",
+      "to": "TestRecorderStartsEveryLineFromAnEmptyBuffer"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldOracleCompletion",
+      "to": "oracleCompletion"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldOracleWant",
+      "to": "oracleFixture"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldOracle",
+      "to": "loadOracleFixture"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldAll",
+      "to": "allStreamIDs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldLateLines",
+      "to": "lateLines"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldAbsence",
+      "to": "absenceRule"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldCompletions",
+      "to": "completions"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "enTraceApp",
+      "to": "traceTestApp"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "enTraceBytes",
+      "to": "traceText"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "enEntry",
+      "to": "traceEntryCase"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "enEntries",
+      "to": "traceEntryCases"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "enByName",
+      "to": "traceEntryCaseNamed"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/playback",
+      "from": [
+        "recorder_test.go"
+      ],
+      "to": [
+        "recorder_internal_test.go"
+      ]
+    }
+  ],
+  "literals": [
+    {
+      "file": "internal/playback/trace_test.go",
+      "line": 143,
+      "from": "\"no enEntries entry %q\"",
+      "to": "\"no traceEntryCases entry %q\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-5-combined-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-5-design.md",
+    "docs/sprints/s1-1c-7-design-b.md",
+    "docs/sprints/s1-1c-7-record.md"
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the encoder fixtures' instants are named by their offset from enT0, and the internal value and table-app helpers for what they build",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "enMs20261104T10",
+      "to": "enT0"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "enMs20261104T10_1_5",
+      "to": "enT0Plus1500ms"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "enMs20261104T08_123",
+      "to": "enEarlierMorning"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "cnInt",
+      "to": "intValue"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "cnStr",
+      "to": "strValue"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "cnTableApp",
+      "to": "twoTableApp"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}

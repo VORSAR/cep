@@ -6,7 +6,6 @@ package playback_test
 // hand (xpSrc through plan.Build, with Expects filled here) or from a corpus file through plan.Build. Prefix: xp.
 
 import (
-	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -60,7 +59,6 @@ func xpAt(d time.Duration) int64 {
 	return time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC).Add(d).UnixMilli()
 }
 
-func xpStr(s string) event.Value      { return event.Value{Kind: event.TString, Str: s} }
 func xpInt(i int64) event.Value       { return event.Value{Kind: event.TInt, I: i} }
 func xpFlt(f float64) event.Value     { return event.Value{Kind: event.TFloat, F: f} }
 func xpTs(ms int64) event.Value       { return event.Value{Kind: event.TTimestamp, T: ms} }
@@ -68,7 +66,7 @@ func xpNull(t event.Type) event.Value { return event.Value{Kind: t, Null: true} 
 
 // xpEv is one given S event: k, v, f = 0.5, ts.
 func xpEv(k string, v int64, ts int64) plan.GivenEvent {
-	return plan.GivenEvent{Ts: ts, Values: []event.Value{xpStr(k), xpInt(v), xpFlt(0.5), xpTs(ts)}}
+	return plan.GivenEvent{Ts: ts, Values: []event.Value{ldStr(k), xpInt(v), xpFlt(0.5), xpTs(ts)}}
 }
 
 // xpThen is a then-record at line:col naming the attributes and values given in pairs.
@@ -83,13 +81,13 @@ func xpBlock(r, n int, tables []plan.GivenTable, lists []plan.GivenList, then ..
 
 // xpK is a then-record naming k only; the j-th of block n (1-based), at (10n+1, 20j).
 func xpK(n, j int, k string) plan.ThenRecord {
-	return xpThen(10*n+1, 20*j, []int{xpOK}, xpStr(k))
+	return xpThen(10*n+1, 20*j, []int{xpOK}, ldStr(k))
 }
 
 // xpPlan is xpSrc built, its Expects replaced by blocks.
 func xpPlan(t testing.TB, blocks ...plan.Expect) *plan.App {
 	t.Helper()
-	p := pbBuild(t, "qa-expect.cep", xpSrc)
+	p := buildProgram(t, "qa-expect.cep", xpSrc)
 	p.Expects = blocks
 	return p
 }
@@ -115,7 +113,7 @@ func xpRun(t testing.TB, p *plan.App) []playback.BlockResult {
 // xpCorpus builds a corpus file and requires Build to have filled want blocks.
 func xpCorpus(t testing.TB, file, src string, want int) *plan.App {
 	t.Helper()
-	p := pbBuild(t, file, src)
+	p := buildProgram(t, file, src)
 	if len(p.Expects) != want {
 		t.Fatalf("%s: plan.Build filled %d expect blocks, want %d", file, len(p.Expects), want)
 	}
@@ -143,7 +141,7 @@ func xpKeys(out []event.Event) []string {
 // expects its alert — T empty again, and the release state fresh (09:59 is not stream-late in a fresh sandbox).
 func TestBlocksDoNotShareState(t *testing.T) {
 	p := xpPlan(t,
-		xpBlock(xpR, 1, []plan.GivenTable{{Table: xpT, Rows: [][]event.Value{{xpStr("a")}}}},
+		xpBlock(xpR, 1, []plan.GivenTable{{Table: xpT, Rows: [][]event.Value{{ldStr("a")}}}},
 			[]plan.GivenList{{Stream: xpS, Events: []plan.GivenEvent{xpEv("a", 1, xpAt(0)), xpEv("b", 2, xpAt(time.Minute))}}},
 			xpK(1, 1, "b")),
 		xpBlock(xpR, 2, nil,
@@ -187,7 +185,7 @@ func TestOtherRulesDoNotRun(t *testing.T) {
 // TestTablesSeedFirst: every table row is in place before the first event.
 func TestTablesSeedFirst(t *testing.T) {
 	p := xpPlan(t, xpBlock(xpR, 1,
-		[]plan.GivenTable{{Table: xpT, Rows: [][]event.Value{{xpStr("a")}, {xpStr("c")}}}},
+		[]plan.GivenTable{{Table: xpT, Rows: [][]event.Value{{ldStr("a")}, {ldStr("c")}}}},
 		[]plan.GivenList{{Stream: xpS, Events: []plan.GivenEvent{xpEv("a", 1, xpAt(0)), xpEv("b", 2, xpAt(time.Second)), xpEv("c", 3, xpAt(2*time.Second))}}},
 		xpK(1, 1, "b")))
 	res := xpRun(t, p)
@@ -198,7 +196,7 @@ func TestTablesSeedFirst(t *testing.T) {
 
 // TestListsInterleaveByTime: lists merge by time, each in its written order, ties to the list written first. R is a plain rule (it sees
 // each event as it arrives), so its outputs are the merge order. Two lists of one stream are refused by the validator
-// (X9) but are the one shape whose merge order a body can see: a buffered body of two streams releases in
+// but are the one shape whose merge order a body can see: a buffered body of two streams releases in
 // event.Compare order (ts, stream, seq), whatever the arrival order. Three ties (10:00, 10:03, 10:04); b5 at 10:00:30,
 // written last, waits its turn.
 func TestListsInterleaveByTime(t *testing.T) {
@@ -235,7 +233,7 @@ func TestListsInterleaveByTime(t *testing.T) {
 // TestListOrderIsArrivalOrder, on the corpus: example 07's block 6 gives app-b at 10:00:30 before app-a at 10:00:00; the rate limit
 // alerts app-b only.
 func TestListOrderIsArrivalOrder(t *testing.T) {
-	p := xpCorpus(t, "07-consent-gate.cep", pbExample(t, "07-consent-gate.cep"), 6)
+	p := xpCorpus(t, "07-consent-gate.cep", exampleSource(t, "07-consent-gate.cep"), 6)
 	res := xpRun(t, p)
 	r := res[5]
 	if r.Divergence != "" || len(r.Outputs) != 1 || r.Outputs[0].Values[1].Str != "app-b" {
@@ -267,7 +265,7 @@ func TestBlockEndsAtPlaybackEnd(t *testing.T) {
 	due := xpAt(24 * time.Hour)
 	p.Expects = []plan.Expect{xpBlock(xpR, 1, nil,
 		[]plan.GivenList{{Stream: xpS, Events: []plan.GivenEvent{xpEv("a", 1, xpAt(0))}}},
-		xpThen(11, 20, []int{xpOK, xpOTs}, xpStr("a"), xpTs(due)))}
+		xpThen(11, 20, []int{xpOK, xpOTs}, ldStr("a"), xpTs(due)))}
 	res := xpRun(t, p)
 	if res[0].Divergence != "" || len(res[0].Outputs) != 1 || res[0].Outputs[0].Ts != due {
 		t.Errorf("block: %q, outputs %+v; want the timer's output at %d (the block did not end at +∞)", res[0].Divergence, res[0].Outputs, due)
@@ -280,7 +278,7 @@ func TestRunExpectsIsDeterministic(t *testing.T) {
 		file string
 		n    int
 	}{{"07-consent-gate.cep", 6}, {"09-params-and-quoting.cep", 4}, {"10-grouped-keys.cep", 5}} {
-		src := pbExample(t, c.file)
+		src := exampleSource(t, c.file)
 		a := xpRun(t, xpCorpus(t, c.file, src, c.n))
 		b := xpRun(t, xpCorpus(t, c.file, src, c.n))
 		if !reflect.DeepEqual(a, b) {
@@ -331,119 +329,9 @@ func TestSandboxFaultIsAnError(t *testing.T) {
 	}
 }
 
-// TestDivergenceTexts: the six divergence cases, each its text and its position.
-func TestDivergenceTexts(t *testing.T) {
-	a0 := xpEv("a", 1, xpAt(0))
-	b1 := xpEv("b", 1, xpAt(time.Minute))
-	at0, at1s := xpTs(xpAt(0)), xpTs(xpAt(time.Second))
-	list := func(evs ...plan.GivenEvent) []plan.GivenList {
-		return []plan.GivenList{{Stream: xpS, Events: evs}}
-	}
-	out := func(k string, ts int64) string { // an output in schema order
-		return "{k: " + xpCanon(t, xpStr(k)) + ", v: 1, f: 0.5, ts: " + xpCanon(t, xpTs(ts)) + "}"
-	}
-	cases := []struct {
-		name      string
-		block     plan.Expect
-		text      string
-		line, col int
-	}{
-		{"wrong value", xpBlock(xpR, 1, nil, list(a0), xpThen(11, 20, []int{xpOK, xpOV}, xpStr("a"), xpInt(2))),
-			`then-record 1 has no output: expected {k: "a", v: 2}; the nearest output is 1: v is 1, expected 2`, 11, 20},
-		{"missing output", xpBlock(xpR, 1, nil, list(a0), xpK(1, 1, "a"), xpK(1, 2, "b")),
-			`then-record 2 has no output: expected {k: "b"}; the rule emitted 1`, 11, 40},
-		{"extra output", xpBlock(xpR, 1, nil, list(a0, b1), xpK(1, 1, "a")),
-			"output 2 was not expected: " + out("b", xpAt(time.Minute)) + "; the then-list has 1", 11, 10},
-		{"wrong order", xpBlock(xpR, 1, nil, list(a0, b1), xpK(1, 1, "b"), xpK(1, 2, "a")),
-			"the outputs are in another order: then-record 1 matches output 2", 11, 20},
-		{"an output under an empty then", xpBlock(xpR, 1, nil, list(a0)),
-			"output 1 was not expected: " + out("a", xpAt(0)) + "; the then-list is empty", 11, 10},
-		{"wrong timestamp", xpBlock(xpR, 1, nil, list(a0), xpThen(11, 20, []int{xpOK, xpOTs}, xpStr("a"), at1s)),
-			"then-record 1 has no output: expected {k: \"a\", ts: " + xpCanon(t, at1s) + "}; the nearest output is 1: ts is " + xpCanon(t, at0) + ", expected " + xpCanon(t, at1s), 11, 20},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			r := xpRun(t, xpPlan(t, c.block))[0]
-			if r.Divergence != c.text || r.Line != c.line || r.Col != c.col {
-				t.Errorf("got  %q at %d:%d\nwant %q at %d:%d", r.Divergence, r.Line, r.Col, c.text, c.line, c.col)
-			}
-		})
-	}
-}
-
-// TestAlignedReportOnRateLimitTraps, the extra-output case over the corpus: example 10 without its rate limit — the
-// suppressed alerts read as extra outputs, at `then`, never as wrong values.
-func TestAlignedReportOnRateLimitTraps(t *testing.T) {
-	src := pbExample(t, "10-grouped-keys.cep")
-	cut := strings.Replace(src, "  output first every 5 min\n", "", 1)
-	if cut == src {
-		t.Fatal("10 has no `output first every 5 min` line")
-	}
-	res := xpRun(t, xpCorpus(t, "10 without its rate limit", cut, 5))
-	for _, c := range []struct {
-		block     int
-		prefix    string
-		line, col int
-	}{{3, "output 3 was not expected: ", 36, 10}, {5, "output 2 was not expected: ", 44, 10}} {
-		r := res[c.block-1]
-		if !strings.HasPrefix(r.Divergence, c.prefix) || r.Line != c.line || r.Col != c.col {
-			t.Errorf("block %d: %q at %d:%d; want %q… at %d:%d (then)", c.block, r.Divergence, r.Line, r.Col, c.prefix, c.line, c.col)
-		}
-	}
-}
-
-// TestMissingOutputNamesTheDrop: a missing output names the drop that explains it.
-func TestMissingOutputNamesTheDrop(t *testing.T) {
-	t.Run("a key error (10's block 4 expecting one alert)", func(t *testing.T) {
-		p := xpCorpus(t, "10-grouped-keys.cep", pbExample(t, "10-grouped-keys.cep"), 5)
-		p.Expects[3].Then = []plan.ThenRecord{{Line: 40, Col: 28, Attrs: []int{0}, Values: []event.Value{xpStr("t1")}}}
-		r := xpRun(t, p)[3]
-		if r.Counts.KeyErrors != 1 || !strings.HasSuffix(r.Divergence, "; the rule emitted 0 (1 dropped by a key error)") {
-			t.Errorf("block 4: %q, %+v; want … the rule emitted 0 (1 dropped by a key error)", r.Divergence, r.Counts)
-		}
-	})
-	t.Run("a stream-late given event", func(t *testing.T) {
-		p := xpPlan(t, xpBlock(xpR, 1, nil,
-			[]plan.GivenList{{Stream: xpS, Events: []plan.GivenEvent{xpEv("a", 1, xpAt(0)), xpEv("b", 1, xpAt(-2*time.Minute))}}},
-			xpK(1, 1, "a"), xpK(1, 2, "b")))
-		r := xpRun(t, p)[0]
-		want := `then-record 2 has no output: expected {k: "b"}; the rule emitted 1 (1 given event(s) dropped as stream-late)`
-		if r.Divergence != want || r.Counts.Late != 1 {
-			t.Errorf("got  %q, %+v\nwant %q, 1 late", r.Divergence, r.Counts, want)
-		}
-	})
-	t.Run("an expression error", func(t *testing.T) {
-		p := xpPlan(t, xpBlock(xpDiv, 1, nil,
-			[]plan.GivenList{{Stream: xpS, Events: []plan.GivenEvent{xpEv("a", 0, xpAt(0))}}},
-			xpThen(11, 20, []int{0}, xpStr("a"))))
-		r := xpRun(t, p)[0]
-		want := `then-record 1 has no output: expected {k: "a"}; the rule emitted 0 (1 dropped by an expression error)`
-		if r.Divergence != want || r.Counts.Errored != 1 {
-			t.Errorf("got  %q, %+v\nwant %q, 1 errored", r.Divergence, r.Counts, want)
-		}
-	})
-}
-
-// TestNegativeZeroIsNotZero: −0.0 and +0.0 differ (the canonical encoding writes them differently).
-func TestNegativeZeroIsNotZero(t *testing.T) {
-	neg := math.Copysign(0, -1)
-	ev := plan.GivenEvent{Ts: xpAt(0), Values: []event.Value{xpStr("a"), xpInt(1), xpFlt(neg), xpTs(xpAt(0))}}
-	list := []plan.GivenList{{Stream: xpS, Events: []plan.GivenEvent{ev}}}
-	res := xpRun(t, xpPlan(t,
-		xpBlock(xpR, 1, nil, list, xpThen(11, 20, []int{xpOF}, xpFlt(0))),
-		xpBlock(xpR, 2, nil, list, xpThen(21, 20, []int{xpOF}, xpFlt(neg))),
-	))
-	if want := "then-record 1 has no output: expected {f: 0}; the nearest output is 1: f is -0, expected 0"; res[0].Divergence != want {
-		t.Errorf("-0.0 against 0.0: %q; want %q", res[0].Divergence, want)
-	}
-	if res[1].Divergence != "" {
-		t.Errorf("-0.0 against -0.0: %q; want a pass", res[1].Divergence)
-	}
-}
-
 // TestRunExpectsBytes: a block is light — NewSync's queues of one slot: under 200 KB a run of 07's six blocks.
 func TestRunExpectsBytes(t *testing.T) {
-	p := xpCorpus(t, "07-consent-gate.cep", pbExample(t, "07-consent-gate.cep"), 6)
+	p := xpCorpus(t, "07-consent-gate.cep", exampleSource(t, "07-consent-gate.cep"), 6)
 	xpRun(t, p)
 	var failed error
 	r := testing.Benchmark(func(b *testing.B) {
@@ -466,8 +354,8 @@ func TestRunExpectsBytes(t *testing.T) {
 // walk of runtime.App's type reaches no plan.Expect (the type, so an empty field counts too). In internal/playback,
 // not internal/plan: plan's tests may not import internal/runtime. It fails once plan.Rule gains an Expects field.
 func TestFromPlanCarriesNoBlocks(t *testing.T) {
-	p := pbBuild(t, "07-consent-gate.cep", pbExample(t, "07-consent-gate.cep"))
-	app := runtime.FromPlan(p, pbTables(t, p), nil)
+	p := buildProgram(t, "07-consent-gate.cep", exampleSource(t, "07-consent-gate.cep"))
+	app := runtime.FromPlan(p, freshTables(t, p), nil)
 	target := reflect.TypeFor[plan.Expect]()
 	seen := map[reflect.Type]bool{}
 	var walk func(ty reflect.Type, path string)

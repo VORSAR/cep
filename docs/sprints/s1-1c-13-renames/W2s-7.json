@@ -1,0 +1,93 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the tests that move to the runtime package and the program, sync, table, time and row helpers they share are named for what they assert and make",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitGuardLiveConcurrentOnArrival",
+      "to": "TestOnArrivalRulesCountNoFaultUnderConcurrentSendsTableWritesTicksAndStats"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitNoMatchResidentKeyAdvancingAllocs",
+      "to": "TestSyncEventStepAllocatesNothingForANonMatchingResidentKeyAsTimeAdvances"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitGuardRateLimitEdges",
+      "to": "TestFirstEverySuppressesTiesOlderEventsAndExactlyTheIntervalsEnd"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestSuppressedMatchAllocatesNothing",
+      "to": "TestSyncSuppressedMatchAllocatesNothing"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "pbBuild",
+      "to": "buildProgram"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "pbExample",
+      "to": "exampleSource"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "pbSync",
+      "to": "newFixtureSync"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "pbSyncEvent",
+      "to": "stepSyncEvent"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "pbTables",
+      "to": "freshTables"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldRFC",
+      "to": "rfc3339Millis"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldMin",
+      "to": "rtMin"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "bkKeyedSrc",
+      "to": "keyedAlertProgram"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "bkS",
+      "to": "keyedEvent"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "bkRaceSrc",
+      "to": "concurrentRulesProgram"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldSec",
+      "to": "rtSec"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-13-plan-check-architecture.md",
+    "docs/reviews/s1-1c-13-table-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-13-design.md",
+    "docs/sprints/s1-1c-13-plan-check.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-design-b.md",
+    "docs/sprints/s1-1c-7-design-tables-release.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s3-2b-2-record.md"
+  ]
+}

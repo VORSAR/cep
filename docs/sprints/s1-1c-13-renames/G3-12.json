@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the shared playback test helpers are named for what they are and do, not with a file or review prefix",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "bkBS",
+      "to": "backslash"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "q2Render",
+      "to": "renderOutput"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "q2Clock",
+      "to": "steppingClock"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "mkPop.q2Clock",
+      "to": "steppingClock"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "q2Live",
+      "to": "liveRun"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "q2PerKey",
+      "to": "outputsByKey"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "q2KeyOf",
+      "to": "keyOfOutput"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "q2Header",
+      "to": "recordingHeaderLine"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldEA",
+      "to": "arrivalEventLine"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldArrival",
+      "to": "arrivalTimeStream"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldNewWorld",
+      "to": "newReplayHarness"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "enMs20261104T1001",
+      "to": "enT0PlusMinute"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "cnSchema",
+      "to": "mustSchema"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "errCnWrite",
+      "to": "errTestWrite"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "cnCheckFaults",
+      "to": "checkFaults"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-7-design-b.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}

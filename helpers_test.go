@@ -5,13 +5,15 @@ package cep_test
 
 import (
 	"context"
-	"errors"
 	"os"
-	"runtime"
+	"regexp"
 	"testing"
 	"time"
 
 	"github.com/vorsar/cep"
+	"github.com/vorsar/cep/internal/parser"
+	"github.com/vorsar/cep/internal/plan"
+	"github.com/vorsar/cep/internal/validate"
 	cepio "github.com/vorsar/cep/io"
 	"github.com/vorsar/cep/io/inmemory"
 )
@@ -52,32 +54,6 @@ func fcNew(t testing.TB, cfg cep.Config) *cep.Runtime {
 		}
 	})
 	return r
-}
-
-// fcAwaitDrainRan waits until the runtime has run h's drain barrier. AfterDrain counts a refused input only once that
-// has happened ("refused after the app's drain"), so the loop sends a batch end until one is counted there. A batch
-// end that arrives before the barrier is taken as h's own: callers must not assert on h's batches. That premise is
-// the open known issue of a batch end counted before the drain (docs/product/known-issues.md): its fix must leave
-// this helper a signal that still means "the router ran the drain". Every pass yields: without it, this goroutine,
-// the router and the shard hand the processor to each other and, on one processor, starve every other goroutine, the
-// Stop that would run the drain included (6.4 million passes in 20 s, seen with GOMAXPROCS=1). No clock is read: the
-// yield is the pause.
-func fcAwaitDrainRan(t testing.TB, ctx context.Context, h *cep.AppHandle, stream string) {
-	t.Helper()
-	in := fcInput(t, h, stream)
-	for {
-		// taken before the drain began, refused (ErrStopped) from then on, counted in AfterDrain once the drain ran
-		if err := in.EndBatch(ctx, "await-drain"); err != nil && !errors.Is(err, cep.ErrStopped) {
-			t.Fatalf("%s: EndBatch while waiting for the drain: %v", h.Name(), err)
-		}
-		if fcStats(t, ctx, h).Streams[stream].AfterDrain > 0 {
-			return
-		}
-		if ctx.Err() != nil {
-			t.Fatalf("%s's drain never ran: %v", h.Name(), ctx.Err())
-		}
-		runtime.Gosched()
-	}
 }
 
 // fcExample reads docs/language/examples/<file> (the test runs at the module root).
@@ -138,8 +114,8 @@ func fcStats(t testing.TB, ctx context.Context, h *cep.AppHandle) cep.Stats {
 	return st
 }
 
-// fc09 is a fill for example 09's `agent-events` (agentId string, risk float, env string, ts timestamp).
-func fc09(agent string, risk float64, env string, ts int64) func(cepio.RowWriter) error {
+// fcAgentEvent is a fill for example 09's `agent-events` (agentId string, risk float, env string, ts timestamp).
+func fcAgentEvent(agent string, risk float64, env string, ts int64) func(cepio.RowWriter) error {
 	return func(w cepio.RowWriter) error {
 		w.SetString(w.AttrIndex("agentId"), agent)
 		w.SetFloat(w.AttrIndex("risk"), risk)
@@ -243,4 +219,65 @@ func (s *fcFuncSink) Write(ctx context.Context, e cepio.OutEvent) error { return
 func fcSink(stream string) (*inmemory.Sink, cep.DeployOption) {
 	s := &inmemory.Sink{}
 	return s, cep.WithSink(stream, s)
+}
+
+// fcPlan parses, checks and plans src as Deploy does.
+func fcPlan(t *testing.T, src string) *plan.App {
+	t.Helper()
+	res, err := parser.Parse("p", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked, diags := validate.Check(res.App, validate.Options{})
+	for _, d := range diags {
+		if !d.Lint {
+			t.Fatalf("validate: %+v", d)
+		}
+	}
+	p, err := plan.Build(checked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+const fcTypesSrc = `language cep/0.1;
+
+stream S (b bool, d duration, o object optional, ts timestamp)
+  time ts watermark bounded 1 min;
+
+stream O (b bool, d duration, o object optional, ts timestamp);
+
+rule Fwd
+  intent 'Forward every row.'
+  from S
+  select b, d, o
+  insert into O;
+`
+
+// inmemoryFactory binds every annotation to an inmemory connector.
+type inmemoryFactory struct{ src *inmemory.Source }
+
+func (f inmemoryFactory) Source(typ string, keys map[string]string) (cepio.Source, error) {
+	if f.src == nil {
+		return inmemory.NewSource(0), nil
+	}
+	return f.src, nil
+}
+
+func (inmemoryFactory) Sink(typ string, keys map[string]string) (cepio.Sink, error) {
+	return &inmemory.Sink{}, nil
+}
+
+// fcExampleWithoutExpects is a corpus example with its expect blocks removed: for the tests that deploy 09 with a param
+// override changing what its blocks assert, which Deploy refuses (the blocks run with the deployment's params). They
+// test the override's live effect, not the blocks; the blocks are the conformance runner's.
+func fcExampleWithoutExpects(t *testing.T, file string) string {
+	t.Helper()
+	src := fcExample(t, file)
+	out := regexp.MustCompile(`(?s)\n  expect .*?(\n  select )`).ReplaceAllString(src, "$1")
+	if out == src {
+		t.Fatalf("%s: no expect block to remove", file)
+	}
+	return out
 }

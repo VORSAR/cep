@@ -1,0 +1,18 @@
+{
+  "schema": 2,
+  "commit": "test(cep): the two-app drain test is named for what it asserts: an app runs while another drains on a held sink",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestBreakitAddWhileAnotherAppDrains",
+      "to": "TestAnAppRunsWhileAnotherDrainsOnAHeldSink"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-13-plan-check-qa.md",
+    "docs/reviews/s1-1c-7-pr2-qa.md",
+    "docs/reviews/s3-3-1-breakit-qa.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}

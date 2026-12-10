@@ -4,80 +4,12 @@ package cep_test
 // ErrClosed — no parse-to-bind pipeline, no connector factory called. Prefix: fr.
 
 import (
-	"context"
 	"errors"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/vorsar/cep"
-	cepio "github.com/vorsar/cep/io"
 )
-
-func TestDeployDuringCloseCallsNoFactory(t *testing.T) {
-	t.Parallel()
-	ctx := fcCeiling(t)
-	r, err := cep.New(cep.Config{Now: fcNow})
-	if err != nil {
-		t.Fatalf("cep.New: %v", err)
-	}
-	release := make(chan struct{})
-	var once sync.Once
-	free := func() { once.Do(func() { close(release) }) }
-	t.Cleanup(free)
-	entered := make(chan struct{}, 1)
-	sink := &fcFuncSink{mode: cepio.Append, write: func(wctx context.Context, e cepio.OutEvent) error {
-		select {
-		case entered <- struct{}{}:
-		default:
-		}
-		select {
-		case <-release:
-			return nil
-		case <-wctx.Done():
-			return wctx.Err()
-		}
-	}}
-	cancelled := make(chan struct{})
-	src := fcFuncSource(func(sctx context.Context, emit cepio.Emitter) error {
-		if err := emit.Emit(sctx, "", fc09("a1", 0.9, "prod", fcAt(1))); err != nil {
-			return err
-		}
-		<-sctx.Done()
-		close(cancelled)
-		return nil
-	})
-	h := fcDeploy(t, ctx, r, "held", fcExample(t, ex09), cep.WithSink("RiskAlerts", sink), cep.WithSource("agent-events", src))
-	fcStart(t, ctx, h)
-	select {
-	case <-entered:
-	case <-ctx.Done():
-		t.Fatalf("ceiling hit waiting for the sink to hold the alert: %v", ctx.Err())
-	}
-	closed := make(chan error, 1)
-	go func() { closed <- r.Close(ctx) }()
-	select {
-	case <-cancelled: // Close is in its walk, draining held
-	case <-ctx.Done():
-		t.Fatalf("ceiling hit waiting for Close to cancel held's source: %v", ctx.Err())
-	}
-	f := &efCounting{}
-	if _, err := r.Deploy(ctx, "late", efAnnotated(t), cep.WithConnectors(f)); !errors.Is(err, cep.ErrClosed) {
-		t.Errorf("Deploy during Close: %v; want ErrClosed", err)
-	}
-	if n := f.sources.Load() + f.sinks.Load(); n != 0 {
-		t.Errorf("Deploy during Close called the connector factory %d time(s); want none", n)
-	}
-	free()
-	select {
-	case err := <-closed:
-		if err != nil {
-			t.Errorf("Close: %v", err)
-		}
-	case <-ctx.Done():
-		t.Fatalf("ceiling hit waiting for Close: %v", ctx.Err())
-	}
-}
 
 // TestObjectFieldFlowsThroughABlock (SPEC §6.8): an object field in a block takes a string holding its JSON text; the
 // then-record compares the object.

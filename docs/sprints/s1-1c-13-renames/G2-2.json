@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): TestStartRefusesSchemaNameMismatch is removed; TestValidateAppRefusesEachMalformedRule's schema-stream case holds its check",
+  "removed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/runtime.TestStartRefusesSchemaNameMismatch",
+      "what": "test",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G2-2.json"
+        ]
+      }
+    }
+  ]
+}
