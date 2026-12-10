@@ -468,6 +468,22 @@ func TestTheZeroSchemaHasNoAttributes(t *testing.T) {
 	}
 }
 
+// TestNewSchemaRefusesAStreamWithNoAttributes: NewSchema refuses an empty attribute list, and the zero Schema has no
+// stream and no attributes, so a schema that names a stream always has attributes (playback's validateStreams relies
+// on this).
+func TestNewSchemaRefusesAStreamWithNoAttributes(t *testing.T) {
+	t.Parallel()
+	for _, attrs := range [][]Attr{nil, {}} {
+		if s, err := NewSchema("S", attrs, ArrivalTime); err == nil {
+			t.Errorf("event.NewSchema(%v attributes) = %+v, nil; want an error", len(attrs), s)
+		}
+	}
+	var zero Schema
+	if zero.Stream() != "" || zero.NumAttrs() != 0 {
+		t.Errorf("the zero schema: stream %q, %d attributes; want \"\" and 0", zero.Stream(), zero.NumAttrs())
+	}
+}
+
 // TestSchemaFieldsArePrivate: ARCH §4 and Schema's doc: its fields are private, so the only way to
 // build a usable Schema is NewSchema.
 func TestSchemaFieldsArePrivate(t *testing.T) {
