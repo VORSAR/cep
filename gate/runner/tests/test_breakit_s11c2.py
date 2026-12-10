@@ -11,7 +11,7 @@ import sys
 import unittest
 from datetime import date
 
-from gate.runner import allowlists, anchors, docsync, knownissues, law, registry, sprintid, suppressions, teeth
+from gate.runner import allowlists, docsync, knownissues, law, registry, sprintid, suppressions, teeth
 from gate.runner.rows import suppressions as row
 from gate.runner.tests import support
 
@@ -281,15 +281,6 @@ class DocsyncDataFileLines(unittest.TestCase):
             docsync.missing(["api", "tools", "tools/importcheck"], docsync.listed(tree)),
             ["api", "tools", "tools/importcheck"],
         )
-
-
-class RefToACommentedHeading(unittest.TestCase):
-    """A PERMANENT entry's ref never resolves to a heading inside an HTML comment, which renders as nothing and has no
-    anchor on the rendered page."""
-
-    def test_a_heading_inside_an_html_comment_does_not_resolve(self):
-        md = "# Title\n\n<!--\n## Gone\n-->\n"
-        self.assertNotEqual(anchors.resolves("docs/a.md#gone", lambda path: md), "", "a commented heading resolves")
 
 
 TEETH = os.path.join(support.GATE, "runner", "testdata", "teeth")

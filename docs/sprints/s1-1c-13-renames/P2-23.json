@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the commented-heading ref test is removed; test_anchors' heading-beside-a-comment test holds its check",
+  "removed": [
+    {
+      "id": "py:gate.runner.tests.test_breakit_s11c2.RefToACommentedHeading.test_a_heading_inside_an_html_comment_does_not_resolve",
+      "what": "test",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-23.json"
+        ]
+      }
+    }
+  ]
+}
