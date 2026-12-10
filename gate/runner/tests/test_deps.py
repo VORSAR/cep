@@ -404,6 +404,8 @@ class Compare(unittest.TestCase):
 class ReplaceApproval(unittest.TestCase):
     """A replace directive is red unless the allowlist entry approves exactly its target."""
 
+    compare = Compare.compare  # Compare's call of deps.compare: no licence text read, the two tracked go.mod files
+
     def module(self, replace: str = "") -> deps.Module:
         return deps.Module("example.com/a", "v1.0.0", "/cache/a", False, replace)
 
@@ -411,39 +413,21 @@ class ReplaceApproval(unittest.TestCase):
         return deps.Entry("example.com/a", "v1.0.0", "runtime", "MIT", "2026-11-11", "why", replace, SPRINT, REF)
 
     def test_an_unapproved_replace_is_red(self):
-        out = deps.compare(
-            [self.module("../a")], frozenset({"example.com/a"}), [self.entry()], list(deps.GOMODS), lambda d: None, CTX
-        )
+        out = self.compare([self.module("../a")], ["example.com/a"], [self.entry()])
         self.assertEqual(
             out, ["deps: example.com/a: replaced in go.mod by ../a; not approved in tools/deps-allowlist.json"]
         )
 
     def test_an_approved_replace_passes(self):
-        out = deps.compare(
-            [self.module("../a")],
-            frozenset({"example.com/a"}),
-            [self.entry("../a")],
-            list(deps.GOMODS),
-            lambda d: None,
-            CTX,
-        )
+        out = self.compare([self.module("../a")], ["example.com/a"], [self.entry("../a")])
         self.assertEqual(out, [])
 
     def test_an_approval_without_a_replace_is_red(self):
-        out = deps.compare(
-            [self.module()], frozenset({"example.com/a"}), [self.entry("../a")], list(deps.GOMODS), lambda d: None, CTX
-        )
+        out = self.compare([self.module()], ["example.com/a"], [self.entry("../a")])
         self.assertEqual(out, ["deps: example.com/a: the allowlist approves a replace by ../a, go.mod has none"])
 
     def test_a_different_target_is_red(self):
-        out = deps.compare(
-            [self.module("example.com/a v0.9.0")],
-            frozenset({"example.com/a"}),
-            [self.entry("../a")],
-            list(deps.GOMODS),
-            lambda d: None,
-            CTX,
-        )
+        out = self.compare([self.module("example.com/a v0.9.0")], ["example.com/a"], [self.entry("../a")])
         self.assertEqual(
             out,
             [
