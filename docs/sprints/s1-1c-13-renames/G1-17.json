@@ -1,0 +1,17 @@
+{
+  "schema": 2,
+  "commit": "test(cep): row_test.go keeps the row writer's tests; the row reader's test joins sink_test.go and SendRow's input tests open input_test.go",
+  "reshapes": [
+    {
+      "dir": ".",
+      "from": [
+        "row_test.go"
+      ],
+      "to": [
+        "input_test.go",
+        "row_test.go",
+        "sink_test.go"
+      ]
+    }
+  ]
+}
