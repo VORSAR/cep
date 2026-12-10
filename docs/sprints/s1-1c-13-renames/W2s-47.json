@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(plan): the rate-limit purge test builds its program through plan's own buildChecked; the copied playback build helper is gone",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/plan.TestAPurgeClearsTheRateLimitAnchor",
+      "finding": "G8-138",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W2s-47.json"
+        ]
+      }
+    }
+  ]
+}
