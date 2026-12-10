@@ -1,0 +1,32 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the recording-stamp and recording-backpressure tests join recording_stamps_test.go and recording_backpressure_test.go; the stamp clock is nowFromStamps",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "bdSteps",
+      "to": "nowFromStamps"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestARecordingThatFallsBehindStops#ok",
+      "to": "okStream"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/playback",
+      "from": [
+        "s3_2b_2_build_test.go"
+      ],
+      "to": [
+        "s3_2b_2_build_test.go",
+        "recording_stamps_test.go",
+        "recording_backpressure_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md"
+  ]
+}
