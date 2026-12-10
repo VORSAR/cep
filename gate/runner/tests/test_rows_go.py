@@ -52,6 +52,7 @@ SLOWEST_CI_S = {
     "race-stress-validate": 60.8,
     "race-stress-event": 981.9,
     "race-stress-plan": 25.3,
+    "race-stress-scenario": 4.4,
 }
 # The pytests row's slowest recorded run in the nightly test job on macOS, in seconds (run 46124883543). It has no go
 # -timeout: its row watchdog (timeout_s) must be at least 3 x this.
@@ -317,6 +318,9 @@ class RaceStressBudget(unittest.TestCase):
     def test_race_stress_playback_repeats_and_its_own_go_timeout_with_margins_fits_its_timeout_s(self):
         self.assertStressFits("race-stress-playback", "./internal/playback")
 
+    def test_race_stress_scenario_repeats_and_its_own_go_timeout_with_margins_fits_its_timeout_s(self):
+        self.assertStressFits("race-stress-scenario", "./conformance/scenario")
+
     def test_the_cpu_rows_two_go_timeouts_with_margins_fit_its_timeout_s(self):
         """go's -timeout bounds each test binary, not the invocation, so this sum does not bound the cpu row's wall
         when ./internal/... builds several binaries; the row's wall relies on the measured run (at most 38 s,
@@ -478,7 +482,7 @@ class PlainRaceRowsPin(unittest.TestCase):
         self.assertEqual([r.id for r in self.rows if any(a.startswith(unused) for a in r.command)], [])
         every = ["race", "race-event", "race-stress", "race-stress-inmemory", "race-stress-partition"]
         every += ["race-stress-root", "race-stress-conformance", "race-stress-validate", "race-stress-event"]
-        every += ["race-stress-plan", "race-stress-playback"]
+        every += ["race-stress-plan", "race-stress-playback", "race-stress-scenario"]
         with mock.patch.object(race_row, "REPEAT", unused):
             self.assertEqual(self.wrapper_ids(), every)
 

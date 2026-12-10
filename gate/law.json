@@ -1320,7 +1320,7 @@
       "tiers": [
         "T4"
       ],
-      "min_wants": 17,
+      "min_wants": 18,
       "expected_scope": [
         "git",
         ":(glob)gate/proofs/drivers/test_*.py",
@@ -1837,6 +1837,34 @@
       "expected_scope": [
         "go",
         "./internal/playback"
+      ]
+    },
+    {
+      "id": "race-stress-scenario",
+      "row": "race-stress-scenario",
+      "lands_in": "S1.1c-13",
+      "code": [
+        "gate/runner/jsonstream.py",
+        "gate/runner/registry.py",
+        "gate/runner/rows/__init__.py",
+        "gate/runner/rows/race.py",
+        "gate/runner/rows/unit.py",
+        "gate/runner/workers.py",
+        "gate/term.py"
+      ],
+      "proofs": [
+        {
+          "path": "gate/proofs/drivers/test_racestress_scenario_planted.py",
+          "cases": 2
+        }
+      ],
+      "tiers": [
+        "nightly"
+      ],
+      "min_wants": 0,
+      "expected_scope": [
+        "go",
+        "./conformance/scenario"
       ]
     },
     {
