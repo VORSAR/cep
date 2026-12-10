@@ -538,6 +538,8 @@ def _check(net: Net, root: str, read: Callable[[str, str], str]) -> str:
 PLANT_ROOT = "docs/sprints"
 NON_PLANTS = frozenset({"commit-map.json", "naming-prototype.json", "survey-index.json"})
 MUTATION = ("file", "find", "replace", "patch")
+# The top-level keys of a body-change plant file (the test ledger reads it); the nets walk leaves such a file out.
+BODY_CHANGE_KEYS = ["plants", "schema"]
 
 
 def _text(full: str, rel: str) -> str:
@@ -550,7 +552,9 @@ def _text(full: str, rel: str) -> str:
 
 
 def _scan(root: str) -> tuple[dict[str, dict | str], list[tuple[str, str]]]:
-    """Every docs/sprints/*-plants/ entry by name, and (path, line) for each batch that is not a JSON list."""
+    """Every docs/sprints/*-plants/ entry by name, and (path, line) for each batch that is not a JSON list. A
+    body-change plant file (an object of exactly "schema" and "plants") is not a batch: it gives no entry and no
+    refusal."""
     base = os.path.join(root, PLANT_ROOT)
     if not os.path.isdir(base):
         return {}, []
@@ -571,6 +575,8 @@ def _scan(root: str) -> tuple[dict[str, dict | str], list[tuple[str, str]]]:
                     batch = json.loads(_text(full, rel))
                 except json.JSONDecodeError as e:
                     raise mutate.Internal(f"{rel}: not UTF-8 JSON: {e}") from None
+                if isinstance(batch, dict) and sorted(batch) == BODY_CHANGE_KEYS:
+                    continue
                 if not isinstance(batch, list):
                     refused.append((rel, f"plants {rel}: not a batch (a JSON list)"))
                     continue
