@@ -1,0 +1,208 @@
+package main
+
+import (
+	"go/ast"
+	"go/types"
+	"slices"
+)
+
+// call judges one call: a conversion is none; a built-in by builtin; a test-file function or method by its body; a
+// function literal called directly, or through the test-file variable it initialises, by its body; a function on
+// pureFuncs is none; any other call, an interface method or a function value, is an effect naming it.
+func (w *startupWalk) call(call *ast.CallExpr) {
+	fun := ast.Unparen(call.Fun)
+	if tv, ok := w.info.Types[fun]; ok && tv.IsType() {
+		return
+	}
+	if lit, ok := fun.(*ast.FuncLit); ok {
+		w.literal(lit)
+		return
+	}
+	fun = uninstantiated(fun)
+	if sel, ok := fun.(*ast.SelectorExpr); ok && w.info.Selections[sel] != nil {
+		w.selection(w.info.Selections[sel], call)
+		return
+	}
+	w.named(calleeIdent(fun), call)
+}
+
+// uninstantiated is a called operand without its type arguments.
+func uninstantiated(fun ast.Expr) ast.Expr {
+	switch f := fun.(type) {
+	case *ast.IndexExpr:
+		return ast.Unparen(f.X)
+	case *ast.IndexListExpr:
+		return ast.Unparen(f.X)
+	}
+	return fun
+}
+
+// calleeIdent is the identifier a called operand names: the name, or a qualified name's selector; nil for another
+// operand.
+func calleeIdent(fun ast.Expr) *ast.Ident {
+	switch f := fun.(type) {
+	case *ast.Ident:
+		return f
+	case *ast.SelectorExpr:
+		return f.Sel
+	}
+	return nil
+}
+
+// named judges a call of what id names: a built-in, a function, or a variable holding a function.
+func (w *startupWalk) named(id *ast.Ident, call *ast.CallExpr) {
+	var obj types.Object
+	if id != nil {
+		obj = w.info.Uses[id]
+	}
+	switch o := obj.(type) {
+	case *types.Builtin:
+		w.builtin(o.Name(), call)
+	case *types.Func:
+		w.function(o, call)
+	case *types.Var:
+		if lit := w.testFileLiteral(o); lit != nil {
+			w.literal(lit)
+			return
+		}
+		w.effects["calls the function value "+varName(o)] = true
+	default:
+		w.effects["calls a function value"] = true
+	}
+}
+
+// selection judges a call through a selector: a method of a concrete type as a function, an interface method or a
+// function-valued field as an effect.
+func (w *startupWalk) selection(sel *types.Selection, call *ast.CallExpr) {
+	fn, isFunc := sel.Obj().(*types.Func)
+	switch {
+	case !isFunc:
+		w.effects["calls the function value "+sel.Obj().Name()] = true
+	case sel.Kind() == types.MethodVal && types.IsInterface(sel.Recv()):
+		w.effects["calls "+fn.FullName()+" through an interface"] = true
+	default:
+		w.function(fn, call)
+	}
+}
+
+// function judges a call of fn: a test-file function by its body, one on pureFuncs as none (fmt's by its arguments),
+// any other as an effect.
+func (w *startupWalk) function(fn *types.Func, call *ast.CallExpr) {
+	fn = fn.Origin()
+	switch {
+	case isTestFileObject(w.j.c, fn):
+		s := w.j.function(fn)
+		for _, e := range s.effects {
+			w.effects[e] = true
+		}
+		for _, r := range s.reads {
+			w.reads[r] = true
+		}
+	case !pureFuncs[fn.FullName()]:
+		w.effects["calls "+fn.FullName()] = true
+	case fn.Pkg().Path() == "fmt":
+		w.fmtArguments(fn, call)
+	}
+}
+
+// fmtArguments judges a fmt call's arguments: fmt formats a value through its String, Error, Format or GoString
+// method, so a spread argument list or an argument whose type may hold a method is an effect.
+func (w *startupWalk) fmtArguments(fn *types.Func, call *ast.CallExpr) {
+	if call.Ellipsis.IsValid() {
+		w.effects["calls "+fn.FullName()+" on a spread argument list, whose methods fmt may call"] = true
+	}
+	for _, arg := range call.Args {
+		if t := w.info.TypeOf(arg); t != nil && hasMethods(t) {
+			w.effects["calls "+fn.FullName()+" on a "+t.String()+", whose methods fmt may call"] = true
+		}
+	}
+}
+
+// hasMethods reports a type through which fmt may call a method: an interface, a type with a method on T or *T, or a
+// composite holding one (fmt prints a pointer's, a slice's, an array's, a map's and a struct's parts by their own
+// methods).
+func hasMethods(t types.Type) bool {
+	return methodsWithin(t, map[types.Type]bool{})
+}
+
+// methodsWithin is hasMethods over the types not yet seen.
+func methodsWithin(t types.Type, seen map[types.Type]bool) bool {
+	if seen[t] {
+		return false
+	}
+	seen[t] = true
+	if types.IsInterface(t) || types.NewMethodSet(t).Len() > 0 || types.NewMethodSet(types.NewPointer(t)).Len() > 0 {
+		return true
+	}
+	return slices.ContainsFunc(partTypes(t), func(p types.Type) bool { return methodsWithin(p, seen) })
+}
+
+// partTypes are the types of the values a value of t holds: a pointer's, a slice's, an array's and a channel's
+// element, a map's key and element, a struct's fields.
+func partTypes(t types.Type) []types.Type {
+	switch u := t.Underlying().(type) {
+	case *types.Pointer:
+		return []types.Type{u.Elem()}
+	case *types.Slice:
+		return []types.Type{u.Elem()}
+	case *types.Array:
+		return []types.Type{u.Elem()}
+	case *types.Chan:
+		return []types.Type{u.Elem()}
+	case *types.Map:
+		return []types.Type{u.Key(), u.Elem()}
+	case *types.Struct:
+		var parts []types.Type
+		for f := range u.Fields() {
+			parts = append(parts, f.Type())
+		}
+		return parts
+	}
+	return nil
+}
+
+// literal reads a called function literal's body, its parameters shared, once per walk.
+func (w *startupWalk) literal(lit *ast.FuncLit) {
+	if w.lits[lit] {
+		return
+	}
+	w.lits[lit] = true
+	w.shareFields(lit.Type.Params)
+	w.taint(lit.Body)
+	w.walk(lit.Body)
+}
+
+// testFileLiteral is the function literal a package-level test-file variable is initialised with; nil for another
+// variable or initialiser.
+func (w *startupWalk) testFileLiteral(v *types.Var) *ast.FuncLit {
+	if !isPackageVar(v) || !isTestFileObject(w.j.c, v) {
+		return nil
+	}
+	spec, ok := declNodeOf(w.j.c, v).(*ast.ValueSpec)
+	if !ok || len(spec.Values) != len(spec.Names) {
+		return nil
+	}
+	for i, n := range spec.Names {
+		if n.Pos() == v.Pos() {
+			lit, _ := ast.Unparen(spec.Values[i]).(*ast.FuncLit)
+			return lit
+		}
+	}
+	return nil
+}
+
+// builtin judges a call of a built-in: append, copy, clear and delete write their first argument's memory, an
+// effect when a package-level variable or a shared local holds it; close and print are effects.
+func (w *startupWalk) builtin(name string, call *ast.CallExpr) {
+	switch {
+	case slices.Contains(pureBuiltins, name):
+	case name == "append" || name == "copy" || name == "clear" || name == "delete":
+		if len(call.Args) > 0 {
+			if held := w.sharedIn(call.Args[0]); held != "" {
+				w.effects["calls "+name+" on "+held] = true
+			}
+		}
+	default:
+		w.effects["calls "+name] = true
+	}
+}
