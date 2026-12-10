@@ -221,21 +221,8 @@ func TestEveryEntryPointOfAClosedRuntimeIsErrClosed(t *testing.T) {
 	if err := r.Close(ctx); err != nil {
 		t.Errorf("second Close: %v; want nil", err)
 	}
-	for name, call := range map[string]func() error{
-		"Add":        func() error { _, err := r.Add(ctx, lcApp(t)); return err },
-		"Activate":   func() error { return r.Activate(ctx, id) },
-		"Run":        func() error { return r.Run(ctx, id, func(context.Context) error { return nil }) },
-		"Send":       func() error { return r.Send(ctx, id, rtEv(0, rtAt(1), rtStr("a"))) },
-		"Tick":       func() error { return r.Tick(ctx, rtAt(1)) },
-		"TableWrite": func() error { return r.TableWrite(ctx, id, 0, runtime.TablePut, nil) },
-		"BatchEnd":   func() error { return r.BatchEnd(ctx, id, 0, "b") },
-		"Drain":      func() error { _, err := r.Drain(ctx, id); return err },
-		"Stats":      func() error { _, err := r.Stats(ctx); return err },
-		"Remove":     func() error { return r.Remove(ctx, id) },
-	} {
-		if err := call(); !errors.Is(err, runtime.ErrClosed) {
-			t.Errorf("%s after Close: %v; want ErrClosed", name, err)
-		}
+	if err := checkEveryEntryPointErrClosed(ctx, r, id); err != nil {
+		t.Errorf("a quiet runtime, closed:\n%v", err)
 	}
 }
 
