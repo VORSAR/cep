@@ -55,7 +55,7 @@ func TestATextInvisiblesKeyPartReplaysAsLive(t *testing.T) {
 	replay := replayWithOutputs(t, p, log)
 	o := streamIndex(t, p, "O")
 	if !slices.Equal(res.outs[o], replay.outs[o]) {
-		t.Errorf("live ≠ replay for a key part on the declared text_invisibles slot (MUST 10): the router keys on the caller's slot value, the recording drops it\nlive   %v\nreplay %v\nrecording:\n%s", res.outs[o], replay.outs[o], log)
+		t.Errorf("live ≠ replay for a key part on the declared text_invisibles slot: the router keys on the caller's slot value, the recording drops it\nlive   %v\nreplay %v\nrecording:\n%s", res.outs[o], replay.outs[o], log)
 	}
 	if len(res.outs[o]) != 1 {
 		t.Errorf("live gave %d outputs %v; want 1: the key part text_invisibles is the engine's flag (false for both), not the caller's slot", len(res.outs[o]), res.outs[o])
@@ -96,12 +96,12 @@ func TestAPayloadWhoseCleanedTextOutgrowsTheLineIsRejectedOrReplays(t *testing.T
 	rs := res.stats.Recording[0]
 	ss := streamStatsOf(t, res.stats, 0)
 	if rs.Failed {
-		t.Fatalf("a %d-byte payload SendPayload accepted (Rejected %d) ended the recording: %q; MUST 14 / review F4: an accepted payload is one the reader can read back", len(payload), ss.Rejected, rs.Err)
+		t.Fatalf("a %d-byte payload SendPayload accepted (Rejected %d) ended the recording: %q; an accepted payload is one the reader can read back", len(payload), ss.Rejected, rs.Err)
 	}
 	replay := replayWithOutputs(t, p, w.text())
 	o := streamIndex(t, p, "O")
 	if len(res.outs[o]) != len(replay.outs[o]) {
-		t.Errorf("live %d outputs, replay %d (MUST 10)", len(res.outs[o]), len(replay.outs[o]))
+		t.Errorf("live %d outputs, replay %d; want the same", len(res.outs[o]), len(replay.outs[o]))
 	}
 }
 
@@ -118,7 +118,7 @@ func TestTableWriteRefusesARowLongerThanARecordingLine(t *testing.T) {
 	live.payload(0, fmt.Sprintf(`{"k":"b","ts":%q}`, rfc3339Millis(ldT0)))
 	res := live.finish()
 	if rs := res.stats.Recording[0]; err == nil && rs.Failed {
-		t.Errorf("TableWrite accepted a %d-byte string (err nil) that the recording cannot hold: Recording %+v (owner D1, MUST 14)", len(big), rs)
+		t.Errorf("TableWrite accepted a %d-byte string (err nil) that the recording cannot hold: Recording %+v; want TableWrite to refuse it", len(big), rs)
 	}
 }
 
@@ -142,7 +142,7 @@ func TestRecordingStatsCountOneRecordPerWrittenLine(t *testing.T) {
 	log := w.text()
 	lines := int64(strings.Count(log, "\n"))
 	if rs := res.stats.Recording[0]; rs.Records != lines {
-		t.Errorf("Recording.Records %d, but the recording holds %d lines (QA G5: every line):\n%s", rs.Records, lines, log)
+		t.Errorf("Recording.Records %d, but the recording holds %d lines:\n%s", rs.Records, lines, log)
 	}
 }
 
@@ -158,7 +158,7 @@ func TestSendRefusesABatchIDLongerThanARecordingLine(t *testing.T) {
 	err := live.r.Send(live.ctx, 0, e)
 	res := live.finish()
 	if rs := res.stats.Recording[0]; err == nil && rs.Failed {
-		t.Errorf("Send accepted an event (err nil) whose BatchID the recording cannot hold: Recording %+v (owner D1, MUST 14)", rs)
+		t.Errorf("Send accepted an event (err nil) whose BatchID the recording cannot hold: Recording %+v; want Send to refuse it", rs)
 	}
 }
 
@@ -290,7 +290,7 @@ func TestConcurrentPayloadSendsReplayToTheLiveOutputs(t *testing.T) {
 	}
 	replay := replayWithOutputs(t, p, w.text())
 	if d := firstPerKeyDifference(t, p, res, replay, 2); d != "" {
-		t.Errorf("live ≠ replay per key (MUST 10): %s", d)
+		t.Errorf("live ≠ replay per key: %s", d)
 	}
 	assertCountersEqual(t, res, replay, len(p.Streams), len(p.Rules))
 	want := runtime.StreamStats{Rejected: workers * each / 5, Unknown: workers * each / 5, FlagOverrides: workers * each / 5}
