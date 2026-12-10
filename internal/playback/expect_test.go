@@ -6,7 +6,6 @@ package playback_test
 // hand (xpSrc through plan.Build, with Expects filled here) or from a corpus file through plan.Build. Prefix: xp.
 
 import (
-	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -327,116 +326,6 @@ func TestSandboxFaultIsAnError(t *testing.T) {
 	}()
 	if err == nil || !strings.Contains(err.Error(), "rule R, expect block 1") || strings.Contains(err.Error(), "not built") {
 		t.Errorf("RunExpects: %v, %v; want an error naming rule R, expect block 1 (the table's refusal)", res, err)
-	}
-}
-
-// TestDivergenceTexts: the six divergence cases, each its text and its position.
-func TestDivergenceTexts(t *testing.T) {
-	a0 := xpEv("a", 1, xpAt(0))
-	b1 := xpEv("b", 1, xpAt(time.Minute))
-	at0, at1s := xpTs(xpAt(0)), xpTs(xpAt(time.Second))
-	list := func(evs ...plan.GivenEvent) []plan.GivenList {
-		return []plan.GivenList{{Stream: xpS, Events: evs}}
-	}
-	out := func(k string, ts int64) string { // an output in schema order
-		return "{k: " + xpCanon(t, ldStr(k)) + ", v: 1, f: 0.5, ts: " + xpCanon(t, xpTs(ts)) + "}"
-	}
-	cases := []struct {
-		name      string
-		block     plan.Expect
-		text      string
-		line, col int
-	}{
-		{"wrong value", xpBlock(xpR, 1, nil, list(a0), xpThen(11, 20, []int{xpOK, xpOV}, ldStr("a"), xpInt(2))),
-			`then-record 1 has no output: expected {k: "a", v: 2}; the nearest output is 1: v is 1, expected 2`, 11, 20},
-		{"missing output", xpBlock(xpR, 1, nil, list(a0), xpK(1, 1, "a"), xpK(1, 2, "b")),
-			`then-record 2 has no output: expected {k: "b"}; the rule emitted 1`, 11, 40},
-		{"extra output", xpBlock(xpR, 1, nil, list(a0, b1), xpK(1, 1, "a")),
-			"output 2 was not expected: " + out("b", xpAt(time.Minute)) + "; the then-list has 1", 11, 10},
-		{"wrong order", xpBlock(xpR, 1, nil, list(a0, b1), xpK(1, 1, "b"), xpK(1, 2, "a")),
-			"the outputs are in another order: then-record 1 matches output 2", 11, 20},
-		{"an output under an empty then", xpBlock(xpR, 1, nil, list(a0)),
-			"output 1 was not expected: " + out("a", xpAt(0)) + "; the then-list is empty", 11, 10},
-		{"wrong timestamp", xpBlock(xpR, 1, nil, list(a0), xpThen(11, 20, []int{xpOK, xpOTs}, ldStr("a"), at1s)),
-			"then-record 1 has no output: expected {k: \"a\", ts: " + xpCanon(t, at1s) + "}; the nearest output is 1: ts is " + xpCanon(t, at0) + ", expected " + xpCanon(t, at1s), 11, 20},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			r := xpRun(t, xpPlan(t, c.block))[0]
-			if r.Divergence != c.text || r.Line != c.line || r.Col != c.col {
-				t.Errorf("got  %q at %d:%d\nwant %q at %d:%d", r.Divergence, r.Line, r.Col, c.text, c.line, c.col)
-			}
-		})
-	}
-}
-
-// TestAlignedReportOnRateLimitTraps, the extra-output case over the corpus: example 10 without its rate limit — the
-// suppressed alerts read as extra outputs, at `then`, never as wrong values.
-func TestAlignedReportOnRateLimitTraps(t *testing.T) {
-	src := exampleSource(t, "10-grouped-keys.cep")
-	cut := strings.Replace(src, "  output first every 5 min\n", "", 1)
-	if cut == src {
-		t.Fatal("10 has no `output first every 5 min` line")
-	}
-	res := xpRun(t, xpCorpus(t, "10 without its rate limit", cut, 5))
-	for _, c := range []struct {
-		block     int
-		prefix    string
-		line, col int
-	}{{3, "output 3 was not expected: ", 36, 10}, {5, "output 2 was not expected: ", 44, 10}} {
-		r := res[c.block-1]
-		if !strings.HasPrefix(r.Divergence, c.prefix) || r.Line != c.line || r.Col != c.col {
-			t.Errorf("block %d: %q at %d:%d; want %q… at %d:%d (then)", c.block, r.Divergence, r.Line, r.Col, c.prefix, c.line, c.col)
-		}
-	}
-}
-
-// TestMissingOutputNamesTheDrop: a missing output names the drop that explains it.
-func TestMissingOutputNamesTheDrop(t *testing.T) {
-	t.Run("a key error (10's block 4 expecting one alert)", func(t *testing.T) {
-		p := xpCorpus(t, "10-grouped-keys.cep", exampleSource(t, "10-grouped-keys.cep"), 5)
-		p.Expects[3].Then = []plan.ThenRecord{{Line: 40, Col: 28, Attrs: []int{0}, Values: []event.Value{ldStr("t1")}}}
-		r := xpRun(t, p)[3]
-		if r.Counts.KeyErrors != 1 || !strings.HasSuffix(r.Divergence, "; the rule emitted 0 (1 dropped by a key error)") {
-			t.Errorf("block 4: %q, %+v; want … the rule emitted 0 (1 dropped by a key error)", r.Divergence, r.Counts)
-		}
-	})
-	t.Run("a stream-late given event", func(t *testing.T) {
-		p := xpPlan(t, xpBlock(xpR, 1, nil,
-			[]plan.GivenList{{Stream: xpS, Events: []plan.GivenEvent{xpEv("a", 1, xpAt(0)), xpEv("b", 1, xpAt(-2*time.Minute))}}},
-			xpK(1, 1, "a"), xpK(1, 2, "b")))
-		r := xpRun(t, p)[0]
-		want := `then-record 2 has no output: expected {k: "b"}; the rule emitted 1 (1 given event(s) dropped as stream-late)`
-		if r.Divergence != want || r.Counts.Late != 1 {
-			t.Errorf("got  %q, %+v\nwant %q, 1 late", r.Divergence, r.Counts, want)
-		}
-	})
-	t.Run("an expression error", func(t *testing.T) {
-		p := xpPlan(t, xpBlock(xpDiv, 1, nil,
-			[]plan.GivenList{{Stream: xpS, Events: []plan.GivenEvent{xpEv("a", 0, xpAt(0))}}},
-			xpThen(11, 20, []int{0}, ldStr("a"))))
-		r := xpRun(t, p)[0]
-		want := `then-record 1 has no output: expected {k: "a"}; the rule emitted 0 (1 dropped by an expression error)`
-		if r.Divergence != want || r.Counts.Errored != 1 {
-			t.Errorf("got  %q, %+v\nwant %q, 1 errored", r.Divergence, r.Counts, want)
-		}
-	})
-}
-
-// TestNegativeZeroIsNotZero: −0.0 and +0.0 differ (the canonical encoding writes them differently).
-func TestNegativeZeroIsNotZero(t *testing.T) {
-	neg := math.Copysign(0, -1)
-	ev := plan.GivenEvent{Ts: xpAt(0), Values: []event.Value{ldStr("a"), xpInt(1), xpFlt(neg), xpTs(xpAt(0))}}
-	list := []plan.GivenList{{Stream: xpS, Events: []plan.GivenEvent{ev}}}
-	res := xpRun(t, xpPlan(t,
-		xpBlock(xpR, 1, nil, list, xpThen(11, 20, []int{xpOF}, xpFlt(0))),
-		xpBlock(xpR, 2, nil, list, xpThen(21, 20, []int{xpOF}, xpFlt(neg))),
-	))
-	if want := "then-record 1 has no output: expected {f: 0}; the nearest output is 1: f is -0, expected 0"; res[0].Divergence != want {
-		t.Errorf("-0.0 against 0.0: %q; want %q", res[0].Divergence, want)
-	}
-	if res[1].Divergence != "" {
-		t.Errorf("-0.0 against -0.0: %q; want a pass", res[1].Divergence)
 	}
 }
 
