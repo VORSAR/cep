@@ -40,6 +40,9 @@ NAME_FUNCTIONS = ("builtins.getattr", *NAME_READERS, *NAME_CALLERS)
 # The callees whose first argument stays what it is: no attribute of it is called by them.
 MODULE_READERS = ("builtins.delattr", "builtins.getattr", "builtins.hasattr", "builtins.setattr")
 
+# The str methods that build a string from a mapping's keys: a ** forward into one on a string builds no member.
+STRING_FORMATTERS = ("format", "format_map")
+
 # The methods that receive their class as the first parameter without @classmethod.
 CLASS_RECEIVERS = ("__class_getitem__", "__init_subclass__", "__new__")
 
@@ -154,7 +157,7 @@ def _is_unread_attributes(repo: rename_repo.Repo, module: str, call: ast.Call) -
 
 def _unread_forwards(repo: rename_repo.Repo, module: str, tree: ast.Module) -> list[ast.Call]:
     """Every ** call of a local, a parameter, an unbound name or a computed expression, other than one that passes on
-    the ** parameter of a function around it, or a literal mapping."""
+    the ** parameter of a function around it, or a literal mapping, or one into a string's format or format_map."""
     found: list[ast.Call] = []
     pending: list[tuple[ast.AST, frozenset[str]]] = [(tree, frozenset())]
     while pending:
@@ -163,7 +166,10 @@ def _unread_forwards(repo: rename_repo.Repo, module: str, tree: ast.Module) -> l
             forwarded |= {node.args.kwarg.arg}
         if isinstance(node, ast.Call) and _is_unresolved_builder(repo, module, node.func):
             mappings = [k.value for k in node.keywords if k.arg is None]
-            if any(not is_literal_mapping(m) and not (isinstance(m, ast.Name) and m.id in forwarded) for m in mappings):
+            unread = [
+                m for m in mappings if not is_literal_mapping(m) and not (isinstance(m, ast.Name) and m.id in forwarded)
+            ]
+            if unread and not _formats_a_string(repo, module, node.func):
                 found.append(node)
         pending += [(child, forwarded) for child in ast.iter_child_nodes(node)]
     return found
@@ -179,6 +185,45 @@ def _is_unresolved_builder(repo: rename_repo.Repo, module: str, callee: ast.expr
     if isinstance(reference, rename_scopes.Unresolved) and reference.kind in rename_scopes.OUTSIDE_KINDS:
         return False
     return not (isinstance(callee, ast.Attribute) and _is_dict(repo, module, callee.value))
+
+
+def _formats_a_string(repo: rename_repo.Repo, module: str, callee: ast.expr) -> bool:
+    """str.format or str.format_map on a string: a string literal (no f-string), or a module-level name that one
+    assignment binds to a string literal. Either builds a string from the mapping's keys, never a member."""
+    if not isinstance(callee, ast.Attribute) or callee.attr not in STRING_FORMATTERS:
+        return False
+    receiver = callee.value
+    if isinstance(receiver, ast.Constant):
+        return isinstance(receiver.value, str)
+    return isinstance(receiver, ast.Name) and _is_string_constant(repo, module, receiver)
+
+
+def _is_string_constant(repo: rename_repo.Repo, module: str, name: ast.Name) -> bool:
+    """A name that denotes a module-level name of its own module which exactly one statement of the tree binds: an
+    assignment at the module's top level whose value is a string literal. A def, class, import, except or match name
+    of that spelling, a second store from any module (an augmented assignment, a global, an attribute store through
+    the module, a del) or any other value makes it no constant."""
+    binding = repo.references[module].get(name)
+    if not isinstance(binding, rename_scopes.Binding) or binding != rename_scopes.Binding(module, (), binding.name):
+        return False
+    tree = repo.index[module].tree
+    if _binds_by_spelling(tree, binding.name):
+        return False
+    stores = [
+        node
+        for references in repo.references.values()
+        for node, reference in references.items()
+        if reference == binding and not isinstance(node.ctx, ast.Load)
+    ]
+    if len(stores) != 1:
+        return False
+    for statement in tree.body:
+        match statement:
+            case ast.Assign(targets=targets, value=value) if any(target is stores[0] for target in targets):
+                return isinstance(value, ast.Constant) and isinstance(value.value, str)
+            case ast.AnnAssign(target=target, value=value) if target is stores[0]:
+                return isinstance(value, ast.Constant) and isinstance(value.value, str)
+    return False
 
 
 def _is_dict(repo: rename_repo.Repo, module: str, receiver: ast.expr) -> bool:

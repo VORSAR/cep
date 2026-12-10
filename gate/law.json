@@ -959,7 +959,7 @@
         "T4",
         "nightly"
       ],
-      "min_wants": 86,
+      "min_wants": 91,
       "expected_scope": [
         "git",
         ":(glob)gate/runner/**/test_*.py"
@@ -989,7 +989,7 @@
         "T4",
         "nightly"
       ],
-      "min_wants": 30,
+      "min_wants": 36,
       "expected_scope": [
         "git",
         ":(glob)gate/bench/**/test_*.py"
@@ -1080,6 +1080,7 @@
         "go",
         ".",
         "./conformance",
+        "./conformance/scenario",
         "./internal/clock",
         "./internal/expr",
         "./internal/metrics",
@@ -1319,7 +1320,7 @@
       "tiers": [
         "T4"
       ],
-      "min_wants": 11,
+      "min_wants": 17,
       "expected_scope": [
         "git",
         ":(glob)gate/proofs/drivers/test_*.py",
@@ -1686,7 +1687,7 @@
       "proofs": [
         {
           "path": "gate/proofs/drivers/test_racestress_root_planted.py",
-          "cases": 1
+          "cases": 2
         }
       ],
       "tiers": [
@@ -1696,6 +1697,118 @@
       "expected_scope": [
         "go",
         "."
+      ]
+    },
+    {
+      "id": "race-stress-conformance",
+      "row": "race-stress-conformance",
+      "lands_in": "S1.1c-13",
+      "code": [
+        "gate/runner/jsonstream.py",
+        "gate/runner/registry.py",
+        "gate/runner/rows/__init__.py",
+        "gate/runner/rows/race.py",
+        "gate/runner/rows/unit.py",
+        "gate/runner/workers.py",
+        "gate/term.py"
+      ],
+      "proofs": [
+        {
+          "path": "gate/proofs/drivers/test_racestress_conformance_planted.py",
+          "cases": 2
+        }
+      ],
+      "tiers": [
+        "nightly"
+      ],
+      "min_wants": 0,
+      "expected_scope": [
+        "go",
+        "./conformance"
+      ]
+    },
+    {
+      "id": "race-stress-validate",
+      "row": "race-stress-validate",
+      "lands_in": "S1.1c-13",
+      "code": [
+        "gate/runner/jsonstream.py",
+        "gate/runner/registry.py",
+        "gate/runner/rows/__init__.py",
+        "gate/runner/rows/race.py",
+        "gate/runner/rows/unit.py",
+        "gate/runner/workers.py",
+        "gate/term.py"
+      ],
+      "proofs": [
+        {
+          "path": "gate/proofs/drivers/test_racestress_validate_planted.py",
+          "cases": 2
+        }
+      ],
+      "tiers": [
+        "nightly"
+      ],
+      "min_wants": 0,
+      "expected_scope": [
+        "go",
+        "./internal/validate"
+      ]
+    },
+    {
+      "id": "race-stress-event",
+      "row": "race-stress-event",
+      "lands_in": "S1.1c-13",
+      "code": [
+        "gate/runner/jsonstream.py",
+        "gate/runner/registry.py",
+        "gate/runner/rows/__init__.py",
+        "gate/runner/rows/race.py",
+        "gate/runner/rows/unit.py",
+        "gate/runner/workers.py",
+        "gate/term.py"
+      ],
+      "proofs": [
+        {
+          "path": "gate/proofs/drivers/test_racestress_event_planted.py",
+          "cases": 2
+        }
+      ],
+      "tiers": [
+        "nightly"
+      ],
+      "min_wants": 0,
+      "expected_scope": [
+        "go",
+        "./internal/event"
+      ]
+    },
+    {
+      "id": "race-stress-plan",
+      "row": "race-stress-plan",
+      "lands_in": "S1.1c-13",
+      "code": [
+        "gate/runner/jsonstream.py",
+        "gate/runner/registry.py",
+        "gate/runner/rows/__init__.py",
+        "gate/runner/rows/race.py",
+        "gate/runner/rows/unit.py",
+        "gate/runner/workers.py",
+        "gate/term.py"
+      ],
+      "proofs": [
+        {
+          "path": "gate/proofs/drivers/test_racestress_plan_planted.py",
+          "cases": 2
+        }
+      ],
+      "tiers": [
+        "nightly"
+      ],
+      "min_wants": 0,
+      "expected_scope": [
+        "go",
+        "./internal/plan"
       ]
     },
     {

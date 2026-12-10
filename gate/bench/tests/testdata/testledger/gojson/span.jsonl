@@ -1,0 +1,9 @@
+{"Time":"2026-12-08T23:25:32.71893+05:30","Action":"start","Package":"example.com/probe/p"}
+{"Time":"2026-12-08T23:25:33.757275+05:30","Action":"run","Package":"example.com/probe/p","Test":"TestSpan"}
+{"Time":"2026-12-08T23:25:33.757378+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestSpan","Output":"=== RUN   TestSpan\n","OutputType":"frame"}
+{"Time":"2026-12-08T23:25:33.757512+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestSpan","Output":"    span_test.go:12: Add(1, 2) = 0, want 3\n","OutputType":"error"}
+{"Time":"2026-12-08T23:25:33.757528+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestSpan","Output":"--- FAIL: TestSpan (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-08T23:25:33.757532+05:30","Action":"fail","Package":"example.com/probe/p","Test":"TestSpan","Elapsed":0}
+{"Time":"2026-12-08T23:25:33.757541+05:30","Action":"output","Package":"example.com/probe/p","Output":"FAIL\n","OutputType":"frame"}
+{"Time":"2026-12-08T23:25:33.757731+05:30","Action":"output","Package":"example.com/probe/p","Output":"FAIL\texample.com/probe/p\t1.039s\n","OutputType":"frame"}
+{"Time":"2026-12-08T23:25:33.757751+05:30","Action":"fail","Package":"example.com/probe/p","Elapsed":1.039}

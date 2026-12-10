@@ -1,0 +1,11 @@
+{"Time":"2026-12-06T11:37:16.817489+05:30","Action":"start","Package":"example.com/probe/p"}
+{"Time":"2026-12-06T11:37:18.802928+05:30","Action":"run","Package":"example.com/probe/p","Test":"TestChild"}
+{"Time":"2026-12-06T11:37:18.802987+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestChild","Output":"=== RUN   TestChild\n","OutputType":"frame"}
+{"Time":"2026-12-06T11:37:18.803025+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestChild","Output":"    child_test.go:7: the child failed:\n","OutputType":"error"}
+{"Time":"2026-12-06T11:37:18.803039+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestChild","Output":"        --- FAIL: TestInner (0.00s)\n","OutputType":"error-continue"}
+{"Time":"2026-12-06T11:37:18.803041+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestChild","Output":"            inner_test.go:12: the child's failure\n","OutputType":"error-continue"}
+{"Time":"2026-12-06T11:37:18.803051+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestChild","Output":"--- FAIL: TestChild (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-06T11:37:18.803053+05:30","Action":"fail","Package":"example.com/probe/p","Test":"TestChild","Elapsed":0}
+{"Time":"2026-12-06T11:37:18.803058+05:30","Action":"output","Package":"example.com/probe/p","Output":"FAIL\n","OutputType":"frame"}
+{"Time":"2026-12-06T11:37:18.803483+05:30","Action":"output","Package":"example.com/probe/p","Output":"FAIL\texample.com/probe/p\t1.985s\n","OutputType":"frame"}
+{"Time":"2026-12-06T11:37:18.803492+05:30","Action":"fail","Package":"example.com/probe/p","Elapsed":1.986}

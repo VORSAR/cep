@@ -5,7 +5,8 @@ renamecheck's own core for a net whose mutation names Python files."""
 import ast
 import dataclasses
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
+from typing import Protocol
 
 from gate.bench import rename_lawfiles, rename_map, rename_pairing
 
@@ -667,3 +668,147 @@ def _map_changed_block(lines: dict[int, int], from_before: int, to_before: int, 
             lines[from_before + k + 1] = from_after + k + 1
         return
     lines[from_before + 1] = from_after + 1
+
+
+# The re-anchor of Python nets (a schema-2 map of gate/nets.json edits only): each py edit is a pair of the committed
+# maps' id map, every net's py names a test at the after side, the Go fields are the Go proof's, and every other field
+# keeps rule N.
+
+REANCHOR_UNPAIRED = "edits[{i}]: net {net}: py:{from_} -> py:{to} is not a rename, move or split of a committed map"
+REANCHOR_NO_TEST = "net {net}: py:{value} names no test at the after side"
+REANCHOR_GO_PRINTED = "re-anchor: net {net}: {field} judged by astequal -renames"
+REANCHOR_MUTANT_REFUSAL = "net {net}: a mutation changed in a re-anchor; rule N's ties need a rename"
+# The net fields the Go proof judges in a re-anchor.
+GO_TEST_FIELDS = ("test", "subtest", "pkg")
+
+
+class IdSteps(Protocol):
+    """What reanchor_pairs reads of testlist.IdMap: each before id's current id, and each changed id's successors."""
+
+    @property
+    def renamed(self) -> Mapping[str, str]: ...
+
+    @property
+    def successors(self) -> Mapping[str, frozenset[str]]: ...
+
+
+def reanchor_pairs(steps: Sequence[IdSteps]) -> dict[str, frozenset[str]]:
+    """The re-anchor's pairs: steps[k] is testlist.id_map_of over the first k+1 committed maps (in commit order) from
+    the same before ids. Each id a before id takes at one step pairs with the id it takes at the next, and a changed
+    id with each successor; the pairs are every Python id → every Python id reachable from it, so a net already
+    re-anchored part of the way pairs with the rest."""
+    edges: dict[str, set[str]] = {}
+    current: dict[str, str] = {}
+    for step in steps:
+        for before_id in sorted(current.keys() | step.renamed.keys()):
+            was, now = current.get(before_id, before_id), step.renamed.get(before_id, before_id)
+            if was != now:
+                edges.setdefault(was, set()).add(now)
+            current[before_id] = now
+        for changed_id in sorted(step.successors):
+            edges.setdefault(changed_id, set()).update(s for s in step.successors[changed_id] if s != changed_id)
+    pairs: dict[str, frozenset[str]] = {}
+    for start in sorted(edges):
+        if not start.startswith("py:"):
+            continue
+        seen: set[str] = set()
+        stack = sorted(edges[start])
+        while stack:
+            node = stack.pop()
+            if node in seen:
+                continue
+            seen.add(node)
+            stack += sorted(edges.get(node, ()))
+        seen.discard(start)
+        if reached := frozenset(node for node in seen if node.startswith("py:")):
+            pairs[start] = reached
+    return pairs
+
+
+def reanchor_printed(rmap: rename_map.RenameMap) -> list[str]:
+    """One line per gate/nets.json edit of a Go test field, in the map's order: the Go proof judges it."""
+    return [
+        REANCHOR_GO_PRINTED.format(net=edit.net, field=edit.field)
+        for edit in rmap.edits
+        if edit.file == NETS_FILE and edit.field in GO_TEST_FIELDS
+    ]
+
+
+def _refused_mutants(net_id: str, before: dict[str, str], after: dict[str, str]) -> tuple[str, list[str]]:
+    return "", [REANCHOR_MUTANT_REFUSAL.format(net=net_id)]
+
+
+def compare_reanchor(
+    before: bytes,
+    after: bytes,
+    rmap: rename_map.RenameMap,
+    pairs: Mapping[str, frozenset[str]],
+    after_py_ids: Collection[str],
+) -> tuple[list[str], list[str]]:
+    """A re-anchor map's verdict on gate/nets.json, (differ, refused): each py edit a pair of the committed maps
+    (pairs: py:<id> → the py ids it may become) and its net's py from → to; every net's py at the after side a test
+    of after_py_ids; the Go test fields an edit names left to the Go proof (reanchor_printed); every other field rule
+    N under the map's other edits. Any refusal (exit 2) is returned alone."""
+    before_top, before_refusal = _decode_nets_file(before)
+    after_top, after_refusal = _decode_nets_file(after)
+    if refused := [message for message in (before_refusal, after_refusal) if message]:
+        return [], refused
+    nets_edits = [(i, edit) for i, edit in enumerate(rmap.edits) if edit.file == NETS_FILE]
+    refused = [
+        REANCHOR_UNPAIRED.format(i=i, net=edit.net, from_=edit.from_, to=edit.to)
+        for i, edit in nets_edits
+        if edit.field == "py" and f"py:{edit.to}" not in pairs.get(f"py:{edit.from_}", frozenset())
+    ]
+    if refused:
+        return [], refused
+    after_ids = frozenset(after_py_ids)
+    stale = [
+        REANCHOR_NO_TEST.format(net=net.string("id"), value=net.string("py"))
+        for net in _object_nets(after_top)
+        if isinstance(net.vals.get("py"), str) and f"py:{net.string('py')}" not in after_ids
+    ]
+    before_nets = {net.string("id"): net for net in _object_nets(before_top)}
+    after_nets = {net.string("id"): net for net in _object_nets(after_top)}
+    differ: list[str] = []
+    for i, edit in nets_edits:
+        if edit.field != "py":
+            continue
+        net_before, net_after = before_nets.get(edit.net), after_nets.get(edit.net)
+        if net_before is None or net_before.vals.get("py") != edit.from_:
+            refused.append(f'edits[{i}]: "{edit.from_}" not found in net {edit.net} py')
+        elif net_after is not None and net_after.vals.get("py") == edit.from_:
+            refused.append(f"edits[{i}]: listed but {edit.net}.py is unchanged")
+        elif net_after is not None and net_after.vals.get("py") != edit.to:
+            differ.append(
+                f"net {edit.net}: py: {_value_json(net_before, 'py')} → {_value_json(net_after, 'py')}, "
+                f"want {rename_lawfiles.law_json(edit.to)}"
+            )
+    if refused:
+        return [], refused
+    # rule N on the rest: each field an edit judges here or leaves to the Go proof reads its before value at the
+    # after side, and the map keeps its other edits
+    judged = {(edit.net, edit.field) for _, edit in nets_edits if edit.field in ("py", *GO_TEST_FIELDS)}
+    for net_id, field in sorted(judged):
+        net_before, net_after = before_nets.get(net_id), after_nets.get(net_id)
+        if net_before is None or net_after is None or field not in net_after.vals:
+            continue
+        if field in net_before.vals:
+            net_after.vals[field] = net_before.vals[field]
+    others = dataclasses.replace(rmap, edits=tuple(e for e in rmap.edits if (e.net, e.field) not in judged))
+    rule_differ, rule_refused = compare_rule_n(
+        before,
+        rename_lawfiles.law_json(after_top).encode(),
+        others,
+        NetsSources(before={}, after={}),
+        _refused_mutants,
+    )
+    if rule_refused:
+        return [], rule_refused
+    return [*rule_differ, *differ, *stale], []
+
+
+def _object_nets(top: object) -> list[rename_map.JSONObject]:
+    """The object entries of a decoded gate/nets.json's nets list."""
+    if not isinstance(top, rename_map.JSONObject):
+        return []
+    return [net for net in top.list("nets") if isinstance(net, rename_map.JSONObject)]
