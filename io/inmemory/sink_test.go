@@ -1,6 +1,7 @@
 package inmemory_test
 
-// The inmemory Sink: it collects a copy of every output, every attribute type included, and accepts Append.
+// The inmemory Sink: it collects a copy of every output, every attribute type included, keeps each output's Canonical
+// and Values across a thousand outputs, and accepts Append.
 
 import (
 	"context"
