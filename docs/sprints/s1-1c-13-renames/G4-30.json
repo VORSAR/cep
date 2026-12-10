@@ -1,0 +1,87 @@
+{
+  "schema": 2,
+  "commit": "test(parser): corpusFiles fails when a corpus pattern matches no file, and its floor is the corpus's 45 files",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/parser.TestValidCorpus",
+      "finding": "G8-114",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G4-30.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "internal/parser/corpus_test.go:60",
+            "reason": "filepath.Rel fails only on a path outside corpusRoot, and every path here was globbed under it"
+          },
+          {
+            "unit": "internal/parser/corpus_helpers_test.go:18",
+            "reason": "corpusFiles' glob fails only on a malformed pattern, a test constant; a corpus missing-file check"
+          },
+          {
+            "unit": "internal/parser/corpus_helpers_test.go:23",
+            "reason": "the corpus floor fires only when corpus files are missing (fewer than minCorpusFiles), and a plant edits files in place, so it cannot remove one; a corpus missing-file check"
+          }
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/parser.TestEveryExampleParsesToItsGoldenModel",
+      "finding": "G8-114",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G4-30.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "internal/parser/golden_test.go:23",
+            "reason": "os.ReadFile fails here only when a corpus file the glob just listed is missing or unreadable, which no in-place edit of a tracked file causes"
+          },
+          {
+            "unit": "internal/parser/golden_test.go:47",
+            "reason": "os.MkdirAll runs only under the test-only -update flag, which no gate or plant run passes"
+          },
+          {
+            "unit": "internal/parser/golden_test.go:50",
+            "reason": "os.WriteFile runs only under the test-only -update flag, which no gate or plant run passes"
+          },
+          {
+            "unit": "internal/parser/golden_test.go:56",
+            "reason": "the golden read fails only when a tracked golden file is missing, because its path is computed in test code from the corpus file name, and no in-place edit removes a file"
+          },
+          {
+            "unit": "internal/parser/corpus_helpers_test.go:18",
+            "reason": "corpusFiles' glob fails only on a malformed pattern, a test constant; a corpus missing-file check"
+          },
+          {
+            "unit": "internal/parser/corpus_helpers_test.go:23",
+            "reason": "the corpus floor fires only when corpus files are missing (fewer than minCorpusFiles), and a plant edits files in place, so it cannot remove one; a corpus missing-file check"
+          }
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/parser.TestTokensAndTriviaReproduceEveryCorpusFile",
+      "finding": "G8-114",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G4-30.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "internal/parser/trivia_test.go:27",
+            "reason": "os.ReadFile fails here only when a corpus file the glob just listed is missing or unreadable, which no in-place edit of a tracked file causes"
+          },
+          {
+            "unit": "internal/parser/corpus_helpers_test.go:18",
+            "reason": "corpusFiles' glob fails only on a malformed pattern, a test constant; a corpus missing-file check"
+          },
+          {
+            "unit": "internal/parser/corpus_helpers_test.go:23",
+            "reason": "the corpus floor fires only when corpus files are missing (fewer than minCorpusFiles), and a plant edits files in place, so it cannot remove one; a corpus missing-file check"
+          }
+        ]
+      }
+    }
+  ]
+}
