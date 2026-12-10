@@ -1,0 +1,30 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the fragment check's arrow-before-absence pattern, finder and check, and its keyword test, are named for what they hold",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "incidentPattern",
+      "to": "arrowBeforeAbsencePattern"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "incidentIn",
+      "to": "arrowBeforeAbsenceIn"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "checkIncident",
+      "to": "checkArrowBeforeAbsence"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "keywordTok",
+      "to": "isKeywordTok"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-3-breakit-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md"
+  ]
+}
