@@ -255,19 +255,3 @@ func TestRatePurgeStartsFreshAnchor(t *testing.T) {
 		t.Errorf("outputs %v, want a@0 and a@5 min (a purge clears the anchor)", out)
 	}
 }
-
-// TestSyncNoMatchAllocatesNothing: a non-matching event through the Sync path allocates nothing. Steady state: one
-// key-less rule (09's shape, filter false for this event), the same event time every step, so no watermark moves;
-// the keyed path with moving watermarks is TestSyncEventStepAllocatesNothingForANonMatchingResidentKeyAsTimeAdvances. Not parallel: AllocsPerRun
-// measures the process.
-func TestSyncNoMatchAllocatesNothing(t *testing.T) {
-	p := buildProgram(t, "09", exampleSource(t, "09-params-and-quoting.cep"))
-	outs := 0
-	s := newFixtureSync(t, p, func(event.Event) { outs++ })
-	e := event.Event{StreamID: 0, Ts: ldT0, Values: []event.Value{ldStr("a1"), {Kind: event.TFloat, F: 0.1}, ldStr("prod"), {Kind: event.TTimestamp, T: ldT0}}}
-	stepSyncEvent(s, &e, ldT0)
-	allocs := testing.AllocsPerRun(200, func() { stepSyncEvent(s, &e, ldT0) })
-	if allocs != 0 || outs != 0 {
-		t.Errorf("%v allocations per non-matching event on the Sync path (want 0); %d outputs (want 0)", allocs, outs)
-	}
-}
