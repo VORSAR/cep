@@ -1,0 +1,11 @@
+{
+  "schema": 2,
+  "commit": "test(parser): vscTokens names its loop token t, as tokenShapes does",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "vscTokens#tok",
+      "to": "t"
+    }
+  ]
+}

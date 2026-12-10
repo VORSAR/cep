@@ -82,8 +82,8 @@ func ruleWithFilter(filter, sel string) string {
 // vscTokens renders each code token as "Type:Value".
 func vscTokens(toks []Token) []string {
 	out := make([]string, 0, len(toks))
-	for _, tok := range toks {
-		out = append(out, tokenTypeName(tok.Type)+":"+tok.Value)
+	for _, t := range toks {
+		out = append(out, tokenTypeName(t.Type)+":"+t.Value)
 	}
 	return out
 }
