@@ -1,6 +1,7 @@
 package event
 
 import (
+	"errors"
 	"math"
 	"reflect"
 	"slices"
@@ -494,6 +495,25 @@ func TestSchemaFieldsArePrivate(t *testing.T) {
 			t.Errorf("Schema has the exported field %s; want every field private", f.Name)
 		}
 	}
+}
+
+// ruleSentinels holds each rule's sentinel, r1 at index 0 through r7 at index 6.
+func ruleSentinels() []error {
+	return []error{
+		errEmptyStream, errNoAttrs, errEmptyAttrName, errDuplicateAttrName,
+		errInvalidAttrType, errTimeAttrRange, errTimeAttrType,
+	}
+}
+
+// rulesReported lists the rule numbers (1 to 7) whose sentinel err wraps, in rule order.
+func rulesReported(err error) []int {
+	var rules []int
+	for i, s := range ruleSentinels() {
+		if errors.Is(err, s) {
+			rules = append(rules, i+1)
+		}
+	}
+	return rules
 }
 
 // TestNewSchemaReportsTheBrokenRule: each input breaks exactly one rule, and NewSchema's error wraps

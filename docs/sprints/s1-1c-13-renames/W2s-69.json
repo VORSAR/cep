@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(event): the rule-sentinel helpers join schema_test.go, beside the tests that read them; event_extra_test.go goes",
+  "reshapes": [
+    {
+      "dir": "internal/event",
+      "from": [
+        "event_extra_test.go"
+      ],
+      "to": [
+        "schema_test.go"
+      ]
+    }
+  ]
+}
