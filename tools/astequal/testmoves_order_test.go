@@ -221,3 +221,18 @@ func TestArrivalsFromTheSourcesTwoTestPackagesKeepTheirOrder(t *testing.T) {
 	refusedOnly(t, o, "order p -> q: the arriving variables initialise in another order: "+
 		"before [p.u0 p_test.t0]; after [q_test.t0 q_test.u0]")
 }
+
+func TestTwoNameVarSpecMovedWholeIsEqual(t *testing.T) {
+	t.Parallel()
+	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q", decls: []string{"p/p_test.TestA",
+		"p/p_test.t0", "p/p_test.t1"}, copies: []pathMove{{from: "p/p_test.two", to: "q/q_test.two"}}}}}
+	head := func(pkg string) string {
+		return "package " + pkg + "\n\nimport (\n\t\"testing\"\n\n\t\"example.com/m/c\"\n)\n\n" +
+			"func two() (int, int) { return c.Next(), c.Next() }\n"
+	}
+	spec := "\nvar t0, t1 = two()\n\nfunc TestA(t *testing.T) { _, _ = t0, t1 }\n"
+	testB := "\nfunc TestB(t *testing.T) { _, _ = two() }\n"
+	noOutcome(t, varMoveOutcome(t, m,
+		[]string{"c/c.go", counterProd, "p/a_test.go", head("p_test") + spec + testB},
+		[]string{"c/c.go", counterProd, "p/a_test.go", head("p_test") + testB, "q/a_test.go", head("q_test") + spec}))
+}
