@@ -64,7 +64,7 @@ func readResearchSpans(t *testing.T) []researchSpan {
 // share one definition: this variable is fragment_test.go's arrowBeforeAbsencePattern.
 var incidentRe = arrowBeforeAbsencePattern
 
-func incidentShape(s string) bool { return incidentRe.MatchString(s) }
+func isArrowBeforeAbsence(s string) bool { return incidentRe.MatchString(s) }
 
 func TestTheDetectorClassifiesTheResearchSpans(t *testing.T) {
 	rows := readResearchSpans(t)
@@ -93,7 +93,7 @@ func TestTheDetectorClassifiesTheResearchSpans(t *testing.T) {
 				return
 			}
 			want := "mark its kind"
-			if incidentShape(r.Span) {
+			if isArrowBeforeAbsence(r.Span) {
 				want = "mark its kind | -> before and/not" // one fault per line: either names the span
 			}
 			if !hasFault(faults, r.File+":1:", want) {
@@ -119,7 +119,7 @@ func TestTheDetectorClassifiesTheResearchSpans(t *testing.T) {
 				t.Fatalf("unknown class %q", r.Class)
 			}
 			faults := checkMarkdown(r.File, "Prose: "+quoted+marker+" in a sentence.\n", invalid)
-			red := r.Class == "red" || (r.Class == "text" && incidentShape(r.Span))
+			red := r.Class == "red" || (r.Class == "text" && isArrowBeforeAbsence(r.Span))
 			if red && !hasFault(faults, r.File+":1:", "") {
 				t.Errorf("%s marked %s: want a fault naming %s:1:; got %q", r.Span, marker, r.File, faults)
 			}

@@ -1,0 +1,38 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the rules table's test joins the Markdown reader's tests as TestCheckMarkdownReportsEachRulesFault, and the research test's arrow-before-absence predicate is isArrowBeforeAbsence",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestFragmentRules",
+      "to": "TestCheckMarkdownReportsEachRulesFault"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "incidentShape",
+      "to": "isArrowBeforeAbsence"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/parser",
+      "from": [
+        "fragment_rules_test.go"
+      ],
+      "to": [
+        "fragment_markdown_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-3-design-architecture.md",
+    "docs/reviews/s1-1c-3-design-qa.md",
+    "docs/reviews/s1-1c-3-plan-check-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-13-plants/G4-12.json",
+    "docs/sprints/s1-1c-13-plants/G4-13.json",
+    "docs/sprints/s1-1c-2-plan-check.md",
+    "docs/sprints/s1-1c-3-design.md",
+    "docs/sprints/s1-1c-3-plan-check.md"
+  ]
+}

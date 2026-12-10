@@ -11,11 +11,8 @@ package parser
 import (
 	"regexp"
 	"strconv"
-	"strings"
 	"testing"
 )
-
-const fragDoc = "doc.md"
 
 // assertFaults holds a checked document's faults to want: no fault at all when want is empty, else each wanted fault
 // named at fragDoc:<line>: and holding its text.
@@ -159,26 +156,6 @@ var fragCases = []fragCase{
 	// a parse failure names the kind
 	{name: "a cep span that does not parse names its kind", md: "Bad: `within 5`<!--cep:within-->.\n",
 		want: []fragFault{{1, "within"}}},
-}
-
-// TestFragmentRules: synthetic Markdown through checkMarkdown; the case count is what the teeth pin.
-func TestFragmentRules(t *testing.T) {
-	for _, c := range fragCases {
-		t.Run(c.name, func(t *testing.T) {
-			faults := checkMarkdown(fragDoc, c.md, c.invalid)
-			for _, f := range faults {
-				if !strings.HasPrefix(f, fragDoc+":") {
-					t.Errorf("a fault does not begin %s:line: %q", fragDoc, f)
-				}
-				for _, nw := range c.notWant {
-					if strings.Contains(f, nw) {
-						t.Errorf("a fault holds %q: %q", nw, f)
-					}
-				}
-			}
-			assertFaults(t, faults, c.want)
-		})
-	}
 }
 
 // fragKinds: for each of the 36 kinds, a fragment that parses at it and one that must not.

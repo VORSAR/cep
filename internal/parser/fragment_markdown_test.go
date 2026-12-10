@@ -21,6 +21,8 @@ type fragCase struct {
 	notWant []string    // texts no fault may hold
 }
 
+const fragDoc = "doc.md"
+
 // markdownFaults gives checkMarkdown's faults for md, with no register.
 func markdownFaults(md string) []string {
 	return checkMarkdown("doc.md", md, nil)
@@ -33,6 +35,26 @@ func anyFaultContains(faults []string, sub string) bool {
 		}
 	}
 	return false
+}
+
+// TestCheckMarkdownReportsEachRulesFault: synthetic Markdown through checkMarkdown; the case count is what the teeth pin.
+func TestCheckMarkdownReportsEachRulesFault(t *testing.T) {
+	for _, c := range fragCases {
+		t.Run(c.name, func(t *testing.T) {
+			faults := checkMarkdown(fragDoc, c.md, c.invalid)
+			for _, f := range faults {
+				if !strings.HasPrefix(f, fragDoc+":") {
+					t.Errorf("a fault does not begin %s:line: %q", fragDoc, f)
+				}
+				for _, nw := range c.notWant {
+					if strings.Contains(f, nw) {
+						t.Errorf("a fault holds %q: %q", nw, f)
+					}
+				}
+			}
+			assertFaults(t, faults, c.want)
+		})
+	}
 }
 
 // TestCheckMarkdownFindsAnArrowBeforeAbsenceHoweverItIsRendered: the incident's shape (`-> and not`, `-> not`) is checked on every prose
