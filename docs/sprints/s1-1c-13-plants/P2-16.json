@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P2-16#0",
+      "assertion": "gate/runner/tests/test_main.py:303",
+      "file": "gate/runner/main.py",
+      "find": "        return f.read().decode(\"ascii\", errors=\"replace\").strip()\n",
+      "replace": "        return f.read().decode(\"ascii\", errors=\"replace\").strip()[:-1]\n",
+      "before": {
+        "py": "gate.runner.tests.test_main.SupportWorld.test_the_commit_is_head"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_main.RealParts.test_the_commit_is_head"
+      }
+    },
+    {
+      "id": "P2-16#1",
+      "assertion": "gate/runner/tests/test_main.py:307",
+      "file": "gate/runner/main.py",
+      "find": "        return \"index\"\n",
+      "replace": "        return \"Index\"\n",
+      "before": {
+        "py": "gate.runner.tests.test_main.SupportWorld.test_the_commit_at_t0_is_the_index"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_main.RealParts.test_the_commit_at_t0_is_the_index"
+      }
+    },
+    {
+      "id": "P2-16#2",
+      "assertion": "gate/runner/tests/test_main.py:312",
+      "file": "gate/runner/main.py",
+      "find": "cannot read HEAD: git rev-parse exit",
+      "replace": "cannot read head: git rev-parse exit",
+      "before": {
+        "py": "gate.runner.tests.test_main.SupportWorld.test_a_repository_with_no_head_is_refused"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_main.RealParts.test_a_repository_with_no_head_is_refused"
+      }
+    },
+    {
+      "id": "P2-16#3",
+      "assertion": "gate/runner/tests/test_main.py:320",
+      "file": "gate/runner/main.py",
+      "find": "toolchain=RealToolchain)",
+      "replace": "toolchain=RealToolchain, record_go_env=False)",
+      "before": {
+        "py": "gate.runner.tests.test_main.SupportWorld.test_the_real_defaults_are_the_real_modules"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_main.RealParts.test_the_real_defaults_are_the_real_modules"
+      }
+    },
+    {
+      "id": "P2-16#4",
+      "assertion": "gate/runner/tests/test_main.py:343",
+      "file": "gate/runner/main.py",
+      "find": "        return len(self._tools)\n",
+      "replace": "        return len(self._tools) + 1\n",
+      "before": {
+        "py": "gate.runner.tests.test_main.SupportWorld.test_the_real_toolchain_calls_the_seam"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_main.RealParts.test_the_real_toolchain_calls_the_seam"
+      }
+    },
+    {
+      "id": "P2-16#5",
+      "assertion": "gate/runner/tests/test_main.py:367",
+      "file": "gate/runner/main.py",
+      "find": "        print(e)\n    except KeyboardInterrupt:",
+      "replace": "        print(e)\n        code = 3\n    except KeyboardInterrupt:",
+      "before": {
+        "py": "gate.runner.tests.test_main.SupportWorld.test_a_manifest_error_is_exit_2"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_main.RealParts.test_a_manifest_error_is_exit_2"
+      }
+    },
+    {
+      "id": "P2-16#6",
+      "assertion": "gate/runner/tests/test_main.py:376",
+      "file": "gate/runner/scheduler.py",
+      "find": "            \"run_id\": self._run_id,\n            \"tier\": self._tier,\n",
+      "replace": "            \"run_id\": self._run_id + \"-x\",\n            \"tier\": self._tier,\n",
+      "before": {
+        "py": "gate.runner.tests.test_main.SupportWorld.test_run_json_records_the_run_id"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_main.RealParts.test_run_json_records_the_run_id"
+      }
+    }
+  ]
+}
