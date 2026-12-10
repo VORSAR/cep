@@ -1,0 +1,171 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the recording, recorder and overflow tests' failure messages say what they want instead of citing MUST numbers, owner answers and review ids",
+  "literals": [
+    {
+      "file": "internal/playback/recording_limits_test.go",
+      "line": 58,
+      "from": "\"live ≠ replay for a key part on the declared text_invisibles slot (MUST 10): the router keys on the caller's slot value, the recording drops it\\nlive   %v\\nreplay %v\\nrecording:\\n%s\"",
+      "to": "\"live ≠ replay for a key part on the declared text_invisibles slot: the router keys on the caller's slot value, the recording drops it\\nlive   %v\\nreplay %v\\nrecording:\\n%s\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestATextInvisiblesKeyPartReplaysAsLive"
+      ]
+    },
+    {
+      "file": "internal/playback/recording_limits_test.go",
+      "line": 99,
+      "from": "\"a %d-byte payload SendPayload accepted (Rejected %d) ended the recording: %q; MUST 14 / review F4: an accepted payload is one the reader can read back\"",
+      "to": "\"a %d-byte payload SendPayload accepted (Rejected %d) ended the recording: %q; an accepted payload is one the reader can read back\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestAPayloadWhoseCleanedTextOutgrowsTheLineIsRejectedOrReplays"
+      ]
+    },
+    {
+      "file": "internal/playback/recording_limits_test.go",
+      "line": 104,
+      "from": "\"live %d outputs, replay %d (MUST 10)\"",
+      "to": "\"live %d outputs, replay %d; want the same\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestAPayloadWhoseCleanedTextOutgrowsTheLineIsRejectedOrReplays"
+      ]
+    },
+    {
+      "file": "internal/playback/recording_limits_test.go",
+      "line": 121,
+      "from": "\"TableWrite accepted a %d-byte string (err nil) that the recording cannot hold: Recording %+v (owner D1, MUST 14)\"",
+      "to": "\"TableWrite accepted a %d-byte string (err nil) that the recording cannot hold: Recording %+v; want TableWrite to refuse it\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestTableWriteRefusesARowLongerThanARecordingLine"
+      ]
+    },
+    {
+      "file": "internal/playback/recording_limits_test.go",
+      "line": 145,
+      "from": "\"Recording.Records %d, but the recording holds %d lines (QA G5: every line):\\n%s\"",
+      "to": "\"Recording.Records %d, but the recording holds %d lines:\\n%s\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestRecordingStatsCountOneRecordPerWrittenLine"
+      ]
+    },
+    {
+      "file": "internal/playback/recording_limits_test.go",
+      "line": 161,
+      "from": "\"Send accepted an event (err nil) whose BatchID the recording cannot hold: Recording %+v (owner D1, MUST 14)\"",
+      "to": "\"Send accepted an event (err nil) whose BatchID the recording cannot hold: Recording %+v; want Send to refuse it\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestSendRefusesABatchIDLongerThanARecordingLine"
+      ]
+    },
+    {
+      "file": "internal/playback/recording_limits_test.go",
+      "line": 293,
+      "from": "\"live ≠ replay per key (MUST 10): %s\"",
+      "to": "\"live ≠ replay per key: %s\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestConcurrentPayloadSendsReplayToTheLiveOutputs"
+      ]
+    },
+    {
+      "file": "internal/playback/recorder_test.go",
+      "line": 220,
+      "from": "\"stream %d: live %+v vs replay %+v (MUST 10)\"",
+      "to": "\"stream %d: live %+v vs replay %+v; want equal\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestConcurrentPayloadSendsReplayToTheLiveOutputs",
+        "go:github.com/vorsar/cep/internal/playback.TestTheDeepestAcceptedPayloadAndObjectRecordAndReplay",
+        "go:github.com/vorsar/cep/internal/playback.TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly",
+        "go:github.com/vorsar/cep/internal/playback.TestOverflowDropsTheEventForThatRuleOnly",
+        "go:github.com/vorsar/cep/internal/playback.TestRecorderFailureLeavesDetectionRunning",
+        "go:github.com/vorsar/cep/internal/playback.TestRecorderReplayGivesTheLiveRun"
+      ]
+    },
+    {
+      "file": "internal/playback/recorder_test.go",
+      "line": 226,
+      "from": "\"rule %d: live %+v vs replay %+v (MUST 10)\"",
+      "to": "\"rule %d: live %+v vs replay %+v; want equal\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestConcurrentPayloadSendsReplayToTheLiveOutputs",
+        "go:github.com/vorsar/cep/internal/playback.TestTheDeepestAcceptedPayloadAndObjectRecordAndReplay",
+        "go:github.com/vorsar/cep/internal/playback.TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly",
+        "go:github.com/vorsar/cep/internal/playback.TestOverflowDropsTheEventForThatRuleOnly",
+        "go:github.com/vorsar/cep/internal/playback.TestRecorderFailureLeavesDetectionRunning",
+        "go:github.com/vorsar/cep/internal/playback.TestRecorderReplayGivesTheLiveRun"
+      ]
+    },
+    {
+      "file": "internal/playback/recorder_test.go",
+      "line": 245,
+      "from": "\"the recording has no rejected line (owner Q1):\\n%s\"",
+      "to": "\"the recording has no rejected line; want the rejected payload recorded:\\n%s\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestRecorderReplayGivesTheLiveRun"
+      ]
+    },
+    {
+      "file": "internal/playback/recorder_test.go",
+      "line": 285,
+      "from": "\"fail at %d: %s: %v; want the unrecorded run's %v (detection goes on, owner Q2)\"",
+      "to": "\"fail at %d: %s: %v; want the unrecorded run's %v (detection goes on)\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestRecorderFailureLeavesDetectionRunning"
+      ]
+    },
+    {
+      "file": "internal/playback/recorder_test.go",
+      "line": 300,
+      "from": "\"fail at %d: the writer was called %d times (%d after the failure); want exactly %d (MUST 9)\"",
+      "to": "\"fail at %d: the writer was called %d times (%d after the failure); want exactly %d: no call after the failure\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestRecorderFailureLeavesDetectionRunning"
+      ]
+    },
+    {
+      "file": "internal/playback/recorder_test.go",
+      "line": 413,
+      "from": "\"a recorder that failed its 3rd call was called %d times; want 3 (MUST 9)\"",
+      "to": "\"a recorder that failed its 3rd call was called %d times; want 3: no call after the failure\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestRecorderCallOrder"
+      ]
+    },
+    {
+      "file": "internal/playback/rule_expression_overflow_test.go",
+      "line": 90,
+      "from": "\"%s: live %v vs replay %v (MUST 10)\\nrecording:\\n%s\"",
+      "to": "\"%s: live %v vs replay %v; want equal\\nrecording:\\n%s\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      ]
+    },
+    {
+      "file": "internal/playback/rule_expression_overflow_test.go",
+      "line": 163,
+      "from": "\"%s: live %v vs replay %v (MUST 10)\\nrecording:\\n%s\"",
+      "to": "\"%s: live %v vs replay %v; want equal\\nrecording:\\n%s\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestOverflowDropsTheEventForThatRuleOnly"
+      ]
+    },
+    {
+      "file": "internal/playback/rule_expression_overflow_test.go",
+      "line": 187,
+      "from": "\"%s: %s's Errored %d (RuleStats %+v); want %d — an overflow is an expression error for that rule, counted (owner, 2026-11-06)\"",
+      "to": "\"%s: %s's Errored %d (RuleStats %+v); want %d — an overflow is an expression error for that rule, counted\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly",
+        "go:github.com/vorsar/cep/internal/playback.TestOverflowDropsTheEventForThatRuleOnly"
+      ]
+    },
+    {
+      "file": "internal/playback/rule_expression_overflow_test.go",
+      "line": 195,
+      "from": "\"%s: %s emitted for keys %v %v; want %v — \\\"No rule acts on a wrong number\\\" (owner, 2026-11-06), and the other rules still see the event (SEMANTICS §10)\"",
+      "to": "\"%s: %s emitted for keys %v %v; want %v — \\\"No rule acts on a wrong number\\\", and the other rules still see the event (SEMANTICS §10)\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly",
+        "go:github.com/vorsar/cep/internal/playback.TestOverflowDropsTheEventForThatRuleOnly"
+      ]
+    }
+  ]
+}
