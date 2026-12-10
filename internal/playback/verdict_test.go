@@ -98,8 +98,8 @@ func TestDivergencePrintsAnOutOfRangeTimestamp(t *testing.T) {
 	}
 }
 
-// TestDivergenceTexts: the six divergence cases, each its text and its position.
-func TestDivergenceTexts(t *testing.T) {
+// TestEachDivergenceCaseGivesItsTextAndPosition: the six divergence cases, each its text and its position.
+func TestEachDivergenceCaseGivesItsTextAndPosition(t *testing.T) {
 	a0 := xpEv("a", 1, xpAt(0))
 	b1 := xpEv("b", 1, xpAt(time.Minute))
 	at0, at1s := xpTs(xpAt(0)), xpTs(xpAt(time.Second))
@@ -138,9 +138,9 @@ func TestDivergenceTexts(t *testing.T) {
 	}
 }
 
-// TestAlignedReportOnRateLimitTraps, the extra-output case over the corpus: example 10 without its rate limit — the
+// TestAlertsARateLimitWouldSuppressReadAsExtraOutputs, the extra-output case over the corpus: example 10 without its rate limit — the
 // suppressed alerts read as extra outputs, at `then`, never as wrong values.
-func TestAlignedReportOnRateLimitTraps(t *testing.T) {
+func TestAlertsARateLimitWouldSuppressReadAsExtraOutputs(t *testing.T) {
 	src := exampleSource(t, "10-grouped-keys.cep")
 	cut := strings.Replace(src, "  output first every 5 min\n", "", 1)
 	if cut == src {
