@@ -1,0 +1,15 @@
+{
+ "schema": 2,
+ "commit": "test(expr): TestCompareNulls drops a duplicate case",
+ "changed": [
+  {
+   "id": "go:github.com/vorsar/cep/internal/expr.TestCompareNulls",
+   "finding": "G8 41",
+   "proof": {
+    "plants": [
+     "docs/sprints/s1-1c-13-plants/G5-7.json"
+    ]
+   }
+  }
+ ]
+}

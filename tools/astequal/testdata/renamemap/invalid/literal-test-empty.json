@@ -1,0 +1,13 @@
+{
+ "schema": 2,
+ "commit": "test(runtime): the drain barrier's failure message drops its history id",
+ "literals": [
+  {
+   "file": "internal/runtime/drain_test.go",
+   "line": 60,
+   "from": "\"G2-98: the barrier released early\"",
+   "to": "\"the barrier released early\"",
+   "test": []
+  }
+ ]
+}

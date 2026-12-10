@@ -1,0 +1,1 @@
+astequal: rows go:github.com/vorsar/cep.TestTwoInPredicatesAgreeUnderUpserts -> go:github.com/vorsar/cep/conformance/scenario.TestTwoInPredicatesAgreeUnderUpserts: race-repeat count=20 tiers=[nightly] deferred: conformance/scenario has no --repeat row yet; the next commit registers one

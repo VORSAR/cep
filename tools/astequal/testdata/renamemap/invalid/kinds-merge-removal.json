@@ -1,0 +1,21 @@
+{
+ "schema": 2,
+ "commit": "test(plan): strValue merges into strV",
+ "merges": [
+  {
+   "keep": "internal/plan/plan_test.strV",
+   "drop": [
+    "internal/plan/plan_test.strValue"
+   ]
+  }
+ ],
+ "removed": [
+  {
+   "id": "go:github.com/vorsar/cep/internal/validate.TestValidCorpus",
+   "what": "test",
+   "proof": {
+    "covered": "unchanged"
+   }
+  }
+ ]
+}

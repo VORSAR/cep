@@ -1,0 +1,15 @@
+{
+ "schema": 2,
+ "commit": "test(nets): a net with no find is refused by its message",
+ "changed": [
+  {
+   "id": "py:gate.bench.tests.test_nets.NetsTest.test_a net",
+   "finding": "G8-41",
+   "proof": {
+    "plants": [
+     "docs/sprints/s1-1c-13-plants/G5-7.json"
+    ]
+   }
+  }
+ ]
+}

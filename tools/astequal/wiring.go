@@ -64,8 +64,8 @@ func scanFixedSet(bc *typeCheckedSide, before side, m *renameMap, targets []targ
 	return fixed
 }
 
-// isRenameMap reports a rename map's path.
+// isRenameMap reports a rename map's repo-relative path: a mapDirs row's directory, then a name its pattern matches.
 func isRenameMap(name string) bool {
-	rest, ok := strings.CutPrefix(name, renameMapDir)
-	return ok && renameMapName.MatchString(rest)
+	dir, _, ok := mapDirOf(name)
+	return ok && strings.HasPrefix(name, dir)
 }

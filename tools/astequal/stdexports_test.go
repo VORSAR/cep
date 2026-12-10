@@ -24,7 +24,7 @@ import (
 func fixtureImports() []string {
 	return []string{
 		"container/list", "embed", "encoding/gob", "encoding/json", "encoding/xml", "errors", "fmt", "image", "io",
-		"reflect", "strings", "testing", "text/template", "time",
+		"reflect", "strings", "testing", "text/template", "time", "go.uber.org/goleak",
 	}
 }
 

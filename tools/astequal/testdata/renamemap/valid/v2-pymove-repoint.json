@@ -1,0 +1,14 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the row tests read wrapper from support_rows",
+ "moves": [
+  {
+   "from": "gate.runner.tests.test_rows_go",
+   "to": "gate.runner.tests.support_rows",
+   "decls": [
+    "wrapper"
+   ],
+   "copies": []
+  }
+ ]
+}

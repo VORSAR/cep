@@ -1,0 +1,32 @@
+{
+ "schema": 2,
+ "commit": "test(vulns): Scan's helpers become a test-free base",
+ "moves": [
+  {
+   "from": "gate.runner.tests.test_vulns_row",
+   "to": "gate.runner.tests.support_vulns",
+   "decls": [],
+   "copies": [
+    {
+     "from": "gate.runner.tests.test_vulns_row:Scan",
+     "to": "gate.runner.tests.support_vulns:Scan"
+    }
+   ],
+   "split": [
+    "Scan",
+    "Scan"
+   ]
+  }
+ ],
+ "removed": [
+  {
+   "id": "py:gate.runner.tests.test_vulns_row.Exempt.test_a_scan",
+   "what": "inherited-run",
+   "proof": {
+    "plants": [
+     "docs/sprints/s1-1c-13-plants/S4-4.json"
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the row helpers' tests join test_rows_go",
+ "moves": [
+  {
+   "from": "gate.runner.tests.support_rows",
+   "to": "gate.runner.tests.test_rows_go",
+   "decls": [
+    "wrapper"
+   ]
+  }
+ ]
+}

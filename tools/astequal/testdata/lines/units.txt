@@ -1,0 +1,31 @@
+astequal: kept go:example.com/m/p.TestA p/a_test.go:7 as p/a_test.go:7 (before the first change)
+astequal: kept go:example.com/m/p.TestA p/a_test.go:10 as p/a_test.go:10 (before the first change)
+astequal: touched go:example.com/m/p.TestA p/a_test.go:13
+astequal: computation go:example.com/m/p.TestA: 1 statements that are not assertions differ
+astequal: kept go:example.com/m/p.TestA p/a_test.go:7 as p/a_test.go:7,p/a_test.go:13 (before the first change)
+astequal: kept go:example.com/m/p.TestA p/a_test.go:10 as p/a_test.go:7,p/a_test.go:13
+astequal: computation go:example.com/m/p.TestA: 2 statements that are not assertions differ
+astequal: kept go:example.com/m/p.TestA p/a_test.go:7 as p/a_test.go:7 (before the first change)
+astequal: kept go:example.com/m/p.TestA p/a_test.go:11 as p/a_test.go:11
+astequal: computation go:example.com/m/p.TestA: 2 statements that are not assertions differ
+astequal: touched go:example.com/m/p.TestA p/a_test.go:6 reported in p/a_test.go:15-19
+astequal: added go:example.com/m/p.TestA p/a_test.go:6 reported in p/a_test.go:15-19
+astequal: computation go:example.com/m/p.TestA: 2 statements that are not assertions differ
+astequal: touched go:example.com/m/p.ExampleA p/e_test.go:7 (example output)
+astequal: added go:example.com/m/p.ExampleA p/e_test.go:7 (example output)
+astequal: computation go:example.com/m/p.ExampleA: 2 statements that are not assertions differ
+astequal: kept go:example.com/m/p.TestA p/a_test.go:5 as p/a_test.go:5 (whole test)
+astequal: computation go:example.com/m/p.TestA: 2 statements that are not assertions differ
+astequal: touched go:example.com/m/p.TestBkEmitOnUnknownStreamCrashesProcess p/a_test.go:5 (whole test)
+astequal: added go:example.com/m/p.TestBkEmitOnUnknownStreamCrashesProcess p/a_test.go:8
+astequal: computation go:example.com/m/p.TestBkEmitOnUnknownStreamCrashesProcess: 1 statements that are not assertions differ
+astequal: touched go:example.com/m/p.TestA p/a_test.go:7
+astequal: kept go:example.com/m/p.TestA p/a_test.go:11 as p/a_test.go:11
+astequal: added go:example.com/m/p.TestA p/a_test.go:7
+astequal: computation go:example.com/m/p.TestA: 2 statements that are not assertions differ
+astequal: kept go:example.com/m/p.TestA p/a_test.go:8 as p/a_test.go:8 (before the first change)
+astequal: computation go:example.com/m/p.TestA: 2 statements that are not assertions differ
+astequal: touched go:example.com/m/p.TestA p/a_test.go:11
+astequal: kept go:example.com/m/p.TestA p/a_test.go:15 as p/a_test.go:15
+astequal: added go:example.com/m/p.TestA p/a_test.go:11
+astequal: computation go:example.com/m/p.TestA: 2 statements that are not assertions differ

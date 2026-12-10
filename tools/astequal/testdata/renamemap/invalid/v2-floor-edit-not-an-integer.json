@@ -1,0 +1,19 @@
+{
+ "schema": 2,
+ "commit": "refactor(text): IngestFlags -> HasInvisibles",
+ "go": [
+  {
+   "pkg": "github.com/vorsar/cep/internal/text",
+   "object": "IngestFlags",
+   "to": "HasInvisibles"
+  }
+ ],
+ "edits": [
+  {
+   "file": "gate/registry.json",
+   "pointer": "/rows/23/min_wants",
+   "from": 86,
+   "to": "85"
+  }
+ ]
+}

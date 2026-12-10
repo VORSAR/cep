@@ -1,0 +1,13 @@
+{
+ "schema": 2,
+ "commit": "test(proofs): the support module's world tests join the api driver",
+ "moves": [
+  {
+   "from": "gate.proofs.drivers.support",
+   "to": "gate.proofs.drivers.test_api_planted",
+   "decls": [
+    "World"
+   ]
+  }
+ ]
+}

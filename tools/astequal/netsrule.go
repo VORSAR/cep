@@ -71,8 +71,13 @@ func compareRuleN(before, after []byte, m *renameMap, sources netsSources,
 	}
 	file := &netsRuleFile{m: m, sources: sources}
 	differ = file.pairNets(beforeTop, afterTop)
+	reanchor := m.kind() == kindReanchor
 	for i, edit := range m.edits {
-		if edit.file == netsFile {
+		switch {
+		case edit.file != netsFile:
+		case reanchor && isReanchorJudgedField(edit.field):
+			file.leaveToReanchor(edit)
+		default:
 			refused = append(refused, file.applyEdit(i, edit))
 		}
 	}
@@ -87,6 +92,21 @@ func compareRuleN(before, after []byte, m *renameMap, sources netsSources,
 		return nil, refused
 	}
 	return differ, nil
+}
+
+// leaveToReanchor takes a re-anchor's edit of a field its own proofs judge (compareReanchor, and
+// gate/bench/renamecheck.py for py) out of rule N: the edited net's after side reads its before value there.
+func (f *netsRuleFile) leaveToReanchor(edit lawEdit) {
+	for _, pair := range f.pairs {
+		if pair.id != edit.net {
+			continue
+		}
+		if value, held := pair.before.vals[edit.field]; held {
+			pair.after.vals[edit.field] = value
+		} else {
+			delete(pair.after.vals, edit.field)
+		}
+	}
 }
 
 // isNoNetsMessage reports the empty message, which says nothing was found.

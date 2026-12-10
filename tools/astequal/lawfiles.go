@@ -117,6 +117,9 @@ func (f *ruleJFile) projectPathForms(v any) any {
 // path forms alone do not make the change, and the edited value passes the token rule. It returns
 // the refusal, or "" when the edit is applied.
 func (f *ruleJFile) applyEdit(i int, edit lawEdit) string {
+	if edit.isInt {
+		return f.applyIntegerEdit(i, edit)
+	}
 	notFound := fmt.Sprintf(`edits[%d]: "%s" not found in %s %s`, i, edit.from, f.path, edit.pointer)
 	steps, found := resolveLawPointer(f.before, edit.pointer)
 	if !found {
@@ -327,4 +330,72 @@ func appendLawJSONObject(dst []byte, object *jsonObject) []byte {
 		dst = appendLawJSON(dst, object.vals[key])
 	}
 	return append(dst, '}')
+}
+
+// applyIntegerEdit applies a schema-2 integer edit of a min_wants floor: the before value at the pointer is the number
+// fromInt, which the projection sets to toInt. No token rule applies, there being no text.
+func (f *ruleJFile) applyIntegerEdit(i int, edit lawEdit) string {
+	held := "nothing"
+	steps, found := resolveLawPointer(f.before, edit.pointer)
+	if found {
+		held = string(appendLawJSON(nil, lawValueAt(f.before, steps)))
+	}
+	if held != strconv.Itoa(edit.fromInt) {
+		return fmt.Sprintf("edits[%d]: %s %s holds %s, not %d", i, f.path, edit.pointer, held, edit.fromInt)
+	}
+	f.projected = setLawValue(f.projected, steps, jsonNumber(strconv.Itoa(edit.toInt)))
+	return ""
+}
+
+// lawFilePath is the law file, whose instruments' floors pair with the registry rows' (minWantsPairRefusals).
+const lawFilePath = "gate/law.json"
+
+// floorMove is one integer min_wants edit as the pairing reads it: the file, the registry row whose floor it moves,
+// and the two values.
+type floorMove struct {
+	file, row string
+	from, to  int
+}
+
+// minWantsPairRefusals pairs a map's integer edits: each min_wants edit of a gate/registry.json row moves with an equal
+// edit of the min_wants of the gate/law.json instrument whose row is that row's id, and the reverse. The files are the
+// before side's; an edit whose row cannot be read is left to rule J's own refusal.
+func minWantsPairRefusals(beforeRegistry, beforeLaw []byte, edits []lawEdit) []string {
+	rowKey := map[string]string{registryPath: "id", lawFilePath: "row"}
+	docs := map[string]any{}
+	docs[registryPath], _ = decodeLawFile(registryPath, beforeRegistry)
+	docs[lawFilePath], _ = decodeLawFile(lawFilePath, beforeLaw)
+	moves := make([]floorMove, len(edits))
+	held := map[floorMove]bool{}
+	for i, e := range edits {
+		steps, found := resolveLawPointer(docs[e.file], e.pointer)
+		if !e.isInt || rowKey[e.file] == "" || !found || len(steps) == 0 {
+			continue
+		}
+		owner, _ := lawValueAt(docs[e.file], steps[:len(steps)-1]).(*jsonObject)
+		if owner == nil {
+			continue
+		}
+		row, _ := owner.vals[rowKey[e.file]].(string)
+		moves[i] = floorMove{file: e.file, row: row, from: e.fromInt, to: e.toInt}
+		held[moves[i]] = true
+	}
+	return unpairedFloorMoves(moves, held)
+}
+
+// unpairedFloorMoves refuses each move whose twin in the other floor file is not held.
+func unpairedFloorMoves(moves []floorMove, held map[floorMove]bool) []string {
+	other := map[string]string{registryPath: lawFilePath, lawFilePath: registryPath}
+	var refused []string
+	for i, mv := range moves {
+		if mv.file == "" {
+			continue
+		}
+		twin := floorMove{file: other[mv.file], row: mv.row, from: mv.from, to: mv.to}
+		if !held[twin] {
+			refused = append(refused, fmt.Sprintf("edits[%d]: min_wants of row %s moves %d → %d in %s and not in %s",
+				i, mv.row, mv.from, mv.to, mv.file, twin.file))
+		}
+	}
+	return refused
 }

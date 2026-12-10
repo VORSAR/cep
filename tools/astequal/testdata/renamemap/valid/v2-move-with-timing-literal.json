@@ -1,0 +1,24 @@
+{
+ "schema": 2,
+ "commit": "test(runtime): TestSendPayloadErrors moves into the runtime package",
+ "moves": [
+  {
+   "from": "internal/playback",
+   "to": "internal/runtime",
+   "decls": [
+    "internal/playback/playback_test.TestSendPayloadErrors"
+   ],
+   "qualifiers": {
+    "runtime": ""
+   }
+  }
+ ],
+ "literals": [
+  {
+   "file": "gate/timing.json",
+   "from": "internal/playback",
+   "to": "internal/runtime",
+   "line": 3
+  }
+ ]
+}

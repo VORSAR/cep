@@ -1,0 +1,13 @@
+{
+ "schema": 2,
+ "commit": "test(expr): TestCompareNulls splits by operator",
+ "changed": [
+  {
+   "id": "go:github.com/vorsar/cep/internal/expr.TestCompareNulls",
+   "finding": "G8-41",
+   "proof": {
+    "covered": "unchanged"
+   }
+  }
+ ]
+}

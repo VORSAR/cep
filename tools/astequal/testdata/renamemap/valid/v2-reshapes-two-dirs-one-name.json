@@ -1,0 +1,26 @@
+{
+ "schema": 2,
+ "commit": "test(event, plan): each package's helpers_test.go splits",
+ "reshapes": [
+  {
+   "dir": "internal/event",
+   "from": [
+    "helpers_test.go"
+   ],
+   "to": [
+    "helpers_test.go",
+    "decode_test.go"
+   ]
+  },
+  {
+   "dir": "internal/plan",
+   "from": [
+    "helpers_test.go"
+   ],
+   "to": [
+    "helpers_test.go",
+    "strings_test.go"
+   ]
+  }
+ ]
+}

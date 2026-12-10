@@ -1,0 +1,31 @@
+{
+ "schema": 2,
+ "commit": "test(scenario): the upsert race moves to the scenario package",
+ "moves": [
+  {
+   "from": ".",
+   "to": "conformance/scenario",
+   "decls": [
+    "cep_test.TestTwoInPredicatesAgreeUnderUpserts",
+    "cep_test.fcSnapshotSrc",
+    "cep_test.fcAB"
+   ],
+   "qualifiers": {},
+   "copies": [
+    {
+     "from": "cep_test.fcNew",
+     "to": "conformance/scenario/scenario_test.fcNew",
+     "kind": "func"
+    },
+    {
+     "from": "cep_test.fcFuncSink",
+     "to": "conformance/scenario/scenario_test.fcFuncSink"
+    },
+    {
+     "from": "cep_test.fcFuncSink.Write",
+     "to": "conformance/scenario/scenario_test.fcFuncSink.Write"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "schema": 2,
+ "commit": "test(runtime): two router tests move to the external test package",
+ "moves": [
+  {
+   "from": "internal/runtime",
+   "to": "internal/runtime",
+   "decls": [
+    "internal/runtime/runtime.TestRouterDrops",
+    "internal/runtime/runtime_test.TestRouterKeeps"
+   ],
+   "qualifiers": {
+    "runtime": "runtime"
+   }
+  }
+ ]
+}

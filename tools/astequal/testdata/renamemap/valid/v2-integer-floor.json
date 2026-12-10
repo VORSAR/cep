@@ -1,0 +1,24 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the proofs wrapper's tests join gate/proofs/tests/test_row.py",
+ "files": [
+  {
+   "from": "gate/runner/tests/test_proofs_row.py",
+   "to": "gate/proofs/tests/test_row.py"
+  }
+ ],
+ "edits": [
+  {
+   "file": "gate/registry.json",
+   "pointer": "/rows/31/min_wants",
+   "from": 86,
+   "to": 85
+  },
+  {
+   "file": "gate/law.json",
+   "pointer": "/instruments/40/min_wants",
+   "from": 86,
+   "to": 85
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+{
+ "schema": 2,
+ "commit": "test(bench): a nets case is removed; its assertion is planted",
+ "removed": [
+  {
+   "id": "py:gate.bench.tests.test_nets.NetsTest.test_a_net_with_no_find_is_refused",
+   "what": "test",
+   "proof": {
+    "plants": [
+     "docs/sprints/s1-1c-13-plants/P1-1.json"
+    ],
+    "exceptions": [
+     {
+      "unit": "internal/expr/compare_test.go:41",
+      "reason": ""
+     }
+    ]
+   }
+  }
+ ]
+}

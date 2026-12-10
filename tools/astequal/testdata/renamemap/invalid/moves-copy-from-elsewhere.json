@@ -1,0 +1,19 @@
+{
+ "schema": 2,
+ "commit": "test(scenario): the upsert race moves to the scenario package",
+ "moves": [
+  {
+   "from": ".",
+   "to": "conformance/scenario",
+   "decls": [
+    "cep_test.fcAB"
+   ],
+   "copies": [
+    {
+     "from": "conformance/scenario/scenario_test.fcNew",
+     "to": "conformance/scenario/scenario_test.fcNew"
+    }
+   ]
+  }
+ ]
+}

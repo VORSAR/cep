@@ -53,7 +53,7 @@ func TestChangedMarkdownReadByCodeIsRuleT(t *testing.T) {
 		"p/b.go": []byte("package p\n\n// docs/y/comment.md is the format\n" +
 			"var raw = `see docs/z/raw.md`\n"),
 		"gate/conf.json":                     []byte(`{"table": "read docs/z/data.md here", "docs/z/key.md": 1}`),
-		renameMapDir + "TG-1.json":           []byte(`{"checked": ["docs/w/listed.md"]}`),
+		mapDirs[0].dir + "TG-1.json":         []byte(`{"checked": ["docs/w/listed.md"]}`),
 		"docs/sprints/s1-1c-12-renames.json": []byte(`{"rows": [{"checked": ["docs/w/sidecar.md"]}]}`),
 	}
 	want := map[string]changedFileKind{

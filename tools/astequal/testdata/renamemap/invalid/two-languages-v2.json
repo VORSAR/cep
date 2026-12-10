@@ -1,0 +1,39 @@
+{
+ "schema": 2,
+ "commit": "test(scenario): the upsert race moves to the scenario package",
+ "moves": [
+  {
+   "from": ".",
+   "to": "conformance/scenario",
+   "decls": [
+    "cep_test.TestTwoInPredicatesAgreeUnderUpserts",
+    "cep_test.fcSnapshotSrc",
+    "cep_test.fcAB"
+   ],
+   "qualifiers": {},
+   "copies": [
+    {
+     "from": "cep_test.fcNew",
+     "to": "conformance/scenario/scenario_test.fcNew"
+    },
+    {
+     "from": "cep_test.fcFuncSink",
+     "to": "conformance/scenario/scenario_test.fcFuncSink"
+    },
+    {
+     "from": "cep_test.fcFuncSink.Write",
+     "to": "conformance/scenario/scenario_test.fcFuncSink.Write"
+    }
+   ]
+  }
+ ],
+ "removed": [
+  {
+   "id": "py:gate.bench.tests.test_nets.NetsTest.test_a_net_with_no_find_is_refused",
+   "what": "test",
+   "proof": {
+    "covered": "unchanged"
+   }
+  }
+ ]
+}

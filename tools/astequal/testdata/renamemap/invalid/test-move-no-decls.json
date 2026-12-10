@@ -1,0 +1,17 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the go.mod mark tests join test_deps",
+ "moves": [
+  {
+   "from": "gate.runner.tests.test_gomods",
+   "to": "gate.runner.tests.test_deps",
+   "decls": [],
+   "copies": [
+    {
+     "from": "gate.runner.tests.test_gomods:built",
+     "to": "gate.runner.tests.test_deps:built"
+    }
+   ]
+  }
+ ]
+}
