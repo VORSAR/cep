@@ -12,8 +12,8 @@ import os
 from gate.proofs.drivers import support
 
 CORPUS_TEST = "internal/playback/s3_2b_2_corpus_test.go"
-PLANT_SWITCH = "const determinismPlant = false"
-PLANTED = "const determinismPlant = true"
+PLANT_SWITCH = "const plantNondeterminism = false"
+PLANTED = "const plantNondeterminism = true"
 PACKAGE = "github.com/vorsar/cep/internal/playback"
 REASON = f"exit 1: {PACKAGE}: TestDeterminismGolden"
 FAILED = [f"failed: {PACKAGE}: TestDeterminismGolden", f"failed: {PACKAGE}: package failed", "failed: go test exit 1"]

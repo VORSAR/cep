@@ -1137,7 +1137,7 @@
         "utf8",
         "gate/runner/rows/gotest.py",
         "-run",
-        "^TestTripwire$",
+        "^TestCorpusHighWaterMarksStayUnderTheirCeilings$",
         "./internal/playback"
       ]
     },

@@ -16,11 +16,11 @@ import (
 	"github.com/vorsar/cep/internal/playback"
 )
 
-// mkSrc: Grants keyed by (tenantId, userId) — worked examples 1 and 2 —; Attempts keyed by three parts of three
+// multipartKeysProgram: Grants keyed by (tenantId, userId) — worked examples 1 and 2 —; Attempts keyed by three parts of three
 // types (PerTriple) and by a string and an optional float (PerScore: -0.0 and +0.0 are one value). Each
 // rule projects its key parts as p1, p2, … (a key part is never null where its rule runs: E-NULL-003's exemption
 // covers every part).
-const mkSrc = `language cep/0.1;
+const multipartKeysProgram = `language cep/0.1;
 
 stream Grants (tenantId string, userId string optional, ts timestamp)
   time ts watermark bounded 1 min;
@@ -57,34 +57,34 @@ rule PerScore
   insert into OScore;
 `
 
-// mkG is a Grants line at T0 + at; user "" → userId absent (null). arrival > 0 adds a recording's arrival.
-func mkG(at int64, tenant, user string, arrival int64) string {
+// grantLine is a Grants line at T0 + at; user "" → userId absent (null). arrival > 0 adds a recording's arrival.
+func grantLine(at int64, tenant, user string, arrival int64) string {
 	attrs := fmt.Sprintf(`"tenantId":%q,"ts":%q`, tenant, rfc3339Millis(ldT0+at))
 	if user != "" {
 		attrs += fmt.Sprintf(`,"userId":%q`, user)
 	}
-	return mkLine("Grants", attrs, arrival)
+	return multipartEventLine("Grants", attrs, arrival)
 }
 
-// mkA is an Attempts line at T0 + at; score is written verbatim ("" → absent: null).
-func mkA(at int64, agent string, attempt int, score string, passed bool, arrival int64) string {
+// attemptLine is an Attempts line at T0 + at; score is written verbatim ("" → absent: null).
+func attemptLine(at int64, agent string, attempt int, score string, passed bool, arrival int64) string {
 	attrs := fmt.Sprintf(`"agentId":%q,"attempt":%d,"passed":%v,"ts":%q`, agent, attempt, passed, rfc3339Millis(ldT0+at))
 	if score != "" {
 		attrs += `,"score":` + score
 	}
-	return mkLine("Attempts", attrs, arrival)
+	return multipartEventLine("Attempts", attrs, arrival)
 }
 
-func mkLine(stream, attrs string, arrival int64) string {
+func multipartEventLine(stream, attrs string, arrival int64) string {
 	if arrival > 0 {
 		return fmt.Sprintf(`{"stream":%q,"arrival":%q,"attrs":{%s}}`, stream, rfc3339Millis(arrival), attrs)
 	}
 	return fmt.Sprintf(`{"stream":%q,"attrs":{%s}}`, stream, attrs)
 }
 
-// mkLiveRecords runs a log's records live on shards shards through Send: Config.Now hands out T0, then 1 s per read
+// runRecordsLive runs a log's records live on shards shards through Send: Config.Now hands out T0, then 1 s per read
 // (every event is inside its stream's 1 min bound, so none is stream-late live).
-func mkLiveRecords(t *testing.T, p *plan.App, log string, shards int) *runOutputs {
+func runRecordsLive(t *testing.T, p *plan.App, log string, shards int) *runOutputs {
 	t.Helper()
 	live := startLive(t, p, shards, newSteppingClock(ldT0, rtSec).now, nil)
 	for _, rec := range readAllRecords(t, playbackAppOf(p), log) {
@@ -102,14 +102,14 @@ func mkLiveRecords(t *testing.T, p *plan.App, log string, shards int) *runOutput
 	return live.finish()
 }
 
-// mkWant is one expected output: its key projections and its time.
-func mkWant(at int64, parts ...string) string {
+// expectedOutput is one expected output: its key projections and its time.
+func expectedOutput(at int64, parts ...string) string {
 	return fmt.Sprintf("%v@%s", parts, rfc3339Millis(ldT0+at))
 }
 
-// mkGot renders a run's outputs on stream name as mkWant does, per key part names p1..pn, then sorts the lines by
+// renderedOutputs renders a run's outputs on stream name as expectedOutput does, per key part names p1..pn, then sorts the lines by
 // their text — key parts first, then ts — so several shards compare.
-func mkGot(t *testing.T, p *plan.App, res *runOutputs, name string, n int) []string {
+func renderedOutputs(t *testing.T, p *plan.App, res *runOutputs, name string, n int) []string {
 	t.Helper()
 	var got []string
 	for _, line := range res.outs[streamIndex(t, p, name)] {
@@ -123,8 +123,8 @@ func mkGot(t *testing.T, p *plan.App, res *runOutputs, name string, n int) []str
 	return got
 }
 
-// mkCase is one log with its hand-derived outputs per output stream and counters per rule.
-type mkCase struct {
+// keyCase is one log with its hand-derived outputs per output stream and counters per rule.
+type keyCase struct {
 	name     string
 	log      string
 	want     map[string][]string // per output stream, sorted
@@ -133,21 +133,21 @@ type mkCase struct {
 	suppress map[string]int64    // per rule
 }
 
-// mkCases are worked examples 1 and 2 and the per-part identity rules, each derived by hand from
+// keyCases are worked examples 1 and 2 and the per-part identity rules, each derived by hand from
 // SEMANTICS §8 (`first every 5 min`: an output at t ≤ anchor + 5 min is suppressed, per key) and §9 as rev 5 states
 // it (a key is the tuple of its parts, equal part by part).
-func mkCases() []mkCase {
-	return []mkCase{
+func keyCases() []keyCase {
+	return []keyCase{
 		{
 			// Worked example 1: 10:00 (t1, alice) and 10:01 (t1, bob) are two keys → two outputs; 10:02 (t1, alice) is
 			// inside alice's 5 min → suppressed. 10:03 (t2, alice) is a third key → output (a last-part-only key would
 			// merge it with (t1, alice) and suppress it). 10:06 (t1, alice): past 10:00 + 5 min → output.
 			// Worked example 2: 10:04 (t1, null) → PerPair's KeyErrors +1, no output, no instance.
 			name: "worked examples 1 and 2",
-			log: ldLog(mkG(0, "t1", "alice", 0), mkG(rtMin, "t1", "bob", 0), mkG(2*rtMin, "t1", "alice", 0),
-				mkG(3*rtMin, "t2", "alice", 0), mkG(4*rtMin, "t1", "", 0), mkG(6*rtMin, "t1", "alice", 0)),
-			want: map[string][]string{"OGrant": sorted(mkWant(0, "t1", "alice"), mkWant(rtMin, "t1", "bob"),
-				mkWant(3*rtMin, "t2", "alice"), mkWant(6*rtMin, "t1", "alice"))},
+			log: ldLog(grantLine(0, "t1", "alice", 0), grantLine(rtMin, "t1", "bob", 0), grantLine(2*rtMin, "t1", "alice", 0),
+				grantLine(3*rtMin, "t2", "alice", 0), grantLine(4*rtMin, "t1", "", 0), grantLine(6*rtMin, "t1", "alice", 0)),
+			want: map[string][]string{"OGrant": sorted(expectedOutput(0, "t1", "alice"), expectedOutput(rtMin, "t1", "bob"),
+				expectedOutput(3*rtMin, "t2", "alice"), expectedOutput(6*rtMin, "t1", "alice"))},
 			parts:    map[string]int{"OGrant": 2},
 			keyErrs:  map[string]int64{"PerPair": 1},
 			suppress: map[string]int64{"PerPair": 1},
@@ -155,8 +155,8 @@ func mkCases() []mkCase {
 		{
 			// No cross-part interaction: ("a", "bc") and ("ab", "c") are different keys → two outputs.
 			name:     "parts do not run together",
-			log:      ldLog(mkG(0, "a", "bc", 0), mkG(rtSec, "ab", "c", 0)),
-			want:     map[string][]string{"OGrant": sorted(mkWant(0, "a", "bc"), mkWant(rtSec, "ab", "c"))},
+			log:      ldLog(grantLine(0, "a", "bc", 0), grantLine(rtSec, "ab", "c", 0)),
+			want:     map[string][]string{"OGrant": sorted(expectedOutput(0, "a", "bc"), expectedOutput(rtSec, "ab", "c"))},
 			parts:    map[string]int{"OGrant": 2},
 			keyErrs:  map[string]int64{},
 			suppress: map[string]int64{},
@@ -166,10 +166,10 @@ func mkCases() []mkCase {
 			// (ag, 1, true) at 10:02 → suppressed; (ag, 2, true) at 10:03 differs in part 2 → output.
 			// PerScore on the same events: score absent on all four → a null part each → KeyErrors 4, no output.
 			name: "three parts, each its own type",
-			log: ldLog(mkA(0, "ag", 1, "", true, 0), mkA(rtMin, "ag", 1, "", false, 0),
-				mkA(2*rtMin, "ag", 1, "", true, 0), mkA(3*rtMin, "ag", 2, "", true, 0)),
-			want: map[string][]string{"OAttempt": sorted(mkWant(0, "ag", "1", "true"), mkWant(rtMin, "ag", "1", "false"),
-				mkWant(3*rtMin, "ag", "2", "true")), "OScore": nil},
+			log: ldLog(attemptLine(0, "ag", 1, "", true, 0), attemptLine(rtMin, "ag", 1, "", false, 0),
+				attemptLine(2*rtMin, "ag", 1, "", true, 0), attemptLine(3*rtMin, "ag", 2, "", true, 0)),
+			want: map[string][]string{"OAttempt": sorted(expectedOutput(0, "ag", "1", "true"), expectedOutput(rtMin, "ag", "1", "false"),
+				expectedOutput(3*rtMin, "ag", "2", "true")), "OScore": nil},
 			parts:    map[string]int{"OAttempt": 3, "OScore": 2},
 			keyErrs:  map[string]int64{"PerScore": 4, "PerTriple": 0},
 			suppress: map[string]int64{"PerTriple": 1},
@@ -179,10 +179,10 @@ func mkCases() []mkCase {
 			// same key → suppressed; (ag, 1.5) at 10:02 → output. PerTriple: (ag, 1, true) ×3 → one output, 2
 			// suppressed. The stored zero part is +0.0, so the first output's p2 renders as 0 (AppendValue's form).
 			name: "a float part, -0.0 equal to +0.0",
-			log: ldLog(mkA(0, "ag", 1, "-0.0", true, 0), mkA(rtMin, "ag", 1, "0.0", true, 0),
-				mkA(2*rtMin, "ag", 1, "1.5", true, 0)),
-			want: map[string][]string{"OScore": sorted(mkWant(0, "ag", "-0"), mkWant(2*rtMin, "ag", "1.5")),
-				"OAttempt": sorted(mkWant(0, "ag", "1", "true"))},
+			log: ldLog(attemptLine(0, "ag", 1, "-0.0", true, 0), attemptLine(rtMin, "ag", 1, "0.0", true, 0),
+				attemptLine(2*rtMin, "ag", 1, "1.5", true, 0)),
+			want: map[string][]string{"OScore": sorted(expectedOutput(0, "ag", "-0"), expectedOutput(2*rtMin, "ag", "1.5")),
+				"OAttempt": sorted(expectedOutput(0, "ag", "1", "true"))},
 			parts:    map[string]int{"OScore": 2, "OAttempt": 3},
 			keyErrs:  map[string]int64{},
 			suppress: map[string]int64{"PerScore": 1, "PerTriple": 2},
@@ -192,11 +192,11 @@ func mkCases() []mkCase {
 
 func sorted(s ...string) []string { slices.Sort(s); return s }
 
-// mkCheck compares one run with a case's hand-derived outputs and counters.
-func mkCheck(t *testing.T, p *plan.App, c mkCase, res *runOutputs, how string) {
+// checkKeyCase compares one run with a case's hand-derived outputs and counters.
+func checkKeyCase(t *testing.T, p *plan.App, c keyCase, res *runOutputs, how string) {
 	t.Helper()
 	for stream, want := range c.want {
-		if got := mkGot(t, p, res, stream, c.parts[stream]); !slices.Equal(got, want) {
+		if got := renderedOutputs(t, p, res, stream, c.parts[stream]); !slices.Equal(got, want) {
 			t.Errorf("%s, %s: %s outputs %v; want %v", c.name, how, stream, got, want)
 		}
 	}
@@ -215,19 +215,19 @@ func mkCheck(t *testing.T, p *plan.App, c mkCase, res *runOutputs, how string) {
 // shards — each against outputs derived by hand.
 func TestMultiPartKeysWorkedExamples(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-multipart.cep", mkSrc)
-	for _, c := range mkCases() {
-		mkCheck(t, p, c, replayWithOutputs(t, p, c.log), "replay")
+	p := buildProgram(t, "qa-multipart.cep", multipartKeysProgram)
+	for _, c := range keyCases() {
+		checkKeyCase(t, p, c, replayWithOutputs(t, p, c.log), "replay")
 		for _, n := range []int{1, 2, 4, 7} {
-			mkCheck(t, p, c, mkLiveRecords(t, p, c.log, n), fmt.Sprintf("live, %d shards", n))
+			checkKeyCase(t, p, c, runRecordsLive(t, p, c.log, n), fmt.Sprintf("live, %d shards", n))
 		}
 	}
 }
 
-// mkGenerate writes a recording over mkSrc: a header at 10:00, 60 events on Grants and Attempts with arrival stamps
+// generateKeysRecording writes a recording over multipartKeysProgram: a header at 10:00, 60 events on Grants and Attempts with arrival stamps
 // that never go back and event times up to 90 s behind them (some stream-late), few distinct values per part so keys
 // collide in one part and differ in another, null userId and score parts, a -0.0 score, ticks, then a stop.
-func mkGenerate(seed uint64) string {
+func generateKeysRecording(seed uint64) string {
 	rng := rand.New(rand.NewPCG(seed, 0x6b657973))
 	tenants, users, agents := []string{"t1", "t2"}, []string{"alice", "bob", ""}, []string{"a", "ab", "b"}
 	scores := []string{"", "-0.0", "0.0", "1.5"}
@@ -238,9 +238,9 @@ func mkGenerate(seed uint64) string {
 		at := wall - ldT0 - rng.Int64N(90*rtSec)
 		switch r := rng.IntN(100); {
 		case r < 50:
-			lines = append(lines, mkG(at, tenants[rng.IntN(2)], users[rng.IntN(3)], wall))
+			lines = append(lines, grantLine(at, tenants[rng.IntN(2)], users[rng.IntN(3)], wall))
 		case r < 94:
-			lines = append(lines, mkA(at, agents[rng.IntN(3)], 1+rng.IntN(2), scores[rng.IntN(4)], rng.IntN(2) == 0, wall))
+			lines = append(lines, attemptLine(at, agents[rng.IntN(3)], 1+rng.IntN(2), scores[rng.IntN(4)], rng.IntN(2) == 0, wall))
 		default:
 			lines = append(lines, fmt.Sprintf(`{"tick":%q}`, rfc3339Millis(wall)))
 		}
@@ -248,9 +248,9 @@ func mkGenerate(seed uint64) string {
 	return ldLog(append(lines, `{"stop":true}`)...)
 }
 
-// mkLiveRecording runs a recording live as eqLive does: Config.Now pops the header's start, then each event's
+// runRecordingLive runs a recording live as eqLive does: Config.Now pops the header's start, then each event's
 // arrival; ticks and the stop go through Tick and Drain.
-func mkLiveRecording(t *testing.T, p *plan.App, log string, shards int) *runOutputs {
+func runRecordingLive(t *testing.T, p *plan.App, log string, shards int) *runOutputs {
 	t.Helper()
 	recs := readAllRecords(t, playbackAppOf(p), log)
 	var stamps []int64
@@ -262,7 +262,7 @@ func mkLiveRecording(t *testing.T, p *plan.App, log string, shards int) *runOutp
 			stamps = append(stamps, rec.Arrival)
 		}
 	}
-	clk := &mkPop{stamps: stamps}
+	clk := &arrivalQueueClock{stamps: stamps}
 	live := startLive(t, p, shards, clk.now, nil)
 	for _, rec := range recs {
 		var err error
@@ -279,13 +279,13 @@ func mkLiveRecording(t *testing.T, p *plan.App, log string, shards int) *runOutp
 	return live.finish()
 }
 
-// mkPop is a Config.Now handing out a recording's stamps in order (then the last one again).
-type mkPop struct {
+// arrivalQueueClock is a Config.Now handing out a recording's stamps in order (then the last one again).
+type arrivalQueueClock struct {
 	steppingClock
 	stamps []int64
 }
 
-func (c *mkPop) now() int64 {
+func (c *arrivalQueueClock) now() int64 {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if len(c.stamps) == 0 {
@@ -300,13 +300,13 @@ func (c *mkPop) now() int64 {
 // all seeds the recordings must exercise a null part, a suppression and a stream-late event.
 func TestMultiPartKeysLiveEqualsReplay(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-multipart.cep", mkSrc)
+	p := buildProgram(t, "qa-multipart.cep", multipartKeysProgram)
 	var keyErrs, suppressed, late int64
 	for seed := range uint64(50) {
-		log := mkGenerate(seed)
+		log := generateKeysRecording(seed)
 		replay := replayWithOutputs(t, p, log)
 		for _, n := range []int{1, 2, 4, 7} {
-			live := mkLiveRecording(t, p, log, n)
+			live := runRecordingLive(t, p, log, n)
 			for stream, arity := range map[string]int{"OGrant": 2, "OAttempt": 3, "OScore": 2} {
 				s := streamIndex(t, p, stream)
 				a, b := &runOutputs{outs: map[int][]string{s: live.outs[s]}}, &runOutputs{outs: map[int][]string{s: replay.outs[s]}}
