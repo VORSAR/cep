@@ -889,22 +889,28 @@ def check_compiled(entries: Sequence[Entry], race: bool, trees: Worktrees, head:
                     raise Stale(f"{where}{change.file} is not compiled by ./{e.pkg}'s test build")
 
 
-def run_go(e: Entry, side: Target, args: argparse.Namespace, wt: str) -> tuple[str, gorun.Result, list[str]]:
+def run_go(
+    e: Entry, side: Target, args: argparse.Namespace, wt: str, *, raw: bool = False
+) -> tuple[str, gorun.Result, list[str]]:
     """One Go run of `side` in `wt`, the worktree holding the committed plant; a designated subtest's probe must count
-    exactly one run first; the `ran:` lines name every run at its depth."""
+    exactly one run first; the `ran:` lines name every run at its depth. The result is the shown text; with `raw`,
+    the run's -json events unchanged, from a go test without -v (go marks a t.Error line OutputType "error" only
+    then)."""
+    view = (lambda result: result) if raw else shown
     if side.levels:
-        probe = _go(e, args, wt, pattern(side, probe=True))
+        probe = _go(e, args, wt, pattern(side, probe=True), raw=raw)
         n = len(runs(events(probe.stdout), side))
         if n != 1:
-            return "invalid", shown(probe), [f"probe: {n} subtests run as {side.full}"]
-    result = _go(e, args, wt, pattern(side, probe=False))
+            return "invalid", view(probe), [f"probe: {n} subtests run as {side.full}"]
+    result = _go(e, args, wt, pattern(side, probe=False), raw=raw)
     names = ran(events(result.stdout), side) if side.levels else []
-    return judge_go(result, side), shown(result), [f"ran: {name}" for name in names]
+    return judge_go(result, side), view(result), [f"ran: {name}" for name in names]
 
 
-def _go(e: Entry, args: argparse.Namespace, wt: str, run: str) -> gorun.Result:
-    """go test -json -run `run` with the entry's -timeout, in `wt`, the worktree holding the committed plant."""
-    argv = ["go", "test", "-json", "-count=1", "-v", "-run", run, "-timeout", e.timeout]
+def _go(e: Entry, args: argparse.Namespace, wt: str, run: str, *, raw: bool = False) -> gorun.Result:
+    """go test -json -run `run` with the entry's -timeout, in `wt`, the worktree holding the committed plant; -v
+    unless `raw` (go still writes every run action and its === RUN frame without it)."""
+    argv = ["go", "test", "-json", "-count=1", *([] if raw else ["-v"]), "-run", run, "-timeout", e.timeout]
     if args.race:
         argv.append("-race")
     if args.cpu:
@@ -986,13 +992,16 @@ def run_side(
     trees: Worktrees,
     rev: str,
     changes: tuple[Change, ...],
+    *,
+    raw: bool = False,
 ) -> tuple[str, gorun.Result, list[str]]:
     """One side, in the run's worktree at `rev` holding `changes` committed: Python under the copy's shim, Go by go
-    test there."""
+    test there; with `raw`, a Go run's result holds its -json events unchanged (run_go). A Python run is the same
+    either way."""
     if side.py:
         outcome, result, said = run_py(e, side, scratch, trees, rev, changes)
         return outcome, result, [f"report: {said or '(no pyshim line)'}"] if outcome == "invalid" else []
-    return run_go(e, side, args, trees.at(rev, changes))
+    return run_go(e, side, args, trees.at(rev, changes), raw=raw)
 
 
 def details(outcome: str, result: gorun.Result, notes: list[str]) -> list[str]:
