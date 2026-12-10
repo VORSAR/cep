@@ -69,9 +69,9 @@ func TestCorpusHighWaterMarksStayUnderTheirCeilings(t *testing.T) {
 			t.Logf("advisory: %s/%s = %d, over its ceiling %v", metric, name, v, limit)
 		}
 	}
-	for _, prog := range cgCorpus(t) {
-		for seed := uint64(1); seed <= cgSeeds; seed++ {
-			st, drained := cgLive(t, prog.p, readAllRecords(t, prog.p, prog.log(seed)))
+	for _, prog := range corpusPrograms(t) {
+		for seed := uint64(1); seed <= corpusSeeds; seed++ {
+			st, drained := runCorpusLive(t, prog.p, readAllRecords(t, prog.p, prog.log(seed)))
 			for ri, rs := range st.Rules[0] {
 				check("outbox", prog.p.Rules[ri].Name, rs.OutboxHigh)
 			}

@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the seeded corpus's helpers are named for what they hold, generate and run",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "cgProgram",
+      "to": "corpusProgram"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "cgSeeds",
+      "to": "corpusSeeds"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "cgCorpus",
+      "to": "corpusPrograms"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "cgStrings",
+      "to": "corpusStrings"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "cgGenerate",
+      "to": "generateRecording"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "cgLive",
+      "to": "runCorpusLive"
+    }
+  ],
+  "literals": [
+    {
+      "file": "internal/playback/s3_2b_2_corpus_test.go",
+      "line": 94,
+      "from": "\"cgGenerate: attribute type %v\"",
+      "to": "\"generateRecording: attribute type %v\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md"
+  ]
+}

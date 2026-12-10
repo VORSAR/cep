@@ -2,7 +2,7 @@ package playback_test
 
 // The corpus the gate's tripwire and two-OS determinism rows run:
 // examples 07, 09 and 10 and the equivalence test's app, each fed seeded recordings — seeds 1 to 20 — written by
-// cgGenerate (the examples) or eqGenerate (the equivalence app).
+// generateRecording (the examples) or eqGenerate (the equivalence app).
 
 import (
 	"context"
@@ -22,37 +22,37 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// cgProgram is one corpus program: its plan and its seeded recordings.
-type cgProgram struct {
+// corpusProgram is one corpus program: its plan and its seeded recordings.
+type corpusProgram struct {
 	name string
 	p    *plan.App
 	log  func(seed uint64) string
 }
 
-const cgSeeds = 20
+const corpusSeeds = 20
 
-// cgCorpus is the corpus, in a fixed order.
-func cgCorpus(t testing.TB) []cgProgram {
+// corpusPrograms is the corpus, in a fixed order.
+func corpusPrograms(t testing.TB) []corpusProgram {
 	t.Helper()
-	var out []cgProgram
+	var out []corpusProgram
 	for _, name := range []string{"07-consent-gate", "09-params-and-quoting", "10-grouped-keys"} {
 		src, err := os.ReadFile(filepath.Join("..", "..", "docs", "language", "examples", name+".cep"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		p := buildProgram(t, name+".cep", string(src))
-		out = append(out, cgProgram{name: name, p: p, log: func(seed uint64) string { return cgGenerate(p, seed) }})
+		out = append(out, corpusProgram{name: name, p: p, log: func(seed uint64) string { return generateRecording(p, seed) }})
 	}
-	return append(out, cgProgram{name: "qa-eq", p: eqPlan(t, false), log: eqGenerate})
+	return append(out, corpusProgram{name: "qa-eq", p: eqPlan(t, false), log: eqGenerate})
 }
 
-// cgStrings is the string pool: values the corpus programs' filters test for, and one with a zero-width space.
-var cgStrings = []string{"a", "b", "t1", "t2", "alice", "bob", "prod", "staging", "admin", "read", "crm", "rogue", "x\u200by"}
+// corpusStrings is the string pool: values the corpus programs' filters test for, and one with a zero-width space.
+var corpusStrings = []string{"a", "b", "t1", "t2", "alice", "bob", "prod", "staging", "admin", "read", "crm", "rogue", "x\u200by"}
 
-// cgGenerate writes a recording for p: a header at 10:00, 40 records — events on p's source streams (arrival stamps
+// generateRecording writes a recording for p: a header at 10:00, 40 records — events on p's source streams (arrival stamps
 // that never go back; event times up to 30 s behind, some stream-late; an optional attribute sometimes absent),
 // puts and deletes on p's tables, ticks — then a stop.
-func cgGenerate(p *plan.App, seed uint64) string {
+func generateRecording(p *plan.App, seed uint64) string {
 	rng := rand.New(rand.NewPCG(seed, 0xc0ffee))
 	var sources []int
 	for i, s := range p.Streams {
@@ -77,7 +77,7 @@ func cgGenerate(p *plan.App, seed uint64) string {
 				var v string
 				switch a.Type {
 				case event.TString:
-					v = fmt.Sprintf("%q", cgStrings[rng.IntN(len(cgStrings))])
+					v = fmt.Sprintf("%q", corpusStrings[rng.IntN(len(corpusStrings))])
 				case event.TInt:
 					v = fmt.Sprint(rng.IntN(10))
 				case event.TFloat:
@@ -91,7 +91,7 @@ func cgGenerate(p *plan.App, seed uint64) string {
 					}
 					v = fmt.Sprintf("%q", rfc3339Millis(at))
 				default:
-					panic(fmt.Sprintf("cgGenerate: attribute type %v", a.Type)) //nolint:forbidigo // PERMANENT reason="a test fixture's own invariant: a wrong fixture, never the code under test" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
+					panic(fmt.Sprintf("generateRecording: attribute type %v", a.Type)) //nolint:forbidigo // PERMANENT reason="a test fixture's own invariant: a wrong fixture, never the code under test" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 				}
 				attrs = append(attrs, fmt.Sprintf("%q:%s", a.Name, v))
 			}
@@ -108,7 +108,7 @@ func cgGenerate(p *plan.App, seed uint64) string {
 			if rng.IntN(3) == 0 {
 				op = "delete"
 			}
-			lines = append(lines, fmt.Sprintf(`{"table":%q,"op":%q,"row":{%q:%q}}`, tb.Name, op, tb.Key[0], cgStrings[rng.IntN(len(cgStrings))]))
+			lines = append(lines, fmt.Sprintf(`{"table":%q,"op":%q,"row":{%q:%q}}`, tb.Name, op, tb.Key[0], corpusStrings[rng.IntN(len(corpusStrings))]))
 		default:
 			lines = append(lines, fmt.Sprintf(`{"tick":%q}`, rfc3339Millis(wall)))
 		}
@@ -116,8 +116,8 @@ func cgGenerate(p *plan.App, seed uint64) string {
 	return ldLog(append(lines, `{"stop":true}`)...)
 }
 
-// cgLive runs recs live on two shards with a sink on every derived stream: the counters and the drain's result.
-func cgLive(t testing.TB, p *plan.App, recs []playback.Record) (runtime.Stats, runtime.DrainResult) {
+// runCorpusLive runs recs live on two shards with a sink on every derived stream: the counters and the drain's result.
+func runCorpusLive(t testing.TB, p *plan.App, recs []playback.Record) (runtime.Stats, runtime.DrainResult) {
 	t.Helper()
 	var mu sync.Mutex
 	var stamps []int64
