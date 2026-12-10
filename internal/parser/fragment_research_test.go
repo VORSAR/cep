@@ -75,11 +75,11 @@ func TestTheDetectorClassifiesTheResearchSpans(t *testing.T) {
 	want := map[string]int{"cep": 57, "cep-meta": 33, "text": 26, "exempt": 40, "cep-invalid": 8, "red": 60}
 	for class, n := range want {
 		if counts[class] != n {
-			t.Fatalf("research-spans.jsonl holds %d %s spans; R-F3 counted %d", counts[class], class, n)
+			t.Fatalf("research-spans.jsonl holds %d %s spans; the fragment research counted %d", counts[class], class, n)
 		}
 	}
 	if len(rows) != 224 {
-		t.Fatalf("research-spans.jsonl holds %d spans; R-F3 counted 224", len(rows))
+		t.Fatalf("research-spans.jsonl holds %d spans; the fragment research counted 224", len(rows))
 	}
 	for _, r := range rows {
 		name := r.Class + "/" + filepath.Base(r.File) + ":" + strconv.Itoa(r.Line) + "/" + r.Span
