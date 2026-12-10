@@ -35,7 +35,7 @@ EX09 = "docs/language/examples/09-params-and-quoting.cep"
 EXAMPLES = "docs/language/examples"
 PACKAGE = "github.com/vorsar/cep/conformance"
 RED = f"exit 1: {PACKAGE}: TestCorpus"  # the sorted first failure: the parent test, before its sub-test
-WANT_FILES = 12  # conformance/corpus_test.go's wantFiles: the ten examples and the two torture files
+WANT_FILES = 12  # conformance/corpus_test.go's wantCorpusFiles: the ten examples and the two torture files
 GO_ENV = {"GOTOOLCHAIN": "local", "GOENV": "off", "GOFLAGS": "", "GOWORK": "off", "CGO_ENABLED": "0"}
 MAIN_DIRS = "{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}"
 
@@ -195,7 +195,7 @@ class ExpectPlanted(support.DriverTest):
         )
 
     def test_empty_corpus_is_red(self):
-        # Every corpus file deleted, its directories kept: TestCorpus reads none and fails against wantFiles.
+        # Every corpus file deleted, its directories kept: TestCorpus reads none and fails against wantCorpusFiles.
         removed = self.world.tracked(EXAMPLES)
         self.assertEqual(len([rel for rel in removed if rel.endswith(".cep")]), WANT_FILES)
         for rel in removed:
