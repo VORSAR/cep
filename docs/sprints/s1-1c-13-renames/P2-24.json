@@ -1,0 +1,96 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the nolint variant spellings are GOLANGCI rows and GoDirectives checks, EXACTLY is WRITE, and the duplicate not-enabled test is Check's",
+  "changed": [
+    {
+      "id": "py:gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused",
+      "finding": "G8-82",
+      "into": [
+        "py:gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table",
+        "py:gate.runner.tests.test_suppressions.GoDirectives.test_a_trailing_comma_is_refused",
+        "py:gate.runner.tests.test_suppressions.GoDirectives.test_a_bare_nolint_is_refused",
+        "py:gate.runner.tests.test_suppressions.GoDirectives.test_a_canonical_nolint_without_metadata_names_the_metadata"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-24.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_suppressions.Enabled.test_a_linter_not_in_the_config_is_not_enabled_text",
+      "finding": "G8-82",
+      "into": [
+        "py:gate.runner.tests.test_suppressions.Check.test_a_linter_outside_the_enabled_set_is_named"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-24.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table",
+      "finding": "G8-82",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-24.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_suppressions.GoDirectives.test_a_trailing_comma_is_refused",
+      "finding": "G8-82",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-24.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_suppressions.GoDirectives.test_a_bare_nolint_is_refused",
+      "finding": "G8-82",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-24.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_suppressions.GoDirectives.test_a_canonical_nolint_without_metadata_names_the_metadata",
+      "finding": "G8-82",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-24.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_suppressions.Check.test_a_linter_outside_the_enabled_set_is_named",
+      "finding": "G8-82",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-24.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_suppressions.Prefilter.test_every_recognised_form_contains_a_pattern",
+      "finding": "G8-82",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-24.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_suppressions.EveryHonouredWaiverIsRead.test_the_go_directives_golangci_honours",
+      "finding": "G8-82",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-24.json"
+        ]
+      }
+    }
+  ]
+}

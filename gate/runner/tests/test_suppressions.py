@@ -59,6 +59,8 @@ GOLANGCI = (
     (f"//nolint:errcheck // {META}", True, True),
     (f"// nolint:errcheck // {META}", True, False),
     (f"//  nolint:errcheck // {META}", True, False),
+    (f"//nolint: errcheck // {META}", True, False),
+    (f"//nolint:ERRCHECK // {META}", True, False),
     (f"//nolint errcheck // {META}", True, False),
     ("// nolint", True, False),
     (f"///nolint:errcheck // {META}", True, False),
@@ -274,15 +276,19 @@ class GoDirectives(unittest.TestCase):
         directives, faults = suppressions.go_directives("p.go", go_line(f"//nolint:errcheck, // {META}"))
         self.assertEqual(len(faults), 1, faults)
         self.assertRegex(faults[0], WRITE)
+        self.assertEqual(WRITE.match(faults[0]).group(1), "3")
 
     def test_a_bare_nolint_is_refused(self):
         directives, faults = suppressions.go_directives("p.go", go_line(f"//nolint // {META}"))
         self.assertEqual(len(faults), 1, faults)
         self.assertRegex(faults[0], WRITE)
+        self.assertEqual(WRITE.match(faults[0]).group(1), "3")
 
     def test_a_canonical_nolint_without_metadata_names_the_metadata(self):
-        # A canonical //nolint:<l> with no " // " metadata takes the metadata text, not "write".
+        # A canonical //nolint:<l> with no " // " metadata, or with a " // " that holds no kind, takes the metadata
+        # text, not "write".
         self.assertFault("//nolint:errcheck", METADATA)
+        self.assertFault("//nolint:errcheck // x", METADATA)
 
     def test_an_unterminated_quote_is_a_fault(self):
         self.assertFault(
@@ -676,9 +682,6 @@ STANDALONE = (
     "{where}: //nolint stands alone on its line: it would waive the whole next declaration; put it at the end of the"
     " line it waives"
 )
-EXACTLY = re.compile(
-    r"^p\.go:3: write //nolint:(<linter>|\S*) exactly \(two slashes, no space, lower case, one list\)$"
-)
 # The policy's lll example, re-tagged sprint=S1.1c-5.
 ACCEPTED_LLL = (
     '//nolint:lll // PERMANENT reason="a URL that cannot wrap" ref=docs/architecture/adr/'
@@ -820,25 +823,6 @@ class Nolint(unittest.TestCase):
     def test_nolint_typecheck_is_refused(self):
         self.assertRefusedWith(f"//nolint:typecheck // {META}", "typecheck cannot be waived")
 
-    def test_a_nolint_variant_golangci_honours_is_refused(self):
-        # The seven spellings golangci-lint honours (confirmed in the census); the first six with full metadata, so the
-        # spelling is the only fault; the seventh is canonical and red through the metadata rule alone.
-        for spelling in (
-            "// nolint:lll",
-            "//nolint: lll",
-            "//nolint:LLL",
-            "//  nolint:lll",
-            "//nolint:lll,",
-            "//nolint",
-        ):
-            with self.subTest(spelling=spelling):
-                _, faults = suppressions.go_directives("p.go", go_line(f"{spelling} // {META}"))
-                self.assertEqual(len(faults), 1, faults)
-                self.assertRegex(faults[0], EXACTLY)
-        with self.subTest(spelling="//nolint:lll // x"):
-            _, faults = suppressions.go_directives("p.go", go_line("//nolint:lll // x"))
-            self.assertEqual(faults, [f"p.go:3: {METADATA}"])
-
     def test_an_accepted_lll_waiver_passes(self):
         # The enabled set is the config's, which enables lll, so the accepted waiver passes.
         from gate.runner import golangci
@@ -858,11 +842,6 @@ class Enabled(unittest.TestCase):
             enabled = golangci.enabled(golangci.load(f.read()))
         self.assertEqual(enabled, frozenset(golangci.LINTERS))
         self.assertFalse(hasattr(suppressions, "ENABLED"), "ENABLED is removed as a constant (design §4.2)")
-
-    def test_a_linter_not_in_the_config_is_not_enabled_text(self):
-        directives, _ = suppressions.go_directives("p.go", go_line(f"//nolint:gosec // {META}"))
-        got = suppressions.check(directives, fixture_ctx(), frozenset({"lll"}))
-        self.assertEqual(got, ["p.go:3: //nolint:gosec: gosec is not enabled in .golangci.toml"])
 
 
 if __name__ == "__main__":
