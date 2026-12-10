@@ -196,7 +196,7 @@ func TestTablesSeedFirst(t *testing.T) {
 
 // TestListsInterleaveByTime: lists merge by time, each in its written order, ties to the list written first. R is a plain rule (it sees
 // each event as it arrives), so its outputs are the merge order. Two lists of one stream are refused by the validator
-// (X9) but are the one shape whose merge order a body can see: a buffered body of two streams releases in
+// but are the one shape whose merge order a body can see: a buffered body of two streams releases in
 // event.Compare order (ts, stream, seq), whatever the arrival order. Three ties (10:00, 10:03, 10:04); b5 at 10:00:30,
 // written last, waits its turn.
 func TestListsInterleaveByTime(t *testing.T) {
