@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the nets of the teeth tests whose class is now RedCaseCounting",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G10-13",
+      "field": "py",
+      "from": "gate.runner.tests.test_teeth.StrengthRuleTightened.test_bases_that_form_a_cycle_are_walked_once",
+      "to": "gate.runner.tests.test_teeth.RedCaseCounting.test_bases_that_form_a_cycle_are_walked_once"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-33-attribute",
+      "field": "py",
+      "from": "gate.runner.tests.test_teeth.StrengthRuleTightened.test_a_driver_may_not_define_a_verdict_helpers_name",
+      "to": "gate.runner.tests.test_teeth.RedCaseCounting.test_a_driver_may_not_define_a_verdict_helpers_name"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-33-setattr",
+      "field": "py",
+      "from": "gate.runner.tests.test_teeth.StrengthRuleTightened.test_a_module_shape_that_changes_what_unittest_loads_is_a_fault",
+      "to": "gate.runner.tests.test_teeth.RedCaseCounting.test_a_module_shape_that_changes_what_unittest_loads_is_a_fault"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-33-del",
+      "field": "py",
+      "from": "gate.runner.tests.test_teeth.StrengthRuleTightened.test_a_module_shape_that_changes_what_unittest_loads_is_a_fault",
+      "to": "gate.runner.tests.test_teeth.RedCaseCounting.test_a_module_shape_that_changes_what_unittest_loads_is_a_fault"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-33-flag",
+      "field": "py",
+      "from": "gate.runner.tests.test_teeth.StrengthRuleTightened.test_a_class_level_test_flag_is_a_fault",
+      "to": "gate.runner.tests.test_teeth.RedCaseCounting.test_a_class_level_test_flag_is_a_fault"
+    }
+  ]
+}

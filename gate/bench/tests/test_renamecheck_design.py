@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 from gate.bench import gorun, rename_map, renamecheck
-from gate.bench.tests import test_renamecheck_cli as cli_harness
+from gate.bench.tests import support as cli_harness
 
 SORTER = "gate/canary/sorter.py"
 TRIAGE = "gate/canary/triage.py"
@@ -159,7 +159,9 @@ class MovedModuleCommandLineTest(unittest.TestCase):
         self.git("init", "-q", "-b", "main")
 
     def git(self, *args: str) -> str:
-        result = gorun.run(["git", *args], cwd=self.repo, env=cli_harness.GIT_ENV, timeout_s=cli_harness.GIT_TIMEOUT_S)
+        result = gorun.run(
+            ["git", *args], cwd=self.repo, env=cli_harness.RENAMECHECK_GIT_ENV, timeout_s=cli_harness.GIT_TIMEOUT_S
+        )
         self.assertEqual((result.exit, result.timed_out), (0, False), result.stderr)
         return result.stdout
 
@@ -180,12 +182,20 @@ class MovedModuleCommandLineTest(unittest.TestCase):
                 self.fresh_repo()
                 before = self.commit({SORTER: ORDER, USE: IMPORTER.format(m="sorter", left=left[0])})
                 moved = {TRIAGE: ORDER, USE: IMPORTER.format(m="triage", left=left[0])}
-                after = self.commit(moved | {cli_harness.MAP: json.dumps(MOVE_MAP)}, removed=(SORTER,))
+                after = self.commit(moved | {cli_harness.RENAMECHECK_MAP_PATH: json.dumps(MOVE_MAP)}, removed=(SORTER,))
                 result = gorun.run(
-                    [sys.executable, "-I", "-B", cli_harness.TOOL, cli_harness.MAP, before, after],
+                    [
+                        sys.executable,
+                        "-I",
+                        "-B",
+                        cli_harness.RENAMECHECK_TOOL,
+                        cli_harness.RENAMECHECK_MAP_PATH,
+                        before,
+                        after,
+                    ],
                     cwd=self.repo,
-                    env=cli_harness.GIT_ENV,
-                    timeout_s=cli_harness.TOOL_TIMEOUT_S,
+                    env=cli_harness.RENAMECHECK_GIT_ENV,
+                    timeout_s=cli_harness.RENAMECHECK_TIMEOUT_S,
                 )
                 self.assertEqual(
                     (result.exit, result.stdout),

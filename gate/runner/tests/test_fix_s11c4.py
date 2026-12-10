@@ -19,12 +19,11 @@ from gate.runner.rows import deps as deps_row
 from gate.runner.rows import gomods, vulns
 from gate.runner.tests import support
 from gate.runner.tests import test_vulns_row as base
-from gate.runner.tests.test_breakit_s11c4 import db_members, osv, zip_of
+from gate.runner.tests.support_vulns import db_members, loaded, osv, stamp_time, zip_of
 from gate.runner.tests.test_deps import entry, listing
 from gate.runner.tests.test_deps_rows import FakeRun
 from gate.runner.tests.test_vulndb import NOW, ROOT, SHA, member_db, semver, stamp
 from gate.runner.tests.test_vulndb import entry as osv_entry
-from gate.runner.tests.test_vulns_row import loaded, stamp_time
 
 DEP = gomods.Module("example.com/dep", "v1.0.0", "", "", "", True)
 
@@ -105,8 +104,8 @@ class MemberUnreadable(support.GateTest):
         self.assertEqual(vulns.entries_of(vulns.VulndbCopy("/x", zip=mock.Mock(open=open_))), ([], False))
 
 
-class Findings(support.GateTest):
-    def test_bk_b2_one_path_at_two_versions_gives_a_finding_each(self):
+class FindingsEdgeCases(support.GateTest):
+    def test_one_path_at_two_versions_gives_a_finding_each(self):
         e = osv_entry("GO-2099-0301", ("example.com/z", semver({"introduced": "0"}, {"fixed": "2.0.0"})))
         found, faults = vulndb.findings({"example.com/z": {"v1.5.0", "v1.0.0"}}, frozenset(), "go1.27.4", [e])
         self.assertEqual(faults, [])
@@ -118,7 +117,7 @@ class Findings(support.GateTest):
             ],
         )
 
-    def test_bk_s1_withdrawn_is_skipped_only_as_an_rfc_3339_time(self):
+    def test_withdrawn_is_skipped_only_as_an_rfc_3339_time(self):
         live = osv_entry("GO-2099-0302", ("example.com/a", semver({"introduced": "0"})))
         found, faults = vulndb.findings(
             {"example.com/a": "v1.0.0"}, frozenset(), "go1.27.4", [{**live, "withdrawn": None}]
@@ -139,7 +138,7 @@ class Findings(support.GateTest):
                     [("GO-2099-0302", "", f"vulns: GO-2099-0302: withdrawn {shown} is not an RFC 3339 time")],
                 )
 
-    def test_ca_l9_an_unparseable_go_version_is_one_fault(self):
+    def test_an_unparseable_go_version_is_one_fault(self):
         entries = [
             osv_entry(f"GO-2099-03{n}", (module, semver({"introduced": "0"})))
             for n, module in (("10", "stdlib"), ("11", "toolchain"), ("12", "stdlib"))
@@ -328,15 +327,6 @@ class TidyExitCode(support.GateTest):
             self.tidy({".": ("", err, 1), "gate/proofs": ("", "", 0)}),
             ["deps: go mod tidy could not run offline in .: go: last: run go mod download in ."],
         )
-
-    def test_gomods_run_status_returns_the_code_and_stdout(self):
-        code, out = gomods.run_status(
-            self.run_dir, dict(os.environ), self.root, "probe", ["git", "--no-such-flag"], ok=(0, 129)
-        )
-        self.assertEqual((code, out), (129, ""))
-        code, out = gomods.run_status(self.run_dir, dict(os.environ), self.root, "probe", ["git", "--version"])
-        self.assertEqual(code, 0)
-        self.assertTrue(out.startswith("git version "), out)
 
 
 def _bulky(entries: int, size: int) -> bytes:

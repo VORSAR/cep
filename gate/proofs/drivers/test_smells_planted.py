@@ -74,7 +74,7 @@ class SmellsPlanted(support.DriverTest):
         doc = {"schema": 1, "note": "planted", "rule": "generated", "entries": entries}
         self.world.write("tools/allowlists/generated.json", json.dumps(doc) + "\n")
 
-    def config(self, old: str, new: str) -> None:
+    def edit_golangci_config(self, old: str, new: str) -> None:
         path = os.path.join(self.world.repo, ".golangci.toml")
         text = support.read_text(path)
         self.assertIn(old, text)
@@ -285,7 +285,7 @@ class SmellsPlanted(support.DriverTest):
         self.assertSmellsRed(self.run_row(), named, [f"{LIB}/testdata/"])
 
     def test_a_hiding_config_edit_is_refused_before_lint(self):
-        self.config("[issues]\n", '[issues]\nnew-from-rev = "HEAD"\n')
+        self.edit_golangci_config("[issues]\n", '[issues]\nnew-from-rev = "HEAD"\n')
         self.go(f"{LIB}/p.go", HEAD + lines("func F() {", '\tpanic("x")', "}"))
         run = self.run_row()
         self.assertSmellsRed(run, [".golangci.toml: issues.new-from-rev: not pinned (remove it)"], [f"{LIB}/"])
@@ -293,7 +293,7 @@ class SmellsPlanted(support.DriverTest):
             self.assertFalse(os.path.exists(os.path.join(run.run_dir, "rows", JOB, ROW, f"smells-{goos}.json")))
 
     def test_a_float_argument_limit_is_red(self):
-        self.config("arguments = [5]\n", "arguments = [5.0]\n")
+        self.edit_golangci_config("arguments = [5]\n", "arguments = [5.0]\n")
         self.go(f"{LIB}/p.go", HEAD)
         named = [".golangci.toml: linters.settings.revive.rules[1].arguments[0]: 5.0 ≠ pinned 5"]
         self.assertSmellsRed(self.run_row(), named)

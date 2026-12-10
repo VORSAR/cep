@@ -1,0 +1,146 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the row-scope module is named for what it tests, and the aging, anchors and teeth classes, tables and tests for what they assert",
+  "py": [
+    {
+      "module": "gate.runner.tests.test_aging",
+      "object": "AgeRule.test_first_seen_in_s1_1a_1_with_no_decision_is_red",
+      "to": "test_an_undecided_entry_first_seen_at_the_first_row_ages"
+    },
+    {
+      "module": "gate.runner.tests.test_aging",
+      "object": "S1_1C_CLOSED",
+      "to": "PARENT_ROW_CLOSED"
+    },
+    {
+      "module": "gate.runner.tests.test_aging",
+      "object": "TODAYS",
+      "to": "PARENT_ROW_OPEN"
+    },
+    {
+      "module": "gate.runner.tests.test_aging",
+      "object": "TheDate",
+      "to": "TodayIsTheUtcDate"
+    },
+    {
+      "module": "gate.runner.tests.test_aging",
+      "object": "Faults",
+      "to": "UnjudgeableEntriesAreNamed"
+    },
+    {
+      "module": "gate.runner.tests.test_aging",
+      "object": "Parts",
+      "to": "AgingRowOverSmellsParts"
+    },
+    {
+      "module": "gate.runner.tests.test_aging",
+      "object": "PrintedParts",
+      "to": "PrintedPartsAgeOnlyUndecided"
+    },
+    {
+      "module": "gate.runner.tests.test_teeth",
+      "object": "RedRows.test_where_the_row_comes_from",
+      "to": "test_a_red_case_lands_on_the_literal_or_constant_row"
+    },
+    {
+      "module": "gate.runner.tests.test_teeth",
+      "object": "GoCases.test_case_lines",
+      "to": "test_go_case_lines_are_grouped_by_path"
+    },
+    {
+      "module": "gate.runner.tests.test_teeth",
+      "object": "GoCases.test_fault_lines",
+      "to": "test_go_fault_lines_are_grouped_by_path"
+    },
+    {
+      "module": "gate.runner.tests.test_anchors",
+      "object": "Moved",
+      "to": "HeadingAnchors"
+    },
+    {
+      "module": "gate.runner.tests.test_anchors",
+      "object": "Moved.test_the_patterns_moved_with_them",
+      "to": "test_the_fence_heading_and_html_anchor_patterns_match"
+    },
+    {
+      "module": "gate.runner.tests.test_anchors",
+      "object": "Moved.test_doclinks_imports_them",
+      "to": "test_doclinks_reexports_the_anchor_functions"
+    },
+    {
+      "module": "gate.runner.tests.test_teeth",
+      "object": "StrengthRuleTightened",
+      "to": "RedCaseCounting"
+    }
+  ],
+  "files": [
+    {
+      "from": "gate/runner/tests/test_breakit_rows.py",
+      "to": "gate/runner/tests/test_row_scopes.py"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 56,
+      "index": 0,
+      "text": "\"test_breakit\""
+    },
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 58,
+      "index": 0,
+      "text": "\"test_breakit\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G10-13",
+      "field": "py",
+      "index": 0,
+      "context": "\"py\": \"gate.runner.tests.test_teeth.StrengthRuleTightened.test_bases_that_form_a_cycle_are_walked_once\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-33-attribute",
+      "field": "py",
+      "index": 0,
+      "context": "\"py\": \"gate.runner.tests.test_teeth.StrengthRuleTightened.test_a_driver_may_not_define_a_verdict_helpers_name\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-33-setattr",
+      "field": "py",
+      "index": 0,
+      "context": "\"py\": \"gate.runner.tests.test_teeth.StrengthRuleTightened.test_a_module_shape_that_changes_what_unittest_loads_is_a_fault\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-33-del",
+      "field": "py",
+      "index": 0,
+      "context": "\"py\": \"gate.runner.tests.test_teeth.StrengthRuleTightened.test_a_module_shape_that_changes_what_unittest_loads_is_a_fault\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-33-flag",
+      "field": "py",
+      "index": 0,
+      "context": "\"py\": \"gate.runner.tests.test_teeth.StrengthRuleTightened.test_a_class_level_test_flag_is_a_fault\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1a-1-breakit-qa.md",
+    "docs/reviews/s1-1c-recut-plan-check-architecture.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-13-renames/P2-5.json",
+    "docs/sprints/s1-1c-5-design.md",
+    "docs/sprints/s1-1c-7-design-a1a.md",
+    "docs/sprints/s1-1c-7-design-a1b.md",
+    "docs/sprints/s1-1c-7-plants/A1-2.json",
+    "docs/sprints/s1-1c-7-plants/A1-4b.json",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s1-1c-7-plants/survey-index.json",
+    "docs/sprints/s1-1c-7-record.md",
+    "docs/sprints/s1-1c-recut-plan-check.md"
+  ]
+}

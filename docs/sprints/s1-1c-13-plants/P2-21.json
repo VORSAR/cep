@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P2-21#0",
+      "assertion": "gate/runner/tests/test_sprintid.py:144",
+      "file": "gate/runner/sprintid.py",
+      "find": "            rows.append(row)\n    return rows",
+      "replace": "            rows.insert(0, row)\n    return rows",
+      "before": {
+        "py": "gate.runner.tests.test_sprintid.ThePlanTable.test_plan_rows_equal_todays_sprints_json"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_sprints_pin.ThePins.test_sprints_json_equals_the_plan_table"
+      }
+    }
+  ]
+}

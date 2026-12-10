@@ -322,7 +322,7 @@ class Exemptions(ExemptionWorld):
         self.assertEqual(lines[i + 1], "  +internal/x: sync.Once PERMANENT S1.1c-2 ref=docs/a.md#title")
         self.assertFalse(any("clock.json" in s for s in lines), lines)
 
-    def test_a_new_list_and_the_cap(self):
+    def test_an_added_list_names_six_entries_then_and_k_more(self):
         self.main_world(
             {"gate/known-issues.json": json.dumps({"schema": 1, "note": "n", "entries": []}) + "\n"}, WITH_LISTS
         )
@@ -335,7 +335,7 @@ class Exemptions(ExemptionWorld):
         self.assertTrue(all(s.startswith("  +internal/p") for s in lines[i + 1 : i + 7]), lines)
         self.assertEqual(lines[i + 7], "  (and 2 more)")
 
-    def test_a_known_issue_forwarded(self):
+    def test_a_forwarded_known_issue_is_a_sub_line(self):
         row = {"id": "BA9", "first_seen": "S1.1a-1", "forward": "S1.1c-3", "decision": "docs/a.md#title"}
         old = {"schema": 1, "note": "n", "entries": [row]}
         new = {"schema": 1, "note": "n", "entries": [row | {"forward": "S1.1c-4"}]}
@@ -392,7 +392,7 @@ class GitProcesses(ExemptionWorld):
 class InCodeScope(support.GateTest):
     """lawdelta's git pathspecs select exactly the files suppressions.scoped reads."""
 
-    def test_the_pathspecs_select_what_scoped_accepts(self):
+    def test_the_pathspecs_select_what_language_of_accepts(self):
         paths = [
             "a.go",
             "internal/x/y.go",

@@ -11,51 +11,11 @@ from gate.runner import vulndb
 from gate.runner.rows import gomods, vulns
 from gate.runner.tests import support
 from gate.runner.tests import test_vulns_row as base
+from gate.runner.tests.support_vulns import NOW, db_members, loaded, osv, stamp_time, zip_of
 from gate.runner.tests.test_deps import entry, listing
-from gate.runner.tests.test_vulns_row import NOW, loaded, stamp_time
-
-MODIFIED = stamp_time(NOW - timedelta(days=3))
 
 
-def osv(entry_id: str, module: str, fixed: str, **extra: object) -> dict:
-    return {
-        "id": entry_id,
-        "modified": MODIFIED,
-        "affected": [
-            {
-                "package": {"name": module, "ecosystem": "Go"},
-                "ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": fixed}]}],
-            }
-        ],
-        **extra,
-    }
-
-
-def db_members(*entries: dict, modified: str = MODIFIED) -> dict[str, object]:
-    """A database whose index files agree with `entries`."""
-    by_module: dict[str, list[dict]] = {}
-    for e in entries:
-        for block in e["affected"]:
-            by_module.setdefault(block["package"]["name"], []).append({"id": e["id"], "modified": MODIFIED})
-    members: dict[str, object] = {
-        "index/db.json": {"modified": modified},
-        "index/modules.json": [{"path": p, "vulns": v} for p, v in sorted(by_module.items())],
-        "index/vulns.json": [{"id": e["id"], "modified": MODIFIED, "aliases": []} for e in entries],
-    }
-    for e in entries:
-        members[f"ID/{e['id']}.json"] = e
-    return members
-
-
-def zip_of(members: dict[str, object], compression: int = zipfile.ZIP_DEFLATED) -> bytes:
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", compression) as z:
-        for name, value in members.items():
-            z.writestr(name, json.dumps(value))
-    return buf.getvalue()
-
-
-class BreakIt(support.GateTest):
+class VulnsRowOnHostileCopies(support.GateTest):
     scan = base.Scan.scan  # the row with gomods.load faked (test_vulns_row), without re-running its cases
 
     def setUp(self) -> None:
@@ -82,7 +42,7 @@ class BreakIt(support.GateTest):
                 f,
             )
 
-    def test_bk_1_a_member_whose_crc_fails_is_a_named_fault_not_a_crash(self):
+    def test_a_member_whose_crc_fails_is_a_named_fault_not_a_crash(self):
         # A member whose CRC fails is a named fault, never a crash. Its bytes fail the zip's CRC (a bit flipped in
         # transit, or on disk before the stamp was written; make vulndb's validation reads only index/db.json), and
         # zipfile.BadZipFile out of check_db, open_copy or scan would end the row with a traceback instead of one
@@ -101,7 +61,7 @@ class BreakIt(support.GateTest):
             self.fail(f"scan raised {type(e).__name__}: {e}")
         self.assertTrue(faults, "a corrupt member must be a named fault")
 
-    def test_bk_2_a_replacement_that_is_also_in_the_build_list_is_still_scanned(self):
+    def test_a_replacement_that_is_also_in_the_build_list_is_still_scanned(self):
         # A replaced module also in the build list is still scanned: `example.com/a => example.com/z v1.0.0` beside
         # example.com/z v1.5.0 in the same build list (go accepts it: checkMultiplePaths keys by path AND version,
         # cmd/go/internal/modload/load.go:2036) holds two versions of example.com/z. A scan keyed by path alone would
@@ -112,7 +72,7 @@ class BreakIt(support.GateTest):
         faults, _ = self.scan(loaded(a, z))
         self.assertIn("vulns: GO-2099-0201 example.com/z v1.0.0: fixed in 1.5.0", faults)
 
-    def test_bk_3_a_withdrawn_that_is_not_a_time_is_a_fault_not_a_skip(self):
+    def test_a_withdrawn_that_is_not_a_time_is_a_fault_not_a_skip(self):
         # A withdrawn value that is not a time is a fault, not a skip: `"withdrawn": true` (or "no", or 1) on an
         # entry that affects a built module must not drop it silently. OSV's withdrawn is an RFC 3339 time; x/vuln
         # decodes it into a *time.Time and refuses anything else. An entry the row cannot judge is a named fault,
@@ -124,7 +84,7 @@ class BreakIt(support.GateTest):
             any("GO-2099-0202" in f for f in faults), f"the malformed entry vanished without a word: {faults}"
         )
 
-    def test_bk_4_the_copy_age_counts_utc_calendar_days_for_a_stamp_with_an_offset(self):
+    def test_the_copy_age_counts_utc_calendar_days_for_a_stamp_with_an_offset(self):
         # The copy's age counts UTC calendar days for a stamp with an offset. Fetched 2026-11-06T01:00:00+05:00 is
         # 2026-11-05T20:00Z, 8 UTC calendar days before NOW (2026-11-13), more than COPY_MAX_DAYS; the stamp's own
         # date, 2026-11-06, would give 7 days and a green row. The stamp's grammar accepts any offset (_RFC3339), so

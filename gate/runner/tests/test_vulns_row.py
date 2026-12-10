@@ -12,22 +12,18 @@ import json
 import os
 import unittest
 import zipfile
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from unittest import mock
 
 from gate.runner import vulndb
 from gate.runner.rows import gomods, vulns
 from gate.runner.tests import support
+from gate.runner.tests.support_vulns import NOW, loaded, stamp_time
 from gate.runner.tests.test_deps import entry, listing
 from gate.toolchain import manifest
 
-NOW = datetime(2026, 11, 13, 12, 0, 0, tzinfo=UTC)
 ENTRY_ID = "GO-2099-0100"
 AFFECTED = "example.com/not-in-the-tree"
-
-
-def stamp_time(moment: datetime) -> str:
-    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def clean_db() -> bytes:
@@ -56,17 +52,10 @@ def clean_db() -> bytes:
     return buf.getvalue()
 
 
-def loaded(*modules: gomods.Module) -> gomods.Loaded:
-    return gomods.Loaded(
-        modules=modules,
-        versions={".": {m.path: m.version for m in modules}, "gate/proofs": {}},
-        graph=frozenset(m.path for m in modules),
-        go_version="go1.27.4",
-        errors=(),
-    )
-
-
 class Scan(support.GateTest):
+    """The vulns row's world: a clean copy, a register and an empty waivers list, with gomods.load faked; it holds
+    no test, so each class built on it runs only its own."""
+
     def setUp(self) -> None:
         super().setUp()
         self.copy = os.path.join(self.root, "vulndb")
@@ -91,18 +80,6 @@ class Scan(support.GateTest):
         with mock.patch.object(gomods, "load", lambda row_dir, env: result):
             return vulns.scan(self.run_dir, {}, repo=self.repo, copy_root=self.copy, now=NOW)
 
-    def test_one_module_read_and_no_finding_is_green(self):
-        # The positive witness: this copy, register and waivers list give no fault once a module is read.
-        dep = gomods.Module("example.com/dep", "v1.0.0", "", "", "", True)
-        faults, lines = self.scan(loaded(dep))
-        self.assertEqual(faults, [])
-        self.assertTrue(any("1 entries; 1 modules (1 built); stdlib and toolchain at go1.27.4" in x for x in lines))
-
-    def test_an_empty_module_set_is_red_by_name(self):
-        # An empty module set is `vulns: no module read`, never a clean scan of nothing.
-        faults, _ = self.scan(loaded())
-        self.assertEqual(faults, ["vulns: no module read"])
-
     def waive(self, *targets: str) -> None:
         entries = [
             {
@@ -117,6 +94,22 @@ class Scan(support.GateTest):
         ]
         with open(os.path.join(self.repo, vulns.WAIVERS), "w", encoding="utf-8") as f:
             json.dump({"schema": 1, "note": "the vulns row's exemptions", "rule": "vulns", "entries": entries}, f)
+
+
+class VulnsScan(Scan):
+    """vulns.scan over the copy: one module read and no finding is green, an empty module set is red."""
+
+    def test_one_module_read_and_no_finding_is_green(self):
+        # The positive witness: this copy, register and waivers list give no fault once a module is read.
+        dep = gomods.Module("example.com/dep", "v1.0.0", "", "", "", True)
+        faults, lines = self.scan(loaded(dep))
+        self.assertEqual(faults, [])
+        self.assertTrue(any("1 entries; 1 modules (1 built); stdlib and toolchain at go1.27.4" in x for x in lines))
+
+    def test_an_empty_module_set_is_red_by_name(self):
+        # An empty module set is `vulns: no module read`, never a clean scan of nothing.
+        faults, _ = self.scan(loaded())
+        self.assertEqual(faults, ["vulns: no module read"])
 
 
 class Exempt(Scan):
@@ -208,7 +201,7 @@ class BuildInfo(unittest.TestCase):
     def test_devel_go_is_red(self):
         self.assert_red(0, minimal(MOD, DEP, go="devel go1.28-0123abcd"), "devel go1.28-0123abcd")
 
-    def test_an_experiment_suffix_is_parsed_or_red(self):
+    def test_an_experiment_suffix_is_red_naming_the_version(self):
         # vulndb.go_version refuses the suffix (test_vulndb's GoVersion pins it): never a silent strip.
         info, faults = vulns.build_info(TOOL, PIN, 0, minimal(MOD, DEP, go="go1.27.0 X:boringcrypto"))
         self.assertIsNone(info)

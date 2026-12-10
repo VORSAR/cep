@@ -64,7 +64,7 @@ def entry_json(**over: str) -> dict:
     return e
 
 
-class Register(unittest.TestCase):
+class RegisterSprintAndRef(unittest.TestCase):
     def test_a_good_entry_passes(self):
         self.assertEqual(
             compare([deps.Module("example.com/a", "v1.0.0", "", False)], ["example.com/a"], [E("example.com/a")]), []

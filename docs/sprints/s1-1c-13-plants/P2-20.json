@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P2-20#0",
+      "assertion": "gate/runner/tests/test_pin.py:24",
+      "successor": "gate/runner/tests/test_pin.py:17",
+      "file": "gate/runner/pin.py",
+      "find": "    if got != want:",
+      "replace": "    if got == want:",
+      "before": {
+        "py": "gate.runner.tests.test_pin.Differences.test_equal_is_empty"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_pin.Differences.test_equal_is_empty"
+      }
+    },
+    {
+      "id": "P2-20#1",
+      "assertion": "gate/runner/tests/test_pin.py:31",
+      "file": "gate/runner/pin.py",
+      "find": "f\"{sub}: missing (pinned {want[key]!r})\"",
+      "replace": "f\"{sub}: missing\"",
+      "before": {
+        "py": "gate.runner.tests.test_pin.Differences.test_added_removed_changed_paths"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_pin.Differences.test_added_removed_changed_paths"
+      }
+    },
+    {
+      "id": "P2-20#2",
+      "assertion": "gate/runner/tests/test_pin.py:52",
+      "file": "gate/runner/pin.py",
+      "find": "sub = f\"{path}[{i}]\"",
+      "replace": "sub = f\"{path}[{i + 1}]\"",
+      "before": {
+        "py": "gate.runner.tests.test_pin.Differences.test_list_order_counts"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_pin.Differences.test_list_order_counts"
+      }
+    },
+    {
+      "id": "P2-20#3",
+      "assertion": "gate/runner/tests/test_pin.py:73",
+      "file": "gate/runner/pin.py",
+      "find": "_walk(got[i], want[i], sub, out)",
+      "replace": "_walk(got[i], want[i], path, out)",
+      "before": {
+        "py": "gate.runner.tests.test_pin.Differences.test_a_list_path_is_indexed"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_pin.Differences.test_a_list_path_is_indexed"
+      }
+    }
+  ]
+}

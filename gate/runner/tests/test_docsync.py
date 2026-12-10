@@ -141,7 +141,7 @@ sys.exit(CODE)
 """
 
 
-class Row(unittest.TestCase):
+class DocsyncRowProcess(unittest.TestCase):
     """The real row, run as the runner runs it: at the repository root, GATE_ROW_DIR set, a fake `go` on PATH."""
 
     def setUp(self):

@@ -113,7 +113,7 @@ class LoadAllowlist(unittest.TestCase):
         self.assertFault(json.dumps({"schema": 1, "note": "x", "modules": {}}), f"{ALLOWLIST}: modules is not a list")
         self.assertFault(listing(), f"{ALLOWLIST}: modules is empty")
 
-    def test_an_entry_must_be_an_object_with_the_six_keys(self):
+    def test_an_entry_must_be_an_object_with_exactly_the_entry_keys(self):
         self.assertFault(
             json.dumps({"schema": 1, "note": "x", "modules": ["a"]}), f"{ALLOWLIST}: modules[0]: not an object"
         )
@@ -200,7 +200,7 @@ class ClassifyLicense(unittest.TestCase):
         self.assertIsNone(deps.classify_license("Version 2.0\n"))
 
 
-class DecodeJsonStream(unittest.TestCase):
+class TwoVersionsLine(unittest.TestCase):
     def test_the_two_versions_line_names_the_cure(self):
         self.assertEqual(
             deps.two_versions_line("golang.org/x/mod", "v0.41.0", "v0.42.0"),
@@ -404,6 +404,8 @@ class Compare(unittest.TestCase):
 class ReplaceApproval(unittest.TestCase):
     """A replace directive is red unless the allowlist entry approves exactly its target."""
 
+    compare = Compare.compare  # Compare's call of deps.compare: no licence text read, the two tracked go.mod files
+
     def module(self, replace: str = "") -> deps.Module:
         return deps.Module("example.com/a", "v1.0.0", "/cache/a", False, replace)
 
@@ -411,45 +413,56 @@ class ReplaceApproval(unittest.TestCase):
         return deps.Entry("example.com/a", "v1.0.0", "runtime", "MIT", "2026-11-11", "why", replace, SPRINT, REF)
 
     def test_an_unapproved_replace_is_red(self):
-        out = deps.compare(
-            [self.module("../a")], frozenset({"example.com/a"}), [self.entry()], list(deps.GOMODS), lambda d: None, CTX
-        )
+        out = self.compare([self.module("../a")], ["example.com/a"], [self.entry()])
         self.assertEqual(
             out, ["deps: example.com/a: replaced in go.mod by ../a; not approved in tools/deps-allowlist.json"]
         )
 
     def test_an_approved_replace_passes(self):
-        out = deps.compare(
-            [self.module("../a")],
-            frozenset({"example.com/a"}),
-            [self.entry("../a")],
-            list(deps.GOMODS),
-            lambda d: None,
-            CTX,
-        )
+        out = self.compare([self.module("../a")], ["example.com/a"], [self.entry("../a")])
         self.assertEqual(out, [])
 
     def test_an_approval_without_a_replace_is_red(self):
-        out = deps.compare(
-            [self.module()], frozenset({"example.com/a"}), [self.entry("../a")], list(deps.GOMODS), lambda d: None, CTX
-        )
+        out = self.compare([self.module()], ["example.com/a"], [self.entry("../a")])
         self.assertEqual(out, ["deps: example.com/a: the allowlist approves a replace by ../a, go.mod has none"])
 
     def test_a_different_target_is_red(self):
-        out = deps.compare(
-            [self.module("example.com/a v0.9.0")],
-            frozenset({"example.com/a"}),
-            [self.entry("../a")],
-            list(deps.GOMODS),
-            lambda d: None,
-            CTX,
-        )
+        out = self.compare([self.module("example.com/a v0.9.0")], ["example.com/a"], [self.entry("../a")])
         self.assertEqual(
             out,
             [
                 "deps: example.com/a: replaced in go.mod by example.com/a v0.9.0;"
                 " not approved in tools/deps-allowlist.json"
             ],
+        )
+
+
+class BuiltMark(unittest.TestCase):
+    """The register's optional `"built": false`."""
+
+    def test_built_false_is_accepted(self):
+        loaded = deps.load_allowlist(listing({**entry("golang.org/x/net"), "built": False}))
+        self.assertEqual([e.module for e in loaded], ["golang.org/x/net"])
+        self.assertIs(loaded[0].built, False)
+
+    def test_built_true_is_refused_as_the_default(self):
+        with self.assertRaisesRegex(ValueError, r'deps: golang.org/x/net: "built": true is the default: remove it'):
+            deps.load_allowlist(listing({**entry("golang.org/x/net"), "built": True}))
+
+    def test_built_of_any_other_value_is_refused(self):
+        for bad in ("false", 0, None, [], {}):
+            with (
+                self.subTest(repr(bad)),
+                self.assertRaisesRegex(ValueError, r"deps: golang.org/x/net: built must be false"),
+            ):
+                deps.load_allowlist(listing({**entry("golang.org/x/net"), "built": bad}))
+
+    def test_a_marked_module_that_a_package_compiles_is_red(self):
+        entries = deps.load_allowlist(listing({**entry("golang.org/x/net"), "built": False}))
+        modules = [deps.Module("golang.org/x/net", "v1.0.0", "", True)]
+        failed = deps.compare(modules, frozenset(), entries, list(deps.GOMODS), lambda d: None, CTX)
+        self.assertIn(
+            'deps: golang.org/x/net is marked never built, but a package compiles it: remove "built": false', failed
         )
 
 

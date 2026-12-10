@@ -1,0 +1,13 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the net of the renamed apidiff package-removal and module-rename test class",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-20",
+      "field": "py",
+      "from": "gate.runner.tests.test_apidiff_breakit.ApidiffBreakit.test_renamed_module_is_compared_not_a_tool_failure",
+      "to": "gate.runner.tests.test_apidiff_breakit.ApidiffPackageRemovalAndModuleRename.test_renamed_module_is_compared_not_a_tool_failure"
+    }
+  ]
+}

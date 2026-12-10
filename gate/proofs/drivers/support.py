@@ -87,6 +87,12 @@ def pinned_python() -> str:
     return os.path.realpath(os.path.join(home(real_cache(), "python"), python.path_dir, python.command))
 
 
+def tool_executable(name: str) -> str:
+    """A pinned tool's command in the shared tool cache."""
+    pinned = tool(name)
+    return os.path.join(home(real_cache(), name), pinned.path_dir, pinned.command)
+
+
 def registry_row(row_id: str) -> dict:
     """A row exactly as the real gate/registry.json has it."""
     with open(os.path.join(REPO, "gate", "registry.json"), "rb") as f:
@@ -467,6 +473,20 @@ class DriverTest(unittest.TestCase):
         self.assertTrue(refused, out)
         self.assertEqual(refused[-1], reason, out)
         self.assertEqual([line for line in lines if line.startswith(("recorded ", "no change"))], [], out)
+
+
+def files_in_scope(test: DriverTest, row_id: str) -> list[str]:
+    """The row's files, from the test's world by the row's own pathspecs: its covered count, never hard-coded."""
+    row = registry_row(row_id)
+    test.assertEqual(row["expected_scope"][0], "git")
+    out = test.world.git("ls-files", "-z", "--", *row["expected_scope"][1:])
+    return [p for p in out.split("\0") if p]
+
+
+def commit_and_run(world: World, row_id: str) -> Run:
+    """Commit the world and run the gate with the registry holding only the real row row_id."""
+    world.commit()
+    return world.run(registry=world.registry(registry_row(row_id)))
 
 
 class ParityDriver(DriverTest):

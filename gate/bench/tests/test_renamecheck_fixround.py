@@ -3,28 +3,11 @@ renamed member's keyword is rewritten only in a call to dataclasses.replace or t
 verdicts are written by hand from the rule's text."""
 
 import dataclasses
-import json
 import unittest
 
-from gate.bench import rename_map, rename_pairing, renamecheck
-from gate.bench.rename_map import RenameMap
+from gate.bench import rename_map, rename_pairing
 from gate.bench.renamecheck import Verdict
-
-
-def _map(py: tuple[tuple[str, str, str], ...], literals: tuple[dict[str, object], ...] = ()) -> RenameMap:
-    """A map of py[] entries (module, object, to) and literals[] entries, read by the loader."""
-    data: dict[str, object] = {"schema": 1, "commit": "refactor: names"}
-    data["py"] = [{"module": m, "object": o, "to": t} for m, o, t in py]
-    if literals:
-        data["literals"] = list(literals)
-    return rename_map.load_map("test", json.dumps(data).encode())
-
-
-def _compare(before: dict[str, str], after: dict[str, str], rmap: RenameMap) -> Verdict:
-    """compare() with changed = every path on one side only or differing."""
-    changed = frozenset(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
-    return renamecheck.compare(before, after, rmap, changed)
-
+from gate.bench.tests.support import compare_changed, rename_map_of
 
 ZZ = "gate/zz.py"
 ZQ_RENAME = ("gate.zz", "zq_old", "zq_new")
@@ -78,14 +61,14 @@ class LiteralAppliedTest(unittest.TestCase):
     def test_literal_matching_the_after_string_is_equal(self) -> None:
         before = {ZZ: 'def zq_old(): ...\nS = "x.zq_old"\n'}
         after = {ZZ: 'def zq_new(): ...\nS = "x.zq_new"\n'}
-        verdict = _compare(before, after, _map((ZQ_RENAME,), (ZQ_LITERAL,)))
+        verdict = compare_changed(before, after, rename_map_of((ZQ_RENAME,), (ZQ_LITERAL,)))
         self.assertEqual((verdict.refused, verdict.differ), ((), ()))
         self.assertEqual((verdict.modules, verdict.statements, verdict.renamed), (1, 2, 1))
 
     def test_literal_whose_to_is_not_the_after_string_differs(self) -> None:
         before = {ZZ: 'def zq_old(): ...\nS = "x.zq_old"\n'}
         after = {ZZ: 'def zq_new(): ...\nS = "x.zq_other"\n'}
-        verdict = _compare(before, after, _map((ZQ_RENAME,), (ZQ_LITERAL,)))
+        verdict = compare_changed(before, after, rename_map_of((ZQ_RENAME,), (ZQ_LITERAL,)))
         self.assertEqual((verdict.refused, verdict.differ), ((), ("gate.zz: statement 2 differs",)))
 
 
@@ -96,19 +79,19 @@ class ReplaceKeywordTest(unittest.TestCase):
     def test_repo_replace_keyword_renamed_with_the_field_differs(self) -> None:
         before = {REC: REC_SHAPE.format(field="zq_f", call="zq_f")}
         after = {REC: REC_SHAPE.format(field="zq_g", call="zq_g")}
-        verdict = _compare(before, after, _map((REC_FIELD,)))
+        verdict = compare_changed(before, after, rename_map_of((REC_FIELD,)))
         self.assertEqual((verdict.refused, verdict.differ), ((), ("pkg.rec: other differs",)))
 
     def test_repo_replace_keyword_kept_with_the_field_renamed_is_equal(self) -> None:
         before = {REC: REC_SHAPE.format(field="zq_f", call="zq_f")}
         after = {REC: REC_SHAPE.format(field="zq_g", call="zq_f")}
-        verdict = _compare(before, after, _map((REC_FIELD,)))
+        verdict = compare_changed(before, after, rename_map_of((REC_FIELD,)))
         self.assertEqual((verdict.refused, verdict.differ), ((), ()))
 
     def test_named_tuple_replace_keyword_is_still_rewritten(self) -> None:
         before = {POINT: POINT_SHAPE.format(field="zq_f")}
         after = {POINT: POINT_SHAPE.format(field="zq_g")}
-        verdict = _compare(before, after, _map((("pkg.point", "Point.zq_f", "zq_g"),)))
+        verdict = compare_changed(before, after, rename_map_of((("pkg.point", "Point.zq_f", "zq_g"),)))
         self.assertEqual((verdict.refused, verdict.differ), ((), ()))
 
 
@@ -123,7 +106,7 @@ class DirectiveCommentTest(unittest.TestCase):
     order, by the token rule with spacing exact."""
 
     def _verdict(self, before: str, after: str) -> Verdict:
-        return _compare({DIRECTIVE: before}, {DIRECTIVE: after}, _map((DIRECTIVE_RENAME,)))
+        return compare_changed({DIRECTIVE: before}, {DIRECTIVE: after}, rename_map_of((DIRECTIVE_RENAME,)))
 
     def test_coding_comment_added_differs(self) -> None:
         verdict = self._verdict(DIRECTIVE_BODY, "# -*- coding: latin-1 -*-\n" + DIRECTIVE_RENAMED)
@@ -183,7 +166,7 @@ class DocstringReaderTest(unittest.TestCase):
     def _verdict(self, reader: str) -> Verdict:
         before = {DOC: DOC_SHAPE.format(usage=USAGE_BEFORE, reader=reader)}
         after = {DOC: DOC_SHAPE.format(usage=USAGE_AFTER, reader=reader).replace("zq_old", "zq_new")}
-        return _compare(before, after, _map((DOC_RENAME,)))
+        return compare_changed(before, after, rename_map_of((DOC_RENAME,)))
 
     def test_module_reading_dunder_doc_differs(self) -> None:
         verdict = self._verdict('print(__doc__.strip().split("\\n")[2])')
@@ -211,7 +194,7 @@ class UnparsableLiteralTest(unittest.TestCase):
         literal = {"file": ZZ, "line": 2, "from": '"x zq_old"', "to": '"x\nzq_new"'}
         before = {ZZ: 'def zq_old(): ...\nS = "x zq_old"\n'}
         after = {ZZ: 'def zq_new(): ...\nS = "x zq_new"\n'}
-        verdict = _compare(before, after, _map((ZQ_RENAME,), (literal,)))
+        verdict = compare_changed(before, after, rename_map_of((ZQ_RENAME,), (literal,)))
         expected = (
             "literals[0]: gate/zz.py:2: the module does not parse after the literal: "
             "unterminated string literal (detected at line 2)",
@@ -233,7 +216,7 @@ class ImportedReplaceTest(unittest.TestCase):
     def _verdict(self, used_field: str) -> Verdict:
         before = {REC: REC_SHAPE.format(field="zq_f", call="zq_f"), USE: USE_SHAPE.format(field="zq_f")}
         after = {REC: REC_SHAPE.format(field="zq_g", call="zq_f"), USE: USE_SHAPE.format(field=used_field)}
-        return _compare(before, after, _map((REC_FIELD,)))
+        return compare_changed(before, after, rename_map_of((REC_FIELD,)))
 
     def test_imported_replace_keyword_renamed_is_equal(self) -> None:
         verdict = self._verdict("zq_g")
@@ -260,7 +243,7 @@ class MemberUserTest(unittest.TestCase):
         shape = MEMBER_USERS[user]
         before = {REC: REC_SHAPE.format(field="zq_f", call="zq_f"), USE: shape.format(field="zq_f")}
         after = {REC: REC_SHAPE.format(field="zq_g", call="zq_f"), USE: shape.format(field=used_after)}
-        return _compare(before, after, _map((REC_FIELD,)))
+        return compare_changed(before, after, rename_map_of((REC_FIELD,)))
 
     def test_replace_keyword_kept_in_a_module_importing_nothing_differs(self) -> None:
         verdict = self._verdict("replace", "zq_f")
@@ -279,7 +262,7 @@ class MemberUserTest(unittest.TestCase):
     def test_own_parameter_keyword_of_the_same_spelling_is_compared_and_equal(self) -> None:
         before = {REC: REC_SHAPE.format(field="zq_f", call="zq_f"), USE: OWN_KEYWORD}
         after = {REC: REC_SHAPE.format(field="zq_g", call="zq_f"), USE: OWN_KEYWORD}
-        verdict = _compare(before, after, _map((REC_FIELD,)))
+        verdict = compare_changed(before, after, rename_map_of((REC_FIELD,)))
         self.assertEqual((verdict.refused, verdict.differ, verdict.modules), ((), (), 2))
 
 
@@ -306,7 +289,7 @@ class ClassPatternTest(unittest.TestCase):
             REC: REC_SHAPE.format(field="zq_g", call="zq_f"),
             USE: shape.format(pattern=pattern, field=used_after),
         }
-        return _compare(before, after, _map((REC_FIELD,)))
+        return compare_changed(before, after, rename_map_of((REC_FIELD,)))
 
     def test_pattern_keyword_kept_differs(self) -> None:
         for user in sorted(PATTERN_USERS):
@@ -342,7 +325,7 @@ class ReimportTest(unittest.TestCase):
     that leaves one spelling behind, or binds another object, differs."""
 
     def _differ(self, before: dict[str, str], after: dict[str, str], py: tuple = RE_MAP) -> tuple[str, ...]:
-        verdict = _compare(before, after, _map(py))
+        verdict = compare_changed(before, after, rename_map_of(py))
         self.assertEqual(verdict.refused, ())
         return verdict.differ
 
@@ -413,7 +396,7 @@ class ReimportTest(unittest.TestCase):
             with self.subTest(b_after=b_after):
                 after = {RE_A: _re_a("new"), RE_B: shape.format(b=b_after, n="new"), RE_C: _re_c("new")}
                 self.assertEqual(
-                    _compare(before, after, _map(RE_MAP)).refused,
+                    compare_changed(before, after, rename_map_of(RE_MAP)).refused,
                     ("py[0]: pkg.a:old: used as a value at pkg/b.py:3; its name may be printed",),
                 )
 
@@ -531,7 +514,7 @@ class GenericScopeTest(unittest.TestCase):
     rules."""
 
     def _verdict(self, entry: tuple[str, str], after: str) -> Verdict:
-        return _compare({GEN: _gen()}, {GEN: after}, _map((("pkg.gen", *entry),)))
+        return compare_changed({GEN: _gen()}, {GEN: after}, rename_map_of((("pkg.gen", *entry),)))
 
     def test_other_function_renamed_beside_generics_is_equal(self) -> None:
         verdict = self._verdict(("named", "require_named"), _gen(helper="require_named"))
@@ -667,7 +650,7 @@ class AnnotationScopeTest(unittest.TestCase):
     RENAME = (("pkg.scope", "k", "kind"),)
 
     def _verdict(self, after: str) -> Verdict:
-        return _compare({SCOPE: _scope()}, {SCOPE: after}, _map(self.RENAME))
+        return compare_changed({SCOPE: _scope()}, {SCOPE: after}, rename_map_of(self.RENAME))
 
     def test_class_uses_kept_and_module_bound_renamed_is_equal(self) -> None:
         verdict = self._verdict(_scope(k="kind", free_bound="kind"))
@@ -694,11 +677,11 @@ class AnnotationScopeTest(unittest.TestCase):
 
     def test_a_class_type_alias_s_type_parameter_is_not_the_module_name(self) -> None:
         before = "T = 1\n\n\nclass Box:\n    type Pair[T] = list[T]\n"
-        rmap = _map((("pkg.scope", "T", "U"),))
+        rmap = rename_map_of((("pkg.scope", "T", "U"),))
         kept = before.replace("T = 1", "U = 1")
-        verdict = _compare({SCOPE: before}, {SCOPE: kept}, rmap)
+        verdict = compare_changed({SCOPE: before}, {SCOPE: kept}, rmap)
         self.assertEqual((verdict.refused, verdict.differ), ((), ()))
-        verdict = _compare({SCOPE: before}, {SCOPE: kept.replace("list[T]", "list[U]")}, rmap)
+        verdict = compare_changed({SCOPE: before}, {SCOPE: kept.replace("list[T]", "list[U]")}, rmap)
         self.assertEqual(verdict.refused, ())
         self.assertEqual(verdict.differ, ("pkg.scope: Box differs",))
 
@@ -734,7 +717,9 @@ class AnnotationScopeFormTest(unittest.TestCase):
                 with self.subTest(form=form, place=place):
                     text = "def zq_old():\n    return 1\n\n\n" + shape.format(e=expression)
                     renamed = text.replace("zq_old", "zq_new")
-                    verdict = _compare({SCOPE: text}, {SCOPE: renamed}, _map((("pkg.scope", "zq_old", "zq_new"),)))
+                    verdict = compare_changed(
+                        {SCOPE: text}, {SCOPE: renamed}, rename_map_of((("pkg.scope", "zq_old", "zq_new"),))
+                    )
                     self.assertEqual(
                         verdict.refused,
                         (f"py: {form} in an annotation scope at {SCOPE}:{line}; the proof does not resolve its names",),
@@ -743,19 +728,21 @@ class AnnotationScopeFormTest(unittest.TestCase):
     def test_a_lambda_body_name_following_a_module_rename_is_refused(self) -> None:
         before = "x = 1\n\n\ndef f(a: (lambda x: x)(1)):\n    return a\n"
         after = "y = 1\n\n\ndef f(a: (lambda x: y)(1)):\n    return a\n"
-        verdict = _compare({SCOPE: before}, {SCOPE: after}, _map((("pkg.scope", "x", "y"),)))
+        verdict = compare_changed({SCOPE: before}, {SCOPE: after}, rename_map_of((("pkg.scope", "x", "y"),)))
         self.assertEqual(verdict.refused, (LAMBDA_REFUSAL.format(line=4),))
 
     def test_a_lambda_outside_an_annotation_scope_is_compared(self) -> None:
         before = "def old():\n    return 1\n\n\ndef f(a=lambda: old()):\n    return a\n"
-        verdict = _compare({SCOPE: before}, {SCOPE: before.replace("old", "new")}, _map((("pkg.scope", "old", "new"),)))
+        verdict = compare_changed(
+            {SCOPE: before}, {SCOPE: before.replace("old", "new")}, rename_map_of((("pkg.scope", "old", "new"),))
+        )
         self.assertEqual((verdict.refused, verdict.differ), ((), ()))
 
     def test_a_lambda_in_a_generic_class_s_bases_is_refused(self) -> None:
         # before the rule an internal error (KeyError): the lambda's table sits in the type-parameter scope
         text = "def zq_old():\n    return 1\n\n\nclass C[S]((lambda: object)()):\n    pass\n"
-        rmap = _map((("pkg.scope", "zq_old", "zq_new"),))
-        verdict = _compare({SCOPE: text}, {SCOPE: text.replace("zq_old", "zq_new")}, rmap)
+        rmap = rename_map_of((("pkg.scope", "zq_old", "zq_new"),))
+        verdict = compare_changed({SCOPE: text}, {SCOPE: text.replace("zq_old", "zq_new")}, rmap)
         self.assertEqual(verdict.refused, (LAMBDA_REFUSAL.format(line=5),))
 
 
@@ -768,7 +755,7 @@ class ClassComprehensionTest(unittest.TestCase):
     RENAME = (("pkg.scope", "v", "w"),)
 
     def _verdict(self, before: str, after: str) -> Verdict:
-        return _compare({SCOPE: before}, {SCOPE: after}, _map(self.RENAME))
+        return compare_changed({SCOPE: before}, {SCOPE: after}, rename_map_of(self.RENAME))
 
     def test_a_class_name_read_inside_is_refused(self) -> None:
         before = "v = 1\n\n\nclass C:\n    v = 2\n    xs = [v for _ in range(1)]\n"

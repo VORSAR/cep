@@ -2,7 +2,7 @@
 construct and the marker; an entry must name a row.
 
 Pure, on fixtures: the order is a fixture table in the plan's printed order, the entries are the nine listed in
-conformance/notbuilt.json, copied by hand in file order; test_todays_nine_load_in_file_order holds the
+conformance/notbuilt.json, copied by hand in file order; test_nine_entries_load_in_file_order holds the
 copy to the real file.
 """
 
@@ -42,7 +42,7 @@ def line(file: str, construct: str, sprint: str, current: str) -> str:
 
 
 class LoadEntries(unittest.TestCase):
-    def test_todays_nine_load_in_file_order(self):
+    def test_nine_entries_load_in_file_order(self):
         want = tuple(notbuilt.Entry(f, c, s) for f, c, s in ENTRIES)
         self.assertEqual(notbuilt.load_entries(listing(*ENTRIES)), want)
         # The hand copy is the real file's entries: each file, construct and sprint, in the file's order.
@@ -91,7 +91,7 @@ class Expired(unittest.TestCase):
         loaded = notbuilt.load_entries(listing(*entries))
         return notbuilt.expired(loaded, ORDER, sprintid.parse(current))
 
-    def test_the_marker_at_s4_1_expires_its_three_files_in_file_order(self):
+    def test_a_marker_at_the_first_listed_row_expires_its_three_files(self):
         self.assertEqual(
             self.expired("S4.1"),
             [
@@ -101,7 +101,7 @@ class Expired(unittest.TestCase):
             ],
         )
 
-    def test_the_marker_at_todays_part_expires_none(self):
+    def test_a_marker_at_a_part_before_every_listed_row_expires_none(self):
         self.assertEqual(self.expired("S1.1c-1"), [])
 
     def test_the_marker_at_s4_2_expires_the_same_three(self):
@@ -114,7 +114,7 @@ class Expired(unittest.TestCase):
             ],
         )
 
-    def test_the_marker_at_s9_2_expires_all_nine(self):
+    def test_a_marker_at_the_last_listed_row_expires_all_nine(self):
         self.assertEqual(self.expired("S9.2"), [line(f, c, s, "S9.2") for f, c, s in ENTRIES])
 
     def test_an_entry_for_the_markers_own_row_is_expired(self):

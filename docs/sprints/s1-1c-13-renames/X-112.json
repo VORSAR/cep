@@ -1,0 +1,13 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the net of the renamed not-built entries load test",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "PR3Q-23",
+      "field": "py",
+      "from": "gate.runner.tests.test_notbuilt.LoadEntries.test_todays_nine_load_in_file_order",
+      "to": "gate.runner.tests.test_notbuilt.LoadEntries.test_nine_entries_load_in_file_order"
+    }
+  ]
+}

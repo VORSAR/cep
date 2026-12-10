@@ -104,13 +104,6 @@ class SuppressionsPlanted(support.DriverTest):
         self.world.commit()
         return self.world.run(registry=self.world.registry(support.registry_row(ROW)), tier=tier)
 
-    def in_scope(self) -> list[str]:
-        """The row's {files}, from the world by the row's own pathspecs: its covered count, never hard-coded."""
-        row = support.registry_row(ROW)
-        self.assertEqual(row["expected_scope"][0], "git")
-        out = self.world.git("ls-files", "-z", "--", *row["expected_scope"][1:])
-        return [p for p in out.split("\0") if p]
-
     # ----------------------------------------------------------------------------------------------- the verdicts
 
     def assertSuppressionsRed(self, run: support.Run, first: str, where: str) -> None:
@@ -149,7 +142,7 @@ class SuppressionsPlanted(support.DriverTest):
     def test_an_expired_temp_entry_is_green_at_t2(self):
         self.expired_entry()
         run = self.run_row("T2")
-        files = self.in_scope()
+        files = support.files_in_scope(self, ROW)
         self.assertIn(CLOCK, files)
         self.assertRow(run, "lint", "suppressions", True, f"covered {len(files)}")
         self.assertEqual(run.tail(), ["GATE PASSED", "exit: 0"], run.stdout)
@@ -192,7 +185,7 @@ class SuppressionsPlanted(support.DriverTest):
     def test_an_accepted_nolint_with_metadata_passes(self):
         self.go(f"//nolint:lll // {self.metadata()}")
         run = self.run_row()
-        files = self.in_scope()
+        files = support.files_in_scope(self, ROW)
         self.assertIn(GO, files)
         self.assertRow(run, "lint", "suppressions", True, f"covered {len(files)}")
         self.assertEqual(run.tail(), ["GATE PASSED", "exit: 0"], run.stdout)

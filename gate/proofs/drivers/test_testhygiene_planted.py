@@ -49,13 +49,6 @@ class TestHygienePlanted(support.DriverTest):
         self.world.commit()
         return self.world.run(registry=self.world.registry(support.registry_row(ROW)))
 
-    def in_scope(self) -> list[str]:
-        """The row's {files}, from the world by the row's own pathspecs: its covered count, never hard-coded."""
-        row = support.registry_row(ROW)
-        self.assertEqual(row["expected_scope"][0], "git")
-        out = self.world.git("ls-files", "-z", "--", *row["expected_scope"][1:])
-        return [p for p in out.split("\0") if p]
-
     def test_a_sleep_in_a_runtime_test_is_red_naming_its_line(self):
         self.world.write(SLEEP_TEST, SLEEP_SRC)
         self.world.write(BENCH_TEST, BENCH_SRC)
@@ -70,7 +63,7 @@ class TestHygienePlanted(support.DriverTest):
         self.world.write(BENCH_TEST, BENCH_SRC)
         self.world.write(CAP_TEST, CAP_SRC)
         run = self.run_row()
-        files = self.in_scope()
+        files = support.files_in_scope(self, ROW)
         self.assertIn(CAP_TEST, files)
         self.assertNotIn(BENCH_TEST, files)
         self.assertRow(run, "lint", "testhygiene", True, f"covered {len(files)}")

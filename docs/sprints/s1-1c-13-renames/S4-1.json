@@ -1,0 +1,41 @@
+{
+ "schema": 2,
+ "commit": "test(bench): the rename proof tests' shared helpers take the names they keep in the bench support module",
+ "py": [
+  {
+   "module": "gate.bench.tests.test_renamecheck_cli",
+   "object": "GIT_ENV",
+   "to": "RENAMECHECK_GIT_ENV"
+  },
+  {
+   "module": "gate.bench.tests.test_renamecheck_cli",
+   "object": "TOOL",
+   "to": "RENAMECHECK_TOOL"
+  },
+  {
+   "module": "gate.bench.tests.test_renamecheck_cli",
+   "object": "MAP",
+   "to": "RENAMECHECK_MAP_PATH"
+  },
+  {
+   "module": "gate.bench.tests.test_renamecheck_cli",
+   "object": "TOOL_TIMEOUT_S",
+   "to": "RENAMECHECK_TIMEOUT_S"
+  },
+  {
+   "module": "gate.bench.tests.test_renamecheck_cli",
+   "object": "ROOT",
+   "to": "REPO"
+  },
+  {
+   "module": "gate.bench.tests.test_renamecheck_fixround",
+   "object": "_map",
+   "to": "rename_map_of"
+  },
+  {
+   "module": "gate.bench.tests.test_renamecheck_fixround",
+   "object": "_compare",
+   "to": "compare_changed"
+  }
+ ]
+}

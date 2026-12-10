@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P5-7#0",
+      "assertion": "gate/proofs/drivers/test_parity_hash.py:176",
+      "file": "gate/toolchain/parity.py",
+      "find": "        if real == entry.home and details == entry.details\n",
+      "replace": "        if real == entry.home and len(details) == len(entry.details)\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_parity_hash.ParityHash.test_a_tree_changed_after_its_hand_off_is_hashed_and_named"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_parity_hash.ParityHash.test_a_tree_changed_after_its_hand_off_is_hashed_and_named"
+      }
+    },
+    {
+      "id": "P5-7#1",
+      "assertion": "gate/proofs/drivers/test_parity_hash.py:177",
+      "file": "gate/toolchain/parity.py",
+      "find": "        return f\"{tool.name}: tree differs: {RECOVER}\"",
+      "replace": "        return f\"{tool.name}: tree changed: {RECOVER}\"",
+      "before": {
+        "py": "gate.proofs.drivers.test_parity_hash.ParityHash.test_a_tree_changed_after_its_hand_off_is_hashed_and_named"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_parity_hash.ParityHash.test_a_tree_changed_after_its_hand_off_is_hashed_and_named"
+      }
+    },
+    {
+      "id": "P5-7#2",
+      "assertion": "gate/proofs/drivers/test_parity_hash.py:178",
+      "file": "gate/runner/scheduler.py",
+      "find": "        _, now_ms = self._stamp(\"not-run\", row.id, row.job)\n",
+      "replace": "        _, now_ms = self._stamp(\"start\", row.id, row.job)\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_parity_hash.ParityHash.test_a_tree_changed_after_its_hand_off_is_hashed_and_named"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_parity_hash.ParityHash.test_a_tree_changed_after_its_hand_off_is_hashed_and_named"
+      }
+    },
+    {
+      "id": "P5-7#3",
+      "assertion": "gate/proofs/drivers/test_parity_hash.py:181",
+      "file": "gate/toolchain/parity.py",
+      "find": "    return {\n        i\n        for i, entry, (real, details) in zip(candidates, entries, read, strict=True)\n        if real == entry.home and details == entry.details\n    }\n",
+      "replace": "    matched = {\n        i\n        for i, entry, (real, details) in zip(candidates, entries, read, strict=True)\n        if real == entry.home and details == entry.details\n    }\n    return matched if len(matched) == len(candidates) else set()\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_parity_hash.ParityHash.test_a_tree_changed_after_its_hand_off_is_hashed_and_named"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_parity_hash.ParityHash.test_a_tree_changed_after_its_hand_off_is_hashed_and_named"
+      }
+    }
+  ]
+}

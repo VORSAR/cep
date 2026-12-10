@@ -27,8 +27,8 @@ def bomb() -> bytes:
     return body.getvalue()
 
 
-class BreakIt2(unittest.TestCase):
-    def test_bk2_3_the_entries_read_never_hold_every_member_in_memory_at_once(self):
+class EntriesReadUnderADecompressionBomb(unittest.TestCase):
+    def test_entries_of_never_holds_every_member_in_memory_at_once(self):
         # vulns.entries_of reads members one at a time: a zip of members each at vulndb.MEMBER_CAP never sits in
         # memory at once. MEMBER_CAP bounds one member and FETCH_CAP the compressed zip, but nothing bounds their sum:
         # deflate packs 4 MiB of whitespace into about 4 KiB, so a 64 MiB zip can list some 16,000 such entries, tens

@@ -70,7 +70,7 @@ def order(*rows: tuple[str, bool]) -> sprintid.Order:
 TWO_AFTER = order(("S2.2b", True), ("S3.1", True), ("S3.2a", True), ("S3.3", False), ("S1.1c", False), ("S6.1", False))
 THREE_AFTER = order(("S2.2b", True), ("S3.1", True), ("S3.2a", True), ("S3.3", True), ("S1.1c", False), ("S6.1", False))
 # S3.3 closed, S1.1c open, its parts in flight.
-TODAYS = order(
+PARENT_ROW_OPEN = order(
     ("S1.1a-1", True),
     ("S2.2b", True),
     ("S3.1", True),
@@ -81,7 +81,7 @@ TODAYS = order(
     ("S8", False),
 )
 # S1.1c closed, the marker at S4.1.
-S1_1C_CLOSED = order(("S1.1a-1", True), ("S3.3", True), ("S1.1c", True), ("S4.1", False), ("S6.1", False))
+PARENT_ROW_CLOSED = order(("S1.1a-1", True), ("S3.3", True), ("S1.1c", True), ("S4.1", False), ("S6.1", False))
 
 
 def entry(
@@ -104,7 +104,7 @@ def entry(
 
 
 class Case(unittest.TestCase):
-    def aged(self, entries, order=TODAYS, marker="S1.1c-3", today=TODAY) -> list[str]:
+    def aged(self, entries, order=PARENT_ROW_OPEN, marker="S1.1c-3", today=TODAY) -> list[str]:
         return aging.aged(list(entries), order, marker, today=today, read=READ)
 
     def assertOneLine(self, lines: list[str], id: str, needle: str) -> str:
@@ -130,7 +130,7 @@ class AgeRule(Case):
         self.assertEqual(self.aged([entry("OLD9", "S2.2b-1")], TWO_AFTER, "S3.3"), [])
         self.assertOneLine(self.aged([entry("OLD9", "S2.2b-1")], THREE_AFTER, "S1.1c-3"), "OLD9", AGE)
 
-    def test_first_seen_in_s1_1a_1_with_no_decision_is_red(self):
+    def test_an_undecided_entry_first_seen_at_the_first_row_ages(self):
         self.assertOneLine(self.aged([entry("OLD9", "S1.1a-1")]), "OLD9", AGE)
 
     def test_first_seen_on_a_printed_part_row_is_positioned_by_that_row(self):
@@ -253,7 +253,7 @@ class ForwardRule(Case):
         self.assertOneLine(self.aged([earlier], marker="S1.1c-10"), "PART1", FORWARD)
 
     def test_a_part_forward_expires_when_its_row_closes(self):
-        lines = self.aged([entry("PART1", "S3.3-2", forward="S1.1c-3", decision=NAMING)], S1_1C_CLOSED, "S4.1")
+        lines = self.aged([entry("PART1", "S3.3-2", forward="S1.1c-3", decision=NAMING)], PARENT_ROW_CLOSED, "S4.1")
         self.assertOneLine(lines, "PART1", FORWARD)
 
     # No case for a forward to a part above the plan (S1.1c-99): gate/sprints.json names rows only, so such a forward
@@ -306,7 +306,7 @@ class CorrectnessRule(Case):
         self.assertOneLine(self.aged([e], today=date(2026, 12, 13)), "CORR1", CORRECTNESS)
 
 
-class TheDate(unittest.TestCase):
+class TodayIsTheUtcDate(unittest.TestCase):
     """The aging row counts today as the UTC date of the run: 23:30 at UTC-5 is judged by UTC. `aged` takes a date;
     the one `today()` the row reads (`gate/runner/rows/__init__.py`) gives the UTC date whatever the local zone.
 
@@ -341,7 +341,7 @@ class TheDate(unittest.TestCase):
         self.assertTrue(any(differs), "the witness: one zone's local date differs from UTC's")
 
 
-class Faults(Case):
+class UnjudgeableEntriesAreNamed(Case):
     """What aging cannot judge is named, never a crash or a silent pass."""
 
     def test_an_empty_list_is_green(self):
@@ -381,16 +381,8 @@ class RealTree(unittest.TestCase):
             return f.read()
 
     def test_the_real_tree_ages_green(self):
-        done = subprocess.run(
-            ["git", "ls-files", "-z", "--", "*.md"], cwd=REPO, capture_output=True, timeout=60, check=False
-        )
-        self.assertEqual(done.returncode, 0, done.stderr)
-        tracked = {p for p in done.stdout.decode("utf-8", errors="replace").split("\0") if p}
+        tracked, read = support.tracked_markdown_reader()
         self.assertIn(DECISIONS, tracked)  # the witness: the reader sees the decisions the entries cite
-
-        def read(path: str) -> str | None:
-            return self.read_repo(path) if path in tracked else None
-
         entries = json.loads(self.read_repo(knownissues.JSON))["entries"]
         self.assertTrue(entries, "the case needs entries to judge")
         for e in entries:
@@ -440,7 +432,7 @@ WORLD_ISSUE = {
 WORLD_FILES = (knownissues.JSON, sprintid.SPRINTS, sprintid.MARKER, DECISIONS, SMELLS)
 
 
-class Parts(support.GateTest):
+class AgingRowOverSmellsParts(support.GateTest):
     """The row in a world of its own, run in-process with parts' two functions observed (rows.start replaced, so
     no signal handler is installed in the test process)."""
 
@@ -506,7 +498,7 @@ class Parts(support.GateTest):
         self.assertEqual(failed, [f"failed: aging: 0123abcd:{SMELLS}: Expecting value: line 1 column 1 (char 0)"])
 
 
-class PrintedParts(unittest.TestCase):
+class PrintedPartsAgeOnlyUndecided(unittest.TestCase):
     """At the close of row S1.1c's last printed part,
     with every part printed after the row closed, rule 1 names none of the known issues, because each one old enough
     to age is placed by a decision that names it; an undecided issue that would age then is red here first. The parts,
@@ -522,10 +514,7 @@ class PrintedParts(unittest.TestCase):
             with open(os.path.join(REPO, rel), encoding="utf-8") as f:
                 return f.read()
 
-        done = subprocess.run(
-            ["git", "ls-files", "-z", "--", "*.md"], cwd=REPO, capture_output=True, timeout=60, check=False
-        )
-        tracked = {p for p in done.stdout.decode("utf-8", errors="replace").split("\0") if p}
+        tracked, read = support.tracked_markdown_reader()
         self.assertIn(DECISIONS, tracked)
         printed = sprintid.load_order(read_repo(sprintid.SPRINTS))
         ids = [row.id for row in printed.rows]
@@ -539,7 +528,7 @@ class PrintedParts(unittest.TestCase):
             order,
             marker,
             today=date(2026, 12, 1),
-            read=lambda p: read_repo(p) if p in tracked else None,
+            read=read,
         )
         named = sorted({line.split()[1] for line in lines if AGE in line})
         self.assertEqual(named, [])
@@ -565,7 +554,7 @@ class PrintedParts(unittest.TestCase):
             order,
             marker,
             today=date(2026, 12, 1),
-            read=lambda p: read_repo(p) if p in tracked else None,
+            read=read,
         )
         witnessed = sorted({line.split()[1] for line in undecided if AGE in line})
         self.assertEqual(witnessed, ["WITNESS-1", "WITNESS-2"], undecided)

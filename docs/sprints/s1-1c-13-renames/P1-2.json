@@ -1,0 +1,30 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the race wrapper's test modules are named for the race row, not for Go",
+ "files": [
+  {
+   "from": "gate/runner/tests/test_rows_go_race.py",
+   "to": "gate/runner/tests/test_rows_race.py"
+  },
+  {
+   "from": "gate/runner/tests/test_rows_go_race_timeout.py",
+   "to": "gate/runner/tests/test_rows_race_timeout.py"
+  }
+ ],
+ "kept": [
+  {
+   "file": "gate/nets.json",
+   "net": "G10-10",
+   "field": "py",
+   "index": 0,
+   "context": "gate.runner.tests.test_rows_go_race.Race.test_a_repeat_that_is_not_a_number_is_a_usage_failure"
+  },
+  {
+   "file": "gate/nets.json",
+   "net": "G2-45",
+   "field": "py",
+   "index": 0,
+   "context": "gate.runner.tests.test_rows_go_race.Race.test_narrowed_to_one_of_two_packages_is_red"
+  }
+ ]
+}

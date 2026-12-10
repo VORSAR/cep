@@ -11,6 +11,7 @@ from fractions import Fraction
 
 from gate import wait
 from gate.bench import gorun
+from gate.bench.tests import support
 from gate.runner.tests.support import SIGNAL_HANDLER_WAIT_CODE, thread_taking_signal_code
 
 CAP_S = 20.0  # a killed process is gone within milliseconds
@@ -30,14 +31,6 @@ while True:
 """
 
 
-def gone(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return True
-    return False
-
-
 def read_pids(path: str) -> list[int]:
     with open(path, encoding="ascii") as f:
         return [int(p) for p in f.read().split()]
@@ -54,7 +47,7 @@ class Run(unittest.TestCase):
     def kill_all(self, path: str) -> None:
         if os.path.exists(path):
             for pid in read_pids(path):
-                if not gone(pid):
+                if support.alive(pid):
                     os.kill(pid, signal.SIGKILL)
 
     def test_a_child_past_the_limit_is_killed_with_its_grandchild(self):
@@ -81,7 +74,11 @@ class Run(unittest.TestCase):
         self.assertEqual(result.exit, -signal.SIGTERM, result)
         child, grandchild = read_pids(pids)
         # The grandchild blocks TERM: only the KILL to the group ends it.
-        wait.until("the timed-out child and its grandchild gone", lambda: gone(child) and gone(grandchild), cap_s=CAP_S)
+        wait.until(
+            "the timed-out child and its grandchild gone",
+            lambda: not support.alive(child) and not support.alive(grandchild),
+            cap_s=CAP_S,
+        )
 
     def test_exit_code_and_output_come_through(self):
         code = "import sys; print('out ü'); print('err', file=sys.stderr); sys.exit(3)"
@@ -109,7 +106,11 @@ class Run(unittest.TestCase):
         child, grandchild = read_pids(pids)
         proc.send_signal(signal.SIGTERM)
         self.assertNotEqual(proc.wait(timeout=CAP_S), 0)
-        wait.until("the stopped run's child and grandchild gone", lambda: gone(child) and gone(grandchild), cap_s=CAP_S)
+        wait.until(
+            "the stopped run's child and grandchild gone",
+            lambda: not support.alive(child) and not support.alive(grandchild),
+            cap_s=CAP_S,
+        )
 
     def test_a_parent_whose_term_is_handled_outside_its_wait_still_kills_the_child_group(self):
         # CPython runs a Python handler only when the main thread next checks for one: a TERM handled at the C level
@@ -143,7 +144,11 @@ class Run(unittest.TestCase):
         except subprocess.TimeoutExpired:
             self.fail(f"the parent had not acted on its stop {CAP_S}s after it: its wait slept through it")
         self.assertNotEqual(code, 0)
-        wait.until("the stopped run's child and grandchild gone", lambda: gone(child) and gone(grandchild), cap_s=CAP_S)
+        wait.until(
+            "the stopped run's child and grandchild gone",
+            lambda: not support.alive(child) and not support.alive(grandchild),
+            cap_s=CAP_S,
+        )
 
     def test_a_stop_while_the_child_starts_kills_the_child_group_first(self):
         # The stop lands inside run's critical() block, deterministically: the driver's term.popen stand-in starts the
@@ -187,12 +192,13 @@ class Run(unittest.TestCase):
         child, grandchild = read_pids(pids)
         wait.until(
             "the child and grandchild of a run stopped while starting gone",
-            lambda: gone(child) and gone(grandchild),
+            lambda: not support.alive(child) and not support.alive(grandchild),
             cap_s=CAP_S,
         )
 
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
 
 # A leader that starts a grandchild in its own group, writes both pids and exits 0 at once, leaving the grandchild.
 LEADER = """\
@@ -204,7 +210,7 @@ os.rename(sys.argv[1] + ".tmp", sys.argv[1])
 """
 
 
-class Ceiling(unittest.TestCase):
+class TimeLimitedTest(unittest.TestCase):
     """A 60 s ceiling on each waiting test of the classes below: past it faulthandler dumps every thread and ends the
     run, so a wait that never returns fails instead of hanging (testing.md)."""
 
@@ -213,7 +219,7 @@ class Ceiling(unittest.TestCase):
         self.addCleanup(faulthandler.cancel_dump_traceback_later)
 
 
-class StopAfterTheLeaderExits(Ceiling):
+class StopAfterTheLeaderExits(TimeLimitedTest):
     """A stop (TERM) that arrives after the leader exits, before gorun's group kill, still ends in that kill: the
     grandchild the leader left is gone."""
 
@@ -255,11 +261,11 @@ class StopAfterTheLeaderExits(Ceiling):
             with open(pids, encoding="ascii") as f:
                 leader, grandchild = (int(p) for p in f.read().split())
             try:
-                wait.until("the exited leader's grandchild gone", lambda: gone(grandchild), cap_s=5.0)
+                wait.until("the exited leader's grandchild gone", lambda: not support.alive(grandchild), cap_s=5.0)
             finally:
-                if not gone(grandchild):
+                if support.alive(grandchild):
                     os.kill(grandchild, signal.SIGKILL)
-            self.assertTrue(gone(leader))
+            self.assertFalse(support.alive(leader))
 
 
 # A child that notes a TERM in <pids>.term and lives on, with a grandchild that ignores TERM: only the group's KILL at
@@ -279,7 +285,7 @@ wait_for_signal_handlers()
 )
 
 
-class SecondInterruptInTheGrace(Ceiling):
+class SecondInterruptInTheGrace(TimeLimitedTest):
     """A second interrupt during gorun's grace still ends in the group's KILL: the child and its TERM-deaf grandchild
     are gone."""
 
@@ -329,19 +335,19 @@ class SecondInterruptInTheGrace(Ceiling):
                 try:
                     wait.until(
                         "the child and grandchild gone after the grace",
-                        lambda: gone(child) and gone(grandchild),
+                        lambda: not support.alive(child) and not support.alive(grandchild),
                         cap_s=5.0,
                     )
                 finally:
                     for pid in (child, grandchild):
-                        if not gone(pid):
+                        if support.alive(pid):
                             os.kill(pid, signal.SIGKILL)
             finally:
                 if proc.poll() is None:
                     proc.kill()
                     proc.wait()
                 for pid in started:
-                    if not gone(pid):
+                    if support.alive(pid):
                         os.kill(pid, signal.SIGKILL)
 
 

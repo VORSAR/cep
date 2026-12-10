@@ -13,7 +13,7 @@ class RunId(unittest.TestCase):
     def test_the_epoch(self):
         self.assertEqual(clock.run_id(0, "abc123"), "19700101T000000Z-abc123")
 
-    def test_a_date_worked_out_with_date_1(self):
+    def test_run_id_of_a_known_instant_matches_date_utc(self):
         # `date -u -j -f "%Y-%m-%dT%H:%M:%S" 2026-11-02T15:04:05 +%s` prints 1793631845.
         self.assertEqual(clock.run_id(1793631845999, "00ff00"), "20261102T150405Z-00ff00")
 

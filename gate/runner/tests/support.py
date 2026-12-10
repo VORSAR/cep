@@ -11,6 +11,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from collections.abc import Callable
 
 from gate import wait
 from gate.runner import clock, main, records, registry, scheduler
@@ -27,7 +28,7 @@ REGISTRY_SHA256 = "f" * 64
 HIDDEN = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "VORSAR_CEP_WORKERS")
 
 
-def fix(*actions: object) -> list[str]:
+def rowfix_command(*actions: object) -> list[str]:
     """The command of a fixture row running these actions under this interpreter."""
     return [sys.executable, "-I", "-B", ROWFIX, *map(str, actions)]
 
@@ -76,6 +77,23 @@ def run_tool(argv: list[str], cwd: str, env: dict[str, str] | None = None) -> tu
         out.seek(0)
         err.seek(0)
         return code, out.read(), err.read()
+
+
+def tracked_markdown_reader() -> tuple[frozenset[str], Callable[[str], str | None]]:
+    """The Markdown files git tracks in the repository, and the reader knownissues.check and aging.aged take over them:
+    a tracked file's text, None for any other path."""
+    code, out, err = run_tool(["git", "ls-files", "-z", "--", "*.md"], REPO)
+    if code != 0:
+        raise AssertionError(f"git ls-files exit {code}: {err.decode('utf-8', errors='replace')}")
+    tracked = frozenset(p for p in out.decode("utf-8", errors="replace").split("\0") if p)
+
+    def read(path: str) -> str | None:
+        if path not in tracked:
+            return None
+        with open(os.path.join(REPO, path), encoding="utf-8") as f:
+            return f.read()
+
+    return tracked, read
 
 
 # Child code, run at module level before anything can send the signal, that defines `wait_for_signal_handlers()`: a
@@ -233,7 +251,7 @@ class FakeToolchain:
 FROZEN = clock.Clock(wall_ms=lambda: 0, mono_ns=lambda: 0)
 
 
-class Handle:
+class RunnerThread:
     """A Runner running in a background thread, so a test body can drive it line by line."""
 
     def __init__(self, test: unittest.TestCase, runner: scheduler.Runner) -> None:
@@ -350,7 +368,7 @@ class GateTest(unittest.TestCase):
             "min_wants": 0,
             "lands_in": "S1.1a-1",
             "exclusive": False,
-            "command": tuple(fix(*(actions or ("print", "GATE_COVERED 1")))),
+            "command": tuple(rowfix_command(*(actions or ("print", "GATE_COVERED 1")))),
         }
         fields.update(over)
         return registry.Row(**fields)
@@ -380,8 +398,8 @@ class GateTest(unittest.TestCase):
         args.update(over)
         return scheduler.Runner(**args)
 
-    def start(self, rows: list[registry.Row], **over: object) -> Handle:
-        return Handle(self, self.runner(rows, **over))
+    def start(self, rows: list[registry.Row], **over: object) -> RunnerThread:
+        return RunnerThread(self, self.runner(rows, **over))
 
     def run_rows(self, rows: list[registry.Row], **over: object) -> scheduler.Result:
         return self.start(rows, **over).join()

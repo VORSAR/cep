@@ -186,7 +186,7 @@ class Child(support.GateTest):
         module = f"{PLANTS}.plant_clean"
         self.assertGreater(len({self.child(seed, module)["hash_probe"] for seed in range(4)}), 1)
 
-    def test_the_flags_are_the_design_notes(self):
+    def test_the_child_runs_with_the_pinned_interpreter_flags(self):
         flags = self.child(0, f"{PLANTS}.plant_clean")["flags"]
         self.assertEqual(flags, {"isolated": 0, "ignore_environment": 0, "no_user_site": 1, "safe_path": True,
                                  "dont_write_bytecode": 1, "dev_mode": True,
@@ -207,7 +207,7 @@ class Child(support.GateTest):
         self.assertGreater(max(crossings(o) for o in orders.values()), 1)
 
 
-class Stopping(support.GateTest):
+class StopRequested(support.GateTest):
     def test_a_run_dequeued_after_the_stop_does_not_start(self):
         # A worker can take the next run before the stop's shutdown cancels it (seen under T4's load):
         # a run that starts after the stop returns at once, running nothing.
@@ -227,7 +227,7 @@ class Environment(support.GateTest):
                                                     "GOCACHE": "/g",
                                                     "PYTHONHASHSEED": "7"})  # fmt: skip  # a dict as a table
 
-    def test_no_child_flag_reads_isolated(self):
+    def test_the_child_argv_is_pinned_and_never_isolated(self):
         argv = stress.child_argv("py", "s.py")
         self.assertEqual(argv, ["py", "-s", "-B", "-P", "-X", "dev", "-W", "error", "s.py", "--child"])
 
@@ -239,7 +239,7 @@ class Hogs(support.GateTest):
             self.assertEqual([p.poll() for p in procs], [None, None])
         self.assertEqual([p.returncode for p in procs], [-9, -9])
 
-    def test_the_default_is_twice_the_cores(self):
+    def test_the_default_is_twice_the_cores_or_2_when_unknown(self):
         self.assertEqual(stress.hog_count(lambda: 6), 12)
         self.assertEqual(stress.hog_count(lambda: None), 2)
 

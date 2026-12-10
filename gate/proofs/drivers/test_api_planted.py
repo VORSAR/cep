@@ -25,11 +25,6 @@ PACKAGES = (".", "./io", "./io/inmemory")
 INCOMPATIBLE = "Incompatible changes:"
 
 
-def pinned_go() -> str:
-    go = support.tool("go")
-    return os.path.realpath(os.path.join(support.home(support.real_cache(), "go"), go.path_dir, go.command))
-
-
 class ApiGatePlanted(support.DriverTest):
     def engine_world(self) -> None:
         self.world.copy_gate()
@@ -88,7 +83,14 @@ class ApiGatePlanted(support.DriverTest):
         if regenerate:
             out, err = os.path.join(self.world.root, "write.stdout"), os.path.join(self.world.root, "write.stderr")
             env = {**self.world.env, "GOTOOLCHAIN": "local", "GOFLAGS": "", "GOWORK": "off"}
-            argv = [pinned_go(), "run", "./tools/apipartition", "--write", GOLDEN, *PACKAGES]
+            argv = [
+                os.path.realpath(support.tool_executable("go")),
+                "run",
+                "./tools/apipartition",
+                "--write",
+                GOLDEN,
+                *PACKAGES,
+            ]
             code = support.run_process(argv, cwd=self.world.repo, env=env, out=out, err=err, cap_s=support.RUN_CAP_S)
             self.assertEqual(code, 0, f"--write: exit {code}: {support.read_text(out)}{support.read_text(err)}")
             golden = support.read_text(os.path.join(self.world.repo, GOLDEN))
@@ -102,7 +104,7 @@ class ApiGatePlanted(support.DriverTest):
         self.assertIn(INCOMPATIBLE, out)
         self.assertIn("Start", out)
 
-    def test_with_the_golden_regenerated_it_passes_and_prints(self):
+    def test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change(self):
         run = self.change_after_main(regenerate=True)
         self.assertEqual(run.tail(), ["GATE PASSED", "exit: 0"], run.stdout)
         self.assertEqual(run.code, 0, run.stdout)

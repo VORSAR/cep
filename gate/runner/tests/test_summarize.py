@@ -21,7 +21,7 @@ IMAGE = "ubuntu24 20261101.1"
 RUN_PY = os.path.join(support.REPO, "gate", "run.py")
 
 
-class Summarize(support.GateTest):
+class BuildSummary(support.GateTest):
     def setUp(self) -> None:
         super().setUp()
         self.rows = [
@@ -144,7 +144,7 @@ class Summarize(support.GateTest):
         rows = [s for s in steps if s not in ("step", "parity")]
         self.assertEqual(rows, ["gofmt", "ruff", "unit"], out)
 
-    def test_the_footer_formula_across_offset_clocks(self):
+    def test_the_footer_spans_every_record_across_offset_clocks(self):
         """wall = latest ended_ms - earliest started_ms over every record; summed = the sum of duration_ms."""
         self.set("test", "parity", started_ms=50_000_000, ended_ms=50_000_300, duration_ms=300)
         self.set("test", "unit", started_ms=50_000_400, ended_ms=50_009_000, duration_ms=8600)

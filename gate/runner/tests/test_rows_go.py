@@ -4,7 +4,7 @@ nightly go rows' timeouts.
 Teeth: each wrapper's count comes from the tool's own work, so a narrowed run is red, naming both numbers. Each
 narrowed case has a full control that passes.
 
-The race wrapper's tests are in test_rows_go_race and test_rows_go_race_timeout, over RaceRow from here: the gate
+The race wrapper's tests are in test_rows_race and test_rows_race_timeout, over RaceRow from here: the gate
 runs each test module in a process of its own, so three modules finish sooner than one holding them all.
 """
 
@@ -108,7 +108,7 @@ class Gofmt(GoRows):
         self.assertEqual(self.gofmt(), "exit 1: gofmt exit 2: p/broken.go:2:6: expected 'IDENT', found '{'")
         self.assertIn("p/broken.go", self.stdout("gofmt"))
 
-    def test_257_files_cross_the_batch_boundary(self):
+    def test_files_past_one_batch_are_all_checked(self):
         self.go_files(257)
         self.assertEqual(self.gofmt(), "covered 257")
         names = os.listdir(os.path.join(self.run_dir, "rows", "lint", "gofmt"))
@@ -124,7 +124,7 @@ class Gofmt(GoRows):
             f.write(b"".join(n + b"\0" for n in names))
         self.assertEqual(self.gofmt(short), "covered 256 ≠ expected 257")
 
-    def test_odd_file_names(self):
+    def test_odd_file_names_are_checked_as_files(self):
         self.track("p/sp ace.go", "package p\n")
         self.track("p/-dash.go", "package p\n")
         self.assertEqual(self.gofmt(), "covered 2")
@@ -160,7 +160,7 @@ class Vet(GoRows):
         self.three_units()
         self.assertEqual(self.vet("./a", "./b"), "covered 2 ≠ expected 3")
 
-    def test_the_full_control_passes(self):
+    def test_all_three_units_are_counted(self):
         self.three_units()
         self.assertEqual(self.vet(), "covered 3")
 
@@ -170,7 +170,7 @@ class Vet(GoRows):
         self.assertEqual(self.vet(), f'exit 1: {position}: fmt.Sprintf format %d has arg "x" of wrong type string')
         self.assertIn("c/c.go:5", self.stdout("vet"))
 
-    def test_a_compile_error_prints_no_object_and_still_fails(self):
+    def test_a_compile_error_fails_naming_its_position(self):
         self.track("a/a.go", "package a\n")
         self.track("b/b.go", 'package b\n\nvar x int = "s"\n')
         self.assertRegex(self.vet(), r"^exit 1: go vet exit 1: .* b/b\.go:3:13: cannot use ")
@@ -483,7 +483,7 @@ class PlainRaceRowsPin(unittest.TestCase):
             self.assertEqual(self.wrapper_ids(), every)
 
 
-# No test of its own. The Race classes of test_rows_go_race and test_rows_go_race_timeout extend it; its GOOD is
+# No test of its own. The Race classes of test_rows_race and test_rows_race_timeout extend it; its GOOD is
 # Unit's, so it is defined beside Unit.
 class RaceRow(GoRows):
     """The race row: `go test -race -json -count=1`, with cgo on for that row alone (ADR-0015 §3.6). A data race fails

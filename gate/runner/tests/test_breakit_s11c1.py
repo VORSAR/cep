@@ -32,7 +32,7 @@ class DocLine(unittest.TestCase):
         self.assertEqual(law.doc_line(old, new, FLAG), f"§2 — {FLAG}")
 
 
-class LawDeltaRow(support.GateTest):
+class DirectoryEntryLiveness(support.GateTest):
     """The row in-process in a temporary repository on `main` (test_lawdelta.py's shape)."""
 
     def commit(self, message: str) -> None:
@@ -67,6 +67,14 @@ class LawDeltaRow(support.GateTest):
         self.assertEqual(code, 1, out)
         self.assertIn("lawdelta: gate/runner is listed in gate/law.json but git tracks nothing there", out)
 
+
+class Dirty(support.GateTest):
+    """git.dirty in a temporary repository on `main`."""
+
+    def commit(self, message: str) -> None:
+        self.git("add", "-A")
+        self.git(*IDENTITY, "commit", "-q", "-m", message)
+
     def test_a_staged_rename_under_the_law_paths_is_one_edit(self):
         """The sixth line counts law files with uncommitted edits; `git status -z` reports a staged rename as two
         NUL records (new path, old path), and git.dirty counts the rename as one file."""
@@ -84,7 +92,7 @@ LIST_M = (
 )
 
 
-class DepsGather(support.GateTest):
+class LoadModules(support.GateTest):
     def test_a_replace_directive_is_named(self):
         """`replace example.com/dep v1.2.0 => example.com/dep v1.0.0` in go.mod: what is built is v1.0.0, but
         `go list -m -json` reports Version v1.2.0 (the require line) with the replacement under Replace, and

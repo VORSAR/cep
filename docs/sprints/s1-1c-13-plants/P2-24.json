@@ -1,0 +1,255 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P2-24#0",
+      "assertion": "gate/runner/tests/test_suppressions.py:220",
+      "file": "gate/runner/suppressions.py",
+      "find": "        head = text.lstrip(\"/ \")\n        if c.block or not HONOURED.match(head):",
+      "replace": "        head = text.lstrip(\"/ \\t\")\n        if c.block or not HONOURED.match(head):",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      }
+    },
+    {
+      "id": "P2-24#1",
+      "assertion": "gate/runner/tests/test_suppressions.py:222",
+      "file": "gate/runner/suppressions.py",
+      "find": "if rest.startswith(\" // \") else METADATA",
+      "replace": "if rest.startswith(\" /// \") else METADATA",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      }
+    },
+    {
+      "id": "P2-24#2",
+      "assertion": "gate/runner/tests/test_suppressions.py:223",
+      "file": "gate/runner/suppressions.py",
+      "find": "        kind, meta = read\n        directives.append(Directive(path, line, linters, kind, meta))\n",
+      "replace": "        kind, meta = read\n        directives.append(Directive(path, line, linters, kind, meta))\n        directives.append(Directive(path, line, linters, kind, meta))\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      }
+    },
+    {
+      "id": "P2-24#3",
+      "assertion": "gate/runner/tests/test_suppressions.py:224",
+      "file": "gate/runner/suppressions.py",
+      "find": "directives.append(Directive(path, line, linters, kind, meta))",
+      "replace": "directives.append(Directive(path, line + 1, linters, kind, meta))",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      }
+    },
+    {
+      "id": "P2-24#4",
+      "assertion": "gate/runner/tests/test_suppressions.py:227",
+      "file": "gate/runner/suppressions.py",
+      "find": "            faults.append(f\"{where}: write //nolint:{written} {EXACTLY}\")\n",
+      "replace": "            faults.append(f\"{where}: write //nolint:{written} {EXACTLY}\")\n            if text.startswith(\"/\"):\n                faults.append(f\"{where}: write //nolint:{written} {EXACTLY}\")\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      }
+    },
+    {
+      "id": "P2-24#5",
+      "assertion": "gate/runner/tests/test_suppressions.py:228",
+      "file": "gate/runner/suppressions.py",
+      "find": "            faults.append(f\"{where}: write //nolint:{written} {EXACTLY}\")\n",
+      "replace": "            faults.append(f\"{where}: write //nolint:{written} {EXACTLY.upper() if text == ' nolint' else EXACTLY}\")\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      }
+    },
+    {
+      "id": "P2-24#6",
+      "assertion": "gate/runner/tests/test_suppressions.py:229",
+      "file": "gate/runner/suppressions.py",
+      "find": "            faults.append(f\"{where}: write //nolint:{written} {EXACTLY}\")\n",
+      "replace": "            faults.append(f\"{path}:{line + text.startswith('/')}: write //nolint:{written} {EXACTLY}\")\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      }
+    },
+    {
+      "id": "P2-24#7",
+      "assertion": "gate/runner/tests/test_suppressions.py:390",
+      "file": "gate/runner/suppressions.py",
+      "find": "    \"nolint\",\n    \"fmt:\",",
+      "replace": "    \"nolint:\",\n    \"nolint \",\n    \"fmt:\",",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Prefilter.test_every_recognised_form_contains_a_pattern"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.Prefilter.test_every_recognised_form_contains_a_pattern"
+      }
+    },
+    {
+      "id": "P2-24#8",
+      "assertion": "gate/runner/tests/test_suppressions.py:405",
+      "file": "gate/runner/suppressions.py",
+      "find": "            directives.append(Directive(path, line, tuple(written.split(\",\")), \"\", {}, valid=False))\n",
+      "replace": "            if not text.startswith(\"/\"):\n                directives.append(Directive(path, line, tuple(written.split(\",\")), \"\", {}, valid=False))\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.EveryHonouredWaiverIsRead.test_the_go_directives_golangci_honours"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.EveryHonouredWaiverIsRead.test_the_go_directives_golangci_honours"
+      }
+    },
+    {
+      "id": "P2-24#9",
+      "assertion": "gate/runner/tests/test_suppressions.py:836",
+      "file": "gate/runner/suppressions.py",
+      "find": "CANONICAL = re.compile(r\"nolint:([\\w-]+",
+      "replace": "CANONICAL = re.compile(r\"nolint: ?([\\w-]+",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      }
+    },
+    {
+      "id": "P2-24#10",
+      "assertion": "gate/runner/tests/test_suppressions.py:837",
+      "file": "gate/runner/suppressions.py",
+      "find": "    return linters if linters and not linters.startswith(\"/\") else \"<linter>\"",
+      "replace": "    return linters + \" \" * head[7:8].isupper() if linters and not linters.startswith(\"/\") else \"<linter>\"",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      }
+    },
+    {
+      "id": "P2-24#11",
+      "assertion": "gate/runner/tests/test_suppressions.py:840",
+      "successor": "gate/runner/tests/test_suppressions.py:291",
+      "file": "gate/runner/suppressions.py",
+      "find": "        return METADATA\n    kind, meta, i, n = m.group(0), {}, m.end(), len(text)",
+      "replace": "        return \"no kind\"\n    kind, meta, i, n = m.group(0), {}, m.end(), len(text)",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_a_canonical_nolint_without_metadata_names_the_metadata"
+      }
+    },
+    {
+      "id": "P2-24#12",
+      "assertion": "gate/runner/tests/test_suppressions.py:837",
+      "successor": "gate/runner/tests/test_suppressions.py:279",
+      "file": "gate/runner/suppressions.py",
+      "find": "            written = _linters_as_written(head)\n",
+      "replace": "            written = _linters_as_written(head)\n            where = f\"{path}:{line + head.startswith(f'nolint:{written}, ')}\"\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_a_trailing_comma_is_refused"
+      }
+    },
+    {
+      "id": "P2-24#13",
+      "assertion": "gate/runner/tests/test_suppressions.py:837",
+      "successor": "gate/runner/tests/test_suppressions.py:285",
+      "file": "gate/runner/suppressions.py",
+      "find": "            written = _linters_as_written(head)\n",
+      "replace": "            written = _linters_as_written(head)\n            where = f\"{path}:{line + text.startswith('nolint // ')}\"\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_a_bare_nolint_is_refused"
+      }
+    },
+    {
+      "id": "P2-24#14",
+      "assertion": "gate/runner/tests/test_suppressions.py:865",
+      "file": "gate/runner/suppressions.py",
+      "find": "            if linter not in enabled\n",
+      "replace": "            if linter in enabled\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Enabled.test_a_linter_not_in_the_config_is_not_enabled_text"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.Check.test_a_linter_outside_the_enabled_set_is_named"
+      }
+    },
+    {
+      "id": "P2-24#15",
+      "assertion": "gate/runner/tests/test_suppressions.py:309",
+      "file": "gate/runner/suppressions.py",
+      "find": "            if linter not in enabled\n",
+      "replace": "            if linter in enabled\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Check.test_a_linter_outside_the_enabled_set_is_named"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.Check.test_a_linter_outside_the_enabled_set_is_named"
+      }
+    },
+    {
+      "id": "P2-24#16",
+      "assertion": "gate/runner/tests/test_suppressions.py:276",
+      "file": "gate/runner/suppressions.py",
+      "find": "            faults.append(f\"{where}: write //nolint:{written} {EXACTLY}\")\n",
+      "replace": "            faults.append(f\"{where}: write //nolint:{written} {EXACTLY}\" + \"!\" * head.split(maxsplit=1)[0].endswith(\",\"))\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_a_trailing_comma_is_refused"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_a_trailing_comma_is_refused"
+      }
+    },
+    {
+      "id": "P2-24#17",
+      "assertion": "gate/runner/tests/test_suppressions.py:281",
+      "file": "gate/runner/suppressions.py",
+      "find": "            faults.append(f\"{where}: write //nolint:{written} {EXACTLY}\")\n",
+      "replace": "            faults.append(f\"{where}: write //nolint:{written} {EXACTLY}\" + \"!\" * (head.split(maxsplit=1)[0] == \"nolint\"))\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_a_bare_nolint_is_refused"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_a_bare_nolint_is_refused"
+      }
+    },
+    {
+      "id": "P2-24#18",
+      "assertion": "gate/runner/tests/test_suppressions.py:285",
+      "file": "gate/runner/suppressions.py",
+      "find": "if rest.startswith(\" // \") else METADATA",
+      "replace": "if rest.startswith(\" // \") else METADATA + \"!\"",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_a_canonical_nolint_without_metadata_names_the_metadata"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_a_canonical_nolint_without_metadata_names_the_metadata"
+      }
+    }
+  ]
+}

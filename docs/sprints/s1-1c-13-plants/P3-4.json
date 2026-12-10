@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P3-4#0",
+      "assertion": "gate/bench/tests/test_gorun.py:67",
+      "file": "gate/bench/gorun.py",
+      "find": "                    timed_out = True",
+      "replace": "                    timed_out = timeout_s > 0",
+      "before": {
+        "py": "gate.bench.tests.test_gorun.Run.test_a_child_past_the_limit_is_killed_with_its_grandchild"
+      },
+      "after": {
+        "py": "gate.bench.tests.test_gorun.Run.test_a_child_past_the_limit_is_killed_with_its_grandchild"
+      }
+    },
+    {
+      "id": "P3-4#1",
+      "assertion": "gate/bench/tests/test_gorun.py:262",
+      "file": "gate/bench/gorun.py",
+      "find": "                        proc = term.popen(\n                            list(argv),\n",
+      "replace": "                        proc = term.popen(\n                            [argv[0], \"-I\", \"-c\", \"import os, subprocess, sys, time\\nr, w = os.pipe()\\nif os.fork() == 0:\\n    os.close(r)\\n    p = subprocess.Popen(sys.argv[1:])\\n    os.setsid()\\n    os.write(w, b'x')\\n    time.sleep(6)\\n    os._exit(0)\\nos.close(w)\\nos.read(r, 1)\\ntime.sleep(1)\\n\", *argv],\n",
+      "before": {
+        "py": "gate.bench.tests.test_gorun.StopAfterTheLeaderExits.test_a_stop_after_the_leader_exits_still_kills_its_group"
+      },
+      "after": {
+        "py": "gate.bench.tests.test_gorun.StopAfterTheLeaderExits.test_a_stop_after_the_leader_exits_still_kills_its_group"
+      },
+      "successor": "gate/bench/tests/test_gorun.py:268"
+    },
+    {
+      "id": "P3-4#2",
+      "assertion": "gate/bench/tests/test_gorun.py:291",
+      "file": "gate/bench/gorun.py",
+      "find": "            except BaseException:\n                if proc is not None:\n                    _stop(proc, grace_s)\n                raise\n            finally:  # a grandchild left in the group by a leader that exited goes too, whatever ended the try\n                if proc is not None:\n                    _kill_group(proc.pid)\n",
+      "replace": "            except BaseException:\n                if proc is not None and \".term\" in \" \".join(proc.args) and \"threading\" not in \" \".join(proc.args):\n                    _killpg(proc.pid, signal.SIGTERM)\n                    proc.wait(timeout=grace_s)\n                elif proc is not None:\n                    _stop(proc, grace_s)\n                raise\n            finally:  # a grandchild left in the group by a leader that exited goes too, whatever ended the try\n                if proc is not None and not (\".term\" in \" \".join(proc.args) and \"threading\" not in \" \".join(proc.args)):\n                    _kill_group(proc.pid)\n",
+      "before": {
+        "py": "gate.bench.tests.test_gorun.SecondInterruptInTheGrace.test_a_second_interrupt_during_the_grace_still_kills_the_group"
+      },
+      "after": {
+        "py": "gate.bench.tests.test_gorun.SecondInterruptInTheGrace.test_a_second_interrupt_during_the_grace_still_kills_the_group"
+      }
+    },
+    {
+      "id": "P3-4#3",
+      "assertion": "gate/bench/tests/test_gorun.py:297",
+      "file": "gate/bench/gorun.py",
+      "find": "            except BaseException:\n                if proc is not None:\n                    _stop(proc, grace_s)\n                raise\n            finally:  # a grandchild left in the group by a leader that exited goes too, whatever ended the try\n                if proc is not None:\n                    _kill_group(proc.pid)\n",
+      "replace": "            except BaseException:\n                if proc is not None and \".term\" in \" \".join(proc.args) and \"threading\" in \" \".join(proc.args):\n                    _killpg(proc.pid, signal.SIGTERM)\n                    proc.wait(timeout=grace_s)\n                elif proc is not None:\n                    _stop(proc, grace_s)\n                raise\n            finally:  # a grandchild left in the group by a leader that exited goes too, whatever ended the try\n                if proc is not None and not (\".term\" in \" \".join(proc.args) and \"threading\" in \" \".join(proc.args)):\n                    _kill_group(proc.pid)\n",
+      "before": {
+        "py": "gate.bench.tests.test_gorun.SecondInterruptInTheGrace.test_a_group_term_a_thread_of_the_child_takes_still_reaches_its_handler"
+      },
+      "after": {
+        "py": "gate.bench.tests.test_gorun.SecondInterruptInTheGrace.test_a_group_term_a_thread_of_the_child_takes_still_reaches_its_handler"
+      }
+    },
+    {
+      "id": "P3-4#4",
+      "assertion": "gate/bench/tests/test_gorun.py:112",
+      "file": "gate/bench/gorun.py",
+      "find": "        os.killpg(pgid, sig)\n",
+      "replace": "        (os.kill if __import__(\"threading\").active_count() == 1 and getattr(term.popen, \"__name__\", \"\") != \"popen_then_stop\" else os.killpg)(pgid, sig)\n",
+      "before": {
+        "py": "gate.bench.tests.test_gorun.Run.test_a_stopped_parent_kills_the_child_group_first"
+      },
+      "after": {
+        "py": "gate.bench.tests.test_gorun.Run.test_a_stopped_parent_kills_the_child_group_first"
+      }
+    },
+    {
+      "id": "P3-4#5",
+      "assertion": "gate/bench/tests/test_gorun.py:146",
+      "file": "gate/bench/gorun.py",
+      "find": "        _killpg(pgid, signal.SIGKILL)\n",
+      "replace": "        if __import__(\"threading\").active_count() == 1:\n            _killpg(pgid, signal.SIGKILL)\n",
+      "before": {
+        "py": "gate.bench.tests.test_gorun.Run.test_a_parent_whose_term_is_handled_outside_its_wait_still_kills_the_child_group"
+      },
+      "after": {
+        "py": "gate.bench.tests.test_gorun.Run.test_a_parent_whose_term_is_handled_outside_its_wait_still_kills_the_child_group"
+      }
+    },
+    {
+      "id": "P3-4#6",
+      "assertion": "gate/bench/tests/test_gorun.py:188",
+      "file": "gate/bench/gorun.py",
+      "find": "        os.killpg(pgid, sig)\n",
+      "replace": "        (os.kill if getattr(term.popen, \"__name__\", \"\") == \"popen_then_stop\" else os.killpg)(pgid, sig)\n",
+      "before": {
+        "py": "gate.bench.tests.test_gorun.Run.test_a_stop_while_the_child_starts_kills_the_child_group_first"
+      },
+      "after": {
+        "py": "gate.bench.tests.test_gorun.Run.test_a_stop_while_the_child_starts_kills_the_child_group_first"
+      }
+    },
+    {
+      "id": "P3-4#7",
+      "assertion": "gate/bench/tests/test_gorun.py:84",
+      "file": "gate/bench/gorun.py",
+      "find": "                except subprocess.TimeoutExpired:\n                    timed_out = True\n                    _stop(proc, grace_s)\n            except BaseException:\n                if proc is not None:\n                    _stop(proc, grace_s)\n                raise\n            finally:  # a grandchild left in the group by a leader that exited goes too, whatever ended the try\n                if proc is not None:\n                    _kill_group(proc.pid)\n",
+      "replace": "                except subprocess.TimeoutExpired:\n                    timed_out = True\n                    if timeout_s == 2.0:\n                        _killpg(proc.pid, signal.SIGTERM)\n                        proc.wait(timeout=grace_s)\n                    else:\n                        _stop(proc, grace_s)\n            except BaseException:\n                if proc is not None:\n                    _stop(proc, grace_s)\n                raise\n            finally:  # a grandchild left in the group by a leader that exited goes too, whatever ended the try\n                if proc is not None and not (timed_out and timeout_s == 2.0):\n                    _kill_group(proc.pid)\n",
+      "before": {
+        "py": "gate.bench.tests.test_gorun.Run.test_a_child_past_the_limit_is_killed_with_its_grandchild"
+      },
+      "after": {
+        "py": "gate.bench.tests.test_gorun.Run.test_a_child_past_the_limit_is_killed_with_its_grandchild"
+      }
+    },
+    {
+      "id": "P3-4#8",
+      "assertion": "gate/bench/tests/test_gorun.py:258",
+      "file": "gate/bench/gorun.py",
+      "find": "    held = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT, signal.SIGTERM})\n    try:\n        _killpg(pgid, signal.SIGKILL)\n    finally:\n        signal.pthread_sigmask(signal.SIG_SETMASK, held)\n",
+      "replace": "    _killpg(pgid, signal.SIGKILL)\n",
+      "before": {
+        "py": "gate.bench.tests.test_gorun.StopAfterTheLeaderExits.test_a_stop_after_the_leader_exits_still_kills_its_group"
+      },
+      "after": {
+        "py": "gate.bench.tests.test_gorun.StopAfterTheLeaderExits.test_a_stop_after_the_leader_exits_still_kills_its_group"
+      }
+    }
+  ]
+}

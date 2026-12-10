@@ -219,7 +219,7 @@ class Cli(support.GateTest):
         self.assertEqual(self.cli("--tier", "T2", "--registry", self.reg(), "--run-dir", self.run_dir), 0)
         self.assertEqual(self.toolchain.handoffs, [(support.RUN_ID, None)])
 
-    def test_t1_rows_run_at_t1(self):
+    def test_parity_at_t1_hashes_the_index_not_the_full_tree(self):
         reg = self.reg(self.row("x", tiers=("T1", "T2")))
         self.assertEqual(self.cli("--tier", "T1", "--registry", reg, "--run-dir", self.run_dir), 0)
         self.assertFalse(self.toolchain.calls[0][1])
@@ -288,13 +288,6 @@ class FirstLine(support.GateTest):
 
 class RealParts(support.GateTest):
     """The defaults main wires up, each run against the real thing it reads."""
-
-    def test_a_worlds_git_runs_no_background_maintenance(self):
-        # git 2.54's commit starts `git maintenance run --auto --detach`, which outlives the
-        # command and its group and writes into .git while the world is being removed. The world turns it off.
-        for key, want in (("maintenance.auto", "false"), ("gc.auto", "0")):
-            code, out, _ = support.run_tool(["git", "config", "--get", key], self.repo)
-            self.assertEqual((code, out.strip()), (0, want.encode()), key)
 
     def test_the_commit_is_head(self):
         self.git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "x")
@@ -368,7 +361,7 @@ class RealParts(support.GateTest):
         self.assertIn("no entry for this platform", out.getvalue())
         self.assertNotIn("internal error", out.getvalue())
 
-    def test_the_run_json_is_valid(self):
+    def test_run_json_records_the_run_id(self):
         with contextlib.redirect_stdout(io.StringIO()):
             main.main(["--tier", "T2", "--registry", self.registry_file([self.row("x")]), "--run-dir", self.run_dir],
                       deps=self.deps())  # fmt: skip  # aligned arguments

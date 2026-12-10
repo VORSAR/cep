@@ -574,7 +574,7 @@ class Batch(Base):
         self.assertIn("entry 2: timeout", out)
         self.assertEqual(code, 1, out)
 
-    def test_red_green_invalid_counts_and_exit_1(self):
+    def test_a_batch_counts_each_outcome_and_exits_1_unless_every_entry_is_red(self):
         path = os.path.join(self.tmp, "batch.json")
         entries = [
             {"file": "m/m.go", "find": FIND, "replace": CAUGHT, "test": "TestAdd", "note": "sum caught"},

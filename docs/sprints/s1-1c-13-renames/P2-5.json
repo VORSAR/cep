@@ -1,0 +1,110 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the ruff-ban, stopped-pytests and row-scope break-it classes and tests, and the support-world and witness classes, are named for what they assert",
+  "py": [
+    {
+      "module": "gate.runner.tests.test_ruff_bans",
+      "object": "QB6EquivalentSpellings",
+      "to": "RuffBansEveryReapAndIgnoreSpelling"
+    },
+    {
+      "module": "gate.runner.tests.test_ruff_bans",
+      "object": "QB6EquivalentSpellings.test_qb6_witness_the_banned_spellings_are_flagged",
+      "to": "test_the_banned_spellings_are_flagged"
+    },
+    {
+      "module": "gate.runner.tests.test_ruff_bans",
+      "object": "QB6EquivalentSpellings.test_qb6_waitpid_on_any_child_is_banned_like_os_wait",
+      "to": "test_waitpid_on_any_child_is_banned_like_os_wait"
+    },
+    {
+      "module": "gate.runner.tests.test_ruff_bans",
+      "object": "QB6EquivalentSpellings.test_qb6_waitid_on_any_child_is_banned_like_os_wait",
+      "to": "test_waitid_on_any_child_is_banned_like_os_wait"
+    },
+    {
+      "module": "gate.runner.tests.test_ruff_bans",
+      "object": "QB6EquivalentSpellings.test_qb6_the_ignore_disposition_by_its_enum_name_is_banned",
+      "to": "test_the_ignore_disposition_by_its_enum_name_is_banned"
+    },
+    {
+      "module": "gate.runner.tests.test_pytests_stop",
+      "object": "QB4StoppedRowLeavesNothing",
+      "to": "StoppedPytestsRowLeavesNoHelper"
+    },
+    {
+      "module": "gate.runner.tests.test_pytests_stop",
+      "object": "QB4StoppedRowLeavesNothing.test_qb4_witness_a_helper_in_the_rows_group_is_gone_after_a_timeout",
+      "to": "test_a_helper_in_the_rows_group_is_gone_after_a_timeout"
+    },
+    {
+      "module": "gate.runner.tests.test_pytests_stop",
+      "object": "QB4StoppedRowLeavesNothing.test_qb4_a_helper_in_its_own_session_is_gone_after_a_timeout",
+      "to": "test_a_helper_in_its_own_session_is_gone_after_a_timeout"
+    },
+    {
+      "module": "gate.runner.tests.test_pytests_stop",
+      "object": "QB4StoppedRowLeavesNothing.test_qb4_a_helper_in_its_own_session_is_gone_after_a_timeout_whose_term_a_thread_takes",
+      "to": "test_a_helper_in_its_own_session_is_gone_after_a_timeout_whose_term_a_thread_takes"
+    },
+    {
+      "module": "gate.runner.tests.test_pytests_stop",
+      "object": "QB4StoppedRowLeavesNothing.test_qb4_a_helper_in_its_own_session_is_gone_after_an_interrupt",
+      "to": "test_a_helper_in_its_own_session_is_gone_after_an_interrupt"
+    },
+    {
+      "module": "gate.runner.tests.test_breakit_rows",
+      "object": "QB1TestModulesNoRowRuns",
+      "to": "ModuleRunByNoRow"
+    },
+    {
+      "module": "gate.runner.tests.test_breakit_rows",
+      "object": "QB1TestModulesNoRowRuns.test_qb1_witness_the_failing_module_is_red_where_pytests_looks",
+      "to": "test_the_failing_module_is_red_where_pytests_looks"
+    },
+    {
+      "module": "gate.runner.tests.test_breakit_rows",
+      "object": "QB1TestModulesNoRowRuns.test_qb1_a_test_module_in_a_tests_directory_beside_the_proofs_row",
+      "to": "test_a_test_module_in_a_tests_directory_beside_the_drivers_is_named_as_run_by_no_row"
+    },
+    {
+      "module": "gate.runner.tests.test_breakit_rows",
+      "object": "QB1TestModulesNoRowRuns.test_qb1_a_test_module_at_the_top_of_gate_proofs",
+      "to": "test_a_test_module_at_the_top_of_gate_proofs_is_named_as_run_by_no_row"
+    },
+    {
+      "module": "gate.runner.tests.test_breakit_rows",
+      "object": "QB1TestModulesNoRowRuns.test_qb1_a_test_module_one_directory_below_the_drivers",
+      "to": "test_a_test_module_one_directory_below_the_drivers_is_named_as_run_by_no_row"
+    },
+    {
+      "module": "gate.runner.tests.test_breakit_rows",
+      "object": "QB2PyfloorShrinksUnseen",
+      "to": "PyfloorScopeCannotShrinkUnseen"
+    },
+    {
+      "module": "gate.runner.tests.test_breakit_rows",
+      "object": "QB2PyfloorShrinksUnseen.test_qb2_witness_the_registered_floor_modules_pass",
+      "to": "test_the_registered_floor_modules_pass"
+    },
+    {
+      "module": "gate.runner.tests.test_breakit_rows",
+      "object": "QB2PyfloorShrinksUnseen.test_qb2_a_renamed_floor_module_does_not_pass_unseen",
+      "to": "test_a_renamed_floor_module_does_not_pass_unseen"
+    },
+    {
+      "module": "gate.runner.tests.test_main",
+      "object": "RealParts",
+      "to": "SupportWorld"
+    },
+    {
+      "module": "gate.runner.tests.test_proc",
+      "object": "Witnesses",
+      "to": "Witness"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1a-1-breakit-qa.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}

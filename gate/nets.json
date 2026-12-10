@@ -79,7 +79,7 @@
       "file": "gate/runner/rows/race.py",
       "find": "            value = arg.removeprefix(\"--repeat=\")\n            if not COUNT.fullmatch(value):  # int() alone takes '+3', ' 3' or '1_0'; go test exits 2 at 2**63\n                rows.covered(0)\n                return rows.finish([f\"usage: --repeat=N with N a whole number from 1 to 999999999, not {value!r}\"])\n            repeat, stress = int(value), True\n",
       "replace": "            repeat, stress = int(arg.removeprefix(\"--repeat=\")), True\n",
-      "py": "gate.runner.tests.test_rows_go_race.Race.test_a_repeat_that_is_not_a_number_is_a_usage_failure",
+      "py": "gate.runner.tests.test_rows_race.Race.test_a_repeat_that_is_not_a_number_is_a_usage_failure",
       "timeout": "120s",
       "expect": "caught",
       "guards": "G10-10 revert plant: the old one-line int()",
@@ -89,7 +89,7 @@
       "id": "G10-11",
       "from": "docs/sprints/s1-1c-7-plants/A1-1.json#9",
       "patch": "--- a/gate/runner/rows/suppressions.py\n+++ b/gate/runner/rows/suppressions.py\n@@ -261,7 +261,7 @@\n         ctx = context(set(tracked))\n         enabled = golangci.enabled(golangci.load(rows.read_text(golangci.CONFIG)))\n     except SIDE_FAULTS as e:\n-        return rows.finish([f\"suppressions: {fault}\" for fault in [str(e), *file_faults]])\n+        return rows.finish([f\"suppressions: {e}\"])\n     lists, faults = load_lists(tracked)\n     for name in sorted(lists):\n         faults += allowlists.check(lists[name], ctx)\n",
-      "py": "gate.runner.tests.test_suppressions.Row.test_a_side_input_that_fails_keeps_the_listed_files_faults",
+      "py": "gate.runner.tests.test_suppressions.SuppressionsRowEndToEnd.test_a_side_input_that_fails_keeps_the_listed_files_faults",
       "timeout": "120s",
       "expect": "caught",
       "guards": "G10-11 revert plant: the old early return without file_faults"
@@ -107,7 +107,7 @@
       "id": "G10-13",
       "from": "docs/sprints/s1-1c-7-plants/A1-2.json#1",
       "patch": "--- a/gate/runner/teeth.py\n+++ b/gate/runner/teeth.py\n@@ -290,15 +290,12 @@\n     return red, row_pass, rows\n \n \n-def _methods(\n-    cls: ast.ClassDef, classes: Mapping[str, ast.ClassDef], seen: frozenset[str] = frozenset()\n-) -> dict[str, Function]:\n-    \"\"\"The class's methods over its bases defined in the same module, each base walked once on a path (a cycle of\n-    bases parses, though the module could never import).\"\"\"\n+def _methods(cls: ast.ClassDef, classes: Mapping[str, ast.ClassDef]) -> dict[str, Function]:\n+    \"\"\"The class's methods over its bases defined in the same module.\"\"\"\n     out: dict[str, Function] = {}\n     for base in cls.bases:\n-        if isinstance(base, ast.Name) and base.id in classes and classes[base.id] is not cls and base.id not in seen:\n-            out.update(_methods(classes[base.id], classes, seen | {cls.name}))\n+        if isinstance(base, ast.Name) and base.id in classes and classes[base.id] is not cls:\n+            out.update(_methods(classes[base.id], classes))\n     out.update({n.name: n for n in cls.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))})\n     return out\n \n",
-      "py": "gate.runner.tests.test_teeth.StrengthRuleTightened.test_bases_that_form_a_cycle_are_walked_once",
+      "py": "gate.runner.tests.test_teeth.RedCaseCounting.test_bases_that_form_a_cycle_are_walked_once",
       "timeout": "120s",
       "expect": "caught",
       "guards": "G10-13 revert plant: the old signature and condition, no seen set"
@@ -129,7 +129,7 @@
       "file": "gate/runner/rows/apidiff.py",
       "find": "[f\"module renamed from {base_module} to {module}: every public import path changed (incompatible)\"]",
       "replace": "[]",
-      "py": "gate.runner.tests.test_apidiff_breakit.ApidiffBreakit.test_renamed_module_is_compared_not_a_tool_failure",
+      "py": "gate.runner.tests.test_apidiff_breakit.ApidiffPackageRemovalAndModuleRename.test_renamed_module_is_compared_not_a_tool_failure",
       "timeout": "300s",
       "expect": "caught",
       "guards": "the rename passes silently (reason covered 1)"
@@ -156,7 +156,7 @@
       "id": "G2-21c",
       "from": "docs/sprints/s1-1c-7-plants/A1-4a.json#4",
       "patch": "--- a/gate/runner/rows/suppressions.py\n+++ b/gate/runner/rows/suppressions.py\n@@ -160,12 +160,12 @@\n     if \"extend\" in top:\n         denied[\"extend\"] = \"ruff.toml sets extend: the ruff pin reads ruff.toml alone; write every setting there\"\n     for key in (*RUFF_GLOBAL, *RUFF_WAIVERS):\n-        if top.get(key):  # an empty one waives nothing, as for lint.ignore\n+        if False:  # an empty one waives nothing, as for lint.ignore\n             denied[key] = f\"ruff.toml sets top-level {key}: write per-file waivers under [lint] (ruff deprecates it)\"\n     for key in RUFF_GLOBAL:\n         if lint.get(key):\n             denied[f\"lint.{key}\"] = f\"ruff.toml sets lint.{key}: write per-file waivers\"\n-    pinned = {**top, \"lint\": {key: value for key, value in lint.items() if key != \"per-file-ignores\"}}\n+    pinned = {**{k: v for k, v in top.items() if k not in (*RUFF_GLOBAL, *RUFF_WAIVERS)}, \"lint\": {key: value for key, value in lint.items() if key != \"per-file-ignores\"}}\n     faults = [\n         line\n         for line in pin.differences(pinned, RUFF_PINNED, RUFF_TOML)\n",
-      "py": "gate.runner.tests.test_breakit_s11c2.RuffPinReadsEveryWaiver.test_a_top_level_per_file_ignores_is_pinned",
+      "py": "gate.runner.tests.test_breakit_s11c2.RuffPinReadsEveryWaiver.test_a_top_level_per_file_ignores_is_red",
       "timeout": "120s",
       "expect": "caught",
       "guards": "P21b: the top-level waiver unseen"
@@ -165,7 +165,7 @@
       "id": "G2-21d",
       "from": "docs/sprints/s1-1c-7-plants/A1-4a.json#5",
       "patch": "--- a/gate/runner/rows/suppressions.py\n+++ b/gate/runner/rows/suppressions.py\n@@ -157,10 +157,10 @@\n     if type(lint) is not dict:\n         return [f\"{RUFF_TOML}: lint is not a table\"]\n     denied: dict[str, str] = {}  # path → the clearer text; the pin's line for that path is left out\n-    if \"extend\" in top:\n+    if False:\n         denied[\"extend\"] = \"ruff.toml sets extend: the ruff pin reads ruff.toml alone; write every setting there\"\n     for key in (*RUFF_GLOBAL, *RUFF_WAIVERS):\n-        if top.get(key):  # an empty one waives nothing, as for lint.ignore\n+        if False:  # an empty one waives nothing, as for lint.ignore\n             denied[key] = f\"ruff.toml sets top-level {key}: write per-file waivers under [lint] (ruff deprecates it)\"\n     for key in RUFF_GLOBAL:\n         if lint.get(key):\n",
-      "py": "gate.runner.tests.test_breakit_s11c2.RuffPinReadsEveryWaiver.test_a_waiver_in_an_extended_file_is_pinned",
+      "py": "gate.runner.tests.test_breakit_s11c2.RuffPinReadsEveryWaiver.test_a_waiver_in_an_extended_file_is_red",
       "timeout": "120s",
       "expect": "caught",
       "guards": "P21a"
@@ -230,7 +230,7 @@
       "file": "gate/run.py",
       "find": "    if not (sys.flags.isolated and sys.dont_write_bytecode and sys.flags.utf8_mode):\n",
       "replace": "    if not (sys.flags.isolated and sys.dont_write_bytecode):\n",
-      "py": "gate.runner.tests.test_run_guard.Guard.test_each_interpreter_flag_is_required",
+      "py": "gate.runner.tests.test_run_guard.Guard.test_dropping_isolation_or_no_bytecode_or_utf8_mode_is_refused",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the utf8_mode clause removed from the guard"
@@ -263,7 +263,7 @@
       "file": "gate/runner/teeth.py",
       "find": "    if isinstance(node, ast.Attribute) and isinstance(node.ctx, (ast.Store, ast.Del)):\n        return [node.attr]\n",
       "replace": "    # planted: a stored attribute defines no name\n",
-      "py": "gate.runner.tests.test_teeth.StrengthRuleTightened.test_a_driver_may_not_define_a_verdict_helpers_name",
+      "py": "gate.runner.tests.test_teeth.RedCaseCounting.test_a_driver_may_not_define_a_verdict_helpers_name",
       "timeout": "120s",
       "expect": "caught",
       "guards": "a stored attribute defines no name"
@@ -274,7 +274,7 @@
       "file": "gate/runner/teeth.py",
       "find": "LOADER_HOOKS = frozenset({\"setattr\", \"delattr\",",
       "replace": "LOADER_HOOKS = frozenset({\"delattr\",",
-      "py": "gate.runner.tests.test_teeth.StrengthRuleTightened.test_a_module_shape_that_changes_what_unittest_loads_is_a_fault",
+      "py": "gate.runner.tests.test_teeth.RedCaseCounting.test_a_module_shape_that_changes_what_unittest_loads_is_a_fault",
       "timeout": "120s",
       "expect": "caught",
       "guards": "setattr no longer a loader hook"
@@ -285,7 +285,7 @@
       "file": "gate/runner/teeth.py",
       "find": "            fault(node, \"a del at import may remove a counted case\")\n",
       "replace": "            pass  # planted: a del at import is not named\n",
-      "py": "gate.runner.tests.test_teeth.StrengthRuleTightened.test_a_module_shape_that_changes_what_unittest_loads_is_a_fault",
+      "py": "gate.runner.tests.test_teeth.RedCaseCounting.test_a_module_shape_that_changes_what_unittest_loads_is_a_fault",
       "timeout": "120s",
       "expect": "caught",
       "guards": "a del at import not named"
@@ -296,7 +296,7 @@
       "file": "gate/runner/teeth.py",
       "find": "fault(node, f\"{name} decides what unittest loads\")",
       "replace": "fault(node, f\"{name} is reserved\")",
-      "py": "gate.runner.tests.test_teeth.StrengthRuleTightened.test_a_class_level_test_flag_is_a_fault",
+      "py": "gate.runner.tests.test_teeth.RedCaseCounting.test_a_class_level_test_flag_is_a_fault",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the flag's fault reworded"
@@ -316,7 +316,7 @@
       "file": "gate/runner/rows/vulns.py",
       "find": "    head, sep, go = lines[0].rpartition(\": \")\n",
       "replace": "    head, sep, go = lines[0].rpartition(\": \")\n    go = go.split(\" \")[0]  # planted: the experiment suffix stripped in silence\n",
-      "py": "gate.runner.tests.test_vulns_row.BuildInfo.test_an_experiment_suffix_is_parsed_or_red",
+      "py": "gate.runner.tests.test_vulns_row.BuildInfo.test_an_experiment_suffix_is_red_naming_the_version",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the experiment suffix stripped in silence"
@@ -327,7 +327,7 @@
       "file": "gate/runner/rows/race.py",
       "find": "*(patterns or [\"./...\"])",
       "replace": "\"./...\"",
-      "py": "gate.runner.tests.test_rows_go_race.Race.test_narrowed_to_one_of_two_packages_is_red",
+      "py": "gate.runner.tests.test_rows_race.Race.test_narrowed_to_one_of_two_packages_is_red",
       "timeout": "120s",
       "expect": "caught",
       "guards": "race.py ignores its package arguments"
@@ -349,7 +349,7 @@
       "file": "gate/runner/vulndb.py",
       "find": "MEMBER_CAP = 4 << 20",
       "replace": "MEMBER_CAP = 5 << 20",
-      "py": "gate.runner.tests.test_vulndb.Findings.test_the_cap_constants",
+      "py": "gate.runner.tests.test_vulndb.Findings.test_the_fetch_and_member_caps_and_their_errors",
       "timeout": "120s",
       "expect": "caught",
       "guards": "MEMBER_CAP moved off 4 MiB; the fault text is a literal, so only the cap assertions see it"
@@ -524,7 +524,7 @@
       "id": "G2-5",
       "from": "docs/sprints/s1-1c-7-plants/A2-C6.json#0",
       "patch": "--- a/gate/baseline/regen.py\n+++ b/gate/baseline/regen.py\n@@ -149,7 +149,7 @@\n         return \"timestamp-drift\", False\n     if old.counts != new.counts:\n         return \"drop-change\", False\n-    if spec_rev > stored_rev and _accepted(new, accept):\n+    if _accepted(new, accept):\n         return \"spec-rev\", True\n     return \"value-change\", False\n \n@@ -317,7 +317,7 @@\n         for v in verdicts:\n             verdict = \"recorded\" if v.recorded else \"REFUSED\"\n             print(f\"{v.cls} {v.file} rule {v.rule} block {v.ordinal} key {v.key[:12]}: {verdict}\")\n-            if v.cls == \"value-change\" and v.file in old and spec_rev > old[v.file].spec_rev:  # it can record\n+            if v.cls == \"value-change\" and v.file in old:  # it can record (Q-S4)\n                 print(f\"  to accept it as a SPEC revision's change: ACCEPT {v.file}:{v.rule}:{v.ordinal}\")\n         refused = [v for v in verdicts if not v.recorded]\n         if refused:\n",
-      "py": "gate.baseline.tests.test_breakit_s3_3_2.BreakitMain.test_the_printed_accept_token_is_offered_only_when_it_can_record",
+      "py": "gate.baseline.tests.test_breakit_s3_3_2.Main.test_the_printed_accept_token_is_offered_only_when_it_can_record",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the plant from docs/sprints/s1-1c-7-plants/A2-C6.json#0",
@@ -2348,7 +2348,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    return [name for name in _started(evs) if re.fullmatch(parent + r\"/[^/]+\", name)]",
       "replace": "    return _started(evs)",
-      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_f3_never_runs_its_sibling_f30",
+      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_subtest_never_runs_a_sibling_its_name_prefixes",
       "timeout": "120s",
       "expect": "caught",
       "guards": "ran: every run event"
@@ -2569,7 +2569,7 @@
       "file": "conformance/notbuilt.json",
       "find": "\"construct\": \"a text operator\"",
       "replace": "\"construct\": \"a text operator (S7)\"",
-      "py": "gate.runner.tests.test_notbuilt.LoadEntries.test_todays_nine_load_in_file_order",
+      "py": "gate.runner.tests.test_notbuilt.LoadEntries.test_nine_entries_load_in_file_order",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the plant from docs/sprints/s1-1c-7-plants/PR3-fixb-gate.json#0"
@@ -2898,7 +2898,7 @@
       "file": "gate/bench/mutate.py",
       "find": "        parts.append(f\"^{quote_meta(level)}{'(#[0-9]{2,})?' if probe else ''}$\")\n",
       "replace": "        parts.append(f\"^{quote_meta(level)}{'(#[0-9]{2,})?' if probe else ''}\")\n",
-      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_f3_never_runs_its_sibling_f30",
+      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_subtest_never_runs_a_sibling_its_name_prefixes",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-2 #5: feature-off plant",

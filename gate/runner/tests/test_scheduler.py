@@ -79,7 +79,7 @@ class Needs(support.GateTest):
 
 
 class Exclusive(support.GateTest):
-    def test_case_3_nothing_overlaps_an_exclusive_row(self):
+    def test_nothing_overlaps_an_exclusive_row(self):
         holds = {name: self.fifo(name) for name in ("a", "b", "e")}
         rows = [
             self.good("a", "wait", holds["a"]),
@@ -100,7 +100,7 @@ class Exclusive(support.GateTest):
         self.assertLess(h.seq("end", "a"), h.seq("start", "e"))
         self.assertLess(h.seq("end", "b"), h.seq("start", "e"))
 
-    def test_c3_a_row_ready_later_cannot_starve_a_waiting_exclusive_row(self):
+    def test_a_row_ready_later_cannot_starve_a_waiting_exclusive_row(self):
         # C sits AHEAD of E in the registry and becomes ready while E waits. C must not jump the queue.
         holds = {name: self.fifo(name) for name in ("w", "w2", "a", "e")}
         rows = [
@@ -186,7 +186,7 @@ class Workers(support.GateTest):
         self.assertEqual(h.join().exit_code, 0)
         self.assertLess(h.seq("end", "r0"), h.seq("start", "r1"))
 
-    def test_c1_one_worker_and_four_give_the_same_summary(self):
+    def test_one_worker_and_four_give_the_same_summary(self):
         # ADR-0015 §1.1: parallelism never changes a verdict. Frozen clock, so the bytes match in full.
         rows = [self.row("a"), self.good("b", "status", 1), self.row("c", needs=("a",)), self.row("d", min_wants=2)]
         summaries = []

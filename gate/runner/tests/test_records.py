@@ -9,7 +9,7 @@ from gate.runner import records
 
 
 class JsonBytes(unittest.TestCase):
-    def test_the_pinned_form(self):
+    def test_json_bytes_are_sorted_compact_utf8_with_a_final_newline(self):
         got = records.json_bytes({"b": 1, "a": "é", "c": [1, 2]})
         self.assertEqual(got, '{"a":"é","b":1,"c":[1,2]}\n'.encode())
 

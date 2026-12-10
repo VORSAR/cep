@@ -15,7 +15,9 @@ from gate.runner.tests import support
 class Group(support.GateTest):
     def spawn(self, group, *actions):
         out, err = os.path.join(self.root, "out"), os.path.join(self.root, "err")
-        return group.spawn(support.fix(*actions), cwd=self.repo, env=support.base_env(), stdout=out, stderr=err)
+        return group.spawn(
+            support.rowfix_command(*actions), cwd=self.repo, env=support.base_env(), stdout=out, stderr=err
+        )
 
     def read(self, name):
         with open(os.path.join(self.root, name), "rb") as f:
@@ -180,7 +182,7 @@ class Probe(support.GateTest):
 
     def test_a_live_member_is_left_running_and_named(self):
         w = self.witness("start")
-        child = self.start(support.fix("start", w.path, "block"))
+        child = self.start(support.rowfix_command("start", w.path, "block"))
         w.started(1)
         left, detail = proc.probe(child.pid)
         self.assertTrue(left, detail)
@@ -189,7 +191,7 @@ class Probe(support.GateTest):
 
     def test_a_zombie_leader_with_a_live_member_is_left_running(self):
         w = self.witness("start")
-        leader = self.start(support.fix("spawn", 3, "start", w.path, "block"))
+        leader = self.start(support.rowfix_command("spawn", 3, "start", w.path, "block"))
         w.started(1)
         self.zombie(leader)
         left, detail = proc.probe(leader.pid)
@@ -239,13 +241,3 @@ class Probe(support.GateTest):
             left, detail = proc.probe(child.pid)
         self.assertTrue(left, detail)
         self.assertIn(": ps failed: no pid on the line ", detail)
-
-
-class Witnesses(support.GateTest):
-    def test_end_of_file_without_start_bytes_is_refused(self):
-        # A fixture that never opens its FIFO must not pass on end-of-file.
-        w = self.witness("start")
-        with self.assertRaises(wait.WaitTimeout):
-            w.started(1, cap_s=0)
-        with self.assertRaises(AssertionError):
-            w.gone()

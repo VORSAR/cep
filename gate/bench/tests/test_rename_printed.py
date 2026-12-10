@@ -3,7 +3,7 @@ printed name. Every expected message is written by hand."""
 
 import unittest
 
-from gate.bench.tests import test_rename_lookups
+from gate.bench.tests import support as bench_support
 
 
 class PrintedRefusalsTest(unittest.TestCase):
@@ -15,7 +15,7 @@ class PrintedRefusalsTest(unittest.TestCase):
         *entries: tuple[str, str, str],
         literals: tuple[dict[str, object], ...] = (),
     ) -> list[str]:
-        return test_rename_lookups.lookup_refusals_of(self, sources, entries, literals)
+        return bench_support.lookup_refusals_of(self, sources, entries, literals)
 
     # Printed values.
 

@@ -15,14 +15,10 @@ NIGHTLY_YML = ".github/workflows/nightly.yml"
 CANARY_YML = ".github/workflows/canary.yml"
 ANCHOR = "    runs-on: ubuntu-latest\n"
 REGISTRY = "gate/registry.json"
-FIX = "run make ci-workflow"
+REGENERATE_HINT = "run make ci-workflow"
 
 
 class CiFreshPlanted(support.DriverTest):
-    def run_row(self) -> support.Run:
-        self.world.commit()
-        return self.world.run(registry=self.world.registry(support.registry_row("ci-fresh")))
-
     def test_a_hand_edited_workflow_is_red(self):
         self.world.copy_gate()
         self.world.copy(NIGHTLY_YML)
@@ -31,17 +27,21 @@ class CiFreshPlanted(support.DriverTest):
         self.assertIn(ANCHOR, text, "the plant's anchor moved")
         self.world.track(GATE_YML, text.replace(ANCHOR, "    runs-on: ubuntu-22.04\n", 1))
 
-        run = self.run_row()
+        run = support.commit_and_run(self.world, "ci-fresh")
 
         self.assertParityPassed(run, "lint")
-        self.assertRed(run, "lint", "ci-fresh", f"exit 1: {GATE_YML} is not what {REGISTRY} generates: {FIX}")
+        self.assertRed(
+            run, "lint", "ci-fresh", f"exit 1: {GATE_YML} is not what {REGISTRY} generates: {REGENERATE_HINT}"
+        )
 
     def test_an_untracked_workflow_is_red(self):
         self.world.copy_gate()
         self.world.copy(GATE_YML)
         self.world.copy(CANARY_YML)
 
-        run = self.run_row()
+        run = support.commit_and_run(self.world, "ci-fresh")
 
         self.assertParityPassed(run, "lint")
-        self.assertRed(run, "lint", "ci-fresh", f"exit 1: {NIGHTLY_YML} is not tracked: {FIX} and git add it")
+        self.assertRed(
+            run, "lint", "ci-fresh", f"exit 1: {NIGHTLY_YML} is not tracked: {REGENERATE_HINT} and git add it"
+        )

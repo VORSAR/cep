@@ -1,0 +1,96 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the vulns row's Scan world holds no test, so Exempt and UnreadableCopyFile no longer re-run its two; they are VulnsScan's",
+  "changed": [
+    {
+      "id": "py:gate.runner.tests.test_vulns_row.Scan.test_one_module_read_and_no_finding_is_green",
+      "finding": "G8-84",
+      "into": [
+        "py:gate.runner.tests.test_vulns_row.VulnsScan.test_one_module_read_and_no_finding_is_green"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-22.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_vulns_row.Scan.test_an_empty_module_set_is_red_by_name",
+      "finding": "G8-84",
+      "into": [
+        "py:gate.runner.tests.test_vulns_row.VulnsScan.test_an_empty_module_set_is_red_by_name"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-22.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_vulns_row.Exempt.test_one_module_read_and_no_finding_is_green",
+      "finding": "G8-84",
+      "into": [
+        "py:gate.runner.tests.test_vulns_row.VulnsScan.test_one_module_read_and_no_finding_is_green"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-22.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_vulns_row.Exempt.test_an_empty_module_set_is_red_by_name",
+      "finding": "G8-84",
+      "into": [
+        "py:gate.runner.tests.test_vulns_row.VulnsScan.test_an_empty_module_set_is_red_by_name"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-22.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_vulns_row.UnreadableCopyFile.test_one_module_read_and_no_finding_is_green",
+      "finding": "G8-84",
+      "into": [
+        "py:gate.runner.tests.test_vulns_row.VulnsScan.test_one_module_read_and_no_finding_is_green"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-22.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_vulns_row.UnreadableCopyFile.test_an_empty_module_set_is_red_by_name",
+      "finding": "G8-84",
+      "into": [
+        "py:gate.runner.tests.test_vulns_row.VulnsScan.test_an_empty_module_set_is_red_by_name"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-22.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_vulns_row.VulnsScan.test_one_module_read_and_no_finding_is_green",
+      "finding": "G8-84",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-22.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_vulns_row.VulnsScan.test_an_empty_module_set_is_red_by_name",
+      "finding": "G8-84",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-22.json"
+        ]
+      }
+    }
+  ]
+}

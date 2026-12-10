@@ -11,7 +11,7 @@ import sys
 import unittest
 from datetime import date
 
-from gate.runner import allowlists, anchors, docsync, knownissues, law, registry, sprintid, suppressions, teeth
+from gate.runner import allowlists, docsync, knownissues, law, registry, sprintid, suppressions, teeth
 from gate.runner.rows import suppressions as row
 from gate.runner.tests import support
 
@@ -83,7 +83,7 @@ class RuffPinReadsEveryWaiver(support.GateTest):
         with contextlib.chdir(self.repo):
             return row.ruff_pin({})
 
-    def test_the_lint_table_is_red_today_as_a_control(self):
+    def test_a_per_file_ignore_without_an_entry_is_red(self):
         self.assertEqual(
             self.pin(SELECT + '[lint.per-file-ignores]\n"gate/x.py" = ["TID251"]\n'),
             ["ruff.toml waives TID251 for gate/x.py without an entry in tools/allowlists/ruff.json"],
@@ -95,13 +95,13 @@ class RuffPinReadsEveryWaiver(support.GateTest):
     def test_a_top_level_extend_ignore_is_red(self):
         self.assertEqual(self.pin('extend-ignore = ["TID251"]\n' + SELECT), [TOP.format(key="extend-ignore")])
 
-    def test_a_top_level_per_file_ignores_is_pinned(self):
+    def test_a_top_level_per_file_ignores_is_red(self):
         # the table after the top-level keys, so the waiver is the document's only change
         self.assertEqual(
             self.pin(SELECT + '\n[per-file-ignores]\n"gate/x.py" = ["TID251"]\n'), [TOP.format(key="per-file-ignores")]
         )
 
-    def test_a_waiver_in_an_extended_file_is_pinned(self):
+    def test_a_waiver_in_an_extended_file_is_red(self):
         self.assertEqual(
             self.pin(
                 'extend = "docs/base.toml"\n' + SELECT, base='[lint.per-file-ignores]\n"gate/x.py" = ["TID251"]\n'
@@ -281,15 +281,6 @@ class DocsyncDataFileLines(unittest.TestCase):
             docsync.missing(["api", "tools", "tools/importcheck"], docsync.listed(tree)),
             ["api", "tools", "tools/importcheck"],
         )
-
-
-class RefToACommentedHeading(unittest.TestCase):
-    """A PERMANENT entry's ref never resolves to a heading inside an HTML comment, which renders as nothing and has no
-    anchor on the rendered page."""
-
-    def test_a_heading_inside_an_html_comment_does_not_resolve(self):
-        md = "# Title\n\n<!--\n## Gone\n-->\n"
-        self.assertNotEqual(anchors.resolves("docs/a.md#gone", lambda path: md), "", "a commented heading resolves")
 
 
 TEETH = os.path.join(support.GATE, "runner", "testdata", "teeth")
