@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the overflowing-recording test joins recording_backpressure_test.go, and the duration and timestamp overflow test, named for what it asserts, is rule_expression_overflow_test.go",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly",
+      "to": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "oxSrc",
+      "to": "durationOverflowProgram"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "oxEvents",
+      "to": "durationOverflowEvents"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/playback",
+      "from": [
+        "s3_2b_2_fixround_test.go",
+        "s3_2c_breakit_test.go"
+      ],
+      "to": [
+        "recording_backpressure_test.go",
+        "rule_expression_overflow_test.go"
+      ]
+    }
+  ],
+  "literals": [
+    {
+      "file": "gate/timing.json",
+      "line": 9,
+      "from": "\"TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly\"",
+      "to": "\"TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly\""
+    },
+    {
+      "file": "gate/bench/tests/test_load.py",
+      "line": 32,
+      "from": "\"TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly\"",
+      "to": "\"TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2c-breakit-qa.md",
+    "docs/sprints/s1-1c-13-plants/G3-10.json",
+    "docs/sprints/s1-1c-7-design-b.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}

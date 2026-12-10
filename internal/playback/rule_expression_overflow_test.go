@@ -3,7 +3,7 @@ package playback_test
 // Duration and timestamp overflow, live and replayed: every 64-bit operation — ints, durations and timestamps alike —
 // overflows as an expression error, reached here from a stream's duration attribute, in a filter and in a select,
 // with four rules on one stream. s3_2c_overflow_test.go covers int × int; this covers timestamp + duration, unary - on a duration and duration
-// × int, each overflowing on a different event, so each rule drops a different one. Prefix: ox.
+// × int, each overflowing on a different event, so each rule drops a different one.
 
 import (
 	"fmt"
@@ -13,7 +13,7 @@ import (
 	"github.com/vorsar/cep/internal/playback"
 )
 
-const oxSrc = `language cep/0.1;
+const durationOverflowProgram = `language cep/0.1;
 
 stream S (k string, n int, d duration, ts timestamp)
   time ts watermark bounded 1 min;
@@ -48,23 +48,23 @@ rule Plain
   insert into OP;
 `
 
-// oxEvents: a fits everywhere; b's ts + d and d * 2 overflow (d is the largest duration), and its -d fits; c's -d
+// durationOverflowEvents: a fits everywhere; b's ts + d and d * 2 overflow (d is the largest duration), and its -d fits; c's -d
 // overflows (d is the smallest duration), its d * 1 fits, and its ts + d fits and is not later than ts.
-var oxEvents = []struct {
+var durationOverflowEvents = []struct {
 	k    string
 	n, d int64
 }{{"a", 2, 1000}, {"b", 2, 9223372036854775807}, {"c", 1, -9223372036854775808}}
 
-// TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly: Later drops b (errored 1), Flip drops c
+// TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly: Later drops b (errored 1), Flip drops c
 // (errored 1), Twice drops b (errored 1), Plain emits all three; every result that fits is exact; live and replay
 // agree byte for byte with the same counters.
-func TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly(t *testing.T) {
+func TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-breakit-overflow.cep", oxSrc)
+	p := buildProgram(t, "qa-breakit-overflow.cep", durationOverflowProgram)
 	s := streamIndex(t, p, "S")
 	w := &rcRec{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
-	for i, ev := range oxEvents {
+	for i, ev := range durationOverflowEvents {
 		live.payload(s, fmt.Sprintf(`{"k":%q,"n":%d,"d":%d,"ts":%q}`, ev.k, ev.n, ev.d, rfc3339Millis(ldT0+int64(i)*rtSec)))
 	}
 	res := live.finish()
