@@ -1,0 +1,58 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the law, law delta, git and deps-row break-it tests join the modules of what they test",
+ "moves": [
+  {
+   "from": "gate.runner.tests.test_breakit_s11c1",
+   "to": "gate.runner.tests.test_law",
+   "decls": [
+    "FLAG",
+    "DocLineAtSectionBoundaries"
+   ],
+   "qualifiers": {},
+   "copies": []
+  },
+  {
+   "from": "gate.runner.tests.test_breakit_s11c1",
+   "to": "gate.runner.tests.test_lawdelta",
+   "decls": [
+    "DirectoryEntryLiveness"
+   ],
+   "qualifiers": {},
+   "copies": []
+  },
+  {
+   "from": "gate.runner.tests.test_breakit_s11c1",
+   "to": "gate.runner.tests.test_git",
+   "decls": [
+    "DirtyOnAStagedRename"
+   ],
+   "qualifiers": {},
+   "copies": []
+  },
+  {
+   "from": "gate.runner.tests.test_breakit_s11c1",
+   "to": "gate.runner.tests.test_deps_rows",
+   "decls": [
+    "LIST_M",
+    "LoadModules"
+   ],
+   "qualifiers": {},
+   "copies": []
+  }
+ ],
+ "edits": [
+  {
+   "file": "gate/registry.json",
+   "pointer": "/rows/23/min_wants",
+   "from": 93,
+   "to": 92
+  },
+  {
+   "file": "gate/law.json",
+   "pointer": "/instruments/22/min_wants",
+   "from": 93,
+   "to": 92
+  }
+ ]
+}
