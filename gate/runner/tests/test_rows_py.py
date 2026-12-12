@@ -14,7 +14,9 @@ from gate.runner import registry, rows
 from gate.runner.tests import support
 
 ROWS = os.path.join(support.GATE, "runner", "rows")
-GOOD = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertTrue(True)\n"
+PASSING_MODULE = (
+    "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertTrue(True)\n"
+)
 SKIP = "import unittest\n\n\n@unittest.skip('x')\nclass T(unittest.TestCase):\n    def test_a(self):\n        pass\n"
 TESTS = ("git", ":(glob)gate/**/test_*.py", ":(glob,exclude)gate/proofs/**")
 REGISTRY = "gate/registry.json"
@@ -32,7 +34,7 @@ SECOND_DRIVER_ONLY = ("git", f":(glob){D2}")
 NO_PROOFS_ROW = "no proofs row runs it: add it to one proofs row's expected_scope"
 
 
-def wrapper(name):
+def files_wrapper(name):
     return (sys.executable, "-I", "-B", "-X", "utf8", os.path.join(ROWS, f"{name}.py"), "{files}")
 
 
@@ -153,7 +155,7 @@ def listed_files(rows_):
     return counts
 
 
-class Base(support.GateTest):
+class PythonRowsTest(support.GateTest):
     def setUp(self):
         super().setUp()
         self.toolchain.dirs = [os.path.dirname(sys.executable), support.tool_bin("python-floor")]
@@ -166,42 +168,44 @@ class Base(support.GateTest):
         self.track(REGISTRY, json.dumps({"schema": 1, "rows": list(rows)}))
 
     def pytests(self, expected_scope=TESTS):
-        self.run_rows([self.row("pytests", command=wrapper("pytests"), expected_scope=expected_scope, job="test")])
+        self.run_rows(
+            [self.row("pytests", command=files_wrapper("pytests"), expected_scope=expected_scope, job="test")]
+        )
         return self.reason("pytests", "test")
 
     def out(self):
         return self.row_file("test", "pytests", "stdout").decode()
 
 
-class Pytests(Base):
+class Pytests(PythonRowsTest):
     # What the walk says of any other file in a tests directory: it names the four kinds of file one may hold.
     NOT_A_TEST_MODULE = (
         "not a test module: a tests directory holds test_*.py, __init__.py, support.py and support_<topic>.py"
     )
 
     def test_every_tracked_module_runs(self):
-        self.track("gate/x/test_a.py", GOOD)
-        self.track("gate/x/test_b.py", GOOD)
+        self.track("gate/x/test_a.py", PASSING_MODULE)
+        self.track("gate/x/test_b.py", PASSING_MODULE)
         self.assertEqual(self.pytests(), "covered 2")
 
     def test_a_top_level_gate_module_is_in_scope_and_runs(self):
         # A module directly under gate/ is in the `:(glob)gate/**/test_*.py` scope: it runs, so its failure is seen.
-        self.track("gate/test_top.py", GOOD.replace("assertTrue(True)", "fail('x')"))
-        self.track("gate/x/test_a.py", GOOD)
+        self.track("gate/test_top.py", PASSING_MODULE.replace("assertTrue(True)", "fail('x')"))
+        self.track("gate/x/test_a.py", PASSING_MODULE)
         self.assertEqual(
             self.pytests(), "exit 1: gate/test_top.py: pyshim: gate.test_top: failed: 1 failures, 0 errors"
         )
 
     def test_proofs_are_outside_this_row(self):
         self.register(registered("pytests", TESTS), registered("proofs", DRIVERS, command=PROOFS_COMMAND))
-        self.track("gate/x/test_a.py", GOOD)
+        self.track("gate/x/test_a.py", PASSING_MODULE)
         self.track("gate/proofs/__init__.py", "")
         self.track("gate/proofs/drivers/__init__.py", "")
         self.track("gate/proofs/drivers/test_d.py", "raise SystemExit('never imported here')\n")
         self.assertEqual(self.pytests(), "covered 1")
 
     def test_a_module_that_fails_to_import_is_named(self):
-        self.track("gate/x/test_a.py", GOOD)
+        self.track("gate/x/test_a.py", PASSING_MODULE)
         self.track("gate/x/test_bad.py", "import no_such_module_xyz\n")
         want = "exit 1: gate/x/test_bad.py: pyshim: gate.x.test_bad: import error; failed: 0 failures, 1 errors"
         self.assertEqual(self.pytests(), want)
@@ -209,14 +213,14 @@ class Pytests(Base):
         self.assertIn("import error", self.out())
 
     def test_a_module_whose_tests_all_skip_is_named(self):
-        self.track("gate/x/test_a.py", GOOD)
+        self.track("gate/x/test_a.py", PASSING_MODULE)
         self.track("gate/x/test_skip.py", SKIP)
         self.assertEqual(self.pytests(), "exit 1: gate/x/test_skip.py: pyshim: gate.x.test_skip: skipped: 1")
         self.assertIn("gate/x/test_skip.py", self.out())
         self.assertIn("skipped", self.out())
 
     def test_a_module_with_no_tests_is_named(self):
-        self.track("gate/x/test_a.py", GOOD)
+        self.track("gate/x/test_a.py", PASSING_MODULE)
         self.track("gate/x/test_none.py", "x = 1\n")
         self.assertEqual(self.pytests(), "exit 1: gate/x/test_none.py: pyshim: gate.x.test_none: ran 0 tests")
         self.assertIn("gate/x/test_none.py", self.out())
@@ -224,7 +228,7 @@ class Pytests(Base):
 
     def test_a_module_that_exits_0_at_import_never_passes(self):
         # Exit 0 alone proves nothing: a module can end the process before a single test runs.
-        self.track("gate/x/test_a.py", GOOD)
+        self.track("gate/x/test_a.py", PASSING_MODULE)
         self.track("gate/x/test_exit.py", "import sys\n\nsys.exit(0)\n")
         self.track("gate/x/test_hard.py", "import os\n\nos._exit(0)\n")
         self.assertEqual(self.pytests(), "exit 1: gate/x/test_exit.py: pyshim: gate.x.test_exit: import error")
@@ -234,31 +238,31 @@ class Pytests(Base):
     def test_a_module_in_a_directory_without_init_is_named(self):
         # Without __init__.py, Python imports the directory as a namespace package silently, and the layout rule
         # would be gone.
-        self.track("gate/x/test_a.py", GOOD)
-        self.track("gate/noinit/test_b.py", GOOD)
+        self.track("gate/x/test_a.py", PASSING_MODULE)
+        self.track("gate/noinit/test_b.py", PASSING_MODULE)
         self.assertEqual(self.pytests(), "exit 1: gate/noinit/test_b.py: gate/noinit/__init__.py is missing")
         self.assertIn("gate/noinit/test_b.py", self.out())
         self.assertIn("__init__.py", self.out())
 
     def test_a_tracked_misnamed_module_is_named(self):
-        self.track("gate/x/test_a.py", GOOD)
-        self.track("gate/x/runner_test.py", GOOD)
+        self.track("gate/x/test_a.py", PASSING_MODULE)
+        self.track("gate/x/runner_test.py", PASSING_MODULE)
         self.assertEqual(self.pytests(), "exit 1: gate/x/runner_test.py: misnamed: test modules are test_*.py")
 
     def test_an_untracked_misnamed_module_is_named(self):
-        self.track("gate/x/test_a.py", GOOD)
-        self.write("gate/x/other_test.py", GOOD)
+        self.track("gate/x/test_a.py", PASSING_MODULE)
+        self.write("gate/x/other_test.py", PASSING_MODULE)
         self.assertEqual(self.pytests(), "exit 1: gate/x/other_test.py: misnamed: test modules are test_*.py")
 
     def test_an_untracked_test_module_is_named(self):
-        self.track("gate/x/test_a.py", GOOD)
-        self.write("gate/x/test_new.py", GOOD)
+        self.track("gate/x/test_a.py", PASSING_MODULE)
+        self.write("gate/x/test_new.py", PASSING_MODULE)
         self.assertEqual(self.pytests(), "exit 1: gate/x/test_new.py: untracked, so it never runs: git add it")
 
     def test_a_stray_file_under_tests_is_named(self):
         self.track("gate/tests/__init__.py", "")
         self.track("gate/tests/support.py", "")
-        self.track("gate/tests/test_a.py", GOOD)
+        self.track("gate/tests/test_a.py", PASSING_MODULE)
         self.track("gate/tests/helpers.py", "x = 1\n")
         want = f"gate/tests/helpers.py: {self.NOT_A_TEST_MODULE}"
         self.assertEqual(self.pytests(), f"exit 1: {want}")
@@ -270,7 +274,7 @@ class Pytests(Base):
         # The walk names helpers.py beside support_rows.py: it read the directory, and the support module passed it.
         self.track("gate/x/tests/__init__.py", "")
         self.track("gate/x/tests/support_rows.py", "x = 1\n")
-        self.track("gate/x/tests/test_a.py", GOOD)
+        self.track("gate/x/tests/test_a.py", PASSING_MODULE)
         self.track("gate/x/tests/helpers.py", "x = 1\n")
         self.assertEqual(self.pytests(), f"exit 1: gate/x/tests/helpers.py: {self.NOT_A_TEST_MODULE}")
         out = self.out()
@@ -282,7 +286,7 @@ class Pytests(Base):
         # named like any other stray file.
         names = ("support-.py", "support_.py", "support_Rows.py")  # in the order the row sorts its failures
         self.track("gate/x/tests/__init__.py", "")
-        self.track("gate/x/tests/test_a.py", GOOD)
+        self.track("gate/x/tests/test_a.py", PASSING_MODULE)
         for name in names:
             self.track(f"gate/x/tests/{name}", "x = 1\n")
         self.assertEqual(self.pytests(), f"exit 1: gate/x/tests/support-.py: {self.NOT_A_TEST_MODULE}")
@@ -292,7 +296,7 @@ class Pytests(Base):
     def test_a_dotted_directory_under_gate_is_named_by_the_walk(self):
         # The walk of gate/ judges every Python file, tracked or not, in or out of this row's scope;
         # `gate/a.b/helper.py` is neither a test module nor in the scope, so only the walk sees it.
-        self.track("gate/x/test_a.py", GOOD)
+        self.track("gate/x/test_a.py", PASSING_MODULE)
         self.track("gate/a.b/helper.py", "x = 1\n")
         self.assertEqual(self.pytests(), "exit 1: gate/a.b: a dotted directory under gate/ can never be imported")
         self.assertIn("gate/a.b: a dotted directory under gate/ can never be imported", self.out())
@@ -300,53 +304,55 @@ class Pytests(Base):
     def test_the_named_helpers_under_tests_are_allowed(self):
         self.track("gate/tests/__init__.py", "")
         self.track("gate/tests/support.py", "x = 1\n")
-        self.track("gate/tests/test_a.py", GOOD)
+        self.track("gate/tests/test_a.py", PASSING_MODULE)
         self.assertEqual(self.pytests(), "covered 1")
 
     def test_a_support_module_with_a_topic_is_allowed_in_tests(self):
         self.track("gate/x/tests/__init__.py", "")
         self.track("gate/x/tests/support_rows.py", "x = 1\n")
-        self.track("gate/x/tests/test_a.py", GOOD)
+        self.track("gate/x/tests/test_a.py", PASSING_MODULE)
         self.assertEqual(self.pytests(), "covered 1")
 
     def test_a_row_narrowed_by_one_module_is_red(self):
         # The count is what ran, so a list one short is red, naming both numbers.
-        self.track("gate/x/test_a.py", GOOD)
-        self.track("gate/x/test_b.py", GOOD)
+        self.track("gate/x/test_a.py", PASSING_MODULE)
+        self.track("gate/x/test_b.py", PASSING_MODULE)
         short = os.path.join(self.root, "short.nul")
         with open(short, "wb") as f:
             f.write(b"gate/x/test_a.py\0")
-        command = (*wrapper("pytests")[:-1], short)
+        command = (*files_wrapper("pytests")[:-1], short)
         self.run_rows([self.row("pytests", command=command, expected_scope=TESTS, job="test")])
         self.assertEqual(self.reason("pytests", "test"), "covered 1 ≠ expected 2")
 
     def test_each_module_runs_in_its_own_process(self):
         # Module state does not leak: a global set by one module is unset in the other.
-        body = GOOD.replace("assertTrue(True)", "assertNotIn('marker', vars(__import__('builtins')))")
-        setter = "import builtins\n\nbuiltins.marker = 1\n" + GOOD
+        body = PASSING_MODULE.replace("assertTrue(True)", "assertNotIn('marker', vars(__import__('builtins')))")
+        setter = "import builtins\n\nbuiltins.marker = 1\n" + PASSING_MODULE
         self.track("gate/x/test_a.py", setter)
         self.track("gate/x/test_b.py", body)
         self.assertEqual(self.pytests(), "covered 2")
 
     def test_the_tests_run_under_the_pinned_interpreter(self):
-        body = GOOD.replace("assertTrue(True)", "assertEqual(__import__('sys').version_info[:2], (3, 15))")
+        body = PASSING_MODULE.replace("assertTrue(True)", "assertEqual(__import__('sys').version_info[:2], (3, 15))")
         self.track("gate/x/test_a.py", body)
         self.assertEqual(self.pytests(), "covered 1")
 
     def test_the_tests_run_with_warnings_as_errors(self):
-        body = GOOD.replace("assertTrue(True)", "assertIn('error', __import__('sys').warnoptions)")
+        body = PASSING_MODULE.replace("assertTrue(True)", "assertIn('error', __import__('sys').warnoptions)")
         self.track("gate/x/test_a.py", body)
         self.assertEqual(self.pytests(), "covered 1")
 
 
-class PytestsRowsTogether(Base):
+class PytestsRowsTogether(PythonRowsTest):
     """Several rows run the pytests wrapper, each over its own scope: a tracked test module belongs to exactly one."""
 
     def setUp(self):
         super().setUp()
-        self.track("gate/x/test_a.py", GOOD)
+        self.track("gate/x/test_a.py", PASSING_MODULE)
         self.track("gate/y/__init__.py", "")
-        self.track("gate/y/test_b.py", GOOD.replace("assertTrue(True)", "fail('the other row runs this one')"))
+        self.track(
+            "gate/y/test_b.py", PASSING_MODULE.replace("assertTrue(True)", "fail('the other row runs this one')")
+        )
 
     def test_a_module_in_another_rows_scope_is_left_to_that_row(self):
         self.register(registered("pytests", NOT_Y_TESTS), registered("pytests-y", Y_TESTS))
@@ -372,7 +378,7 @@ class PytestsRowsTogether(Base):
         # would run in both rows.
         self.track("gate/proofs/__init__.py", "")
         self.track("gate/proofs/drivers/__init__.py", "")
-        self.track("gate/proofs/drivers/test_d.py", GOOD)
+        self.track("gate/proofs/drivers/test_d.py", PASSING_MODULE)
         with_drivers = ("git", ":(glob)gate/**/test_*.py", ":(glob,exclude)gate/y/**")
         proofs = registered("proofs", DRIVERS, command=PROOFS_COMMAND)
         self.register(registered("pytests", with_drivers), registered("pytests-y", Y_TESTS), proofs)
@@ -385,8 +391,8 @@ class PytestsRowsTogether(Base):
         # Several rows run the proofs wrapper: the one whose scope holds the driver is the one named.
         self.track("gate/proofs/__init__.py", "")
         self.track("gate/proofs/drivers/__init__.py", "")
-        self.track(FIRST_DRIVER, GOOD)
-        self.track(D2, GOOD)
+        self.track(FIRST_DRIVER, PASSING_MODULE)
+        self.track(D2, PASSING_MODULE)
         with_drivers = ("git", ":(glob)gate/**/test_*.py", ":(glob,exclude)gate/y/**", f":(glob,exclude){FIRST_DRIVER}")
         rows_ = [registered("proofs", DRIVERS_BUT_THE_SECOND, command=PROOFS_COMMAND)]
         rows_.append(registered("proofs-2", SECOND_DRIVER_ONLY, command=PROOFS_COMMAND))
@@ -400,8 +406,8 @@ class PytestsRowsTogether(Base):
         # The proofs rows run at fewer tiers than these rows: a driver left out of every one of them is red here too.
         self.track("gate/proofs/__init__.py", "")
         self.track("gate/proofs/drivers/__init__.py", "")
-        self.track(FIRST_DRIVER, GOOD)
-        self.track(D2, GOOD)
+        self.track(FIRST_DRIVER, PASSING_MODULE)
+        self.track(D2, PASSING_MODULE)
         rows_ = [registered("proofs", DRIVERS_BUT_THE_SECOND, command=PROOFS_COMMAND)]
         self.register(registered("pytests", NOT_Y_TESTS), registered("pytests-y", Y_TESTS), *rows_)
         self.assertEqual(self.pytests(NOT_Y_TESTS), f"exit 1: {D2}: {NO_PROOFS_ROW}")
@@ -443,7 +449,7 @@ class PytestsRowsTogether(Base):
         # Without the other rows' scopes, which row runs a module is not known: the registry is named, no module.
         self.track("gate/proofs/__init__.py", "")
         self.track("gate/proofs/drivers/__init__.py", "")
-        self.track(FIRST_DRIVER, GOOD)
+        self.track(FIRST_DRIVER, PASSING_MODULE)
         self.register(registered("pytests", NOT_Y_TESTS), registered("pytests-y", Y_TESTS))
         # The witness: with the registry read, the driver that no proofs row lists is the row's reason.
         self.assertEqual(self.pytests(NOT_Y_TESTS), f"exit 1: {FIRST_DRIVER}: {NO_PROOFS_ROW}")
@@ -468,15 +474,15 @@ class PytestsRowsTogether(Base):
         )
 
 
-class ProofsRowsTogether(Base):
+class ProofsRowsTogether(PythonRowsTest):
     """Several rows run the proofs wrapper, each over its own scope: a tracked driver belongs to exactly one."""
 
     def setUp(self):
         super().setUp()
         self.track("gate/proofs/__init__.py", "")
         self.track("gate/proofs/drivers/__init__.py", "")
-        self.track(FIRST_DRIVER, GOOD)
-        self.track(D2, GOOD)
+        self.track(FIRST_DRIVER, PASSING_MODULE)
+        self.track(D2, PASSING_MODULE)
 
     def register_proofs(self, *rows):
         """The world's tracked registry: the pytests row, and these rows, each running the proofs wrapper."""
@@ -541,7 +547,7 @@ class ProofsRowsTogether(Base):
     def test_a_driver_below_the_drivers_directory_is_no_proofs_rows(self):
         self.register_proofs(("proofs", DRIVERS))
         self.track("gate/proofs/drivers/more/__init__.py", "")
-        self.track("gate/proofs/drivers/more/test_deep.py", GOOD)
+        self.track("gate/proofs/drivers/more/test_deep.py", PASSING_MODULE)
         self.assertEqual(self.proofs(DRIVERS), "covered 2")
 
     def test_a_registry_that_is_not_json_is_a_failed_line(self):
@@ -775,7 +781,7 @@ class ProofsRowsPin(unittest.TestCase):
         self.assertEqual(inexact_floors(self.replaced("proofs", min_wants=n + 1), listed), want)
 
 
-class Wrappers(Base):
+class Wrappers(PythonRowsTest):
     def test_the_watchdog_reaches_a_module_the_wrapper_started(self):
         # A wrapper's children stay in its process group: in a session of their own they would outlive the row.
         self.check_the_watchdog_reaches_a_module_the_wrapper_started("")
@@ -789,9 +795,9 @@ class Wrappers(Base):
     def check_the_watchdog_reaches_a_module_the_wrapper_started(self, prelude: str) -> None:
         w = self.witness("start")
         hold = f"__import__('os').write(__import__('os').open({w.path!r}, 1), b's')\n        wait_for_signal_handlers()"
-        module = prelude + support.SIGNAL_HANDLER_WAIT_CODE + GOOD.replace("self.assertTrue(True)", hold)
+        module = prelude + support.SIGNAL_HANDLER_WAIT_CODE + PASSING_MODULE.replace("self.assertTrue(True)", hold)
         self.track("gate/x/test_a.py", module)
-        h = self.start([self.row("pytests", command=wrapper("pytests"), expected_scope=TESTS, job="test")])
+        h = self.start([self.row("pytests", command=files_wrapper("pytests"), expected_scope=TESTS, job="test")])
         w.started(1)
         self.timers.expect("watchdog:test/pytests").fire()
         h.join()
@@ -799,7 +805,7 @@ class Wrappers(Base):
         w.gone()
 
 
-class Start(Base):
+class Start(PythonRowsTest):
     def test_start_resets_sigchld_to_its_default(self):
         # An ignored SIGCHLD survives exec. A real signal handler stands in for it: only test_sigchld.py may name the
         # ignore disposition (ruff.toml's one TID251 waiver for SIG_IGN), and any non-default value proves the reset
@@ -811,25 +817,27 @@ class Start(Base):
         self.assertEqual(signal.getsignal(signal.SIGCHLD), signal.SIG_DFL)
 
 
-class Pyfloor(Base):
+class Pyfloor(PythonRowsTest):
     def pyfloor(self, *paths):
-        self.run_rows([self.row("pyfloor", command=wrapper("pyfloor"), expected_scope=("git", *paths), job="lint")])
+        self.run_rows(
+            [self.row("pyfloor", command=files_wrapper("pyfloor"), expected_scope=("git", *paths), job="lint")]
+        )
         return self.reason("pyfloor")
 
     def test_the_modules_run_under_the_floor(self):
-        body = GOOD.replace("assertTrue(True)", "assertEqual(__import__('sys').version_info[:2], (3, 12))")
+        body = PASSING_MODULE.replace("assertTrue(True)", "assertEqual(__import__('sys').version_info[:2], (3, 12))")
         self.track("gate/x/test_a.py", body)
         self.track("gate/x/test_b.py", body)
         self.assertEqual(self.pyfloor("gate/x/test_a.py", "gate/x/test_b.py"), "covered 2")
 
     def test_only_the_listed_modules_run(self):
-        self.track("gate/x/test_a.py", GOOD)
+        self.track("gate/x/test_a.py", PASSING_MODULE)
         self.track("gate/x/test_other.py", "raise SystemExit('not listed')\n")
         self.assertEqual(self.pyfloor("gate/x/test_a.py"), "covered 1")
 
     def test_syntax_newer_than_the_floor_is_red(self):
         # An unparenthesised except is 3.14 syntax: the floor interpreter cannot import the module.
-        body = GOOD.replace(
+        body = PASSING_MODULE.replace(
             "self.assertTrue(True)", "try:\n            pass\n        except ValueError, TypeError:\n            pass"
         )
         self.track("gate/x/test_a.py", body)
@@ -839,7 +847,7 @@ class Pyfloor(Base):
 
     def test_an_api_newer_than_the_floor_is_red(self):
         # copy.replace is new in 3.13: under the floor interpreter the test errors.
-        body = GOOD.replace("assertTrue(True)", "assertTrue(__import__('copy').replace)")
+        body = PASSING_MODULE.replace("assertTrue(True)", "assertTrue(__import__('copy').replace)")
         self.track("gate/x/test_a.py", body)
         want = "exit 1: gate/x/test_a.py: pyshim: gate.x.test_a: failed: 0 failures, 1 errors"
         self.assertEqual(self.pyfloor("gate/x/test_a.py"), want)
@@ -849,7 +857,7 @@ class Pyfloor(Base):
         # `gate/x/b/test_c.py` both name gate.x.b.test_c, so the dotted one would never run while its path counted as
         # passed.
         ran = os.path.join(self.root, "ran")
-        body = f"with open({ran!r}, 'a') as f:\n    f.write(__file__ + '\\n')\n" + GOOD
+        body = f"with open({ran!r}, 'a') as f:\n    f.write(__file__ + '\\n')\n" + PASSING_MODULE
         self.track("gate/x/b/__init__.py", "")
         self.track("gate/x/b/test_c.py", body)
         self.assertEqual(self.pyfloor("gate/x/b/test_c.py"), "covered 1")
@@ -867,7 +875,7 @@ class Pyfloor(Base):
         # One of the floor modules pyfloor's expected_scope lists, run for real from the real repository through the
         # wrapper.
         scope = ("git", "gate/runner/tests/test_run_guard.py")
-        self.run_rows([self.row("pyfloor", command=wrapper("pyfloor"), expected_scope=scope)], repo=support.REPO)
+        self.run_rows([self.row("pyfloor", command=files_wrapper("pyfloor"), expected_scope=scope)], repo=support.REPO)
         self.assertEqual(self.reason("pyfloor"), "covered 1")
 
 
