@@ -15,7 +15,7 @@ import tarfile
 
 from gate.toolchain import manifest
 from gate.toolchain.tests import support
-from gate.toolchain.tests.test_install import InstallTest
+from gate.toolchain.tests.support_install import InstallTest
 
 BLOCK = 512
 

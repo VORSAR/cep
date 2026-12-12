@@ -15,8 +15,9 @@ import os
 import threading
 
 from gate import wait
+from gate.toolchain.tests.support_install import InstallTest
 from gate.toolchain.tests.support_parity import RECOVER, ParityTest
-from gate.toolchain.tests.test_install import Exec, InstallTest
+from gate.toolchain.tests.test_install import Exec
 
 CAP_S = 30  # hashing a small fake tool takes milliseconds
 
