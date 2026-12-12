@@ -13,8 +13,7 @@ from unittest import mock
 
 from gate.runner import git
 from gate.runner.tests import support
-
-IDENTITY = ("-c", "user.name=t", "-c", "user.email=t@example.com")
+from gate.runner.tests.support import IDENTITY
 
 
 class GitTest(support.GateTest):
