@@ -337,3 +337,30 @@ func selectionDerefs(sel *types.Selection) int {
 	}
 	return n
 }
+
+// usesUnsafe reports a node naming package unsafe or one of its members, or an expression of a type whose underlying
+// type is unsafe.Pointer: a pointer that passes through uintptr or unsafe.Pointer loses the reach the walk tracks, so
+// memory others hold may be written through it.
+func (w *startupWalk) usesUnsafe(n ast.Node) bool {
+	e, ok := n.(ast.Expr)
+	if !ok {
+		return false
+	}
+	if id, isIdent := e.(*ast.Ident); isIdent && isUnsafeObject(w.info.Uses[id]) {
+		return true
+	}
+	t := w.info.TypeOf(e)
+	if t == nil {
+		return false
+	}
+	b, isBasic := t.Underlying().(*types.Basic)
+	return isBasic && b.Kind() == types.UnsafePointer
+}
+
+// isUnsafeObject reports package unsafe's name or one of its members (unsafe.Pointer, unsafe.Add, unsafe.Slice).
+func isUnsafeObject(obj types.Object) bool {
+	if pkg, isPkg := obj.(*types.PkgName); isPkg {
+		return pkg.Imported().Path() == "unsafe"
+	}
+	return obj != nil && obj.Pkg() != nil && obj.Pkg().Path() == "unsafe"
+}
