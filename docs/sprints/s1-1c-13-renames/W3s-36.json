@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "commit": "test(gate/toolchain/tests): the parity harness is copied to support_parity: ParityTest with its fake-tool helpers and constants",
+  "moves": [
+    {
+      "from": "gate.toolchain.tests.test_parity",
+      "to": "gate.toolchain.tests.support_parity",
+      "decls": [],
+      "qualifiers": {},
+      "copies": [
+        {
+          "from": "gate.toolchain.tests.test_parity:ARCHIVE_DIGEST",
+          "to": "gate.toolchain.tests.support_parity:ARCHIVE_DIGEST"
+        },
+        {
+          "from": "gate.toolchain.tests.test_parity:RECOVER",
+          "to": "gate.toolchain.tests.support_parity:RECOVER"
+        },
+        {
+          "from": "gate.toolchain.tests.test_parity:RUN_ID",
+          "to": "gate.toolchain.tests.support_parity:RUN_ID"
+        },
+        {
+          "from": "gate.toolchain.tests.test_parity:reasons_of",
+          "to": "gate.toolchain.tests.support_parity:reasons_of"
+        },
+        {
+          "from": "gate.toolchain.tests.test_parity:python_script",
+          "to": "gate.toolchain.tests.support_parity:python_script"
+        },
+        {
+          "from": "gate.toolchain.tests.test_parity:prints",
+          "to": "gate.toolchain.tests.support_parity:prints"
+        },
+        {
+          "from": "gate.toolchain.tests.test_parity:tree_by_hand",
+          "to": "gate.toolchain.tests.support_parity:tree_by_hand"
+        },
+        {
+          "from": "gate.toolchain.tests.test_parity:write_file",
+          "to": "gate.toolchain.tests.support_parity:write_file"
+        },
+        {
+          "from": "gate.toolchain.tests.test_parity:ParityTest",
+          "to": "gate.toolchain.tests.support_parity:ParityTest"
+        }
+      ]
+    }
+  ]
+}
