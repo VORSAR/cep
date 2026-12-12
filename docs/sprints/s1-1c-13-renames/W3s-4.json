@@ -1,0 +1,29 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the pyfloor wrapper's tests move to test_rows_pyfloor",
+ "moves": [
+  {
+   "from": "gate.runner.tests.test_rows_py",
+   "to": "gate.runner.tests.test_rows_pyfloor",
+   "decls": [
+    "Pyfloor"
+   ],
+   "qualifiers": {},
+   "copies": []
+  }
+ ],
+ "edits": [
+  {
+   "file": "gate/registry.json",
+   "pointer": "/rows/24/min_wants",
+   "from": 94,
+   "to": 95
+  },
+  {
+   "file": "gate/law.json",
+   "pointer": "/instruments/23/min_wants",
+   "from": 94,
+   "to": 95
+  }
+ ]
+}
