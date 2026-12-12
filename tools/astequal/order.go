@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -69,26 +70,56 @@ func (r *rewrittenSide) initialiserKeys() map[ast.Expr]string {
 	return initialisers
 }
 
-// orderFreeEntries are the entries of the compared units' initialisation orders whose start-up is order-free
+// initRoles are the roles of the compared units' initialisation-order entries, by key. free are the order-free ones
 // (startup.orderFree): with no effect and no package-level variable read, the initialiser gives the same value at any
-// place in the order, and no initialiser whose reads Go's order follows can observe where it ran. dynamic are the
-// entries whose start-up makes a call the judge does not follow (startup.dynamic): through an interface method, a
-// function value or a function outside the test files, such an initialiser may read an order-free variable with no
-// initialisation dependency on it, so it sees the variable set only when the variable comes first.
-func (r *rewrittenSide) orderFreeEntries(dirs map[string]bool) (free, dynamic map[string]bool) {
+// place in the order, and no initialiser whose reads Go's order follows can observe where it ran. dynamic are those
+// whose start-up makes a call the judge does not follow (startup.dynamic). dispatched are the free ones such a call
+// may read with no initialisation dependency: Go's order follows every reference but a method called through an
+// interface (a function value comes from a reference some initialiser makes), so only a method can read a variable
+// unseen, and only a test-file method can name a test-file variable. A free entry setting a variable of a
+// production file, or one a test-file method reaches (methodReached), is dispatched.
+type initRoles struct {
+	free, dynamic, dispatched map[string]bool
+}
+
+// orderFreeEntries are the initRoles of the compared units' initialisation-order entries.
+func (r *rewrittenSide) orderFreeEntries(dirs map[string]bool) initRoles {
 	initialisers := r.initialiserKeys()
 	j := newStartupJudge(r.side)
-	free, dynamic = map[string]bool{}, map[string]bool{}
+	reached, k := methodReached(r.side, dirs)
+	roles := initRoles{free: map[string]bool{}, dynamic: map[string]bool{}, dispatched: map[string]bool{}}
 	for _, cu := range r.side.units {
 		if len(cu.unit.files) == 0 || !dirs[path.Dir(cu.unit.files[0])] {
 			continue
 		}
 		for _, initializer := range cu.info.InitOrder {
 			key, s := r.initializerKey(initializer, initialisers), j.exprs(cu.info, initializer.Rhs)
-			free[key], dynamic[key] = s.orderFree(), s.dynamic
+			roles.free[key], roles.dynamic[key] = s.orderFree(), s.dynamic
+			roles.dispatched[key] = s.orderFree() && slices.ContainsFunc(initializer.Lhs, func(v *types.Var) bool {
+				return !isTestFileObject(r.side, v) || reached[k.key(v)]
+			})
 		}
 	}
-	return free, dynamic
+	return roles
+}
+
+// methodReached are the test-file declarations of dirs at the side c that a test-file method reaches in the
+// reference graph, by the keys of the keyer it returns.
+func methodReached(c *typeCheckedSide, dirs map[string]bool) (map[string]bool, *symbolicKeyer) {
+	k := newSymbolicKeyer(c, map[string]string{})
+	var methods []string
+	for _, name := range slices.Sorted(maps.Keys(c.files)) {
+		if !strings.HasSuffix(name, "_test.go") || !dirs[path.Dir(name)] {
+			continue
+		}
+		info := c.typeInfoOfFile(name)
+		for _, decl := range c.files[name].Decls {
+			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv != nil && info.Defs[fn.Name] != nil {
+				methods = append(methods, k.key(info.Defs[fn.Name]))
+			}
+		}
+	}
+	return newReferenceGraph(c, dirs).reached(methods...), k
 }
 
 // ordersOf is one unit's orders.
