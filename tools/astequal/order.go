@@ -71,22 +71,24 @@ func (r *rewrittenSide) initialiserKeys() map[ast.Expr]string {
 
 // orderFreeEntries are the entries of the compared units' initialisation orders whose start-up is order-free
 // (startup.orderFree): with no effect and no package-level variable read, the initialiser gives the same value at any
-// place in the order, and no other initialiser can observe where it ran.
-func (r *rewrittenSide) orderFreeEntries(dirs map[string]bool) map[string]bool {
+// place in the order, and no initialiser whose reads Go's order follows can observe where it ran. dynamic are the
+// entries whose start-up makes a call the judge does not follow (startup.dynamic): through an interface method, a
+// function value or a function outside the test files, such an initialiser may read an order-free variable with no
+// initialisation dependency on it, so it sees the variable set only when the variable comes first.
+func (r *rewrittenSide) orderFreeEntries(dirs map[string]bool) (free, dynamic map[string]bool) {
 	initialisers := r.initialiserKeys()
 	j := newStartupJudge(r.side)
-	free := map[string]bool{}
+	free, dynamic = map[string]bool{}, map[string]bool{}
 	for _, cu := range r.side.units {
 		if len(cu.unit.files) == 0 || !dirs[path.Dir(cu.unit.files[0])] {
 			continue
 		}
 		for _, initializer := range cu.info.InitOrder {
-			if j.exprs(cu.info, initializer.Rhs).orderFree() {
-				free[r.initializerKey(initializer, initialisers)] = true
-			}
+			key, s := r.initializerKey(initializer, initialisers), j.exprs(cu.info, initializer.Rhs)
+			free[key], dynamic[key] = s.orderFree(), s.dynamic
 		}
 	}
-	return free
+	return free, dynamic
 }
 
 // ordersOf is one unit's orders.

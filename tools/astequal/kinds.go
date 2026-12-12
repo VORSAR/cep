@@ -365,14 +365,13 @@ func onlyAccounted(dir string, lines, other map[string]bool, heads map[string]st
 }
 
 // kindOrderRefusals is orderRefusals with the keys of skip (test functions, arriving variables) left out of both
-// sides' orders, and each side's order-free variables (orderFreeEntries) out of its initialisation order: "package <p>:
-// <kind> order differs" per package and kind, sorted.
+// sides' orders, and each side's order-free variables (orderFreeEntries) out of its initialisation order but for their
+// place against the entries that make a call the judge does not follow (relaxedOrder): "package <p>: <kind> order
+// differs" per package and kind, sorted.
 func kindOrderRefusals(b, a *rewrittenSide, dirs, skip map[string]bool) []string {
 	before, after := b.packageOrders(dirs), a.packageOrders(dirs)
-	freeBefore, freeAfter := b.orderFreeEntries(dirs), a.orderFreeEntries(dirs)
-	kept := func(keys []string, free map[string]bool) []string {
-		return slices.DeleteFunc(slices.Clone(keys), func(key string) bool { return skippedEntry(key, skip) || free[key] })
-	}
+	freeBefore, dynamicBefore := b.orderFreeEntries(dirs)
+	freeAfter, dynamicAfter := a.orderFreeEntries(dirs)
 	var refused []string
 	for _, cu := range b.side.units {
 		afterOrders, held := after[cu.unit.variant]
@@ -380,17 +379,37 @@ func kindOrderRefusals(b, a *rewrittenSide, dirs, skip map[string]bool) []string
 			continue
 		}
 		for i, kind := range orderedKinds {
-			fb, fa := freeBefore, freeAfter
+			fb, db, fa, da := freeBefore, dynamicBefore, freeAfter, dynamicAfter
 			if i > 0 {
-				fb, fa = nil, nil // only the initialisation order holds variables
+				fb, db, fa, da = nil, nil, nil, nil // only the initialisation order holds variables
 			}
-			if !slices.Equal(kept(before[cu.unit.variant][i], fb), kept(afterOrders[i], fa)) {
+			if !slices.Equal(relaxedOrder(before[cu.unit.variant][i], skip, fb, db),
+				relaxedOrder(afterOrders[i], skip, fa, da)) {
 				refused = append(refused, fmt.Sprintf("package %s: %s order differs", cu.unit.path, kind))
 			}
 		}
 	}
 	slices.Sort(refused)
 	return slices.Compact(refused)
+}
+
+// relaxedOrder is an order with the entries of skip and the order-free ones (free) left out, each entry of dynamic
+// naming the order-free entries before it: an initialiser that calls what the judge does not follow may read an
+// order-free variable Go's order does not place first, so it must see the same ones set.
+func relaxedOrder(keys []string, skip, free, dynamic map[string]bool) []string {
+	var kept, freeSoFar []string
+	for _, key := range keys {
+		switch {
+		case skippedEntry(key, skip):
+		case free[key]:
+			freeSoFar = append(freeSoFar, key)
+		case dynamic[key]:
+			kept = append(kept, key+" after {"+strings.Join(slices.Sorted(slices.Values(freeSoFar)), ", ")+"}")
+		default:
+			kept = append(kept, key)
+		}
+	}
+	return kept
 }
 
 // skippedEntry reports whether skip holds an order entry, or every key of an initialisation-order entry, which joins
