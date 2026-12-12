@@ -22,3 +22,19 @@ func TestReshapeReorderingOrderFreeVariablesAfterAnInterfaceCallIsEqual(t *testi
 	wantReshapeExit(t, orderSplitCase("strings", "strings", x+interfaceReader+first+second,
 		x+interfaceReader+second, first).run(t), 0)
 }
+
+func TestReshapeMovingAnOrderFreeVariableNoMethodReadsAfterAnInterfaceCallIsEqual(t *testing.T) {
+	t.Parallel()
+	const x = "\nvar x = strings.Repeat(\"ab\", 2)\n\nfunc readX() string { return x }\n"
+	const reader = "\ntype getter interface{ get() string }\n\ntype impl struct{}\n\n" +
+		"func (impl) get() string { return strings.ToLower(\"k\") }\n\nvar g getter = impl{}\n\nvar y = g.get()\n"
+	wantReshapeExit(t, orderSplitCase("strings", "strings", x+reader, reader, x).run(t), 0)
+}
+
+func TestReshapeMovingAnOrderFreeVariableAMethodReadsThroughAFunctionAfterAnInterfaceCallIsRefused(t *testing.T) {
+	t.Parallel()
+	const x = "\nvar x = strings.Repeat(\"ab\", 2)\n"
+	const reader = "\nfunc readX() string { return x }\n\ntype getter interface{ get() string }\n\ntype impl struct{}\n\n" +
+		"func (impl) get() string { return strings.ToLower(readX()) }\n\nvar g getter = impl{}\n\nvar y = g.get()\n"
+	wantReshapeExit(t, orderSplitCase("strings", "strings", x+reader, reader, x).run(t), 2, initOrderRefusalP)
+}
