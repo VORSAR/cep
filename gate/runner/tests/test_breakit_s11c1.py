@@ -13,8 +13,8 @@ from gate.runner import git, law
 from gate.runner.rows import deps as deps_row
 from gate.runner.rows import gomods, lawdelta
 from gate.runner.tests import support
+from gate.runner.tests.support import IDENTITY
 
-IDENTITY = ("-c", "user.name=t", "-c", "user.email=t@example.com")
 FLAG = "SPEC changed — owner decision required"
 
 
