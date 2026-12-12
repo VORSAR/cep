@@ -67,6 +67,9 @@ func TestMoveLeavingABuilderThatWritesThroughAnAliasBehindDiffers(t *testing.T) 
 			"\tp := &st\n\tp.s[0] = 99\n\treturn 1\n}()\n", "writes through p"},
 		{"a field of a pointer", "var builder = func() int {\n\tp := &struct{ s []int }{}\n\tp.s = shared\n" +
 			"\tp.s[0] = 99\n\treturn 1\n}()\n", "writes through p"},
+		{"a literal's parameter set later in the loop", "var builder = func() int {\n\tvar y []int\n" +
+			"\tfor i := range 2 {\n\t\tif i == 1 {\n\t\t\ty[0] = 99\n\t\t}\n\t\tfunc(s []int) { y = s }(shared)\n" +
+			"\t}\n\treturn 1\n}()\n", "writes through y"},
 		{"a type switch", "var builder = func() int {\n\tvar v any = shared\n\tswitch x := v.(type) {\n" +
 			"\tcase []int:\n\t\tx[0] = 99\n\t}\n\treturn 1\n}()\n", "writes through x"},
 	} {

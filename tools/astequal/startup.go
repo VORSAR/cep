@@ -222,12 +222,18 @@ func (w *startupWalk) fieldObjects(lists ...*ast.FieldList) []types.Object {
 // stores in it: a store of a value that is not fresh shares the target's root local from one indirection past the
 // target (s := get() from 1, so s[0] = 99 writes shared memory; p.s = shared from 2, so p.s itself is p's own), and a
 // store in a shared local shares every local its value names (p.s = local lets others reach local). A local the walk
-// does not see declared, as a type switch's, and a parameter are shared from one indirection.
+// does not see declared, as a type switch's, and a parameter are shared from one indirection, a literal's called
+// where it is written among them before any store is judged (a loop may write through what the call sets later).
 func (w *startupWalk) taint(n ast.Node) {
 	ast.Inspect(n, func(n ast.Node) bool {
-		if id, ok := n.(*ast.Ident); ok {
-			if obj := w.info.Defs[id]; obj != nil && isLocalVar(obj) {
+		switch x := n.(type) {
+		case *ast.Ident:
+			if obj := w.info.Defs[x]; obj != nil && isLocalVar(obj) {
 				w.local[obj] = true
+			}
+		case *ast.CallExpr:
+			if lit, ok := ast.Unparen(x.Fun).(*ast.FuncLit); ok {
+				w.shareFields(lit.Type.Params)
 			}
 		}
 		return true
