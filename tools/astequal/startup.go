@@ -17,7 +17,11 @@ import (
 // method of (startupWalk.function). time.Date and (time.Time).Format qualify only for a time not in time.Local: the
 // first use of time.Local loads the process time zone from TZ once for the whole binary, so a call that may use it is
 // an effect (loadsLocalZone). Left off: flag's functions (they register a flag, which check 2 judges) and functions
-// outside the standard library.
+// outside the standard library. regexp.MustCompile's panic is allowed because its pattern is a constant or a value of
+// these functions, so it panics at every start-up or at none (a pattern joined by filepath.Join panicking on one
+// platform only is the rare exception). fmt.Sprintf of a pointer prints a heap address, which the allocation order
+// may change, so swapping two such initialisers may change a value: rare enough to leave on the list. time.UTC is a
+// package-level variable, so a time.Date in UTC reads one and is never order-free: stricter than needed, not wrong.
 var pureFuncs = map[string]bool{
 	"errors.New":            true,
 	"fmt.Sprintf":           true,
