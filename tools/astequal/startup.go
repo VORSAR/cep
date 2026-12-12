@@ -61,17 +61,26 @@ func (s startup) orderFree() bool { return len(s.effects) == 0 && len(s.reads) =
 
 // startupJudge reads the start-up of package-level variables of the side c: the initialisers' evaluation and, followed
 // transitively, the bodies of the test-file functions and methods they call. A function literal's body is read only
-// where the literal is called, directly or through the test-file variable it initialises.
+// where the literal is called, directly or through the test-file variable it initialises. Each test-file function's
+// body is read once for its own start-up and the test-file functions it calls; a call's start-up is the union over
+// every function it reaches, so a recursive or mutually recursive call needs no placeholder.
 type startupJudge struct {
 	c     *typeCheckedSide
-	funcs map[*types.Func]*startup // a test-file function's start-up, once read; empty while it is being read
+	own   map[*types.Func]*ownStartup // a test-file function's own start-up, once read
+	funcs map[*types.Func]startup     // a test-file function's start-up with what it reaches, once gathered
+}
+
+// ownStartup is one test-file function's body read alone: its start-up and the test-file functions it calls.
+type ownStartup struct {
+	startup
+	calls []*types.Func
 }
 
 func newStartupJudge(c *typeCheckedSide) *startupJudge {
-	return &startupJudge{c: c, funcs: map[*types.Func]*startup{}}
+	return &startupJudge{c: c, own: map[*types.Func]*ownStartup{}, funcs: map[*types.Func]startup{}}
 }
 
-// exprs is the start-up of initialisers whose syntax info describes.
+// exprs is the start-up of initialisers whose syntax info describes, with that of each test-file function they call.
 func (j *startupJudge) exprs(info *types.Info, values ...ast.Expr) startup {
 	w := newStartupWalk(j, info)
 	for _, v := range values {
@@ -80,31 +89,67 @@ func (j *startupJudge) exprs(info *types.Info, values ...ast.Expr) startup {
 	for _, v := range values {
 		w.walk(v)
 	}
+	for fn := range w.calls {
+		s := j.function(fn)
+		for _, e := range s.effects {
+			w.effects[e] = true
+		}
+		for _, r := range s.reads {
+			w.reads[r] = true
+		}
+	}
 	return w.result()
 }
 
-// function is the start-up of a call of the test-file function fn: its body read with its parameters as memory the
-// caller shares.
+// function is the start-up of a call of the test-file function fn: the union of the own start-ups of fn and of every
+// test-file function it reaches through calls.
 func (j *startupJudge) function(fn *types.Func) startup {
 	if s, ok := j.funcs[fn]; ok {
-		return *s
+		return s
 	}
-	j.funcs[fn] = &startup{} // a recursive call adds nothing the outer read does not
+	effects, reads := map[string]bool{}, map[string]bool{}
+	seen := map[*types.Func]bool{fn: true}
+	for queue := []*types.Func{fn}; len(queue) > 0; queue = queue[1:] {
+		own := j.ownStartupOf(queue[0])
+		for _, e := range own.effects {
+			effects[e] = true
+		}
+		for _, r := range own.reads {
+			reads[r] = true
+		}
+		for _, g := range own.calls {
+			if !seen[g] {
+				seen[g] = true
+				queue = append(queue, g)
+			}
+		}
+	}
+	s := startup{effects: slices.Sorted(maps.Keys(effects)), reads: slices.Sorted(maps.Keys(reads))}
+	j.funcs[fn] = s
+	return s
+}
+
+// ownStartupOf is fn's body read alone, with its parameters as memory the caller shares; a function with no body the
+// side holds is an effect naming it.
+func (j *startupJudge) ownStartupOf(fn *types.Func) *ownStartup {
+	if own, ok := j.own[fn]; ok {
+		return own
+	}
 	decl, _ := declNodeOf(j.c, fn).(*ast.FuncDecl)
 	info := j.c.typeInfoOfFile(j.c.fset.Position(fn.Pos()).Filename)
 	if decl == nil || decl.Body == nil || info == nil {
-		s := startup{effects: []string{"calls " + fn.FullName()}}
-		j.funcs[fn] = &s
-		return s
+		own := &ownStartup{startup: startup{effects: []string{"calls " + fn.FullName()}}}
+		j.own[fn] = own
+		return own
 	}
 	w := newStartupWalk(j, info)
 	w.shareFields(decl.Recv, decl.Type.Params)
 	w.declareFields(decl.Type.Results)
 	w.taint(decl.Body)
 	w.walk(decl.Body)
-	s := w.result()
-	j.funcs[fn] = &s
-	return s
+	own := &ownStartup{startup: w.result(), calls: slices.Collect(maps.Keys(w.calls))}
+	j.own[fn] = own
+	return own
 }
 
 // startupWalk reads one function body or initialiser for a startupJudge.
@@ -116,11 +161,13 @@ type startupWalk struct {
 	shared  map[types.Object]int  // locals that may reach memory others hold, by the indirections it starts at (taint)
 	local   map[types.Object]bool // locals the walk sees declared, each holding only what the walk stores in it
 	lits    map[*ast.FuncLit]bool // the literals read, so a literal calling itself through its variable ends
+	calls   map[*types.Func]bool  // the test-file functions called, whose start-up the judge adds
 }
 
 func newStartupWalk(j *startupJudge, info *types.Info) *startupWalk {
 	return &startupWalk{j: j, info: info, effects: map[string]bool{}, reads: map[string]bool{},
-		shared: map[types.Object]int{}, local: map[types.Object]bool{}, lits: map[*ast.FuncLit]bool{}}
+		shared: map[types.Object]int{}, local: map[types.Object]bool{}, lits: map[*ast.FuncLit]bool{},
+		calls: map[*types.Func]bool{}}
 }
 
 // result is the walk's start-up, sorted.
