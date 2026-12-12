@@ -15,14 +15,14 @@ from gate.runner import allowlists, docsync, knownissues, law, registry, sprinti
 from gate.runner.rows import suppressions as row
 from gate.runner.tests import support
 
-REASON = "the table reads better laid out by hand"
+LAYOUT_REASON = "the table reads better laid out by hand"
 
 # (comment as written; ruff 0.17.3 keeps the layout — measured with the pinned binary)
 HONOURED_BY_RUFF = (
-    f"# fmt:  skip  # {REASON}",
-    f"# fmt:\tskip  # {REASON}",
-    f"#  fmt:   skip  # {REASON}",
-    f"# {REASON}  # fmt:  skip",
+    f"# fmt:  skip  # {LAYOUT_REASON}",
+    f"# fmt:\tskip  # {LAYOUT_REASON}",
+    f"#  fmt:   skip  # {LAYOUT_REASON}",
+    f"# {LAYOUT_REASON}  # fmt:  skip",
 )
 REGIONS_HONOURED_BY_RUFF = ("# fmt:  off", "# fmt:\toff", "# yapf:  disable", "# yapf:\tdisable")
 
@@ -119,24 +119,26 @@ from gate.zz.drivers import support
 class Planted(support.DriverTest):
 {body}
 """
-RED = '        self.assertRed(run, "lint", "suppressions", "exit 1: failed: x")\n'
+RED_ASSERTION_LINE = '        self.assertRed(run, "lint", "suppressions", "exit 1: failed: x")\n'
 HOLLOWED = {
     "the helper re-defined as a no-op": (
-        "    def assertRed(self, *args):\n        pass\n\n    def test_a(self):\n        run = self.gate()\n" + RED
+        "    def assertRed(self, *args):\n        pass\n\n    def test_a(self):\n        run = self.gate()\n"
+        + RED_ASSERTION_LINE
     ),
     "the failure swallowed by contextlib.suppress": (
         "    def test_a(self):\n        run = self.gate()\n        with contextlib.suppress(AssertionError):\n    "
-        + RED
+        + RED_ASSERTION_LINE
     ),
     "the failure swallowed by try/except": (
         "    def test_a(self):\n        run = self.gate()\n        try:\n    "
-        + RED
+        + RED_ASSERTION_LINE
         + "        except AssertionError:\n            pass\n"
     ),
-    "dead under if 0": "    def test_a(self):\n        run = self.gate()\n        if 0:\n    " + RED,
-    "dead in a loop over ()": "    def test_a(self):\n        run = self.gate()\n        for _ in ():\n    " + RED,
+    "dead under if 0": "    def test_a(self):\n        run = self.gate()\n        if 0:\n    " + RED_ASSERTION_LINE,
+    "dead in a loop over ()": "    def test_a(self):\n        run = self.gate()\n        for _ in ():\n    "
+    + RED_ASSERTION_LINE,
     "dead after an if True: return": (
-        "    def test_a(self):\n        run = self.gate()\n        if True:\n            return\n" + RED
+        "    def test_a(self):\n        run = self.gate()\n        if True:\n            return\n" + RED_ASSERTION_LINE
     ),
 }
 
@@ -146,7 +148,7 @@ class TeethSeesAHollowedCase(unittest.TestCase):
     helper re-defined as a no-op, a failure swallowed, and a call made dead by any form, not only `if False:`."""
 
     def test_the_plain_case_is_counted_as_a_control(self):
-        source = DRIVER.format(body="    def test_a(self):\n        run = self.gate()\n" + RED)
+        source = DRIVER.format(body="    def test_a(self):\n        run = self.gate()\n" + RED_ASSERTION_LINE)
         self.assertEqual(teeth.python_cases(source, "d.py"), (["Planted.test_a"], []))
 
     def test_each_hollowed_case_is_a_fault(self):
@@ -212,13 +214,15 @@ class TeethCountsWhatRuns(unittest.TestCase):
     def test_each_module_that_runs_less_than_it_counts_is_a_fault(self):
         for why, tail in RUNS_LESS.items():
             with self.subTest(why=why):
-                source = DRIVER.format(body="    def test_a(self):\n        run = self.gate()\n" + RED) + tail
+                source = (
+                    DRIVER.format(body="    def test_a(self):\n        run = self.gate()\n" + RED_ASSERTION_LINE) + tail
+                )
                 cases, faults = teeth.python_cases(source, "d.py")
                 self.assertEqual(cases, ["Planted.test_a"])
                 self.assertTrue(faults, f"{why}: the case is counted but never runs")
 
     def test_a_case_in_a_class_unittest_does_not_load_is_a_fault(self):
-        source = DRIVER.format(body="    def test_a(self):\n        run = self.gate()\n" + RED)
+        source = DRIVER.format(body="    def test_a(self):\n        run = self.gate()\n" + RED_ASSERTION_LINE)
         source = source.replace("class Planted(support.DriverTest):", "class Planted:")  # not a TestCase
         cases, faults = teeth.python_cases(source, "d.py")
         self.assertTrue(faults, f"{cases} counted from a class unittest never loads")
