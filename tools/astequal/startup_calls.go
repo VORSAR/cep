@@ -65,9 +65,9 @@ func (w *startupWalk) named(id *ast.Ident, call *ast.CallExpr) {
 			w.literal(lit)
 			return
 		}
-		w.effects["calls the function value "+varName(o)] = true
+		w.unfollowed("calls the function value " + varName(o))
 	default:
-		w.effects["calls a function value"] = true
+		w.unfollowed("calls a function value")
 	}
 }
 
@@ -77,9 +77,9 @@ func (w *startupWalk) selection(sel *types.Selection, call *ast.CallExpr) {
 	fn, isFunc := sel.Obj().(*types.Func)
 	switch {
 	case !isFunc:
-		w.effects["calls the function value "+sel.Obj().Name()] = true
+		w.unfollowed("calls the function value " + sel.Obj().Name())
 	case sel.Kind() == types.MethodVal && types.IsInterface(sel.Recv()):
-		w.effects["calls "+fn.FullName()+" through an interface"] = true
+		w.unfollowed("calls " + fn.FullName() + " through an interface")
 	default:
 		w.function(fn, call)
 	}
@@ -93,7 +93,7 @@ func (w *startupWalk) function(fn *types.Func, call *ast.CallExpr) {
 	case isTestFileObject(w.j.c, fn):
 		w.calls[fn] = true
 	case !pureFuncs[fn.FullName()]:
-		w.effects["calls "+fn.FullName()] = true
+		w.unfollowed("calls " + fn.FullName())
 	case fn.Pkg().Path() == "fmt":
 		w.fmtArguments(fn, call)
 	case processReads[fn.FullName()] != "":
@@ -105,13 +105,19 @@ func (w *startupWalk) function(fn *types.Func, call *ast.CallExpr) {
 // method, so a spread argument list or an argument whose type may hold a method is an effect.
 func (w *startupWalk) fmtArguments(fn *types.Func, call *ast.CallExpr) {
 	if call.Ellipsis.IsValid() {
-		w.effects["calls "+fn.FullName()+" on a spread argument list, whose methods fmt may call"] = true
+		w.unfollowed("calls " + fn.FullName() + " on a spread argument list, whose methods fmt may call")
 	}
 	for _, arg := range call.Args {
 		if t := w.info.TypeOf(arg); t != nil && hasMethods(t) {
-			w.effects["calls "+fn.FullName()+" on a "+t.String()+", whose methods fmt may call"] = true
+			w.unfollowed("calls " + fn.FullName() + " on a " + t.String() + ", whose methods fmt may call")
 		}
 	}
+}
+
+// unfollowed records a call whose body the walk does not follow: an effect, and a dynamic start-up.
+func (w *startupWalk) unfollowed(effect string) {
+	w.effects[effect] = true
+	w.dynamic = true
 }
 
 // hasMethods reports a type through which fmt may call a method: an interface, a type with a method on T or *T, or a
