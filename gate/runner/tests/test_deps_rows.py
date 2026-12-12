@@ -236,3 +236,41 @@ class GoSum(support.GateTest):
         self.assertTrue(
             lines[0].startswith("deps: the T4 go.sum check could not run: git diff --name-only HEAD"), lines
         )
+
+
+LIST_M = (
+    '{"Path": "example.com/main", "Main": true, "Dir": "/w"}\n'
+    '{"Path": "example.com/dep", "Version": "v1.2.0", "Replace": {"Path": "example.com/dep", "Version": "v1.0.0",'
+    ' "Dir": "/cache/example.com/dep@v1.0.0"}, "Dir": "/cache/example.com/dep@v1.0.0"}\n'
+)
+
+
+class LoadModules(support.GateTest):
+    def test_a_replace_directive_is_named(self):
+        """`replace example.com/dep v1.2.0 => example.com/dep v1.0.0` in go.mod: what is built is v1.0.0, but
+        `go list -m -json` reports Version v1.2.0 (the require line) with the replacement under Replace, and
+        `go mod graph` shows v1.2.0 too. A row reading only Version would pass the allowlist's v1.2.0 while v1.0.0
+        (or a local directory, or another module path) is what ships, so load_modules carries the replacement."""
+
+        def fake(row_dir: str, env: dict, cwd: str, name: str, argv, *, ok=(0,)) -> str:
+            # gomods.run, answered by argv: the loader is the deps row's load_modules.
+            argv = list(argv)
+            if argv[:3] == ["go", "list", "-m"]:
+                return LIST_M if cwd == "." else '{"Path": "example.com/proofs", "Main": true, "Dir": "/p"}\n'
+            if argv[:3] == ["go", "mod", "graph"]:
+                return "example.com/main example.com/dep@v1.2.0\n" if cwd == "." else ""
+            if argv[:2] == ["go", "list"] and argv[-1] == "./...":
+                return (
+                    '{"ImportPath": "example.com/dep", "Module": {"Path": "example.com/dep"}}\n' if cwd == "." else ""
+                )
+            if argv[:2] == ["go", "list"] and argv[-1] == "tool":
+                return ""
+            if argv == ["go", "env", "GOVERSION"]:
+                return "go1.27.4\n"
+            raise AssertionError(argv)
+
+        with mock.patch.object(gomods, "run", fake):
+            modules, graph, failures = deps_row.load_modules(self.run_dir, {})
+        # load_modules carries the replacement; the allowlist decides (compare).
+        self.assertEqual([f for f in failures if "replace" in f], [], f"failures {failures}")
+        self.assertEqual([m.replace for m in modules if m.path == "example.com/dep"], ["example.com/dep v1.0.0"])
