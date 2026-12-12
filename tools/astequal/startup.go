@@ -317,6 +317,9 @@ func (w *startupWalk) node(n ast.Node) {
 	if effect := concurrencyEffect(n); effect != "" {
 		w.effects[effect] = true
 	}
+	if w.usesUnsafe(n) {
+		w.effects["uses unsafe"] = true
+	}
 	for _, target := range assignedTargets(n) {
 		w.write(target)
 	}
