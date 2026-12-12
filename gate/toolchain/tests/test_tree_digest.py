@@ -21,7 +21,7 @@ from unittest import mock
 from gate import wait
 from gate.toolchain import parity
 from gate.toolchain.tests import support
-from gate.toolchain.tests.test_parity import RECOVER, RUN_ID, ParityTest, reasons_of, write_file
+from gate.toolchain.tests.support_parity import RECOVER, RUN_ID, ParityTest, reasons_of, write_file
 
 # A child that prints fixed lines, as the hashing child prints the realpath it hashed, its details and its digest;
 # one whose realpath holds a newline, read from the end.
