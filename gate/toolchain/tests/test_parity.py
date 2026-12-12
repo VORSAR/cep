@@ -18,6 +18,7 @@ import subprocess
 import sys
 import unittest
 
+from gate import wait
 from gate.toolchain import manifest, parity
 from gate.toolchain.tests import support
 
@@ -467,6 +468,45 @@ class NothingOutlivesTheProbe(ParityTest):
         readable, _, _ = select.select([reader], [], [], support.CHILD_CAP_S)
         self.assertEqual(readable, [reader], "the grandchild outlived the version probe")
         self.assertEqual(os.read(reader, 1), b"")
+
+    def test_a_group_with_nothing_left_to_signal_is_no_reason(self):
+        # The KILL after the probe meets a group with no member it can signal. macOS answers EPERM there: for a group
+        # whose only member is a zombie, and for a group that a concurrent process listing (ps) still holds after its
+        # last member was reaped. This wait leaves the exited leader unreaped, so its zombie is all the group holds
+        # when the KILL comes; Linux signals a zombie and answers 0. The fixture prints its line and exits 0, and an
+        # unreaped exit status is unread, so the wait answers 0; the probe reaps the zombie after the KILL.
+        answers: list[str] = []
+
+        def is_zombie(pid: int) -> bool:
+            done = subprocess.run(
+                ["ps", "-o", "stat=", "-p", str(pid)], stdin=subprocess.DEVNULL, capture_output=True, check=False
+            )
+            return done.stdout.decode("utf-8", errors="replace").strip().startswith("Z")
+
+        def exited_unreaped(proc, timeout):
+            wait.until("the probe's leader to be a zombie", lambda: is_zombie(proc.pid), cap_s=support.CHILD_CAP_S)
+            try:
+                os.killpg(proc.pid, 0)
+                answers.append("signalled")
+            except PermissionError:
+                answers.append("EPERM")
+            return 0
+
+        reasons = reasons_of(
+            parity._check(
+                [self.tool()],
+                self.cache,
+                self.env,
+                full_tree=False,
+                timing=parity.ProbeTiming(wait=exited_unreaped),
+                spawn=parity.popen,
+                scratch=self.scratch,
+                run_id=RUN_ID,
+                handoff_in=None,
+            )
+        )
+        self.assertEqual(answers, ["EPERM" if sys.platform == "darwin" else "signalled"])  # the witness
+        self.assertEqual(reasons, [])
 
     def kill_quietly(self, pid: int) -> None:
         with contextlib.suppress(ProcessLookupError):
