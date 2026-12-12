@@ -12,16 +12,19 @@ from unittest import mock
 
 from gate.runner import registry, rows
 from gate.runner.tests import support
-
-ROWS = os.path.join(support.GATE, "runner", "rows")
-PASSING_MODULE = (
-    "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertTrue(True)\n"
+from gate.runner.tests.support_rows import (
+    PASSING_MODULE,
+    REGISTERED_COMMAND,
+    REGISTRY,
+    ROWS,
+    TESTS,
+    PythonRowsTest,
+    files_wrapper,
+    registered,
+    unsound,
 )
+
 SKIP = "import unittest\n\n\n@unittest.skip('x')\nclass T(unittest.TestCase):\n    def test_a(self):\n        pass\n"
-TESTS = ("git", ":(glob)gate/**/test_*.py", ":(glob,exclude)gate/proofs/**")
-REGISTRY = "gate/registry.json"
-# How the registry names the pytests wrapper: the argument that marks a row as one that runs test modules.
-REGISTERED_COMMAND = ("python3.15", "-I", "-B", "-X", "utf8", "gate/runner/rows/pytests.py", "{files}")
 Y_TESTS = ("git", ":(glob)gate/y/**/test_*.py")
 NOT_Y_TESTS = (*TESTS, ":(glob,exclude)gate/y/**")
 # How the registry names the proofs wrapper: the argument that marks a row as one that runs proof drivers.
@@ -34,42 +37,13 @@ SECOND_DRIVER_ONLY = ("git", f":(glob){D2}")
 NO_PROOFS_ROW = "no proofs row runs it: add it to one proofs row's expected_scope"
 
 
-def files_wrapper(name):
-    return (sys.executable, "-I", "-B", "-X", "utf8", os.path.join(ROWS, f"{name}.py"), "{files}")
-
-
 def proofs_wrapper(files="{files}"):
     return (sys.executable, "-I", "-B", "-X", "utf8", os.path.join(support.GATE, "proofs", "row.py"), files)
-
-
-def registered(row_id, expected_scope, command=REGISTERED_COMMAND):
-    """One row of a world's gate/registry.json, in the shape `registry.load` reads."""
-    fields = {"id": row_id, "job": row_id, "tiers": ["T2"], "blocking": True, "timeout_s": 60, "needs": []}
-    fields.update(scope=["tools"], expected_scope=list(expected_scope), min_wants=0, lands_in="S1.1a-1")
-    return {**fields, "exclusive": False, "command": list(command)}
 
 
 def wrapper_rows(registered_rows, marker=REGISTERED_COMMAND[5]):
     """The rows whose command names `marker`, in registry order: the pytests wrapper unless another is named."""
     return [row for row in registered_rows if marker in row.command]
-
-
-def unsound(family, what, tier=""):
-    """One line for each way the rows that divide one kind of work between them would leave part of it out of a
-    verdict: no row at all, a row that is not blocking, a row whose tiers are not the first row's, and, when `tier`
-    is named, a family that does not run at it. `what` says what the family runs, for the line of an empty one."""
-    if not family:
-        return [f"no row runs {what}"]
-    found = []
-    first = family[0]
-    for row in family:
-        if not row.blocking:
-            found.append(f"{row.id}: not blocking")
-        if set(row.tiers) != set(first.tiers):
-            found.append(f"{row.id}: tiers {', '.join(row.tiers)}, but {first.id} runs at {', '.join(first.tiers)}")
-    if tier and tier not in first.tiers:
-        found.append(f"{first.id}: tiers {', '.join(first.tiers)}, none of them {tier}")
-    return found
 
 
 def uneven(registered_rows):
@@ -153,28 +127,6 @@ def listed_files(rows_):
             raise AssertionError(f"{row.id}: git ls-files: exit {code}: {err.decode('utf-8', errors='replace')}")
         counts[row.id] = len(out.decode("utf-8", errors="replace").split("\0")[:-1])
     return counts
-
-
-class PythonRowsTest(support.GateTest):
-    def setUp(self):
-        super().setUp()
-        self.toolchain.dirs = [os.path.dirname(sys.executable), support.tool_bin("python-floor")]
-        self.track("gate/__init__.py", "")
-        self.track("gate/x/__init__.py", "")
-        self.register(registered("pytests", TESTS))
-
-    def register(self, *rows):
-        """The world's tracked gate/registry.json: the rows the pytests wrapper reads the other rows' scopes from."""
-        self.track(REGISTRY, json.dumps({"schema": 1, "rows": list(rows)}))
-
-    def pytests(self, expected_scope=TESTS):
-        self.run_rows(
-            [self.row("pytests", command=files_wrapper("pytests"), expected_scope=expected_scope, job="test")]
-        )
-        return self.reason("pytests", "test")
-
-    def out(self):
-        return self.row_file("test", "pytests", "stdout").decode()
 
 
 class Pytests(PythonRowsTest):

@@ -1,0 +1,32 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the row tests import the pytests rows' world, its passing module, wrapper command, registry row and soundness lines, and the pinned smells config, from support_rows",
+ "moves": [
+  {
+   "from": "gate.runner.tests.test_rows_py",
+   "to": "gate.runner.tests.support_rows",
+   "decls": [
+    "ROWS",
+    "PASSING_MODULE",
+    "TESTS",
+    "REGISTRY",
+    "REGISTERED_COMMAND",
+    "files_wrapper",
+    "registered",
+    "unsound",
+    "PythonRowsTest"
+   ],
+   "qualifiers": {},
+   "copies": []
+  },
+  {
+   "from": "gate.runner.tests.test_golangci",
+   "to": "gate.runner.tests.support_rows",
+   "decls": [
+    "DESIGN_TOML"
+   ],
+   "qualifiers": {},
+   "copies": []
+  }
+ ]
+}
