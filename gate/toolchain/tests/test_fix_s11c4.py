@@ -16,7 +16,7 @@ from unittest import mock
 
 from gate.runner import vulndb
 from gate.toolchain import vulndb_fetch
-from gate.toolchain.tests.test_vulndb_fetch import GOOD, NOW, NOW_TEXT, OLD_STAMP, OLD_ZIP, URL, database, serving
+from gate.toolchain.tests.support_vulndb_fetch import GOOD, NOW, NOW_TEXT, OLD_STAMP, OLD_ZIP, URL, database, serving
 
 MODIFIED = "2026-11-11T02:51:11Z"
 ENTRY = {
