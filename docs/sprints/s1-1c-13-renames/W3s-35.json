@@ -1,0 +1,22 @@
+{
+  "schema": 2,
+  "commit": "test(gate/toolchain/tests): the vulndb fetch tests read their fixtures from support_vulndb_fetch, so no fetch test module imports another",
+  "moves": [
+    {
+      "from": "gate.toolchain.tests.test_vulndb_fetch",
+      "to": "gate.toolchain.tests.support_vulndb_fetch",
+      "decls": [
+        "NOW",
+        "NOW_TEXT",
+        "URL",
+        "OLD_ZIP",
+        "OLD_STAMP",
+        "database",
+        "GOOD",
+        "serving"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ]
+}
