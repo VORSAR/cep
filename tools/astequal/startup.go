@@ -47,9 +47,13 @@ var pureBuiltins = []string{"cap", "complex", "imag", "len", "make", "max", "min
 	"recover"}
 
 // startup is what a package-level variable's start-up does beyond computing its value: its effects ("calls os.Setenv",
-// "writes example.com/m/p_test.skip", "starts a goroutine") and the package-level variables it reads, each sorted.
+// "writes example.com/m/p_test.skip", "starts a goroutine") and the package-level variables it reads, each sorted, and
+// whether it makes a call whose body the judge does not follow (an interface method, a function value, a function
+// outside the test files or fmt calling a method): such a call may read a package-level variable with no
+// initialisation dependency on it, which Go's order does not place first.
 type startup struct {
 	effects, reads []string
+	dynamic        bool
 }
 
 // effectFree reports a start-up with no effect.
@@ -97,6 +101,7 @@ func (j *startupJudge) exprs(info *types.Info, values ...ast.Expr) startup {
 		for _, r := range s.reads {
 			w.reads[r] = true
 		}
+		w.dynamic = w.dynamic || s.dynamic
 	}
 	return w.result()
 }
@@ -107,7 +112,7 @@ func (j *startupJudge) function(fn *types.Func) startup {
 	if s, ok := j.funcs[fn]; ok {
 		return s
 	}
-	effects, reads := map[string]bool{}, map[string]bool{}
+	effects, reads, dynamic := map[string]bool{}, map[string]bool{}, false
 	seen := map[*types.Func]bool{fn: true}
 	for queue := []*types.Func{fn}; len(queue) > 0; queue = queue[1:] {
 		own := j.ownStartupOf(queue[0])
@@ -117,6 +122,7 @@ func (j *startupJudge) function(fn *types.Func) startup {
 		for _, r := range own.reads {
 			reads[r] = true
 		}
+		dynamic = dynamic || own.dynamic
 		for _, g := range own.calls {
 			if !seen[g] {
 				seen[g] = true
@@ -124,7 +130,7 @@ func (j *startupJudge) function(fn *types.Func) startup {
 			}
 		}
 	}
-	s := startup{effects: slices.Sorted(maps.Keys(effects)), reads: slices.Sorted(maps.Keys(reads))}
+	s := startup{effects: slices.Sorted(maps.Keys(effects)), reads: slices.Sorted(maps.Keys(reads)), dynamic: dynamic}
 	j.funcs[fn] = s
 	return s
 }
@@ -138,7 +144,7 @@ func (j *startupJudge) ownStartupOf(fn *types.Func) *ownStartup {
 	decl, _ := declNodeOf(j.c, fn).(*ast.FuncDecl)
 	info := j.c.typeInfoOfFile(j.c.fset.Position(fn.Pos()).Filename)
 	if decl == nil || decl.Body == nil || info == nil {
-		own := &ownStartup{startup: startup{effects: []string{"calls " + fn.FullName()}}}
+		own := &ownStartup{startup: startup{effects: []string{"calls " + fn.FullName()}, dynamic: true}}
 		j.own[fn] = own
 		return own
 	}
@@ -162,6 +168,7 @@ type startupWalk struct {
 	local   map[types.Object]bool // locals the walk sees declared, each holding only what the walk stores in it
 	lits    map[*ast.FuncLit]bool // the literals read, so a literal calling itself through its variable ends
 	calls   map[*types.Func]bool  // the test-file functions called, whose start-up the judge adds
+	dynamic bool                  // a call whose body the judge does not follow (startup.dynamic)
 }
 
 func newStartupWalk(j *startupJudge, info *types.Info) *startupWalk {
@@ -172,7 +179,8 @@ func newStartupWalk(j *startupJudge, info *types.Info) *startupWalk {
 
 // result is the walk's start-up, sorted.
 func (w *startupWalk) result() startup {
-	return startup{effects: slices.Sorted(maps.Keys(w.effects)), reads: slices.Sorted(maps.Keys(w.reads))}
+	return startup{effects: slices.Sorted(maps.Keys(w.effects)), reads: slices.Sorted(maps.Keys(w.reads)),
+		dynamic: w.dynamic}
 }
 
 // shareFields marks the named fields of the given lists (a receiver, parameters) as shared: what they point to may be
