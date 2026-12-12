@@ -1,0 +1,18 @@
+{
+  "schema": 2,
+  "commit": "test(gate/toolchain/tests): the installer tests' base InstallTest is copied to support_install",
+  "moves": [
+    {
+      "from": "gate.toolchain.tests.test_install",
+      "to": "gate.toolchain.tests.support_install",
+      "decls": [],
+      "qualifiers": {},
+      "copies": [
+        {
+          "from": "gate.toolchain.tests.test_install:InstallTest",
+          "to": "gate.toolchain.tests.support_install:InstallTest"
+        }
+      ]
+    }
+  ]
+}
