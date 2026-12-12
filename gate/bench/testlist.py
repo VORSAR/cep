@@ -368,9 +368,41 @@ os.rename(sys.argv[1] + ".tmp", sys.argv[1])
 """
 
 
+TEMP_PLACEHOLDER = "<tmp>"
+# macOS's per-user temporary directory, its $TMPDIR: /var/folders/<a>/<b>/T, or under /private, where /var points.
+_MACOS_TEMP_ROOT = r"(?:/private)?/var/folders/[^/\s]+/[^/\s]+/T"
+# The characters of a name tempfile makes: its prefix, eight of [a-z0-9_], its suffix.
+_TEMP_NAME = r"[\w.~@%+=-]+"
+
+
+def temp_roots() -> list[str]:
+    """The directories a test run by this process makes its temporary files under: /tmp, $TMPDIR and
+    tempfile.gettempdir() (the child inherits this environment), each as written and with its links resolved (macOS's
+    /tmp is /private/tmp), normalised, longest first; "/" and a relative path are left out."""
+    found: set[str] = set()
+    for root in ("/tmp", os.environ.get("TMPDIR", ""), tempfile.gettempdir()):
+        for spelled in (root, os.path.realpath(root)) if root else ():
+            normal = os.path.normpath(spelled)
+            if os.path.isabs(normal) and normal != "/":
+                found.add(normal)
+    return sorted(found, key=lambda r: (-len(r), r))
+
+
+def unify_temp_paths(text: str, roots: Collection[str]) -> str:
+    """text with each path under a temporary root (one of roots, or macOS's per-user one) starting with
+    TEMP_PLACEHOLDER: the root and the one name under it, the directory or file tempfile made with a fresh random
+    name each run, become the placeholder, and the rest of the path stays. The longest root holding the path is the
+    one taken, so a $TMPDIR inside /tmp takes its own child's name. A root counts only where a path starts: not after
+    a word character, ".", "~" or "-"."""
+    ordered = sorted({r for r in roots if r and r != "/"}, key=lambda r: (-len(r), r))
+    alternatives = "|".join([*map(re.escape, ordered), _MACOS_TEMP_ROOT])
+    return re.sub(rf"(?<![\w.~-])(?:{alternatives})/{_TEMP_NAME}", TEMP_PLACEHOLDER, text)
+
+
 def py_run_elements(wt: str, modules: Sequence[str], rev: str) -> tuple[list[Element], list[str]]:
     """The elements of a run of the Python test modules in wt (PY_SUBTEST_PROGRAM), and each test or subtest that
-    failed, errored or was skipped."""
+    failed, errored or was skipped. A subtest path's temporary paths are unified (unify_temp_paths): a test that
+    puts a fresh tempfile path into its subTest parameters names the same subtest at both sides."""
     with tempfile.TemporaryDirectory(prefix="testlist-") as tmp:  # never in the worktree: git status would see it
         out = os.path.join(tmp, "ran.json")
         argv = [mutate.PYTHON, "-I", "-B", "-c", PY_SUBTEST_PROGRAM, out, *modules]
@@ -379,9 +411,10 @@ def py_run_elements(wt: str, modules: Sequence[str], rev: str) -> tuple[list[Ele
             raise Failure(f"the Python subtest run at {rev}: exit {result.exit}: {_first_output_line(result)}")
         with open(out, "rb") as f:
             data = json.loads(f.read().decode("utf-8", errors="replace"))
+    roots = temp_roots()
 
     def element(test: str, sub: str) -> Element:
-        return f"py:{test}", py_sub_path(test, sub) if sub else ""
+        return f"py:{test}", unify_temp_paths(py_sub_path(test, sub), roots) if sub else ""
 
     failed = [element(t, sub) for t, sub in data["failed"]]
     return [element(t, sub) for t, sub in data["ran"]], [f"{t}/{sub}" if sub else t for t, sub in failed]

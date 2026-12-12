@@ -681,6 +681,126 @@ class PythonSubtestRun(unittest.TestCase):
         self.assertEqual(failed, ["py:test_sub.X.test_b/[bad]"])
 
 
+# Subtests whose parameters hold a path in a directory tempfile makes afresh on every run, as gate tests do.
+TMP_MODULE = """import os, tempfile, unittest
+
+
+class T(unittest.TestCase):
+    def test_a(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.subTest(argv=["--timing", os.path.join(tmp, "timing.json"), "--", "./..."]):
+                pass
+        with tempfile.TemporaryDirectory(prefix="gate-toolchain-") as tmp:
+            with self.subTest(argv=os.path.join(tmp, "bad")):
+                pass
+
+    def test_b(self):
+        for _ in range(2):
+            with tempfile.TemporaryDirectory(prefix="gate-") as tmp:
+                with self.subTest(path=os.path.join(tmp, "registry.json")):
+                    pass
+"""
+
+
+class PythonTempPaths(unittest.TestCase):
+    def test_the_same_subtest_in_two_runs_with_two_temporary_paths_is_equal(self) -> None:
+        faulthandler.dump_traceback_later(CAP_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "test_tmp.py"), "w", encoding="utf-8") as f:
+                f.write(TMP_MODULE)
+            sides = [testlist.py_run_elements(tmp, ["test_tmp"], rev) for rev in ("before", "after")]
+        a, b = "py:test_tmp.T.test_a", "py:test_tmp.T.test_b"
+        expected = [
+            (a, ""),
+            (a, "(argv='<tmp>/bad')"),
+            (a, "(argv=['--timing', '<tmp>/timing.json', '--', './...'])"),
+            (b, ""),
+            (b, "(path='<tmp>/registry.json')"),
+            (b, "(path='<tmp>/registry.json')"),
+        ]
+        for elements, failed in sides:
+            self.assertEqual((sorted(elements), failed), (expected, []))
+        self.assertEqual(testlist.subtest_lines(sides[0][0], sides[1][0], testlist.IdMap()), ([], []))
+
+    def test_two_subtests_differing_only_by_their_temporary_paths_stay_two(self) -> None:
+        b = "py:test_tmp.T.test_b"
+        one, two = (
+            (b, testlist.unify_temp_paths(f"(path='/tmp/gate-{name}/registry.json')", ["/tmp"]))
+            for name in ("a1b2c3d4", "e5f6g7h8")
+        )
+        self.assertEqual(one, two)
+        self.assertEqual(
+            testlist.subtest_lines([(b, ""), one, two], [(b, ""), one], testlist.IdMap()),
+            ([f"testlist: - {b}/(path='<tmp>/registry.json')"], []),
+        )
+
+    def test_each_temporary_root_takes_the_placeholder_and_keeps_the_rest_of_the_path(self) -> None:
+        roots = ["/tmp", "/tmp/gate-row-k2j4h5g6"]
+        cases = {
+            "(argv=['--timing', '/tmp/tmpyrhwlzfj/timing.json', '--', './...'])": (
+                "(argv=['--timing', '<tmp>/timing.json', '--', './...'])"
+            ),
+            "[('--tier', 'T9', '--registry', '/tmp/gate-ts9uxji2/registry.json')]": (
+                "[('--tier', 'T9', '--registry', '<tmp>/registry.json')]"
+            ),
+            "(argv='/tmp/gate-toolchain-xcxn__fz/bad')": "(argv='<tmp>/bad')",
+            "(dir='/tmp/tmpyrhwlzfj')": "(dir='<tmp>')",
+            # $TMPDIR inside /tmp: the longest root holding the path is the one tempfile made its directory under.
+            "(p='/tmp/gate-row-k2j4h5g6/tmpq1w2e3r4/x.json')": "(p='<tmp>/x.json')",
+            # macOS's per-user temporary directory, with and without /private, a root of its own.
+            "(p='/var/folders/cc/96ryh1p90_l_49flfmssr5j00000gn/T/tmpa1b2c3d4/t.json')": "(p='<tmp>/t.json')",
+            "(p='/private/var/folders/cc/96ryh1p90_l_49flfmssr5j00000gn/T/gate-a1b2c3d4/t.json')": "(p='<tmp>/t.json')",
+            # Two paths in one subtest each take it.
+            "(a='/tmp/tmpaaaaaaaa/x', b='/tmp/tmpbbbbbbbb/y')": "(a='<tmp>/x', b='<tmp>/y')",
+            # Not a temporary root: a directory named tmp inside another path, a name that only starts with tmp.
+            "(p='/home/u/code/tmp/tmpa1b2c3d4/x')": "(p='/home/u/code/tmp/tmpa1b2c3d4/x')",
+            "(p='/tmpfiles/a1b2c3d4/x')": "(p='/tmpfiles/a1b2c3d4/x')",
+            "(p='/tmp')": "(p='/tmp')",
+        }
+        for raw, unified in cases.items():
+            with self.subTest(raw):
+                self.assertEqual(testlist.unify_temp_paths(raw, roots), unified)
+
+    def test_a_parameter_changed_outside_the_temporary_path_still_differs(self) -> None:
+        roots = ["/tmp"]
+        t = "py:gate.runner.tests.test_main.Cli.test_usage_errors"
+        before = [
+            (t, testlist.unify_temp_paths("[('--tier', 'T9', '--registry', '/tmp/gate-ts9uxji2/r.json')]", roots))
+        ]
+        after = [(t, testlist.unify_temp_paths("[('--tier', 'T8', '--registry', '/tmp/gate-x1y2z3w4/r.json')]", roots))]
+        renamed = [
+            (t, testlist.unify_temp_paths("[('--tier', 'T9', '--registry', '/tmp/gate-x1y2z3w4/s.json')]", roots))
+        ]
+        self.assertEqual(
+            testlist.subtest_lines(before, after, testlist.IdMap()),
+            (
+                [
+                    f"testlist: - {t}/[('--tier', 'T9', '--registry', '<tmp>/r.json')]",
+                    f"testlist: + {t}/[('--tier', 'T8', '--registry', '<tmp>/r.json')]",
+                ],
+                [],
+            ),
+        )
+        self.assertEqual(
+            testlist.subtest_lines(before, renamed, testlist.IdMap()),
+            (
+                [
+                    f"testlist: - {t}/[('--tier', 'T9', '--registry', '<tmp>/r.json')]",
+                    f"testlist: + {t}/[('--tier', 'T9', '--registry', '<tmp>/s.json')]",
+                ],
+                [],
+            ),
+        )
+
+    def test_the_roots_are_tmp_tmpdir_and_tempfiles_with_links_resolved_longest_first(self) -> None:
+        roots = testlist.temp_roots()
+        for root in ("/tmp", os.path.realpath("/tmp"), tempfile.gettempdir().rstrip("/") or "/"):
+            self.assertIn(root, roots)
+        self.assertNotIn("/", roots)
+        self.assertEqual(roots, sorted(roots, key=lambda r: (-len(r), r)))
+
+
 INHERIT_MODULE = """import unittest
 
 
