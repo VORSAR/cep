@@ -18,7 +18,7 @@ from gate.runner.tests.support import IDENTITY
 FLAG = "SPEC changed — owner decision required"
 
 
-class DocLine(unittest.TestCase):
+class DocLineAtSectionBoundaries(unittest.TestCase):
     def test_a_changed_heading_names_its_own_section(self):
         """The first changed line IS a heading: the block must name that section, not the one above it."""
         old = "# T\n\n## 1. A\nx\n\n## 2. B\ny\n"
@@ -68,7 +68,7 @@ class DirectoryEntryLiveness(support.GateTest):
         self.assertIn("lawdelta: gate/runner is listed in gate/law.json but git tracks nothing there", out)
 
 
-class Dirty(support.GateTest):
+class DirtyOnAStagedRename(support.GateTest):
     """git.dirty in a temporary repository on `main`."""
 
     def commit(self, message: str) -> None:
