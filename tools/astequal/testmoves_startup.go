@@ -65,38 +65,54 @@ type rootReader struct {
 	effects map[string]string
 }
 
-// specRoots are one value spec's check 1 roots (entryHelpers).
+// specRoots are one value spec's check 1 roots (entryHelpers). A spec mixing flag calls with other values is judged
+// by its other values, their names its builders; its flag variables stay check 2's.
 func (rr rootReader) specRoots(info *types.Info, vs *ast.ValueSpec, pkgPath string) []string {
 	c, k, j, reach := rr.c, rr.k, rr.j, rr.reach
 	var keys []string
 	for _, root := range specHarnessRoots(c, k, info, vs) {
 		keys = append(keys, root.key)
 	}
-	if !isNamedBuilder(vs, info) {
+	builders, values := builderParts(vs, info)
+	if len(values) == 0 {
 		return keys
 	}
 	var names []string
-	for _, n := range vs.Names {
+	for _, n := range builders {
 		if obj := info.Defs[n]; obj != nil {
 			names = append(names, k.key(obj))
 		}
 	}
-	st := j.exprs(info, vs.Values...)
+	st := j.exprs(info, values...)
 	switch reached := slices.ContainsFunc(names, func(key string) bool { return reach[key] }); {
 	case !st.effectFree():
 		for _, key := range names {
 			rr.effects[packageRelative(key, pkgPath)] = st.effects[0]
 		}
 		return slices.Concat(keys, names)
-	case !reached:
+	case !reached && len(values) == len(vs.Values):
 		return nil
 	}
 	return keys
 }
 
-// isNamedBuilder reports a value spec check 1 judges by its start-up: initialised, every name named, and no value a
-// flag call (a blank variable is harness, and a flag variable check 2's).
-func isNamedBuilder(vs *ast.ValueSpec, info *types.Info) bool {
-	return len(vs.Values) > 0 && !slices.ContainsFunc(vs.Names, func(n *ast.Ident) bool { return n.Name == "_" }) &&
-		!slices.ContainsFunc(vs.Values, func(v ast.Expr) bool { return isFlagCall(v, info) })
+// builderParts are the names and the values of a value spec that check 1 judges by their start-up: none for a spec
+// with no value or a blank name (harness); else every value but a flag call (check 2's), with the names it sets (each
+// name its value's, or every name of one value of several results).
+func builderParts(vs *ast.ValueSpec, info *types.Info) (names []*ast.Ident, values []ast.Expr) {
+	if len(vs.Values) == 0 || slices.ContainsFunc(vs.Names, func(n *ast.Ident) bool { return n.Name == "_" }) {
+		return nil, nil
+	}
+	if len(vs.Values) != len(vs.Names) {
+		if isFlagCall(vs.Values[0], info) {
+			return nil, nil
+		}
+		return vs.Names, vs.Values
+	}
+	for i, v := range vs.Values {
+		if !isFlagCall(v, info) {
+			names, values = append(names, vs.Names[i]), append(values, v)
+		}
+	}
+	return names, values
 }
