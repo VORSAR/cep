@@ -19,7 +19,7 @@ import signal
 
 from gate import wait
 from gate.runner.tests import support
-from gate.runner.tests.test_rows_py import TESTS, PythonRowsTest, files_wrapper
+from gate.runner.tests.support_rows import TESTS, PythonRowsTest, files_wrapper
 
 CAP_S = 20  # a killed process is gone within milliseconds
 HOLD = (
