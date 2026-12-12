@@ -1,0 +1,7 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the ruff-row tests name the suppressions row module suppressions_row",
+ "py": [
+  {"module": "gate.runner.tests.test_rows_ruff", "object": "row", "to": "suppressions_row"}
+ ]
+}
