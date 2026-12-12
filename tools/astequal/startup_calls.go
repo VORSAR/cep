@@ -2,6 +2,7 @@ package main
 
 import (
 	"go/ast"
+	"go/token"
 	"go/types"
 	"slices"
 )
@@ -217,9 +218,10 @@ func (w *startupWalk) literal(lit *ast.FuncLit) {
 }
 
 // testFileLiteral is the function literal a package-level test-file variable is initialised with; nil for another
-// variable or initialiser.
+// variable or initialiser, and for a variable some file rebinds (reboundVars): a call through it may run another
+// function than that literal.
 func (w *startupWalk) testFileLiteral(v *types.Var) *ast.FuncLit {
-	if !isPackageVar(v) || !isTestFileObject(w.j.c, v) {
+	if !isPackageVar(v) || !isTestFileObject(w.j.c, v) || w.j.reboundVars()[w.j.c.objectID(v)] {
 		return nil
 	}
 	spec, ok := declNodeOf(w.j.c, v).(*ast.ValueSpec)
@@ -233,6 +235,34 @@ func (w *startupWalk) testFileLiteral(v *types.Var) *ast.FuncLit {
 		}
 	}
 	return nil
+}
+
+// reboundVars are the package-level variables some file of the side assigns (=, op=, ++, --, a range with =) or takes
+// the address of, by objectID: what such a variable holds when a start-up reads it may not be its initial value.
+func (j *startupJudge) reboundVars() map[string]bool {
+	if j.bound != nil {
+		return j.bound
+	}
+	j.bound = map[string]bool{}
+	for name, f := range j.c.files {
+		info := j.c.typeInfoOfFile(name)
+		if info == nil {
+			continue
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			targets := assignedTargets(n)
+			if u, ok := n.(*ast.UnaryExpr); ok && u.Op == token.AND {
+				targets = []ast.Expr{u.X}
+			}
+			for _, t := range targets {
+				if root := rootIdent(info, t); root != nil && isPackageVar(info.Uses[root]) {
+					j.bound[j.c.objectID(info.Uses[root])] = true
+				}
+			}
+			return true
+		})
+	}
+	return j.bound
 }
 
 // builtin judges a call of a built-in: append, copy, clear and delete write the memory their first argument refers

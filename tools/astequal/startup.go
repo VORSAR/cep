@@ -72,6 +72,7 @@ type startupJudge struct {
 	c     *typeCheckedSide
 	own   map[*types.Func]*ownStartup // a test-file function's own start-up, once read
 	funcs map[*types.Func]startup     // a test-file function's start-up with what it reaches, once gathered
+	bound map[string]bool             // the package-level variables some file rebinds, by objectID, once gathered
 }
 
 // ownStartup is one test-file function's body read alone: its start-up and the test-file functions it calls.
