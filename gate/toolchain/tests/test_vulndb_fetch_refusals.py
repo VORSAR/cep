@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 
 from gate.toolchain import vulndb_fetch
-from gate.toolchain.tests.test_vulndb_fetch import GOOD, NOW, OLD_STAMP, OLD_ZIP, serving
+from gate.toolchain.tests.support_vulndb_fetch import GOOD, NOW, OLD_STAMP, OLD_ZIP, serving
 
 
 class StampWriteFailure(unittest.TestCase):
