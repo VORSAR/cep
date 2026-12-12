@@ -14,6 +14,8 @@ S1.1a-1 Lane B's first commit (design note [s1-1a-gate-design.md](../../docs/spr
 
 *(Annotated 2026-12-13, golangci-lint v2.15.0 → v2.16.0: the two golangci-lint rows re-taken the same way, each archive's sha256 first checked against GitHub's published asset digest and the release's checksums file, the method first reproducing v2.15.0's darwin-arm64 row exactly. v2.16.0's rows equal v2.15.0's: three regular files in the root (two 0o644 and the 0o755 `golangci-lint`), no directory member, no link, no special bit, no collision, no non-ASCII name. Linux golangci-lint is still a static ELF (no `PT_INTERP`, no `PT_DYNAMIC`); both binaries are built with go1.27.4 (`go version` on each); §2–§6 hold as written.)*
 
+*(Annotated 2026-12-13, the Go 1.27.4 → 1.27.5 bump: the two go rows re-taken the same way, each archive's sha256 first checked against go.dev's published listing. go1.27.5 holds 15 more regular files and one more directory than go1.27.4, every new file 0o644 and the directory 0o755; nothing else changes: no link, no special bit, no collision (none by case either), the same two non-ASCII names and the same ten executables; §2–§6 hold as written.)*
+
 ## 1. Counts
 
 | Tool | Platform | Members | Regular | Dir | Symlink | Hard link | Device, FIFO, other | `strip` | Member equal to `strip` | Parents created on demand | Modes (non-symlink) |
@@ -22,8 +24,8 @@ S1.1a-1 Lane B's first commit (design note [s1-1a-gate-design.md](../../docs/spr
 | python 3.15.2 | linux-amd64 | 4676 | 3628 | 0 | 1048 | 0 | 0 | `python/` | none | 218 | reg 0o664 ×3607, 0o775 ×21 |
 | python-floor 3.12.16 | darwin-arm64 | 1700 | 1690 | 0 | 10 | 0 | 0 | `python/` | none | 155 | reg 0o664 ×1639, 0o775 ×51 |
 | python-floor 3.12.16 | linux-amd64 | 4571 | 3522 | 0 | 1049 | 0 | 0 | `python/` | none | 198 | reg 0o664 ×3470, 0o775 ×52 |
-| go go1.27.4 | darwin-arm64 | 17375 | 15659 | 1716 | 0 | 0 | 0 | `go/` | `go` (dir 0o755, member #0) | 0 | dir 0o755 ×1716; reg 0o644 ×15605, 0o755 ×54 |
-| go go1.27.4 | linux-amd64 | 17375 | 15659 | 1716 | 0 | 0 | 0 | `go/` | `go` (dir 0o755, member #0) | 0 | dir 0o755 ×1716; reg 0o644 ×15605, 0o755 ×54 |
+| go go1.27.5 | darwin-arm64 | 17391 | 15674 | 1717 | 0 | 0 | 0 | `go/` | `go` (dir 0o755, member #0) | 0 | dir 0o755 ×1717; reg 0o644 ×15620, 0o755 ×54 |
+| go go1.27.5 | linux-amd64 | 17391 | 15674 | 1717 | 0 | 0 | 0 | `go/` | `go` (dir 0o755, member #0) | 0 | dir 0o755 ×1717; reg 0o644 ×15620, 0o755 ×54 |
 | golangci-lint v2.16.0 | darwin-arm64 | 3 | 3 | 0 | 0 | 0 | 0 | `golangci-lint-2.16.0-darwin-arm64/` | none | 0 | reg 0o644 ×2, 0o755 ×1 |
 | golangci-lint v2.16.0 | linux-amd64 | 3 | 3 | 0 | 0 | 0 | 0 | `golangci-lint-2.16.0-linux-amd64/` | none | 0 | reg 0o644 ×2, 0o755 ×1 |
 | ruff 0.17.6 | darwin-arm64 | 2 | 1 | 1 | 0 | 0 | 0 | `ruff-aarch64-apple-darwin/` | `ruff-aarch64-apple-darwin` (dir 0o755, member #0) | 0 | dir 0o755 ×1; reg 0o755 ×1 |

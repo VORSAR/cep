@@ -69,48 +69,48 @@
       "path_dir": "bin",
       "platforms": {
         "darwin-arm64": {
-          "archive_sha256": "91a44a2b8a716600ad94a4f143e156116620db8828086a6e3602291be9bd0bb4",
+          "archive_sha256": "fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0",
           "exec_sha256": {
-            "bin/go": "d4f87582b3289f95d5913feeda16a0682e6ec9ac37b48a600b32b00fb58b1b81",
-            "bin/gofmt": "1257c1afa412205cda226786f047ea7a000ffe56c6a0be0b6e185e9a07e6236b",
-            "pkg/tool/darwin_arm64/asm": "9eea1d2d0054f5ee3be56592fedf386d6b91531069d37222c0a9a19bb39f63a0",
-            "pkg/tool/darwin_arm64/cgo": "67d6e7a87abcd892bb406a624b80bdff05ded2f6d6a4d13d8e41aa702be65e2e",
-            "pkg/tool/darwin_arm64/compile": "4dc5109295fda20f078270d716572c3b001362958d7a82f1f2e84ae16e1f1b70",
-            "pkg/tool/darwin_arm64/cover": "af67fc989cb36a8337ae19d7fd27e87cb4629e4055cc977792ed4a71122133b4",
-            "pkg/tool/darwin_arm64/fix": "dd6981e417f910fd50cfda82562635e18bbe6a7c7fd410a7d7fdec4cfc046c33",
-            "pkg/tool/darwin_arm64/link": "6c44665395ca98a90fd39825b3549965a2ffcc58d6699ac051571be6e26a1802",
-            "pkg/tool/darwin_arm64/preprofile": "4d35aabe7c84f2d02066a643cdf6d5be1978dced2b70275fa44f2271bbb27f59",
-            "pkg/tool/darwin_arm64/vet": "efb7a0b74a617c7544edf01d868ec0315af70d83be5ef918c0ec1f625184b8ad"
+            "bin/go": "36596af896fb5cf4601a7a061e2df0df2a9367179692a0bf11a230908ffbf972",
+            "bin/gofmt": "260cc82b2917dfd06ed9432d4238c2a349b6cbe4e3b50e3481a1df7d79253b82",
+            "pkg/tool/darwin_arm64/asm": "af2a7b00dddcfb15821d79bfcdef715c849b3b9d332d3eb8c945666c619a1b5e",
+            "pkg/tool/darwin_arm64/cgo": "d1443cc42dc71e4eca48f7e39bcc0867bad1f17247adeeb5fb16accf2561bd03",
+            "pkg/tool/darwin_arm64/compile": "d6b1eb09e615ed594fd0eee0c4cc5ab2f600f934d0d72193e1ebbee37f6a0bdc",
+            "pkg/tool/darwin_arm64/cover": "5466ff197cb7dfaeb42586ca34e462b475b42e1c37af9d730c21715eddf0a153",
+            "pkg/tool/darwin_arm64/fix": "22ceda9aad22f7c581f569696a3dce428f6a0af67e9c037aef38724dd794da1f",
+            "pkg/tool/darwin_arm64/link": "8bed2a70e342557a92aaa600d362e9167caaa2d582f5a8da5a99735091610972",
+            "pkg/tool/darwin_arm64/preprofile": "ad92f26e50bf124f9a8ca08ed8e32ff3a08fc13985f091089630dd392aea651e",
+            "pkg/tool/darwin_arm64/vet": "7a301b3329d8127206b05d81a61733181ee216a39e88d0c836533ee9722204fa"
           },
           "strip": "go/",
-          "tree_sha256": "376b7a824735f4d8aeb49046acac1aa7792a58d9a543ab9b9c4d849c16b64f89",
-          "url": "https://go.dev/dl/go1.27.4.darwin-arm64.tar.gz"
+          "tree_sha256": "4d5ccb54ab5f854bb7f13dc31f63263c6fc374c26d05f3c1eea4f193d9005b7e",
+          "url": "https://go.dev/dl/go1.27.5.darwin-arm64.tar.gz"
         },
         "linux-amd64": {
-          "archive_sha256": "7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840",
+          "archive_sha256": "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91",
           "exec_sha256": {
-            "bin/go": "de0ae3e082ce7599eae4fb69fa2ef1e43b8f31ffd3fce62cdf81930aa9005050",
-            "bin/gofmt": "96d48ae3c8754e4a10e8f5ec2472d1344767d276e0ba6e94948c00cf8558e378",
-            "pkg/tool/linux_amd64/asm": "a67997d99985e3ef3ecd30f029685d67d778a0c8f78b852396ef7738426c04b5",
-            "pkg/tool/linux_amd64/cgo": "0ac696dfbbcdd912cb833d7190c7f91388bac2d89d4dc79c8915a4e43239b675",
-            "pkg/tool/linux_amd64/compile": "40307e5f5c65a4b4220bbf35dbe014348780589ea2964003f0bf318fa14640e1",
-            "pkg/tool/linux_amd64/cover": "2b7a8781df1d9dfed7f1d394335f0834fb1059fe1d75789bcaebf090fc9f60c5",
-            "pkg/tool/linux_amd64/fix": "f4433fdcefac03c12434324a88130681e43fc0c8f4340f0a12d08a152043f71c",
-            "pkg/tool/linux_amd64/link": "e2248a29fbbf15dac1fe72c9d646776dbcd38c9813b78182fe01a4a47f3299c3",
-            "pkg/tool/linux_amd64/preprofile": "e812e1bcc739468e98a844431ff99d321c1190333ba221e46c8b033e8690b451",
-            "pkg/tool/linux_amd64/vet": "d8a579657a9222c8e69e19e3f9783d5694976b2a0bbf39cda12e90e49944ba52"
+            "bin/go": "309fc42328fbde1e2e57f9f464c0114f7c2a87cd9096c054ea7fb258894168c9",
+            "bin/gofmt": "f7aa8d469e56387fe3d19ade36082525ddef397d8063da6fd6c4fd97e86728e1",
+            "pkg/tool/linux_amd64/asm": "537c9a6a0b5a58ca8acbdcd4d7a1616ddd2b634177d2309ca5629e49efcaae28",
+            "pkg/tool/linux_amd64/cgo": "9f55b73a8089bda2c94dce6396854ec261e58af2fe6549e72e6900775fed77eb",
+            "pkg/tool/linux_amd64/compile": "328e7d5a1f90e7d90b553255c1e45ba4196254b2b5fccab2f07bfb5f981faf1f",
+            "pkg/tool/linux_amd64/cover": "d64e6b327156f9de51171a86fc485e5870a1ad1ff528027235e38e8bbcdb75a5",
+            "pkg/tool/linux_amd64/fix": "09d9caeb902e6e0ee1d77a930816c28d39e3c68272006da1f239a11a8510361d",
+            "pkg/tool/linux_amd64/link": "b35d073f663d2f22df27e689cebffde722b8df191865efd4e5df0afa3ac9ed6d",
+            "pkg/tool/linux_amd64/preprofile": "ce86cb3e397e8182c87bd0c0c31bf2abf6791c6f48704803a5b5334880506c97",
+            "pkg/tool/linux_amd64/vet": "c17d9b33e05521e349d39997b6c17bd58a76e79fbc03caf26dd5bdc88a758c22"
           },
           "strip": "go/",
-          "tree_sha256": "1bf5fbeeed16c24dfa6e80694dee6c3e248fc8e4deafc6c9fb13614f16c7e506",
-          "url": "https://go.dev/dl/go1.27.4.linux-amd64.tar.gz"
+          "tree_sha256": "a06383d7271ba4242812c5507e128d9556f5610033efc6489956dd069ec1f988",
+          "url": "https://go.dev/dl/go1.27.5.linux-amd64.tar.gz"
         }
       },
-      "version": "go1.27.4",
+      "version": "go1.27.5",
       "version_argv": [
         "bin/go",
         "version"
       ],
-      "version_line": "go version go1.27.4 {goos}/{goarch}"
+      "version_line": "go version go1.27.5 {goos}/{goarch}"
     },
     {
       "command": "golangci-lint",

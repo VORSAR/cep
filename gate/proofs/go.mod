@@ -2,7 +2,7 @@ module github.com/vorsar/cep/gate/proofs
 
 go 1.27.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 // The gate's API-diff tool, declared here so an embedder's module graph never carries it.
 tool golang.org/x/exp/cmd/apidiff
