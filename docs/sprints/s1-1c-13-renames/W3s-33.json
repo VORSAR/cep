@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(gate/coverage/tests): the classify and main tests read the classification lines from the support module, so test_main imports no test module",
+  "moves": [
+    {
+      "from": "gate.coverage.tests.test_classify",
+      "to": "gate.coverage.tests.support",
+      "decls": [
+        "CLASSES"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ]
+}
