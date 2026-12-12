@@ -12,7 +12,7 @@ import tomllib
 
 from gate.runner import allowlists, pin
 from gate.runner.rows import ruff
-from gate.runner.rows import suppressions as row
+from gate.runner.rows import suppressions as suppressions_row
 from gate.runner.tests import support
 
 ROWS = os.path.join(support.GATE, "runner", "rows")
@@ -302,13 +302,13 @@ class RuffPin(support.GateTest):
         self.write("ruff.toml", ruff_toml)
         lists = {"ruff": allowlists.load(committed(RUFF_JSON), "ruff")}
         with contextlib.chdir(self.repo):
-            return row.ruff_pin(lists)
+            return suppressions_row.ruff_pin(lists)
 
     def test_the_committed_ruff_toml_equals_pinned(self):
         doc = tomllib.loads(committed(COMMITTED_RUFF))
         self.assertIn("per-file-ignores", doc["lint"])  # witness: the one table the pin leaves to ruff.json
         del doc["lint"]["per-file-ignores"]
-        self.assertEqual(pin.differences(doc, row.RUFF_PINNED, "ruff.toml"), [])
+        self.assertEqual(pin.differences(doc, suppressions_row.RUFF_PINNED, "ruff.toml"), [])
         self.assertEqual(self.pin(committed(COMMITTED_RUFF)), [])
 
     def test_each_hiding_key_is_named(self):
