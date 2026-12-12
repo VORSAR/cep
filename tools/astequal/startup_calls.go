@@ -170,6 +170,7 @@ func (w *startupWalk) literal(lit *ast.FuncLit) {
 	}
 	w.lits[lit] = true
 	w.shareFields(lit.Type.Params)
+	w.declareFields(lit.Type.Results)
 	w.taint(lit.Body)
 	w.walk(lit.Body)
 }
@@ -193,18 +194,36 @@ func (w *startupWalk) testFileLiteral(v *types.Var) *ast.FuncLit {
 	return nil
 }
 
-// builtin judges a call of a built-in: append, copy, clear and delete write their first argument's memory, an
-// effect when a package-level variable or a shared local holds it; close and print are effects.
+// builtin judges a call of a built-in: append, copy, clear and delete write the memory their first argument refers
+// to, an effect unless that memory is fresh or a local's own (a call's result and a package-level variable are not),
+// named by the variable it mentions or else by its text; close and print are effects.
 func (w *startupWalk) builtin(name string, call *ast.CallExpr) {
 	switch {
 	case slices.Contains(pureBuiltins, name):
 	case name == "append" || name == "copy" || name == "clear" || name == "delete":
-		if len(call.Args) > 0 {
-			if held := w.sharedIn(call.Args[0]); held != "" {
-				w.effects["calls "+name+" on "+held] = true
+		if len(call.Args) > 0 && !w.fresh(call.Args[0]) && w.writesShared(call.Args[0]) {
+			held := w.sharedIn(call.Args[0])
+			if held == "" {
+				held = types.ExprString(call.Args[0])
 			}
+			w.effects["calls "+name+" on "+held] = true
 		}
 	default:
 		w.effects["calls "+name] = true
 	}
+}
+
+// writesShared reports a built-in's operand whose elements may be memory others hold: one reached from a call's result
+// or a package-level variable, or from a local past the indirections it may share from.
+func (w *startupWalk) writesShared(operand ast.Expr) bool {
+	root := rootIdent(w.info, operand)
+	if root == nil {
+		return true
+	}
+	obj := w.objectOf(root)
+	if obj == nil || isPackageVar(obj) {
+		return true
+	}
+	d, shared := w.sharedDepth(obj)
+	return shared && w.indirections(operand, true)+1 >= d
 }
