@@ -1,0 +1,17 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the pytests rows' world, its passing module and its wrapper command are named for what they hold",
+ "py": [
+  {"module": "gate.runner.tests.test_rows_py", "object": "Base", "to": "PythonRowsTest"},
+  {"module": "gate.runner.tests.test_rows_py", "object": "GOOD", "to": "PASSING_MODULE"},
+  {"module": "gate.runner.tests.test_rows_py", "object": "wrapper", "to": "files_wrapper"}
+ ],
+ "kept": [
+  {"file": "gate/runner/tests/test_rows_go.py", "line": 424, "index": 0, "text": "\"the race wrapper without --repeat\""},
+  {"file": "gate/runner/tests/test_rows_go.py", "line": 458, "index": 0, "text": "\"no row runs the race wrapper without --repeat\""},
+  {"file": "gate/runner/tests/test_rows_go.py", "line": 476, "index": 0, "text": "\"the witness: a race row with --repeat= for the wrapper to let in\""},
+  {"file": "gate/runner/tests/test_rows_py.py", "line": 77, "index": 0, "text": "\"the pytests wrapper\""},
+  {"file": "gate/runner/tests/test_rows_py.py", "line": 80, "index": 0, "text": "\"the proofs wrapper\""},
+  {"file": "gate/runner/tests/test_rows_py.py", "line": 683, "index": 0, "text": "\"no row runs the proofs wrapper\""}
+ ]
+}
