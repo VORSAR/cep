@@ -680,6 +680,41 @@ class PythonSubtestRun(unittest.TestCase):
         )
         self.assertEqual(failed, ["py:test_sub.X.test_b/[bad]"])
 
+    def test_a_run_past_its_cap_is_killed_and_named(self) -> None:
+        faulthandler.dump_traceback_later(CAP_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "test_hang.py"), "w", encoding="utf-8") as f:
+                # A read of a pipe nobody writes: the test never ends on its own.
+                f.write("import os, unittest\n\n\nclass H(unittest.TestCase):\n")
+                f.write("    def test_h(self):\n        os.read(os.pipe()[0], 1)\n")
+            with self.assertRaises(testlist.Failure) as caught:
+                testlist.py_run_elements(tmp, ["test_hang"], "rev", timeout_s=1.0)
+        self.assertEqual(str(caught.exception), "the Python subtest run at rev: exit -15: killed by the wall clock")
+
+
+class PythonRunCap(unittest.TestCase):
+    def test_the_cap_is_a_base_and_each_modules_budget(self) -> None:
+        cases = [
+            ([], 300.0),
+            (["gate.bench.tests.test_load"], 420.0),
+            (["gate.proofs.drivers.test_api_planted"], 1200.0),
+            (
+                [
+                    "gate.bench.tests.test_load",
+                    "gate.proofs.drivers.test_api_planted",
+                    "gate.proofs.drivers.test_vet_planted",
+                    "gate.runner.tests.test_main",
+                ],
+                2340.0,
+            ),
+            # Only gate/proofs/drivers holds proof drivers; a module elsewhere under gate/proofs is an ordinary one.
+            (["gate.proofs.tests.test_drivers"], 420.0),
+        ]
+        for modules, cap in cases:
+            with self.subTest(modules=modules):
+                self.assertEqual(testlist.py_run_timeout_s(modules), cap)
+
 
 # Subtests whose parameters hold a path in a directory tempfile makes afresh on every run, as gate tests do.
 TMP_MODULE = """import os, tempfile, unittest

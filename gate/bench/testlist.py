@@ -40,7 +40,17 @@ from gate.bench import gorun, mutate, rename_map
 from gate.runner import env
 
 GO_TIMEOUT_S = 900.0  # a cold build of every test binary of a module
-PY_TIMEOUT_S = 300.0
+PY_TIMEOUT_S = 300.0  # the Python listing: every test module imported, none run
+# The Python subtest run takes its modules one after another in one process, so its wall-clock cap is a base plus a
+# budget per module (py_run_timeout_s). The base is the cap one run had before it scaled. A gate test module runs in
+# seconds; the slowest that import testlist take 72 s (test_testlist) on a laptop, so 120 s each leaves the base as
+# a slower CI runner's headroom. A proof driver runs whole nested gate runs: test_smells_planted takes 251 s,
+# test_api_planted 40 s on a laptop, and on CI each driver ends within its proofs row's 600 s while sharing the
+# runner with the row's other drivers. 900 s is a driver test's own ceiling (gate/proofs/drivers/support.py).
+PY_RUN_BASE_S = 300.0
+PY_MODULE_S = 120.0
+PY_DRIVER_MODULE_S = 900.0
+PROOF_DRIVERS = "gate.proofs.drivers."  # the package of the proof drivers, as a dotted prefix
 GIT_TIMEOUT_S = 60.0
 GO_MODULE_DIRS = (".", "gate/proofs")  # the repo's two Go modules, relative to the worktree's root
 _GO_LIST_PACKAGE_LINE = re.compile(r"(ok|\?)\s+(\S+)(?:\s.*)?")
@@ -399,14 +409,25 @@ def unify_temp_paths(text: str, roots: Collection[str]) -> str:
     return re.sub(rf"(?<![\w.~-])(?:{alternatives})/{_TEMP_NAME}", TEMP_PLACEHOLDER, text)
 
 
-def py_run_elements(wt: str, modules: Sequence[str], rev: str) -> tuple[list[Element], list[str]]:
+def py_run_timeout_s(modules: Collection[str]) -> float:
+    """The Python subtest run's wall-clock cap: PY_RUN_BASE_S, and for each module PY_DRIVER_MODULE_S when it is a
+    proof driver (under gate/proofs/drivers), else PY_MODULE_S."""
+    drivers = sum(1 for m in modules if m.startswith(PROOF_DRIVERS))
+    return PY_RUN_BASE_S + PY_DRIVER_MODULE_S * drivers + PY_MODULE_S * (len(modules) - drivers)
+
+
+def py_run_elements(
+    wt: str, modules: Sequence[str], rev: str, timeout_s: float | None = None
+) -> tuple[list[Element], list[str]]:
     """The elements of a run of the Python test modules in wt (PY_SUBTEST_PROGRAM), and each test or subtest that
     failed, errored or was skipped. A subtest path's temporary paths are unified (unify_temp_paths): a test that
-    puts a fresh tempfile path into its subTest parameters names the same subtest at both sides."""
+    puts a fresh tempfile path into its subTest parameters names the same subtest at both sides. The run is bounded
+    by timeout_s, py_run_timeout_s(modules) when None; a run it kills is a Failure."""
+    cap = py_run_timeout_s(modules) if timeout_s is None else timeout_s
     with tempfile.TemporaryDirectory(prefix="testlist-") as tmp:  # never in the worktree: git status would see it
         out = os.path.join(tmp, "ran.json")
         argv = [mutate.PYTHON, "-I", "-B", "-c", PY_SUBTEST_PROGRAM, out, *modules]
-        result = gorun.run(argv, cwd=wt, env={**os.environ, "PWD": wt}, timeout_s=PY_TIMEOUT_S)
+        result = gorun.run(argv, cwd=wt, env={**os.environ, "PWD": wt}, timeout_s=cap)
         if result.timed_out or not os.path.exists(out):
             raise Failure(f"the Python subtest run at {rev}: exit {result.exit}: {_first_output_line(result)}")
         with open(out, "rb") as f:
