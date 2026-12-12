@@ -65,9 +65,10 @@ func (s startup) orderFree() bool { return len(s.effects) == 0 && len(s.reads) =
 
 // startupJudge reads the start-up of package-level variables of the side c: the initialisers' evaluation and, followed
 // transitively, the bodies of the test-file functions and methods they call. A function literal's body is read only
-// where the literal is called, directly or through the test-file variable it initialises. Each test-file function's
-// body is read once for its own start-up and the test-file functions it calls; a call's start-up is the union over
-// every function it reaches, so a recursive or mutually recursive call needs no placeholder.
+// where the literal is called, directly or through the test-file variable it initialises when no code rebinds that
+// variable. Each test-file function's body is read once for its own start-up and the test-file functions it calls; a
+// call's start-up is the union over every function it reaches, so a recursive or mutually recursive call needs no
+// placeholder.
 type startupJudge struct {
 	c     *typeCheckedSide
 	own   map[*types.Func]*ownStartup // a test-file function's own start-up, once read
