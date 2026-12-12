@@ -1,0 +1,30 @@
+{
+  "schema": 2,
+  "commit": "test(gate/toolchain/tests): the stamp-write failure test's module is named for the vulndb fetch refusals it checks",
+  "files": [
+    {
+      "from": "gate/toolchain/tests/test_breakit_s11c4.py",
+      "to": "gate/toolchain/tests/test_vulndb_fetch_refusals.py"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-4-breakit-qa.md",
+    "docs/sprints/s1-1c-13-renames/P4-2.json",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s1-1c-7-plants/survey-index.json"
+  ],
+  "kept": [
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 56,
+      "index": 0,
+      "text": "\"test_breakit\""
+    },
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 58,
+      "index": 0,
+      "text": "\"test_breakit\""
+    }
+  ]
+}
