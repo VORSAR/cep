@@ -55,7 +55,8 @@ type startup struct {
 func (s startup) effectFree() bool { return len(s.effects) == 0 }
 
 // orderFree reports a start-up whose place in the initialisation order cannot change any value: no effect and no
-// package-level variable read.
+// package-level variable read. A panic is no effect, so two order-free initialisers that both panic may swap: only
+// the panic's message changes, and every test of the binary fails either way.
 func (s startup) orderFree() bool { return len(s.effects) == 0 && len(s.reads) == 0 }
 
 // startupJudge reads the start-up of package-level variables of the side c: the initialisers' evaluation and, followed
