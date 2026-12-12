@@ -191,3 +191,39 @@ class LawDelta(support.GateTest):
             code, out = self.in_process()
         want = "failed: lawdelta: zzz/unlisted.txt changed under a listed prefix but matches no entry"
         self.assertEqual((code, out.splitlines()), (1, ["GATE_COVERED 1", want]), out)
+
+
+class DirectoryEntryLiveness(support.GateTest):
+    """The row in-process in a temporary repository on `main` (test_lawdelta.py's shape)."""
+
+    def commit(self, message: str) -> None:
+        self.git("add", "-A")
+        self.git(*IDENTITY, "commit", "-q", "-m", message)
+
+    def manifest(self, *paths: dict) -> str:
+        return json.dumps({"schema": 1, "note": "", "paths": list(paths), "instruments": []})
+
+    def in_process(self) -> tuple[int, str]:
+        self.counter += 1
+        row_dir = os.path.join(self.root, f"row{self.counter}")
+        os.mkdir(row_dir)
+        out = io.StringIO()
+        with (
+            contextlib.chdir(self.repo),
+            mock.patch.dict(os.environ, {"GATE_ROW_DIR": row_dir}),
+            contextlib.redirect_stdout(out),
+        ):
+            code = lawdelta.main(["lawdelta.py"])
+        return code, out.getvalue()
+
+    def test_a_directory_entry_without_a_slash_is_not_live(self):
+        """`gate/runner` (no slash) is a directory: git tracks files under it, but entry_for never matches a file
+        under it (only a path ending "/" is a prefix), so such an entry would check nothing under the directory. A
+        listed path that names no tracked file and is not a prefix fails liveness."""
+        self.git("checkout", "-q", "-b", "main")
+        self.track("gate/law.json", self.manifest({"path": "gate/runner", "kind": "code"}))
+        self.track("gate/runner/x.py", "x\n")
+        self.commit("main")
+        code, out = self.in_process()
+        self.assertEqual(code, 1, out)
+        self.assertIn("lawdelta: gate/runner is listed in gate/law.json but git tracks nothing there", out)
