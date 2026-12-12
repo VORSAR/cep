@@ -19,7 +19,7 @@ import signal
 
 from gate import wait
 from gate.runner.tests import support
-from gate.runner.tests.test_rows_py import TESTS, Base, wrapper
+from gate.runner.tests.test_rows_py import TESTS, PythonRowsTest, files_wrapper
 
 CAP_S = 20  # a killed process is gone within milliseconds
 HOLD = (
@@ -59,7 +59,7 @@ class T(unittest.TestCase):
 )
 
 
-class StoppedPytestsRowLeavesNoHelper(Base):
+class StoppedPytestsRowLeavesNoHelper(PythonRowsTest):
     def plant(self, *, new_session: bool, prelude: str = ""):
         """Track the holding module, `prelude` first; return the witness whose one start byte says the helper runs."""
         w = self.witness("start")
@@ -77,7 +77,7 @@ class StoppedPytestsRowLeavesNoHelper(Base):
                 os.kill(pid, signal.SIGKILL)
 
     def start_pytests(self):
-        return self.start([self.row("pytests", command=wrapper("pytests"), expected_scope=TESTS, job="test")])
+        return self.start([self.row("pytests", command=files_wrapper("pytests"), expected_scope=TESTS, job="test")])
 
     def assertAllGone(self, w) -> None:
         """End-of-file on the witness: every process that held it is gone. Only after its start byte was read."""
@@ -141,7 +141,7 @@ class StoppedPytestsRowLeavesNoHelper(Base):
         w = self.plant(new_session=True)
         later = os.path.join(self.root, "later")
         self.track("gate/x/test_later.py", f"open({later!r}, 'w').close()\n")  # sorts after test_hold.py
-        row = self.row("pytests", command=wrapper("pytests"), expected_scope=TESTS, job="test")
+        row = self.row("pytests", command=files_wrapper("pytests"), expected_scope=TESTS, job="test")
         h = self.start([row], workers=1)  # one CPU, so the wrapper runs one module at a time
         w.started(1)
         self.stop_by_watchdog(h, w)
