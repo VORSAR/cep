@@ -21,7 +21,7 @@ import tempfile
 import unittest
 
 from gate.runner import golangci
-from gate.runner.tests.test_golangci import DESIGN_TOML
+from gate.runner.tests.support_rows import DESIGN_TOML
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 ROW = os.path.join(REPO, "gate", "runner", "rows", "smells.py")
