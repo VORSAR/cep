@@ -1,0 +1,18 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the test commits' git identity is copied into the runner tests' support module",
+ "moves": [
+  {
+   "from": "gate.runner.tests.test_breakit_s11c1",
+   "to": "gate.runner.tests.support",
+   "decls": [],
+   "qualifiers": {},
+   "copies": [
+    {
+     "from": "gate.runner.tests.test_breakit_s11c1:IDENTITY",
+     "to": "gate.runner.tests.support:IDENTITY"
+    }
+   ]
+  }
+ ]
+}
