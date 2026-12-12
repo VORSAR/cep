@@ -1,0 +1,33 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the law delta, git and break-it tests take the test commits' git identity from the support module",
+ "moves": [
+  {
+   "from": "gate.runner.tests.test_breakit_s11c1",
+   "to": "gate.runner.tests.support",
+   "decls": [
+    "IDENTITY"
+   ],
+   "qualifiers": {},
+   "copies": []
+  },
+  {
+   "from": "gate.runner.tests.test_lawdelta",
+   "to": "gate.runner.tests.support",
+   "decls": [
+    "IDENTITY"
+   ],
+   "qualifiers": {},
+   "copies": []
+  },
+  {
+   "from": "gate.runner.tests.test_git",
+   "to": "gate.runner.tests.support",
+   "decls": [
+    "IDENTITY"
+   ],
+   "qualifiers": {},
+   "copies": []
+  }
+ ]
+}

@@ -15,10 +15,10 @@ from unittest import mock
 from gate.runner import git, law
 from gate.runner.rows import lawdelta
 from gate.runner.tests import support
+from gate.runner.tests.support import IDENTITY
 
 SCRIPT = os.path.join(support.REPO, "gate", "runner", "rows", "lawdelta.py")
 LAW = os.path.join("gate", "law.json")
-IDENTITY = ("-c", "user.name=t", "-c", "user.email=t@example.com")
 NO_BASE = "lawdelta: no merge base with main (fetch-depth 0 or a local main is needed)"
 HEAD_IS_MAIN = "LAW Δ: HEAD is main — read the PR run"
 NO_EXEMPTIONS = "exemptions: 0 in code, 0 listed (+0 this diff)"  # always printed
