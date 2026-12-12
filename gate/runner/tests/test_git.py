@@ -247,5 +247,22 @@ class GitFailures(GitTest):
             git.head(cwd=self.repo)
 
 
+class DirtyOnAStagedRename(support.GateTest):
+    """git.dirty in a temporary repository on `main`."""
+
+    def commit(self, message: str) -> None:
+        self.git("add", "-A")
+        self.git(*IDENTITY, "commit", "-q", "-m", message)
+
+    def test_a_staged_rename_under_the_law_paths_is_one_edit(self):
+        """The sixth line counts law files with uncommitted edits; `git status -z` reports a staged rename as two
+        NUL records (new path, old path), and git.dirty counts the rename as one file."""
+        self.git("checkout", "-q", "-b", "main")
+        self.track("docs/a.md", "a\n")
+        self.commit("main")
+        self.git("mv", "docs/a.md", "docs/b.md")
+        self.assertEqual(git.dirty(["docs/"], cwd=self.repo), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
