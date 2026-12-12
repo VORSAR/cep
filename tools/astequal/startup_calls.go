@@ -8,8 +8,9 @@ import (
 )
 
 // call judges one call: a conversion is none; a built-in by builtin; a test-file function or method by its body; a
-// function literal called directly, or through the test-file variable it initialises, by its body; a function on
-// pureFuncs is none; any other call, an interface method or a function value, is an effect naming it.
+// function literal called directly, or through the test-file variable it initialises and no code rebinds
+// (testFileLiteral), by its body; a function on pureFuncs is none; any other call, an interface method or a function
+// value, is an effect naming it.
 func (w *startupWalk) call(call *ast.CallExpr) {
 	fun := ast.Unparen(call.Fun)
 	if tv, ok := w.info.Types[fun]; ok && tv.IsType() {
