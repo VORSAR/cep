@@ -1,0 +1,12 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the section-boundary doc-line tests and the staged-rename dirty test are named apart from the classes they join",
+ "py": [
+  {"module": "gate.runner.tests.test_breakit_s11c1", "object": "DocLine", "to": "DocLineAtSectionBoundaries"},
+  {"module": "gate.runner.tests.test_breakit_s11c1", "object": "Dirty", "to": "DirtyOnAStagedRename"}
+ ],
+ "checked": [
+  "docs/sprints/s1-1c-13-plants/P2-3.json",
+  "docs/sprints/s1-1c-13-renames/P2-3.json"
+ ]
+}
