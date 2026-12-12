@@ -24,6 +24,7 @@ CEILING_S = 240
 PLATFORMS = {("darwin", "arm64"): "darwin-arm64", ("linux", "x86_64"): "linux-amd64"}
 RUN_ID = "20261102T000000Z-abc123"
 COMMIT = "0" * 40
+IDENTITY = ("-c", "user.name=t", "-c", "user.email=t@example.com")
 REGISTRY_SHA256 = "f" * 64
 HIDDEN = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "VORSAR_CEP_WORKERS")
 
