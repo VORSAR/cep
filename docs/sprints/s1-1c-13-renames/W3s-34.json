@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "commit": "test(gate/toolchain/tests): the vulndb fetch fixtures are copied to support_vulndb_fetch",
+  "moves": [
+    {
+      "from": "gate.toolchain.tests.test_vulndb_fetch",
+      "to": "gate.toolchain.tests.support_vulndb_fetch",
+      "decls": [],
+      "qualifiers": {},
+      "copies": [
+        {
+          "from": "gate.toolchain.tests.test_vulndb_fetch:NOW",
+          "to": "gate.toolchain.tests.support_vulndb_fetch:NOW"
+        },
+        {
+          "from": "gate.toolchain.tests.test_vulndb_fetch:NOW_TEXT",
+          "to": "gate.toolchain.tests.support_vulndb_fetch:NOW_TEXT"
+        },
+        {
+          "from": "gate.toolchain.tests.test_vulndb_fetch:URL",
+          "to": "gate.toolchain.tests.support_vulndb_fetch:URL"
+        },
+        {
+          "from": "gate.toolchain.tests.test_vulndb_fetch:OLD_ZIP",
+          "to": "gate.toolchain.tests.support_vulndb_fetch:OLD_ZIP"
+        },
+        {
+          "from": "gate.toolchain.tests.test_vulndb_fetch:OLD_STAMP",
+          "to": "gate.toolchain.tests.support_vulndb_fetch:OLD_STAMP"
+        },
+        {
+          "from": "gate.toolchain.tests.test_vulndb_fetch:database",
+          "to": "gate.toolchain.tests.support_vulndb_fetch:database"
+        },
+        {
+          "from": "gate.toolchain.tests.test_vulndb_fetch:GOOD",
+          "to": "gate.toolchain.tests.support_vulndb_fetch:GOOD"
+        },
+        {
+          "from": "gate.toolchain.tests.test_vulndb_fetch:serving",
+          "to": "gate.toolchain.tests.support_vulndb_fetch:serving"
+        }
+      ]
+    }
+  ]
+}
