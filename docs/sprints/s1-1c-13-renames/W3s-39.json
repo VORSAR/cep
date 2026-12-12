@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(gate/toolchain/tests): the installer, FIFO and truncated-archive tests take InstallTest from support_install",
+  "moves": [
+    {
+      "from": "gate.toolchain.tests.test_install",
+      "to": "gate.toolchain.tests.support_install",
+      "decls": [
+        "InstallTest"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ]
+}
