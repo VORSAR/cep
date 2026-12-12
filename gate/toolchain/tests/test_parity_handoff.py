@@ -20,7 +20,7 @@ import unittest
 
 from gate.toolchain import manifest, parity
 from gate.toolchain.tests import support
-from gate.toolchain.tests.test_parity import RECOVER, ParityTest, write_file
+from gate.toolchain.tests.support_parity import RECOVER, ParityTest, write_file
 
 RUN_A = "20261114T000000Z-aaaaaa"
 RUN_B = "20261114T000001Z-bbbbbb"

@@ -1,0 +1,23 @@
+{
+  "schema": 2,
+  "commit": "test(gate/toolchain/tests): the parity, FIFO, hand-off and tree-digest tests take the parity harness from support_parity, so none imports test_parity",
+  "moves": [
+    {
+      "from": "gate.toolchain.tests.test_parity",
+      "to": "gate.toolchain.tests.support_parity",
+      "decls": [
+        "ARCHIVE_DIGEST",
+        "RECOVER",
+        "RUN_ID",
+        "reasons_of",
+        "python_script",
+        "prints",
+        "tree_by_hand",
+        "write_file",
+        "ParityTest"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ]
+}
