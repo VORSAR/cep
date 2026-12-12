@@ -1,0 +1,62 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the pytests rows' world, its passing module, wrapper command, registry row and soundness lines, and the pinned smells config, are copied into support_rows",
+ "moves": [
+  {
+   "from": "gate.runner.tests.test_rows_py",
+   "to": "gate.runner.tests.support_rows",
+   "decls": [],
+   "qualifiers": {},
+   "copies": [
+    {
+     "from": "gate.runner.tests.test_rows_py:ROWS",
+     "to": "gate.runner.tests.support_rows:ROWS"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_py:PASSING_MODULE",
+     "to": "gate.runner.tests.support_rows:PASSING_MODULE"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_py:TESTS",
+     "to": "gate.runner.tests.support_rows:TESTS"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_py:REGISTRY",
+     "to": "gate.runner.tests.support_rows:REGISTRY"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_py:REGISTERED_COMMAND",
+     "to": "gate.runner.tests.support_rows:REGISTERED_COMMAND"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_py:files_wrapper",
+     "to": "gate.runner.tests.support_rows:files_wrapper"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_py:registered",
+     "to": "gate.runner.tests.support_rows:registered"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_py:unsound",
+     "to": "gate.runner.tests.support_rows:unsound"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_py:PythonRowsTest",
+     "to": "gate.runner.tests.support_rows:PythonRowsTest"
+    }
+   ]
+  },
+  {
+   "from": "gate.runner.tests.test_golangci",
+   "to": "gate.runner.tests.support_rows",
+   "decls": [],
+   "qualifiers": {},
+   "copies": [
+    {
+     "from": "gate.runner.tests.test_golangci:DESIGN_TOML",
+     "to": "gate.runner.tests.support_rows:DESIGN_TOML"
+    }
+   ]
+  }
+ ]
+}
