@@ -123,7 +123,7 @@ class Load(support.ToolchainTest):
         want = [
             ("python", "3.15.2", "python3.15", "bin", "python-3.15.2"),
             ("python-floor", "3.12.16", "python3.12", "bin", "python-floor-3.12.16"),
-            ("go", "go1.27.4", "go", "bin", "go-go1.27.4"),
+            ("go", "go1.27.5", "go", "bin", "go-go1.27.5"),
             ("golangci-lint", "v2.16.0", "golangci-lint", ".", "golangci-lint-v2.16.0"),
             ("ruff", "0.17.6", "ruff", ".", "ruff-0.17.6"),
             ("lark", "1.3.1", "", ".", "lark-1.3.1"),  # a python-package: one sdist for both platforms
@@ -131,7 +131,7 @@ class Load(support.ToolchainTest):
         darwin_archives = (
             "f29fe3f13c4f",
             "0e261d16dc69",
-            "91a44a2b8a71",
+            "fc3e42ad2533",
             "8f3104e0d219",
             "72a886253072",
             "b426a7a6d6d5",
@@ -139,7 +139,7 @@ class Load(support.ToolchainTest):
         linux_archives = (
             "cf8924290244",
             "ed82eead6b80",
-            "7226736c2339",
+            "174b28eaedab",
             "9bb2f6f4a1d5",
             "94b33791f48c",
             "b426a7a6d6d5",
