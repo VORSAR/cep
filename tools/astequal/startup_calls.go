@@ -85,19 +85,13 @@ func (w *startupWalk) selection(sel *types.Selection, call *ast.CallExpr) {
 	}
 }
 
-// function judges a call of fn: a test-file function by its body, one on pureFuncs as none (fmt's by its arguments,
-// one of processReads as a read), any other as an effect.
+// function judges a call of fn: a test-file function by its body (the judge adds its start-up), one on pureFuncs as
+// none (fmt's by its arguments, one of processReads as a read), any other as an effect.
 func (w *startupWalk) function(fn *types.Func, call *ast.CallExpr) {
 	fn = fn.Origin()
 	switch {
 	case isTestFileObject(w.j.c, fn):
-		s := w.j.function(fn)
-		for _, e := range s.effects {
-			w.effects[e] = true
-		}
-		for _, r := range s.reads {
-			w.reads[r] = true
-		}
+		w.calls[fn] = true
 	case !pureFuncs[fn.FullName()]:
 		w.effects["calls "+fn.FullName()] = true
 	case fn.Pkg().Path() == "fmt":
