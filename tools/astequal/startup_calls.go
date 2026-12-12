@@ -86,7 +86,7 @@ func (w *startupWalk) selection(sel *types.Selection, call *ast.CallExpr) {
 }
 
 // function judges a call of fn: a test-file function by its body (the judge adds its start-up), one on pureFuncs as
-// none (fmt's by its arguments, one of processReads as a read), any other as an effect.
+// none (fmt's by its arguments, time's by the zone it uses), any other as an effect.
 func (w *startupWalk) function(fn *types.Func, call *ast.CallExpr) {
 	fn = fn.Origin()
 	switch {
@@ -96,9 +96,50 @@ func (w *startupWalk) function(fn *types.Func, call *ast.CallExpr) {
 		w.unfollowed("calls " + fn.FullName())
 	case fn.Pkg().Path() == "fmt":
 		w.fmtArguments(fn, call)
-	case processReads[fn.FullName()] != "":
-		w.reads[processReads[fn.FullName()]+" through "+fn.FullName()] = true
+	case w.loadsLocalZone(fn, call):
+		w.effects["loads the process time zone through "+fn.FullName()] = true
 	}
+}
+
+// loadsLocalZone reports a call of time.Date or (time.Time).Format that may use time.Local, which loads the process
+// time zone on its first use: a Date whose location is not time.UTC, a Format of a time not made in UTC (utcTime).
+func (w *startupWalk) loadsLocalZone(fn *types.Func, call *ast.CallExpr) bool {
+	switch fn.FullName() {
+	case "time.Date":
+		return len(call.Args) == 0 || !w.isTimeUTC(call.Args[len(call.Args)-1])
+	case "(time.Time).Format":
+		sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
+		return !ok || !w.utcTime(sel.X)
+	}
+	return false
+}
+
+// utcTime reports a time made in UTC: a call of (time.Time).UTC, or a time.Date in time.UTC.
+func (w *startupWalk) utcTime(e ast.Expr) bool {
+	call, ok := ast.Unparen(e).(*ast.CallExpr)
+	if !ok {
+		return false
+	}
+	fn := calledFunc(w.info, &ast.CallExpr{Fun: ast.Unparen(call.Fun)})
+	switch {
+	case fn == nil:
+		return false
+	case fn.FullName() == "(time.Time).UTC":
+		return true
+	case fn.FullName() == "time.Date":
+		return len(call.Args) > 0 && w.isTimeUTC(call.Args[len(call.Args)-1])
+	}
+	return false
+}
+
+// isTimeUTC reports the expression time.UTC.
+func (w *startupWalk) isTimeUTC(e ast.Expr) bool {
+	sel, ok := ast.Unparen(e).(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	v, ok := w.info.Uses[sel.Sel].(*types.Var)
+	return ok && isPackageVar(v) && v.Pkg().Path() == "time" && v.Name() == "UTC"
 }
 
 // fmtArguments judges a fmt call's arguments: fmt formats a value through its String, Error, Format or GoString
