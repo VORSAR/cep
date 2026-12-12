@@ -19,6 +19,21 @@ CEILING_S = 300
 RUN_CAP_S = 240  # one command a test runs
 PLATFORMS = {("darwin", "arm64"): "darwin-arm64", ("linux", "x86_64"): "linux-amd64"}
 HIDDEN = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "VORSAR_CEP_WORKERS")
+# The verdict lines of the classes fixture (classes.prof and classes.json), derived by hand at floor 90.
+CLASSES = [
+    "PASS ex.com/m/internal/allgen n/a (0 statements)",  # every block is in a generated file
+    "FAIL ex.com/m/internal/build build failed",  # the test build failed
+    "FAIL ex.com/m/internal/c29 89.99% (17999/20000) < 90%",  # 89.995, truncated, never 90.00
+    "FAIL ex.com/m/internal/crashed missing from the profile",  # a test passed, then the binary died
+    "FAIL ex.com/m/internal/eightnine 88.88% (8/9) < 90%",  # the boundary below
+    "PASS ex.com/m/internal/full 100.00% (3/3) >= 90%",  # a skipped subtest beside a pass
+    "PASS ex.com/m/internal/gen 100.00% (1/1) >= 90%",  # gen.go's 5 statements excluded from both sides
+    "PASS ex.com/m/internal/ninety 90.00% (9/10) >= 90%",  # the boundary on the floor
+    "FAIL ex.com/m/internal/notests no tests",  # the package action passes with no run event
+    "FAIL ex.com/m/internal/skipped no test ran",  # every test skipped
+    "PASS ex.com/m/internal/zero n/a (0 statements)",  # 0 statements and a test passed
+    "FAIL ex.com/m/internal/zerofail n/a (0 statements), but no test passed",
+]
 
 
 def fixture(name: str) -> bytes:
