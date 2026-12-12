@@ -1,0 +1,104 @@
+package main
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+// The alias cases leave p/data_test.go behind in the TestA move (harnessMoveSides): a builder that writes memory a
+// package-level variable holds, reached through a call's result, a field, an element, a range or another local, has
+// an effect the move must report; one that writes only memory it made has none.
+
+// stayingBuilderLines proves the plain TestA move from p to q beside p/data_test.go, which holds body after imports at
+// both sides, and returns the move's harness lines that differ or are refused.
+func stayingBuilderLines(t *testing.T, imports, body string) []string {
+	t.Helper()
+	bc, ac, b, a := harnessMoveSides(t, moveTestFile("p_test", "1"), moveTestFile("q_test", "1"),
+		stayBehindFile, "p/data_test.go", stayingVar("p_test", imports, body))
+	_, differ, refused := harnessLinesOf(t, bc, ac, b, a, helperCopy)
+	return slices.Concat(differ, refused)
+}
+
+// wantBuilderEffect fails t unless the move reports the staying variable builder with effect as its start-up's first.
+func wantBuilderEffect(t *testing.T, imports, body, effect string) {
+	t.Helper()
+	lines := stayingBuilderLines(t, imports, body)
+	if !slices.ContainsFunc(lines, func(l string) bool {
+		return strings.HasPrefix(l, "harness p -> q: helper builder: ") && strings.HasSuffix(l, "; its start-up "+effect)
+	}) {
+		t.Errorf("lines %q, want builder's start-up to %s", lines, effect)
+	}
+}
+
+// wantNoHarnessLine fails t when the move reports any harness line for the staying file.
+func wantNoHarnessLine(t *testing.T, imports, body string) {
+	t.Helper()
+	if lines := stayingBuilderLines(t, imports, body); len(lines) > 0 {
+		t.Errorf("lines %q, want none", lines)
+	}
+}
+
+// sharedSlice is a package-level slice of p's test files and a function returning it.
+const sharedSlice = "var shared = []int{1, 2, 3}\n\nfunc get() []int { return shared }\n\n"
+
+// Run with go test, the call's-result case passes before the move and, moved, TestA reads shared as [1 2 3] where the
+// builder had made it [99 2 3].
+func TestMoveLeavingABuilderThatWritesThroughAnAliasBehindDiffers(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ name, body, effect string }{
+		{"a call's result", "var builder = func() int { s := get(); s[0] = 99; return 1 }()\n", "writes through s"},
+		{"a field", "var builder = func() int { var h struct{ s []int }; h.s = shared; h.s[0] = 99; return 1 }()\n",
+			"writes through h"},
+		{"an element", "var builder = func() int { var a [1][]int; a[0] = shared; a[0][0] = 99; return 1 }()\n",
+			"writes through a"},
+		{"a range over a call's result", "func rows() [][]int { return [][]int{shared} }\n\n" +
+			"var builder = func() int {\n\tfor _, r := range rows() {\n\t\tr[0] = 99\n\t}\n\treturn 1\n}()\n",
+			"writes through r"},
+		{"clear", "var builder = func() int { clear(get()); return 1 }()\n", "calls clear on example.com/m/p_test.get()"},
+		{"append", "var builder = func() int { _ = append(get()[:1], 9); return 1 }()\n",
+			"calls append on example.com/m/p_test.get()[:1]"},
+		{"copy", "var builder = func() int { copy(get(), []int{9}); return 1 }()\n", "calls copy on example.com/m/p_test.get()"},
+		{"a helper", "func touch() { s := get(); s[0] = 99 }\n\nvar builder = func() int { touch(); return 1 }()\n",
+			"writes through s"},
+		{"another local", "var builder = func() int {\n\tvar st struct{ s []int }\n\tp := &st\n\tp.s = shared\n" +
+			"\tst.s[0] = 99\n\treturn 1\n}()\n", "writes through st"},
+		{"a pointer to a local", "var builder = func() int {\n\tvar st struct{ s []int }\n\tst.s = shared\n" +
+			"\tp := &st\n\tp.s[0] = 99\n\treturn 1\n}()\n", "writes through p"},
+		{"a field of a pointer", "var builder = func() int {\n\tp := &struct{ s []int }{}\n\tp.s = shared\n" +
+			"\tp.s[0] = 99\n\treturn 1\n}()\n", "writes through p"},
+		{"a type switch", "var builder = func() int {\n\tvar v any = shared\n\tswitch x := v.(type) {\n" +
+			"\tcase []int:\n\t\tx[0] = 99\n\t}\n\treturn 1\n}()\n", "writes through x"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			wantBuilderEffect(t, "", sharedSlice+c.body, c.effect)
+		})
+	}
+}
+
+func TestMoveLeavingABuilderThatWritesOnlyMemoryItMadeBehindIsEqual(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ name, body string }{
+		{"make", "var builder = func() int { s := make([]int, 3); s[0] = 99; return len(s) }()\n"},
+		{"a field set from a literal", "var builder = func() int {\n\tvar h struct{ s []int }\n\th.s = []int{1}\n" +
+			"\th.s[0] = 99\n\treturn 1\n}()\n"},
+		{"an element set from make", "var builder = func() int {\n\tvar a [1][]int\n\ta[0] = make([]int, 1)\n" +
+			"\ta[0][0] = 9\n\treturn 1\n}()\n"},
+		{"a copy", "var builder = func() int {\n\tbuf := make([]int, 3)\n\tcopy(buf, shared)\n\tbuf[0] = 99\n" +
+			"\treturn len(buf)\n}()\n"},
+		{"an append to nil", "var builder = func() int {\n\tout := append([]int(nil), shared...)\n\tout[0] = 99\n" +
+			"\treturn len(out)\n}()\n"},
+		{"a field of a pointer set from shared", "var builder = func() int {\n\tp := &struct{ s []int }{}\n" +
+			"\tp.s = shared\n\treturn len(p.s)\n}()\n"},
+		{"an append to a local holding shared", "var builder = func() int {\n\tout := make([][]int, 1)\n" +
+			"\tout[0] = shared\n\tout = append(out, nil)\n\treturn len(out)\n}()\n"},
+		{"a range over a literal", "var builder = func() int {\n\tfor _, r := range [][]int{{1}} {\n" +
+			"\t\tr[0] = 99\n\t}\n\treturn 1\n}()\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			wantNoHarnessLine(t, "", sharedSlice+c.body)
+		})
+	}
+}

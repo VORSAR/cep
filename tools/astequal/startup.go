@@ -99,6 +99,7 @@ func (j *startupJudge) function(fn *types.Func) startup {
 	}
 	w := newStartupWalk(j, info)
 	w.shareFields(decl.Recv, decl.Type.Params)
+	w.declareFields(decl.Type.Results)
 	w.taint(decl.Body)
 	w.walk(decl.Body)
 	s := w.result()
@@ -112,13 +113,14 @@ type startupWalk struct {
 	info    *types.Info
 	effects map[string]bool
 	reads   map[string]bool
-	shared  map[types.Object]bool // locals that may alias memory others hold: parameters, and locals set from shared
+	shared  map[types.Object]int  // locals that may reach memory others hold, by the indirections it starts at (taint)
+	local   map[types.Object]bool // locals the walk sees declared, each holding only what the walk stores in it
 	lits    map[*ast.FuncLit]bool // the literals read, so a literal calling itself through its variable ends
 }
 
 func newStartupWalk(j *startupJudge, info *types.Info) *startupWalk {
 	return &startupWalk{j: j, info: info, effects: map[string]bool{}, reads: map[string]bool{},
-		shared: map[types.Object]bool{}, lits: map[*ast.FuncLit]bool{}}
+		shared: map[types.Object]int{}, local: map[types.Object]bool{}, lits: map[*ast.FuncLit]bool{}}
 }
 
 // result is the walk's start-up, sorted.
@@ -126,8 +128,25 @@ func (w *startupWalk) result() startup {
 	return startup{effects: slices.Sorted(maps.Keys(w.effects)), reads: slices.Sorted(maps.Keys(w.reads))}
 }
 
-// shareFields marks the named fields of the given lists (a receiver, parameters) as shared memory.
+// shareFields marks the named fields of the given lists (a receiver, parameters) as shared: what they point to may be
+// memory the caller holds.
 func (w *startupWalk) shareFields(lists ...*ast.FieldList) {
+	for _, obj := range w.fieldObjects(lists...) {
+		w.shared[obj] = 1
+	}
+}
+
+// declareFields marks the named fields of the given lists (named results) as locals the walk sees declared: each
+// starts as its zero value.
+func (w *startupWalk) declareFields(lists ...*ast.FieldList) {
+	for _, obj := range w.fieldObjects(lists...) {
+		w.local[obj] = true
+	}
+}
+
+// fieldObjects are the objects the named fields of the given lists define.
+func (w *startupWalk) fieldObjects(lists ...*ast.FieldList) []types.Object {
+	var objs []types.Object
 	for _, list := range lists {
 		if list == nil {
 			continue
@@ -135,61 +154,40 @@ func (w *startupWalk) shareFields(lists ...*ast.FieldList) {
 		for _, f := range list.List {
 			for _, n := range f.Names {
 				if obj := w.info.Defs[n]; obj != nil {
-					w.shared[obj] = true
+					objs = append(objs, obj)
 				}
 			}
 		}
 	}
+	return objs
 }
 
-// taint marks, until nothing changes, each local that an assignment, a var declaration or a range sets from an
-// expression mentioning a package-level variable or a shared local: a write through it may reach memory others hold.
+// taint records the locals n declares, then marks, until nothing changes, each local that may reach memory others
+// hold and the number of indirections (sharedDepth) from which it may. A declared local holds only what the walk
+// stores in it: a store of a value that is not fresh shares the target's root local from one indirection past the
+// target (s := get() from 1, so s[0] = 99 writes shared memory; p.s = shared from 2, so p.s itself is p's own), and a
+// store in a shared local shares every local its value names (p.s = local lets others reach local). A local the walk
+// does not see declared, as a type switch's, and a parameter are shared from one indirection.
 func (w *startupWalk) taint(n ast.Node) {
+	ast.Inspect(n, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok {
+			if obj := w.info.Defs[id]; obj != nil && isLocalVar(obj) {
+				w.local[obj] = true
+			}
+		}
+		return true
+	})
 	for changed := true; changed; {
 		changed = false
 		ast.Inspect(n, func(n ast.Node) bool {
-			if w.markShared(assignment(n)) {
-				changed = true
+			for _, s := range w.stores(n) {
+				if w.markShared(s) {
+					changed = true
+				}
 			}
 			return true
 		})
 	}
-}
-
-// assignment is what a statement or a declaration sets and from what: an assignment's two sides, a var spec's names
-// and values, a range's key and value and its operand; none for another node.
-func assignment(n ast.Node) (lhs, rhs []ast.Expr) {
-	switch x := n.(type) {
-	case *ast.AssignStmt:
-		return x.Lhs, x.Rhs
-	case *ast.ValueSpec:
-		for _, id := range x.Names {
-			lhs = append(lhs, id)
-		}
-		return lhs, x.Values
-	case *ast.RangeStmt:
-		return []ast.Expr{x.Key, x.Value}, []ast.Expr{x.X}
-	}
-	return nil, nil
-}
-
-// markShared marks each local lhs sets as shared when an expression of rhs mentions shared memory, and reports
-// whether it marked one not marked before.
-func (w *startupWalk) markShared(lhs, rhs []ast.Expr) bool {
-	if !slices.ContainsFunc(rhs, func(e ast.Expr) bool { return e != nil && w.sharedIn(e) != "" }) {
-		return false
-	}
-	marked := false
-	for _, l := range lhs {
-		id, ok := ast.Unparen(l).(*ast.Ident)
-		if !ok {
-			continue
-		}
-		if obj := w.objectOf(id); obj != nil && !isPackageVar(obj) && !w.shared[obj] {
-			w.shared[obj], marked = true, true
-		}
-	}
-	return marked
 }
 
 // objectOf is the object an identifier defines or uses.
@@ -212,13 +210,19 @@ func (w *startupWalk) sharedIn(e ast.Expr) string {
 			return false
 		}
 		if id, ok := n.(*ast.Ident); ok {
-			if obj := w.info.Uses[id]; obj != nil && (isPackageVar(obj) || w.shared[obj]) {
+			if obj := w.info.Uses[id]; obj != nil && (isPackageVar(obj) || w.isShared(obj)) {
 				found = varName(obj)
 			}
 		}
 		return true
 	})
 	return found
+}
+
+// isLocalVar reports a variable declared in a function: not package-level and not a field.
+func isLocalVar(obj types.Object) bool {
+	v, ok := obj.(*types.Var)
+	return ok && !v.IsField() && !isPackageVar(v)
 }
 
 // isPackageVar reports a package-level variable of any package.
@@ -312,9 +316,9 @@ func (w *startupWalk) unary(x *ast.UnaryExpr) {
 	}
 }
 
-// write judges an assignment's target: a package-level variable is written; a write that reaches memory through a
-// pointer, a slice or a map from a shared local writes memory others may hold; rebinding a local, writing a field or
-// an array element of a local's own value, or writing memory only this walk's locals hold, is no effect.
+// write judges an assignment's target: a package-level variable is written; a write reaching, from a local, memory
+// at or past the indirections from which the local may reach memory others hold (sharedDepth) writes shared memory;
+// rebinding a local, or writing memory only this walk's locals hold, is no effect.
 func (w *startupWalk) write(target ast.Expr) {
 	if target == nil {
 		return
@@ -333,34 +337,15 @@ func (w *startupWalk) write(target ast.Expr) {
 	case obj == nil:
 	case isPackageVar(obj):
 		w.effects["writes "+varName(obj)] = true
-	case w.shared[obj] && w.indirect(target):
+	case w.reachesShared(obj, target):
 		w.effects["writes through "+obj.Name()] = true
 	}
 }
 
-// indirect reports a target reached from its root through a pointer, a slice or a map: a dereference, an index of a
-// slice, a map or a pointer to an array, or a field selected through a pointer.
-func (w *startupWalk) indirect(target ast.Expr) bool {
-	for {
-		switch x := ast.Unparen(target).(type) {
-		case *ast.StarExpr:
-			return true
-		case *ast.SelectorExpr:
-			if sel := w.info.Selections[x]; sel == nil || sel.Indirect() {
-				return sel != nil
-			}
-			target = x.X
-		case *ast.IndexExpr:
-			if t := w.info.TypeOf(x.X); t == nil {
-				return true
-			} else if _, isArray := t.Underlying().(*types.Array); !isArray {
-				return true
-			}
-			target = x.X
-		default:
-			return false
-		}
-	}
+// reachesShared reports a target, rooted at the local obj, that reaches memory obj may share.
+func (w *startupWalk) reachesShared(obj types.Object, target ast.Expr) bool {
+	d, shared := w.sharedDepth(obj)
+	return shared && w.indirections(target, true) >= d
 }
 
 // rootIdent is the variable an assignment target or an addressed expression starts from (x in x.f[i], *x, pkg.x);
