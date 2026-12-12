@@ -1,0 +1,18 @@
+{
+  "schema": 2,
+  "commit": "test(gate/coverage/tests): the hand-derived classification lines are copied to the coverage tests' support module",
+  "moves": [
+    {
+      "from": "gate.coverage.tests.test_classify",
+      "to": "gate.coverage.tests.support",
+      "decls": [],
+      "qualifiers": {},
+      "copies": [
+        {
+          "from": "gate.coverage.tests.test_classify:CLASSES",
+          "to": "gate.coverage.tests.support:CLASSES"
+        }
+      ]
+    }
+  ]
+}
