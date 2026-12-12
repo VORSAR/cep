@@ -66,7 +66,8 @@ type rootReader struct {
 }
 
 // specRoots are one value spec's check 1 roots (entryHelpers). A spec mixing flag calls with other values is judged
-// by its other values, their names its builders; its flag variables stay check 2's.
+// by its other values, their names its builders, and by its flag calls' arguments; its flag variables stay check 2's
+// unless an argument has an effect, which runs at start-up whichever test reads the flag.
 func (rr rootReader) specRoots(info *types.Info, vs *ast.ValueSpec, pkgPath string) []string {
 	c, k, j, reach := rr.c, rr.k, rr.j, rr.reach
 	var keys []string
@@ -74,18 +75,15 @@ func (rr rootReader) specRoots(info *types.Info, vs *ast.ValueSpec, pkgPath stri
 		keys = append(keys, root.key)
 	}
 	builders, values := builderParts(vs, info)
-	if len(values) == 0 {
+	flags, args := flagParts(vs, info)
+	if len(values)+len(args) == 0 {
 		return keys
 	}
-	var names []string
-	for _, n := range builders {
-		if obj := info.Defs[n]; obj != nil {
-			names = append(names, k.key(obj))
-		}
-	}
-	st := j.exprs(info, values...)
+	names := identKeys(k, info, builders)
+	st := j.exprs(info, slices.Concat(values, args)...)
 	switch reached := slices.ContainsFunc(names, func(key string) bool { return reach[key] }); {
 	case !st.effectFree():
+		names = append(names, identKeys(k, info, flags)...)
 		for _, key := range names {
 			rr.effects[packageRelative(key, pkgPath)] = st.effects[0]
 		}
@@ -115,4 +113,30 @@ func builderParts(vs *ast.ValueSpec, info *types.Info) (names []*ast.Ident, valu
 		}
 	}
 	return names, values
+}
+
+// flagParts are the flag variables of a value spec and their flag calls' arguments, which check 1 judges as start-up
+// values: check 2 compares a flag call's text, not what its arguments do when the binary starts. None for a blank
+// name (harness) or a spec of one value of several results.
+func flagParts(vs *ast.ValueSpec, info *types.Info) (names []*ast.Ident, args []ast.Expr) {
+	if len(vs.Values) != len(vs.Names) {
+		return nil, nil
+	}
+	for i, v := range vs.Values {
+		if vs.Names[i].Name != "_" && isFlagCall(v, info) {
+			names, args = append(names, vs.Names[i]), append(args, v.(*ast.CallExpr).Args...)
+		}
+	}
+	return names, args
+}
+
+// identKeys are the symbolic keys of the objects the identifiers define.
+func identKeys(k *symbolicKeyer, info *types.Info, ids []*ast.Ident) []string {
+	var keys []string
+	for _, n := range ids {
+		if obj := info.Defs[n]; obj != nil {
+			keys = append(keys, k.key(obj))
+		}
+	}
+	return keys
 }
