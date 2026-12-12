@@ -21,7 +21,7 @@ from gate.runner import records, registry
 from gate.runner.rows import cpu as cpu_row
 from gate.runner.rows import race as race_row
 from gate.runner.tests import support
-from gate.runner.tests.test_rows_py import unsound
+from gate.runner.tests.support_rows import unsound
 
 ROWS = os.path.join(support.GATE, "runner", "rows")
 MOD = "module ex.com/m\n\ngo 1.27.0\n"

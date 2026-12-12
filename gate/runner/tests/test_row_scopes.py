@@ -17,7 +17,7 @@ import os
 
 from gate.runner import registry
 from gate.runner.tests import support
-from gate.runner.tests.test_rows_py import PASSING_MODULE, PythonRowsTest, files_wrapper
+from gate.runner.tests.support_rows import PASSING_MODULE, PythonRowsTest, files_wrapper
 
 FAILING = PASSING_MODULE.replace("assertTrue(True)", "fail('planted: this test must run and fail')")
 NO_ROW = "no row runs it: move it into the pytests scope or directly into gate/proofs/drivers/"
