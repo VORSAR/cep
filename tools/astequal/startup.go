@@ -311,11 +311,23 @@ func (w *startupWalk) node(n ast.Node) {
 	switch x := n.(type) {
 	case *ast.CallExpr:
 		w.call(x)
+	case *ast.RangeStmt:
+		w.rangeOverFunc(x)
 	case *ast.UnaryExpr:
 		w.unary(x)
 	case *ast.Ident:
 		if obj := w.info.Uses[x]; obj != nil && isPackageVar(obj) {
 			w.reads[varName(obj)] = true
+		}
+	}
+}
+
+// rangeOverFunc judges a range over a function as a call of it: the loop runs the function's body, which calls the
+// loop's body back through yield.
+func (w *startupWalk) rangeOverFunc(x *ast.RangeStmt) {
+	if t := w.info.TypeOf(x.X); t != nil {
+		if _, isFunc := t.Underlying().(*types.Signature); isFunc {
+			w.call(&ast.CallExpr{Fun: x.X})
 		}
 	}
 }
