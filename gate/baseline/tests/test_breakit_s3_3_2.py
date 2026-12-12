@@ -16,7 +16,7 @@ from gate.baseline.tests import test_regen as tr
 from gate.baseline.tests.test_regen import F10, K1, R10, SHA_A, A, B, baseline, block, line, out, text
 
 
-class Format(unittest.TestCase):
+class Parse(unittest.TestCase):
     def test_counts_that_are_not_integers_are_a_value_error(self):
         # parse promises a ValueError on a malformed line; a count that is an object raises TypeError, and a count
         # written as a string or a fraction is silently turned into an int.
@@ -39,7 +39,7 @@ class Format(unittest.TestCase):
             regen.parse(text(baseline(block(1, K1, A), block(2, K1, B))))
 
 
-class Main(unittest.TestCase):
+class MainRefusals(unittest.TestCase):
     # test_regen.Main's harness, borrowed method by method so that its own tests do not run twice from here.
     setUp = tr.Main.setUp
     fake_fresh_run = tr.Main.fake_fresh_run
