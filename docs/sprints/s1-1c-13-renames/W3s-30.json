@@ -1,0 +1,28 @@
+{
+  "schema": 2,
+  "commit": "test(gate/baseline/tests): the break-it parse and main classes are Parse and MainRefusals, apart from test_regen's Format and Main",
+  "py": [
+    {
+      "module": "gate.baseline.tests.test_breakit_s3_3_2",
+      "object": "Format",
+      "to": "Parse"
+    },
+    {
+      "module": "gate.baseline.tests.test_breakit_s3_3_2",
+      "object": "Main",
+      "to": "MainRefusals"
+    }
+  ],
+  "checked": [
+    "docs/sprints/s1-1c-13-renames/X-120.json"
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-5",
+      "field": "py",
+      "index": 0,
+      "context": "gate.baseline.tests.test_breakit_s3_3_2.Main.test_the_printed_accept_token_is_offered_only_when_it_can_record"
+    }
+  ]
+}
