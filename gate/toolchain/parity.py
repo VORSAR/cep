@@ -536,7 +536,10 @@ def _path_failure(tool: Tool, home: str, env: Mapping[str, str]) -> str | None:
 
 
 def _signal_group(pgid: int, sig: signal.Signals) -> None:
-    with contextlib.suppress(ProcessLookupError):
+    """Signal a probe's group. A group that is gone (ESRCH) and one with no member left to signal (EPERM) both mean
+    nothing is left to stop: macOS answers EPERM for a group whose only member is a zombie, and for a group that a
+    concurrent process listing (ps) still holds after its last member was reaped."""
+    with contextlib.suppress(ProcessLookupError, PermissionError):
         os.killpg(pgid, sig)
 
 
