@@ -67,14 +67,6 @@
       "opened": "2026-11-14"
     },
     {
-      "id": "S1.1c-6-1",
-      "first_seen": "S1.1c-6",
-      "forward": "",
-      "decision": "docs/sprints/decisions.md#owner-decisions-2026-11-19--s11c-6s-review-and-break-it",
-      "correctness": false,
-      "opened": "2026-11-19"
-    },
-    {
       "id": "S1.1c-6-2",
       "first_seen": "S1.1c-6",
       "forward": "",
