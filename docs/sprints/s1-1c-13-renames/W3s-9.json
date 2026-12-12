@@ -1,0 +1,8 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the fmt-skip reason and the hollowed cases' red assertion line are named for what they hold",
+ "py": [
+  {"module": "gate.runner.tests.test_breakit_s11c2", "object": "REASON", "to": "LAYOUT_REASON"},
+  {"module": "gate.runner.tests.test_breakit_s11c2", "object": "RED", "to": "RED_ASSERTION_LINE"}
+ ]
+}
