@@ -31,3 +31,31 @@ func TestMoveLeavingABuilderThatRangesOverAFunctionWithNoEffectBehindIsEqual(t *
 func replaceIter(loop, operand string) string {
 	return strings.Replace(loop, "ITER", operand, 1)
 }
+
+// Run with go test, the operand case passes before the move and, moved, TestA receives the value the builder left
+// behind had drained from ch.
+func TestMoveLeavingABuilderThatRangesOverAChannelBehindDiffers(t *testing.T) {
+	t.Parallel()
+	const ch = "var ch = func() chan int { c := make(chan int, 1); c <- 1; return c }()\n\n"
+	for _, c := range []struct{ name, body string }{
+		{"a package-level channel", "var builder = func() int {\n\tfor v := range ch {\n\t\treturn v\n\t}\n" +
+			"\treturn 0\n}()\n"},
+		{"a call's result", "func get() chan int { return ch }\n\nvar builder = func() int {\n" +
+			"\tfor range get() {\n\t\treturn 1\n\t}\n\treturn 0\n}()\n"},
+		{"a type parameter", "func drain[C ~chan int](c C) int {\n\tfor v := range c {\n\t\treturn v\n\t}\n" +
+			"\treturn 0\n}\n\nvar builder = drain(ch)\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			wantBuilderEffect(t, "", ch+c.body, "receives from a channel")
+		})
+	}
+}
+
+// A builder can range over a channel it made only after a send and a close, each an effect of its own, so no
+// effect-free builder ranges over a channel; a range over a package-level slice only reads it.
+func TestMoveLeavingABuilderThatRangesOverASliceBehindIsEqual(t *testing.T) {
+	t.Parallel()
+	wantNoHarnessLine(t, "", sharedSlice+"var builder = func() int {\n\tn := 0\n\tfor _, v := range shared {\n"+
+		"\t\tn += v\n\t}\n\treturn n\n}()\n")
+}

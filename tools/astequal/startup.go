@@ -324,6 +324,7 @@ func (w *startupWalk) node(n ast.Node) {
 		w.call(x)
 	case *ast.RangeStmt:
 		w.rangeOverFunc(x)
+		w.rangeOverChan(x)
 	case *ast.UnaryExpr:
 		w.unary(x)
 	case *ast.Ident:
@@ -341,6 +342,42 @@ func (w *startupWalk) rangeOverFunc(x *ast.RangeStmt) {
 			w.call(&ast.CallExpr{Fun: x.X})
 		}
 	}
+}
+
+// rangeOverChan judges a range over a channel as a receive, as <-ch is: each iteration takes a value from the
+// channel, which another initialiser or a test may wait for. A type parameter's operand is one when its type set
+// holds a channel.
+func (w *startupWalk) rangeOverChan(x *ast.RangeStmt) {
+	if t := w.info.TypeOf(x.X); t != nil && typeSetHolds(t, isChan) {
+		w.effects["receives from a channel"] = true
+	}
+}
+
+// isChan reports a channel type.
+func isChan(t types.Type) bool {
+	_, ok := t.Underlying().(*types.Chan)
+	return ok
+}
+
+// typeSetHolds reports a type of which is holds: the type itself, or, for a type parameter or a constraint, any
+// type of its type set (each term of a union, each embedded type).
+func typeSetHolds(t types.Type, is func(types.Type) bool) bool {
+	iface, ok := t.Underlying().(*types.Interface)
+	if !ok {
+		return is(t)
+	}
+	for e := range iface.EmbeddedTypes() {
+		if u, isUnion := e.(*types.Union); isUnion {
+			for term := range u.Terms() {
+				if typeSetHolds(term.Type(), is) {
+					return true
+				}
+			}
+		} else if typeSetHolds(e, is) {
+			return true
+		}
+	}
+	return false
 }
 
 // concurrencyEffect is the effect a go, send or select statement is; "" for another node.
