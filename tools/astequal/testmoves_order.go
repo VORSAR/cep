@@ -35,14 +35,15 @@ func (mp *moveProof) arrivals() []arrival {
 
 // skipArrivals adds each arriving variable's after key to skip, so the order check leaves it out of both sides, and
 // returns the refusals of the arrivals' own order (arrivalOrderRefusals), of their place against the staying
-// variables (startLastRefusals) and of a start-up effect a test may observe move (observedEffectRefusals), sorted.
+// variables (startLastRefusals) and the writers of what they read (writerRefusals), and of a start-up effect a test
+// may observe move (observedEffectRefusals), sorted.
 func (mp *moveProof) skipArrivals(skip map[string]bool) []string {
 	arrivals := mp.arrivals()
 	for _, a := range arrivals {
 		skip[mp.ka.key(a.after)] = true
 	}
 	return slices.Sorted(slices.Values(slices.Concat(mp.arrivalOrderRefusals(arrivals),
-		mp.startLastRefusals(arrivals), mp.observedEffectRefusals(arrivals))))
+		mp.startLastRefusals(arrivals), mp.writerRefusals(arrivals), mp.observedEffectRefusals(arrivals))))
 }
 
 // initPlace is a variable's place in the start-up of its directory's test binary: the package under test (compiled
@@ -108,8 +109,8 @@ func initPlaces(c *typeCheckedSide) map[*types.Var]binaryVar {
 // startLastRefusals judge each moved variable whose start-up has an effect (startupJudge): an arriving one initialises
 // after every variable that stays in its destination's test binary, and a departing one (moved, not copied)
 // initialised after every variable that stays in its source's, so every staying initialiser sees the state it saw
-// before. A moved variable with no effect may initialise anywhere: no staying initialiser named it before the move,
-// so none can see where it runs.
+// before. A moved variable with no effect cannot change a staying variable's value wherever it initialises; its own
+// value is writerRefusals'.
 func (mp *moveProof) startLastRefusals(arrivals []arrival) []string {
 	before, after := initPlaces(mp.bc), initPlaces(mp.ac)
 	arriving, departing := map[*types.Var]bool{}, map[*types.Var]bool{}
