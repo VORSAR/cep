@@ -1,0 +1,86 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the smells row's test world, its fake tools, package and report builders and planted findings are copied into support_smells",
+ "moves": [
+  {
+   "from": "gate.runner.tests.test_rows_smells",
+   "to": "gate.runner.tests.support_smells",
+   "decls": [],
+   "qualifiers": {},
+   "copies": [
+    {
+     "from": "gate.runner.tests.test_rows_smells:REPO",
+     "to": "gate.runner.tests.support_smells:REPO"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_smells:ROW",
+     "to": "gate.runner.tests.support_smells:ROW"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_smells:MODULE",
+     "to": "gate.runner.tests.support_smells:MODULE"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_smells:ENABLED",
+     "to": "gate.runner.tests.support_smells:ENABLED"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_smells:CAP_S",
+     "to": "gate.runner.tests.support_smells:CAP_S"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_smells:FAKE",
+     "to": "gate.runner.tests.support_smells:FAKE"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_smells:package",
+     "to": "gate.runner.tests.support_smells:package"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_smells:issue",
+     "to": "gate.runner.tests.support_smells:issue"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_smells:report",
+     "to": "gate.runner.tests.support_smells:report"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_smells:clean",
+     "to": "gate.runner.tests.support_smells:clean"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_smells:PANIC",
+     "to": "gate.runner.tests.support_smells:PANIC"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_smells:FMTPRINT",
+     "to": "gate.runner.tests.support_smells:FMTPRINT"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_smells:GOCYCLO",
+     "to": "gate.runner.tests.support_smells:GOCYCLO"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_smells:FUNLEN",
+     "to": "gate.runner.tests.support_smells:FUNLEN"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_smells:temp",
+     "to": "gate.runner.tests.support_smells:temp"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_smells:WAIVES_NOTHING",
+     "to": "gate.runner.tests.support_smells:WAIVES_NOTHING"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_smells:UNCLAIMED",
+     "to": "gate.runner.tests.support_smells:UNCLAIMED"
+    },
+    {
+     "from": "gate.runner.tests.test_rows_smells:World",
+     "to": "gate.runner.tests.support_smells:World"
+    }
+   ]
+  }
+ ]
+}
