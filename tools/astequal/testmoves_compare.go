@@ -419,10 +419,11 @@ func firstDifferingToken(bText, aText string) string {
 // exemptions are what the moves prove for the whole compare: each moved declaration absent at its before place and
 // added at its after place, each copy's to added when the before side lacks it, every file the moves empty or fill
 // accounted for, the before side read through moved (κ without the copies), and the moved tests and arriving
-// variables left out of both sides' orders, the arrivals' own order judged against their source's.
+// variables left out of both sides' orders, the arrivals' own order judged against their source's; the start-up
+// refusals the whole compare reports with the order's are the arrivals' and the imports' (importRefusals).
 func (mp *moveProof) exemptions(moved closureMap) exemptions {
 	ex := exemptions{accounted: map[string]bool{}, beforeKey: moved.apply, orderSkip: map[string]bool{}}
-	ex.orderRefused = mp.skipArrivals(ex.orderSkip)
+	ex.orderRefused = slices.Concat(mp.skipArrivals(ex.orderSkip), mp.importRefusals())
 	var beforeObjs, afterObjs []types.Object
 	for _, p := range mp.pairs {
 		if p.before != nil && !p.copied {
