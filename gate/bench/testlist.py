@@ -449,16 +449,85 @@ def py_sub_path(test_id: str, subtest_id: str) -> str:
     return subtest_id.removeprefix(prefix)
 
 
+def _param_call(sub: str) -> tuple[int, ast.Call] | None:
+    """A Python subtest path's parameter group (unittest's "(k=<repr>, ...)", after any "[msg] ") parsed as the
+    keywords of a call to f, with the index in sub where the group starts; None when the path has no group whose
+    every value is a Python expression on one line (a "(<subtest>)", or an object's repr such as "<X at 0x...>")."""
+    starts = [0] if sub.startswith("(") else [i + 2 for i in range(len(sub)) if sub.startswith("] (", i)]
+    for start in starts:
+        try:
+            call = ast.parse("f" + sub[start:], mode="eval").body
+        except SyntaxError, ValueError:
+            continue
+        if (
+            isinstance(call, ast.Call)
+            and isinstance(call.func, ast.Name)
+            and not call.args
+            and all(k.arg and k.value.lineno == k.value.end_lineno == 1 for k in call.keywords)
+        ):
+            return start, call
+    return None
+
+
+def _renamed_value(value: str, idmap: IdMap) -> str | None:
+    """A parameter value that is a renamed or moved test's id (go: or py:), or a Python one's id without its "py:",
+    as the new id in the same spelling; None otherwise."""
+    if value in idmap.renamed:
+        return idmap.renamed[value]
+    if (to := idmap.renamed.get(f"py:{value}")) is not None:
+        return to.removeprefix("py:")
+    return None
+
+
+def _renamed_params(sub: str, idmap: IdMap) -> str:
+    """A Python subtest path with each string parameter that names a renamed or moved test spelled as the after side
+    spells it, so a subtest that only follows the map reads the same at both sides: a value holding the test's id
+    (_renamed_value) takes the new id; a Go test name with another value of the same parameters naming its package
+    (a directory, as gate/timing.json's pkg, or an import path) takes the new name, and that value the new package
+    in its own spelling, when the map renamed or moved that test of that package. Every other parameter stays."""
+    if not idmap.renamed or (found := _param_call(sub)) is None:
+        return sub
+    start, call = found
+    values = [k.value for k in call.keywords if isinstance(k.value, ast.Constant) and isinstance(k.value.value, str)]
+    new: dict[int, str] = {}  # index in values -> its new text
+    for i, node in enumerate(values):
+        if (to := _renamed_value(node.value, idmap)) is not None:
+            new[i] = to
+    for i, pkg in enumerate(values):
+        given = pkg.value
+        path = given if given == GO_MODULE or given.startswith(f"{GO_MODULE}/") else _go_import_path(given)
+        for j, name in enumerate(values):
+            if i == j or not _go_test_name(name.value):
+                continue
+            to = idmap.renamed.get(f"go:{path}.{name.value}")
+            if to is None:
+                continue
+            new_path, _, new_name = to.removeprefix("go:").rpartition(".")
+            new.setdefault(j, new_name)
+            new.setdefault(i, new_path if path == given else _go_directory(new_path))
+    if not new:
+        return sub
+    source = ("f" + sub[start:]).encode("utf-8")  # ast's columns are UTF-8 byte offsets
+    for i in sorted(new, key=lambda i: values[i].col_offset, reverse=True):
+        node = values[i]
+        source = source[: node.col_offset] + repr(new[i]).encode("utf-8") + source[node.end_col_offset :]
+    return sub[:start] + source.decode("utf-8")[1:]
+
+
 def _mapped_sub(test: str, mapped: str, sub: str, idmap: IdMap) -> str:
     """A subtest path with the test's subtest literals (K3s pairs) applied: a run of Go levels equal to go test's
     spelling of a pair's from (a from holding "/" spans as many levels as go test splits it into), any #NN on its
-    last level kept, takes its to's; a Python [msg] or k=<repr> naming a from takes its to."""
+    last level kept, takes its to's; a Python [msg] or k=<repr> naming a from takes its to. A Python path's
+    parameters naming a renamed or moved test first take its new name (_renamed_params)."""
     pairs = idmap.literals.get(test) or idmap.literals.get(mapped) or ()
-    if not pairs or not sub:
+    if not sub:
         return sub
     if test.startswith("py:"):
+        sub = _renamed_params(sub, idmap)
         for old, new in pairs:
             sub = sub.replace(f"[{old}]", f"[{new}]").replace(f"={old!r}", f"={new!r}")
+        return sub
+    if not pairs:
         return sub
     levels = sub.split("/")
     out: list[str] = []
