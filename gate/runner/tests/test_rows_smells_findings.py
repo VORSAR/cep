@@ -8,7 +8,7 @@ import os
 import unittest
 
 from gate.runner import golangci
-from gate.runner.tests.test_rows_smells import FMTPRINT, MODULE, PANIC, UNCLAIMED, World, clean, issue, package
+from gate.runner.tests.support_smells import FMTPRINT, MODULE, PANIC, UNCLAIMED, World, clean, issue, package
 
 
 class Merge(World):
