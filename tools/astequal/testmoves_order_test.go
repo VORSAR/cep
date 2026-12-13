@@ -204,7 +204,8 @@ func TestArrivalsSplitAcrossTheDestinationsTwoTestPackagesKeepTheirOrder(t *test
 			"q/i_test.go", counterFile("q", []string{"t1 = c.Next()"}, ""),
 			"q/x_test.go", counterFile("q_test", []string{"t0 = c.Next()"}, testA)})
 	refusedOnly(t, o, "order p -> q: the arriving variables initialise in another order: "+
-		"before [p_test.t0 p_test.t1]; after [q.t1 q_test.t0]")
+		"before [p_test.t0 p_test.t1]; after [q.t1 q_test.t0]", departingEffect("p_test.t0", next, "TestB"),
+		departingEffect("p_test.t1", next, "TestB"))
 }
 
 func TestArrivalsFromTheSourcesTwoTestPackagesKeepTheirOrder(t *testing.T) {
@@ -219,10 +220,12 @@ func TestArrivalsFromTheSourcesTwoTestPackagesKeepTheirOrder(t *testing.T) {
 		[]string{"c/c.go", counterProd, "p/b_test.go", counterFile("p_test", nil, keepB),
 			"q/x_test.go", counterFile("q_test", []string{"t0 = c.Next()", "u0 = c.Next()"}, testA)})
 	refusedOnly(t, o, "order p -> q: the arriving variables initialise in another order: "+
-		"before [p.u0 p_test.t0]; after [q_test.t0 q_test.u0]")
+		"before [p.u0 p_test.t0]; after [q_test.t0 q_test.u0]", departingEffect("p.u0", next, "TestB"),
+		departingEffect("p_test.t0", next, "TestB"))
 }
 
-func TestTwoNameVarSpecMovedWholeIsEqual(t *testing.T) {
+// The two-name spec keeps its order; its start-up effect is refused while TestB stays in p's binary.
+func TestTwoNameVarSpecMovedWholeKeepsItsOrder(t *testing.T) {
 	t.Parallel()
 	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q", decls: []string{"p/p_test.TestA",
 		"p/p_test.t0", "p/p_test.t1"}, copies: []pathMove{{from: "p/p_test.two", to: "q/q_test.two"}}}}}
@@ -232,9 +235,10 @@ func TestTwoNameVarSpecMovedWholeIsEqual(t *testing.T) {
 	}
 	spec := "\nvar t0, t1 = two()\n\nfunc TestA(t *testing.T) { _, _ = t0, t1 }\n"
 	testB := "\nfunc TestB(t *testing.T) { _, _ = two() }\n"
-	noOutcome(t, varMoveOutcome(t, m,
+	refusedOnly(t, varMoveOutcome(t, m,
 		[]string{"c/c.go", counterProd, "p/a_test.go", head("p_test") + spec + testB},
-		[]string{"c/c.go", counterProd, "p/a_test.go", head("p_test") + testB, "q/a_test.go", head("q_test") + spec}))
+		[]string{"c/c.go", counterProd, "p/a_test.go", head("p_test") + testB, "q/a_test.go", head("q_test") + spec}),
+		departingEffect("p_test.t0", next, "TestB"), departingEffect("p_test.t1", next, "TestB"))
 }
 
 // moveT0 moves TestA and t0 from p to q.
@@ -265,12 +269,15 @@ func TestEffectfulArrivalBeforeAStayingVarIsRefused(t *testing.T) {
 	refusedOnly(t, moveT0Beside(t, "c.Next()", []string{stay, "t0 = c.Next()"}, "a_test.go"),
 		"order p -> q: the arriving q_test.t0 has a start-up effect (calls example.com/m/c.Next) and initialises "+
 			"before q_test.s0, which stays; an arriving variable with an effect must initialise after every variable "+
-			"that stays")
+			"that stays", arrivingEffect("q_test.t0", next, "TestQ"), departingEffect("p_test.t0", next, "TestB"))
 }
 
-func TestEffectfulArrivalPlacedLastIsEqual(t *testing.T) {
+// The arrival placed last keeps the staying variables' order; its start-up effect is refused while TestB stays in p's
+// binary and TestQ runs in q's.
+func TestEffectfulArrivalPlacedLastKeepsTheOrder(t *testing.T) {
 	t.Parallel()
-	noOutcome(t, moveT0Beside(t, "c.Next()", []string{stay, "t0 = c.Next()"}, "z_test.go"))
+	refusedOnly(t, moveT0Beside(t, "c.Next()", []string{stay, "t0 = c.Next()"}, "z_test.go"),
+		arrivingEffect("q_test.t0", next, "TestQ"), departingEffect("p_test.t0", next, "TestB"))
 }
 
 func TestEffectFreeArrivalBeforeAStayingVarIsEqual(t *testing.T) {
@@ -283,7 +290,7 @@ func TestEffectfulDepartureBeforeAStayingVarIsRefused(t *testing.T) {
 	refusedOnly(t, moveT0Beside(t, "c.Next()", []string{"t0 = c.Next()", stay}, "z_test.go"),
 		"order p -> q: the departing p_test.t0 had a start-up effect (calls example.com/m/c.Next) and initialised "+
 			"before p_test.s0, which stays; a departing variable with an effect must have initialised after every "+
-			"variable that stays")
+			"variable that stays", arrivingEffect("q_test.t0", next, "TestQ"), departingEffect("p_test.t0", next, "TestB"))
 }
 
 func TestEffectfulDepartureFromThePackageUnderTestBeforeAnExternalStayingVarIsRefused(t *testing.T) {
@@ -298,5 +305,5 @@ func TestEffectfulDepartureFromThePackageUnderTestBeforeAnExternalStayingVarIsRe
 			"q/z_test.go", counterFile("q_test", []string{"u0 = c.Next()"}, testU)})
 	refusedOnly(t, o, "order p -> q: the departing p.u0 had a start-up effect (calls example.com/m/c.Next) and "+
 		"initialised before p_test.s0, which stays; a departing variable with an effect must have initialised after "+
-		"every variable that stays")
+		"every variable that stays", arrivingEffect("q_test.u0", next, "TestQ"), departingEffect("p.u0", next, "TestB"))
 }

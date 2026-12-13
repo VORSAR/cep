@@ -34,15 +34,15 @@ func (mp *moveProof) arrivals() []arrival {
 }
 
 // skipArrivals adds each arriving variable's after key to skip, so the order check leaves it out of both sides, and
-// returns the refusals of the arrivals' own order (arrivalOrderRefusals) and of their place against the staying
-// variables (startLastRefusals), sorted.
+// returns the refusals of the arrivals' own order (arrivalOrderRefusals), of their place against the staying
+// variables (startLastRefusals) and of a start-up effect a test may observe move (observedEffectRefusals), sorted.
 func (mp *moveProof) skipArrivals(skip map[string]bool) []string {
 	arrivals := mp.arrivals()
 	for _, a := range arrivals {
 		skip[mp.ka.key(a.after)] = true
 	}
 	return slices.Sorted(slices.Values(slices.Concat(mp.arrivalOrderRefusals(arrivals),
-		mp.startLastRefusals(arrivals))))
+		mp.startLastRefusals(arrivals), mp.observedEffectRefusals(arrivals))))
 }
 
 // initPlace is a variable's place in the start-up of its directory's test binary: the package under test (compiled
