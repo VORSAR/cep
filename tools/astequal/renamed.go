@@ -37,6 +37,9 @@ type side struct {
 	external types.Importer
 	// module is the module path, "github.com/vorsar/cep".
 	module string
+	// binaryDeps are the packages each module directory's test binary links, as the go command lists them
+	// (testBinaryDeps); nil for a side built without go list, as the tests' fixtures are.
+	binaryDeps map[string]map[string]bool
 	// changed are the repo-relative paths git diff names between the two sides (renames off) that are files of this side.
 	changed []string
 	// tracked holds every path git tracks at this revision; the path forms anchor to the before side's.

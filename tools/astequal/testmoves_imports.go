@@ -23,7 +23,8 @@ func (mp *moveProof) importRefusals() []string {
 	}
 	var refused []string
 	for _, dir := range slices.Sorted(maps.Keys(dirs)) {
-		if before, after := binaryImports(mp.bc, dir), binaryImports(mp.ac, dir); before != nil && after != nil {
+		before, after := binaryImports(mp.before, mp.bc, dir), binaryImports(mp.after, mp.ac, dir)
+		if before != nil && after != nil {
 			refused = append(refused, mp.importChangeRefusals(dir, before, after)...)
 		}
 	}
@@ -52,9 +53,32 @@ func (mp *moveProof) importChangeRefusals(dir string, before, after map[string]b
 	return refused
 }
 
-// binaryImports are the import paths of the packages dir's test binary at the side c imports, directly or not, its
-// own packages left out; nil when dir has no test file at c.
-func binaryImports(c *typeCheckedSide, dir string) map[string]bool {
+// binaryImports are the import paths of the packages dir's test binary at the side s links, its own packages left
+// out; nil when dir has no test file at s. They are the go command's list (side.binaryDeps), which holds what the
+// test main links (testing and every package it imports); a side built without go list falls back to the packages
+// the type-checked units c of dir import, directly or not (typedImports).
+func binaryImports(s side, c *typeCheckedSide, dir string) map[string]bool {
+	if s.binaryDeps == nil {
+		return typedImports(c, dir)
+	}
+	deps, ok := s.binaryDeps[dir]
+	if !ok {
+		return nil
+	}
+	pkg := s.module
+	if dir != "." {
+		pkg += "/" + dir
+	}
+	out := maps.Clone(deps)
+	delete(out, pkg)
+	delete(out, pkg+"_test")
+	return out
+}
+
+// typedImports are the import paths of the packages the type-checked units c of dir import, directly or not, its own
+// packages left out; nil when dir has no test file at c. A package loaded from export data lists only some of what
+// it imports, so the go command's list is the exact one.
+func typedImports(c *typeCheckedSide, dir string) map[string]bool {
 	own, hasTest := map[string]bool{}, false
 	seen := map[string]bool{}
 	var visit func(p *types.Package)
