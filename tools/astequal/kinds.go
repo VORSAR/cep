@@ -106,8 +106,9 @@ type exemptions struct {
 	// orderSkip holds the symbolic keys left out of both sides' orders: the test functions a kind moves, removes or
 	// lists, and the package-level variables a move brings into a package (judged by orderRefused instead).
 	orderSkip map[string]bool
-	// orderRefused are order refusals the kind's own steps found (a move's arriving variables initialising in
-	// another order than in their source), judged with the order check: a refusal only when nothing differs.
+	// orderRefused are order and start-up refusals the kind's own steps found (a move's arriving variables
+	// initialising in another order than in their source, a start-up effect or an import's start-up a test may
+	// observe move), judged with the order check: a refusal only when nothing differs.
 	orderRefused []string
 }
 

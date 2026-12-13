@@ -1,0 +1,108 @@
+package main
+
+import (
+	"fmt"
+	"go/ast"
+	"go/types"
+	"maps"
+	"path"
+	"slices"
+	"strings"
+)
+
+// importRefusals judge the packages each move's directories' test binaries import: a package a move adds to a binary
+// or removes from it runs its start-up there or no longer does, which the binary's tests may observe. A binary that
+// exists at both sides is refused when a package it imports at one side only, directly or not, has start-up work
+// (startupWork); a binary the move creates or empties has no test at the other side to observe it.
+func (mp *moveProof) importRefusals() []string {
+	dirs := map[string]bool{}
+	for _, mv := range mp.m.moves {
+		if mv.from != mv.to {
+			dirs[mv.from], dirs[mv.to] = true, true
+		}
+	}
+	var refused []string
+	for _, dir := range slices.Sorted(maps.Keys(dirs)) {
+		if before, after := binaryImports(mp.bc, dir), binaryImports(mp.ac, dir); before != nil && after != nil {
+			refused = append(refused, mp.importChangeRefusals(dir, before, after)...)
+		}
+	}
+	return refused
+}
+
+// importChangeRefusals refuse each package dir's test binary imports at one side only, before or after, whose
+// start-up has work at that side.
+func (mp *moveProof) importChangeRefusals(dir string, before, after map[string]bool) []string {
+	var refused []string
+	changed := slices.Concat(slices.Collect(maps.Keys(before)), slices.Collect(maps.Keys(after)))
+	for _, pkg := range slices.Compact(slices.Sorted(slices.Values(changed))) {
+		c, verb := mp.ac, "now imports"
+		switch {
+		case before[pkg] && after[pkg]:
+			continue
+		case before[pkg]:
+			c, verb = mp.bc, "no longer imports"
+		}
+		if work := startupWork(c, pkg); work != "" {
+			refused = append(refused, fmt.Sprintf("imports %s: the test binary %s %s, whose start-up %s; a move may "+
+				"change the packages a test binary imports only when none it adds or removes has start-up work", dir,
+				verb, pkg, work))
+		}
+	}
+	return refused
+}
+
+// binaryImports are the import paths of the packages dir's test binary at the side c imports, directly or not, its
+// own packages left out; nil when dir has no test file at c.
+func binaryImports(c *typeCheckedSide, dir string) map[string]bool {
+	own, hasTest := map[string]bool{}, false
+	seen := map[string]bool{}
+	var visit func(p *types.Package)
+	visit = func(p *types.Package) {
+		for _, im := range p.Imports() {
+			if !seen[im.Path()] {
+				seen[im.Path()] = true
+				visit(im)
+			}
+		}
+	}
+	for _, cu := range binaryUnits(c) {
+		if path.Dir(cu.unit.files[0]) == dir {
+			own[cu.unit.path] = true
+			hasTest = hasTest || slices.ContainsFunc(cu.unit.files, func(f string) bool {
+				return strings.HasSuffix(f, "_test.go")
+			})
+			visit(cu.pkg)
+		}
+	}
+	if !hasTest {
+		return nil
+	}
+	maps.DeleteFunc(seen, func(p string, _ bool) bool { return own[p] })
+	return seen
+}
+
+// startupWork names what the package pkgPath does when a binary starts beyond computing its variables: an init
+// function, or a variable whose start-up has an effect (startupJudge); a package outside the module, whose source the
+// side does not hold, is judged to have start-up work it cannot read. "" for none.
+func startupWork(c *typeCheckedSide, pkgPath string) string {
+	units := c.unitsOf(pkgPath)
+	if len(units) == 0 {
+		return "is not read: the package is outside the module"
+	}
+	cu := units[0]
+	for _, name := range cu.unit.files {
+		for _, decl := range c.files[name].Decls {
+			if fd, ok := decl.(*ast.FuncDecl); ok && fd.Recv == nil && fd.Name.Name == "init" {
+				return "runs an init function"
+			}
+		}
+	}
+	j := newStartupJudge(c)
+	for _, in := range cu.info.InitOrder {
+		if s := j.exprs(cu.info, in.Rhs); !s.effectFree() {
+			return fmt.Sprintf("sets %s with an effect (%s)", in.Lhs[0].Name(), s.effects[0])
+		}
+	}
+	return ""
+}
