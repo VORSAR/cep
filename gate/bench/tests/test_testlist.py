@@ -637,6 +637,75 @@ class Subtests(unittest.TestCase):
         after = [(py, "[new]"), (py, "(case='new')"), (py, "[kept] (n=1)")]
         self.assertEqual(_subtests([m], before, after), ([], []))
 
+    def test_python_subtest_naming_a_renamed_go_test_of_its_package_is_equal(self) -> None:
+        m = _map(go=[_go("internal/playback", "TestOld", "TestNew")])
+        go_old, go_new = f"go:{CEP}/internal/playback.TestOld", f"go:{CEP}/internal/playback.TestNew"
+        py = f"py:{LOAD}.LoadBudget.test_each_timing_entry_cap"
+        before = [
+            (go_old, ""),
+            (py, ""),
+            (py, "(pkg='internal/playback', test='TestOld')"),
+            (py, f"(pkg='{CEP}/internal/playback', test='TestOld')"),
+            (py, f"[entry] (id='{go_old}', n=1)"),
+            (py, "(pkg='internal/playback', test='TestKept')"),
+        ]
+        after = [
+            (go_new, ""),
+            (py, ""),
+            (py, "(pkg='internal/playback', test='TestNew')"),
+            (py, f"(pkg='{CEP}/internal/playback', test='TestNew')"),
+            (py, f"[entry] (id='{go_new}', n=1)"),
+            (py, "(pkg='internal/playback', test='TestKept')"),
+        ]
+        self.assertEqual(_subtests([m], before, after), ([], []))
+
+    def test_python_subtest_naming_a_moved_go_test_takes_its_new_package(self) -> None:
+        m = _map(packages=[{"from": "internal/io", "to": "internal/cepio"}])
+        py = f"py:{LOAD}.LoadBudget.test_each_timing_entry_cap"
+        before = [(f"go:{CEP}/internal/io.TestA", ""), (py, "(pkg='internal/io', test='TestA')")]
+        after = [(f"go:{CEP}/internal/cepio.TestA", ""), (py, "(pkg='internal/cepio', test='TestA')")]
+        self.assertEqual(_subtests([m], before, after), ([], []))
+
+    def test_python_subtest_naming_a_renamed_python_test_is_equal(self) -> None:
+        m = _map(py=[_py("BreakIt2.test_entries_of", "test_entries_of_a_bomb")])
+        old, new = f"{LOAD}.BreakIt2.test_entries_of", f"{LOAD}.BreakIt2.test_entries_of_a_bomb"
+        py = "py:gate.bench.tests.test_nets.Nets.test_each_net"
+        before = [(f"py:{old}", ""), (py, f"(py='{old}')"), (py, f"(id='py:{old}')")]
+        after = [(f"py:{new}", ""), (py, f"(py='{new}')"), (py, f"(id='py:{new}')")]
+        self.assertEqual(_subtests([m], before, after), ([], []))
+
+    def test_python_subtest_parameter_changed_outside_a_mapped_rename_still_differs(self) -> None:
+        m = _map(go=[_go("internal/playback", "TestOld", "TestNew")])
+        py = f"py:{LOAD}.LoadBudget.test_each_timing_entry_cap"
+        before = [
+            (f"go:{CEP}/internal/playback.TestOld", ""),
+            (f"go:{CEP}/internal/runtime.TestOld", ""),
+            (py, "(pkg='internal/runtime', test='TestOld')"),  # the same name in a package the map leaves alone
+            (py, "(test='TestOld')"),  # no package named beside it
+            (py, "(pkg='internal/playback', test='TestKept')"),  # a value the map does not rename
+        ]
+        after = [
+            (f"go:{CEP}/internal/playback.TestNew", ""),
+            (f"go:{CEP}/internal/runtime.TestOld", ""),
+            (py, "(pkg='internal/runtime', test='TestNew')"),
+            (py, "(test='TestNew')"),
+            (py, "(pkg='internal/playback', test='TestOther')"),
+        ]
+        self.assertEqual(
+            _subtests([m], before, after),
+            (
+                [
+                    f"testlist: - {py}/(pkg='internal/playback', test='TestKept')",
+                    f"testlist: - {py}/(pkg='internal/runtime', test='TestOld')",
+                    f"testlist: - {py}/(test='TestOld')",
+                    f"testlist: + {py}/(pkg='internal/playback', test='TestOther')",
+                    f"testlist: + {py}/(pkg='internal/runtime', test='TestNew')",
+                    f"testlist: + {py}/(test='TestNew')",
+                ],
+                [],
+            ),
+        )
+
     def test_python_subtest_dropped_by_a_move_is_named(self) -> None:
         m = _map(files=[{"from": "gate/a/tests/test_x.py", "to": "gate/b/tests/test_x.py"}])
         old, new = "py:gate.a.tests.test_x.X.test_a", "py:gate.b.tests.test_x.X.test_a"
