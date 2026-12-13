@@ -25,6 +25,7 @@ type goListPackage struct {
 	GoFiles    []string
 	ImportMap  map[string]string
 	Export     string
+	Deps       []string
 	Module     *struct {
 		Path string
 		Main bool
@@ -115,6 +116,7 @@ func listRevisionSide(tree, revName string, fset *token.FileSet) (side, error) {
 		s.units = append(s.units, u)
 	}
 	slices.SortFunc(s.units, func(a, b unit) int { return strings.Compare(a.variant, b.variant) })
+	s.binaryDeps = testBinaryDeps(entries, s.module)
 	s.external = importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) {
 		if exports[path] == "" {
 			return nil, fmt.Errorf("no export data for %s at %s", path, revName)
@@ -122,6 +124,31 @@ func listRevisionSide(tree, revName string, fset *token.FileSet) (side, error) {
 		return os.Open(exports[path])
 	})
 	return s, nil
+}
+
+// testBinaryDeps are the packages each module directory's test binary links, by the directory's module-relative path
+// ("." for the module's root): the import paths, variant suffixes dropped, of the Deps go list gives the synthesized
+// test main package <p>.test. A directory with no test file has no test binary and no entry.
+func testBinaryDeps(entries []goListPackage, module string) map[string]map[string]bool {
+	binaries := map[string]map[string]bool{}
+	for _, e := range entries {
+		path, _, _ := strings.Cut(e.ImportPath, " ")
+		pkg, isTest := strings.CutSuffix(path, ".test")
+		if e.Name != "main" || !isTest || !isInModule(pkg, module) {
+			continue
+		}
+		dir := "."
+		if pkg != module {
+			dir = strings.TrimPrefix(pkg, module+"/")
+		}
+		deps := map[string]bool{}
+		for _, d := range e.Deps {
+			dep, _, _ := strings.Cut(d, " ")
+			deps[dep] = true
+		}
+		binaries[dir] = deps
+	}
+	return binaries
 }
 
 // mainModulePath is the main module's path, from the first entry go list names in it.
