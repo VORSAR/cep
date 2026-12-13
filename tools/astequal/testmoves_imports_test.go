@@ -33,44 +33,49 @@ func importMove(t *testing.T, aProd string) renameOutcome {
 		append([]string{"q/a_test.go", callsA("q_test")}, both...))
 }
 
-// listedMoveOutcome proves the TestA move from p_test to q_test over module sides holding the before and after
-// path, source pairs, every test file changed, with the packages each side's test binaries link as the go command
-// lists them (listedDeps).
+// listedMoveOutcome proves the TestA move from p_test to q_test over sides holding the before and after path, source
+// pairs, every test file changed, each built as the adapter builds a revision (listedSide).
 func listedMoveOutcome(t *testing.T, before, after []string) renameOutcome {
 	t.Helper()
 	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q", decls: []string{"p/p_test.TestA"}}}}
 	fset := token.NewFileSet()
-	b, a := module(t, fset, before...), module(t, fset, after...)
-	b.binaryDeps, a.binaryDeps = listedDeps(t, b), listedDeps(t, a)
-	notTest := func(name string) bool { return !strings.HasSuffix(name, "_test.go") }
-	b.changed, a.changed = slices.DeleteFunc(b.changed, notTest), slices.DeleteFunc(a.changed, notTest)
-	o, err := compareKindSides(b, a, m, fset)
+	o, err := compareKindSides(listedSide(t, fset, before), listedSide(t, fset, after), m, fset)
 	if err != nil {
 		t.Fatalf("compareKindSides: %v", err)
 	}
 	return o
 }
 
-// listedDeps writes the side s as a module in a new directory and returns the packages each of its test binaries
-// links, as go list -deps -test names them (testBinaryDeps).
-func listedDeps(t *testing.T, s side) map[string]map[string]bool {
+// listedSide writes the path, source pairs as a module in a new directory and builds the side from go list there
+// (listRevisionSide), every pair tracked and every test file changed.
+func listedSide(t *testing.T, fset *token.FileSet, pairs []string) side {
 	t.Helper()
 	dir := t.TempDir()
-	files := map[string][]byte{"go.mod": []byte("module " + modulePath + "\n\ngo 1.27\n")}
-	maps.Copy(files, s.files)
+	files := map[string]string{"go.mod": "module " + modulePath + "\n\ngo 1.27\n"}
+	for i := 0; i < len(pairs); i += 2 {
+		files[pairs[i]] = pairs[i+1]
+	}
 	for name, src := range files {
 		if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(name)), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, name), src, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	entries, err := goListEntries(dir, "the fixture")
+	s, err := listRevisionSide(dir, "the fixture", fset)
 	if err != nil {
-		t.Fatalf("goListEntries: %v", err)
+		t.Fatalf("listRevisionSide: %v", err)
 	}
-	return testBinaryDeps(entries, modulePath)
+	s.tracked = map[string]bool{}
+	for name := range maps.Keys(files) {
+		s.tracked[name] = true
+		if strings.HasSuffix(name, "_test.go") {
+			s.changed = append(s.changed, name)
+		}
+	}
+	slices.Sort(s.changed)
+	return s
 }
 
 // slicesTest is TestA of package pkg calling slices.Contains: testing links slices into every test binary.
@@ -119,4 +124,43 @@ func TestMoveBringingAPackageWithAnEffectfulVariableIntoABinaryIsRefused(t *test
 func TestMoveBringingAPackageWithNoStartUpWorkIntoABinaryIsEqual(t *testing.T) {
 	t.Parallel()
 	noOutcome(t, importMove(t, "package a\n\nvar one = 1\n\nfunc F() int { return one }\n"))
+}
+
+// listTest is TestA of package pkg using container/list, which testing does not link.
+func listTest(pkg string) string {
+	return "package " + pkg + "\n\nimport (\n\t\"container/list\"\n\t\"testing\"\n)\n\n" +
+		"func TestA(t *testing.T) {\n\tif list.New().Len() != 0 {\n\t\tt.Fatal(\"Len\")\n\t}\n}\n"
+}
+
+// container/list has no init function and no variable: read from its source, it has no start-up work.
+func TestMoveBringingAStandardPackageWithNoStartUpWorkIsEqual(t *testing.T) {
+	t.Parallel()
+	both := []string{"p/p.go", "package p\n", "q/q.go", modeProd, "q/q_test.go", modeTest}
+	noOutcome(t, listedMoveOutcome(t, append([]string{"p/a_test.go", listTest("p_test")}, both...),
+		append([]string{"q/a_test.go", listTest("q_test")}, both...)))
+}
+
+// build is a module function whose start-up the judge follows: it returns memory it made and writes nothing shared.
+func TestMoveBringingAPackageWhoseVariableCallsAnEffectFreeFunctionIsEqual(t *testing.T) {
+	t.Parallel()
+	noOutcome(t, importMove(t, "package a\n\nvar table = build()\n\nfunc build() []int { return []int{1} }\n\n"+
+		"func F() int { return table[0] }\n"))
+}
+
+// image/png registers its format with package image in an init function, which another test of the binary observes
+// through image.Decode.
+func TestMoveBringingAStandardPackageWithAnInitIsRefused(t *testing.T) {
+	t.Parallel()
+	pngTest := func(pkg string) string {
+		return "package " + pkg + "\n\nimport (\n\t\"image/png\"\n\t\"testing\"\n)\n\n" +
+			"func TestA(t *testing.T) {\n\tif png.BestSpeed != -2 {\n\t\tt.Fatal(\"BestSpeed\")\n\t}\n}\n"
+	}
+	both := []string{"p/p.go", "package p\n", "q/q.go", modeProd, "q/q_test.go", modeTest}
+	o := listedMoveOutcome(t, append([]string{"p/a_test.go", pngTest("p_test")}, both...),
+		append([]string{"q/a_test.go", pngTest("q_test")}, both...))
+	want := "imports q: the test binary now imports image/png, whose start-up runs an init function; a move may " +
+		"change the packages a test binary imports only when none it adds or removes has start-up work"
+	if len(o.differ) > 0 || !slices.Contains(o.refused, want) {
+		t.Fatalf("differ %q, refused %q; want refused to hold %q", o.differ, o.refused, want)
+	}
 }

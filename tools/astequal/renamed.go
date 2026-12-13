@@ -40,6 +40,9 @@ type side struct {
 	// binaryDeps are the packages each module directory's test binary links, as the go command lists them
 	// (testBinaryDeps); nil for a side built without go list, as the tests' fixtures are.
 	binaryDeps map[string]map[string]bool
+	// sources are the absolute paths of the Go files of each package outside the module go list names (the standard
+	// library's in GOROOT, a dependency's in the module cache), by import path; nil without go list.
+	sources map[string][]string
 	// changed are the repo-relative paths git diff names between the two sides (renames off) that are files of this side.
 	changed []string
 	// tracked holds every path git tracks at this revision; the path forms anchor to the before side's.

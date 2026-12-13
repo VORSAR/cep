@@ -94,12 +94,15 @@ func listRevisionSide(tree, revName string, fset *token.FileSet) (side, error) {
 	if err != nil {
 		return side{}, err
 	}
-	s := side{files: map[string][]byte{}, module: mainModulePath(entries)}
+	s := side{files: map[string][]byte{}, module: mainModulePath(entries), sources: map[string][]string{}}
 	exports := map[string]string{}
 	for _, e := range entries {
 		path, _, _ := strings.Cut(e.ImportPath, " ")
 		if !isInModule(path, s.module) {
 			exports[e.ImportPath] = e.Export
+			for _, name := range e.GoFiles {
+				s.sources[e.ImportPath] = append(s.sources[e.ImportPath], filepath.Join(e.Dir, name))
+			}
 			continue
 		}
 		if e.Name == "main" && strings.HasSuffix(path, ".test") {

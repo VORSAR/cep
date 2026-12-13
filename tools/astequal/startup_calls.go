@@ -87,12 +87,13 @@ func (w *startupWalk) selection(sel *types.Selection, call *ast.CallExpr) {
 	}
 }
 
-// function judges a call of fn: a test-file function by its body (the judge adds its start-up), one on pureFuncs as
-// none (fmt's by its arguments, time's by the zone it uses), any other as an effect.
+// function judges a call of fn: a test-file function, or for a sourced judge any function the side declares, by its
+// body (the judge adds its start-up); one on pureFuncs as none (fmt's by its arguments, time's by the zone it uses);
+// any other as an effect.
 func (w *startupWalk) function(fn *types.Func, call *ast.CallExpr) {
 	fn = fn.Origin()
 	switch {
-	case isTestFileObject(w.j.c, fn):
+	case isTestFileObject(w.j.c, fn) || w.j.sourced && w.j.c.files[w.j.c.fset.Position(fn.Pos()).Filename] != nil:
 		w.calls[fn] = true
 	case !pureFuncs[fn.FullName()]:
 		w.unfollowed("calls " + fn.FullName())

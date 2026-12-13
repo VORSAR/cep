@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"go/ast"
+	"go/parser"
+	"go/token"
 	"go/types"
 	"maps"
 	"path"
@@ -44,7 +46,7 @@ func (mp *moveProof) importChangeRefusals(dir string, before, after map[string]b
 		case before[pkg]:
 			c, verb = mp.bc, "no longer imports"
 		}
-		if work := startupWork(c, pkg); work != "" {
+		if work := startupWork(sideOf(c, mp), c, pkg); work != "" {
 			refused = append(refused, fmt.Sprintf("imports %s: the test binary %s %s, whose start-up %s; a move may "+
 				"change the packages a test binary imports only when none it adds or removes has start-up work", dir,
 				verb, pkg, work))
@@ -106,15 +108,30 @@ func typedImports(c *typeCheckedSide, dir string) map[string]bool {
 	return seen
 }
 
-// startupWork names what the package pkgPath does when a binary starts beyond computing its variables: an init
-// function, or a variable whose start-up has an effect (startupJudge); a package outside the module, whose source the
-// side does not hold, is judged to have start-up work it cannot read. "" for none.
-func startupWork(c *typeCheckedSide, pkgPath string) string {
-	units := c.unitsOf(pkgPath)
-	if len(units) == 0 {
-		return "is not read: the package is outside the module"
+// sideOf is the side of the move proof mp that c type-checks.
+func sideOf(c *typeCheckedSide, mp *moveProof) side {
+	if c == mp.bc {
+		return mp.before
 	}
-	cu := units[0]
+	return mp.after
+}
+
+// startupWork names what the package pkgPath does when a binary starts beyond computing its variables
+// (packageWork), read from its source: a module package's from the side c, another's from the files go list names
+// (side.sources). A package whose source cannot be read or type-checked has start-up work the tool cannot read.
+func startupWork(s side, c *typeCheckedSide, pkgPath string) string {
+	if units := c.unitsOf(pkgPath); len(units) > 0 {
+		return packageWork(c, units[0])
+	}
+	if pc := sourceSide(s, c.fset, pkgPath); pc != nil {
+		return packageWork(pc, pc.units[0])
+	}
+	return "is not read: the tool cannot read the package's source"
+}
+
+// packageWork names the start-up work of the unit cu of c: an init function, or a variable whose start-up has an
+// effect (startupJudge, following every function c declares); "" for none.
+func packageWork(c *typeCheckedSide, cu typeCheckedUnit) string {
 	for _, name := range cu.unit.files {
 		for _, decl := range c.files[name].Decls {
 			if fd, ok := decl.(*ast.FuncDecl); ok && fd.Recv == nil && fd.Name.Name == "init" {
@@ -123,10 +140,41 @@ func startupWork(c *typeCheckedSide, pkgPath string) string {
 		}
 	}
 	j := newStartupJudge(c)
+	j.sourced = true
 	for _, in := range cu.info.InitOrder {
 		if s := j.exprs(cu.info, in.Rhs); !s.effectFree() {
 			return fmt.Sprintf("sets %s with an effect (%s)", in.Lhs[0].Name(), s.effects[0])
 		}
 	}
 	return ""
+}
+
+// sourceSide type-checks the package pkgPath from the files go list names for it (side.sources) into fset, its
+// imports through s's export data, as a side of that one package; nil when it has none or a file does not parse or
+// type-check.
+func sourceSide(s side, fset *token.FileSet, pkgPath string) *typeCheckedSide {
+	names := s.sources[pkgPath]
+	if len(names) == 0 || s.external == nil {
+		return nil
+	}
+	pc := &typeCheckedSide{fset: fset, files: map[string]*ast.File{}, clauses: map[types.Object]token.Pos{}}
+	files := make([]*ast.File, 0, len(names))
+	for _, name := range names {
+		f, err := parser.ParseFile(fset, name, nil, parser.SkipObjectResolution)
+		if err != nil {
+			return nil
+		}
+		pc.files[name] = f
+		files = append(files, f)
+	}
+	info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}, Defs: map[*ast.Ident]types.Object{},
+		Uses: map[*ast.Ident]types.Object{}, Implicits: map[ast.Node]types.Object{},
+		Selections: map[*ast.SelectorExpr]*types.Selection{}, Scopes: map[ast.Node]*types.Scope{}}
+	pkg, err := (&types.Config{Importer: s.external}).Check(pkgPath, fset, files, info)
+	if err != nil {
+		return nil
+	}
+	pc.units = []typeCheckedUnit{{unit: unit{path: pkgPath, variant: pkgPath, files: names}, pkg: pkg, info: info}}
+	pc.recordClauses(info)
+	return pc
 }
