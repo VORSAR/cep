@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "commit": "test(gate/ci/tests): the canary workflow's tests live beside the generator they check, as test_canary_workflow",
+  "files": [
+    {
+      "from": "gate/canary/tests/test_workflow.py",
+      "to": "gate/ci/tests/test_canary_workflow.py"
+    }
+  ],
+  "checked": [
+    "docs/sprints/s1-1c-13-design.md",
+    "docs/sprints/s1-1c-7-plants/survey-index.json"
+  ],
+  "kept": [
+    {
+      "file": "gate/bench/tests/test_rename_paths.py",
+      "line": 168,
+      "index": 0,
+      "text": "\"gate/canary/tests/test_workflow.py\""
+    },
+    {
+      "file": "gate/bench/tests/test_rename_paths.py",
+      "line": 168,
+      "index": 0,
+      "text": "\"gate/ci/tests/test_workflow.py\""
+    },
+    {
+      "file": "gate/bench/tests/test_rename_paths.py",
+      "line": 169,
+      "index": 0,
+      "text": "\"gate/canary/tests/test_workflow.py\""
+    },
+    {
+      "file": "gate/bench/tests/test_rename_paths.py",
+      "line": 169,
+      "index": 0,
+      "text": "\"gate/ci/tests/test_workflow.py\""
+    },
+    {
+      "file": "gate/bench/tests/test_rename_rows.py",
+      "line": 52,
+      "index": 0,
+      "text": "\"gate/canary/tests/test_workflow.py\""
+    },
+    {
+      "file": "gate/bench/tests/test_rename_rows.py",
+      "line": 119,
+      "index": 0,
+      "text": "\"gate/canary/tests/test_workflow.py\""
+    },
+    {
+      "file": "gate/bench/tests/test_rename_rows.py",
+      "line": 125,
+      "index": 0,
+      "text": "\"gate/canary/tests/test_workflow.py\""
+    },
+    {
+      "file": "gate/bench/tests/test_rename_rows.py",
+      "line": 128,
+      "index": 0,
+      "text": "f\"rows gate/canary/tests/test_workflow.py -> {moved}: before [pytests, ruff]; after [ruff]\""
+    },
+    {
+      "file": "gate/runner/rows/testimports.py",
+      "line": 36,
+      "index": 0,
+      "text": "r\"test_\\w*\""
+    }
+  ]
+}
