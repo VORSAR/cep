@@ -1,0 +1,32 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the smells row's tests take their world, fake tools, builders and planted findings from support_smells",
+ "moves": [
+  {
+   "from": "gate.runner.tests.test_rows_smells",
+   "to": "gate.runner.tests.support_smells",
+   "decls": [
+    "REPO",
+    "ROW",
+    "MODULE",
+    "ENABLED",
+    "CAP_S",
+    "FAKE",
+    "package",
+    "issue",
+    "report",
+    "clean",
+    "PANIC",
+    "FMTPRINT",
+    "GOCYCLO",
+    "FUNLEN",
+    "temp",
+    "WAIVES_NOTHING",
+    "UNCLAIMED",
+    "World"
+   ],
+   "qualifiers": {},
+   "copies": []
+  }
+ ]
+}
