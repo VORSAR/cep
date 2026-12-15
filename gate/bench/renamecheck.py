@@ -615,6 +615,11 @@ class _Rewrites:
                 return switched if switched is not None else self.moves.get(reference.module, reference.module)
             case rename_scopes.Unresolved(spelling=spelling, kind="attribute"):
                 return self.members.get(spelling, spelling)
+            case rename_scopes.Unresolved(spelling=spelling, kind="external", source=source) if (
+                spelling not in PATH_CALLS  # _PathCalls, which reads the tree after this rewrite, knows them by name
+                or source not in (f"os.{spelling}", f"os.path.{spelling}", f"pathlib.{spelling}")
+            ):
+                return f"{spelling}<{self.dotted(source)}>"  # the same spelling may be another import elsewhere
             case rename_scopes.Unresolved(spelling=spelling):
                 return spelling
 

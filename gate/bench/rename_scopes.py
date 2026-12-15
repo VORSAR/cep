@@ -292,10 +292,13 @@ class RepoModule:
 class Unresolved:
     """A name with no repo binding, kept under its spelling: kind "builtin" (a builtins name the module does not
     bind), "external" (bound by an import of a module outside the repo, or of a name a repo module does not bind),
-    "type parameter" (a PEP 695 type parameter) or "unbound" (bound nowhere: __file__, a name no scope binds)."""
+    "type parameter" (a PEP 695 type parameter) or "unbound" (bound nowhere: __file__, a name no scope binds). source
+    is the dotted name an external one's import names, of each import that binds it when several do; two names are
+    compared without it."""
 
     spelling: str
     kind: str
+    source: str = dataclasses.field(default="", compare=False)
 
 
 type Reference = Binding | RepoModule | Unresolved
@@ -510,7 +513,7 @@ class _ReferenceWalk:
                 bound = alias.asname or alias.name.partition(".")[0]
                 target = alias.name if alias.asname else bound
                 reference: Reference = (
-                    RepoModule(target) if is_repo_module(self.index, target) else Unresolved(bound, "external")
+                    RepoModule(target) if is_repo_module(self.index, target) else Unresolved(bound, "external", target)
                 )
             else:
                 bound = alias.asname or alias.name
@@ -530,7 +533,7 @@ class _ReferenceWalk:
         source = self.index.get(base)
         if source is not None and resolve_scope_path(source, (name,)) is not None:
             return Binding(base, (), name)
-        return Unresolved(bound, "external")
+        return Unresolved(bound, "external", f"{base}.{name}")
 
     def resolve(self, name: str, frames: tuple[_Frame, ...], annotation: bool) -> Reference:
         frame = frames[-1]
@@ -594,6 +597,9 @@ class _ReferenceWalk:
         """The binding name has in frame's scope: the import's target when one import binds it there."""
         targets = self.imports.get((frame.table.get_id(), name), [])
         if targets and all(t == targets[0] for t in targets):
+            if isinstance(targets[0], Unresolved):
+                sources = dict.fromkeys(t.source for t in targets if isinstance(t, Unresolved))
+                return dataclasses.replace(targets[0], source=" or ".join(sources))
             return targets[0]
         if frame.holder < 0 or (frame.holder == 0 and named_children(frame.table, name)):
             return Binding(self.module.module, frame.path, name)
