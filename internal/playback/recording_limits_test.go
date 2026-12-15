@@ -105,10 +105,10 @@ func TestAPayloadWhoseCleanedTextOutgrowsTheLineIsRejectedOrReplays(t *testing.T
 	}
 }
 
-// TestTableWriteRefusesARowLongerThanARecordingLine: a row whose string is longer than a recording line holds is refused by
+// TestTableWriteOfARowLongerThanARecordingLineIsRefusedOrRecorded: a row whose string is longer than a recording line holds is refused by
 // TableWrite, or the recording holds it; an accepted row never ends the recording. Send refuses such an event
 // (lineBound): the Go entry points refuse every value a recording cannot copy exactly.
-func TestTableWriteRefusesARowLongerThanARecordingLine(t *testing.T) {
+func TestTableWriteOfARowLongerThanARecordingLineIsRefusedOrRecorded(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "bk2-fwd.cep", forwardSrc)
 	w := &rcRec{}
@@ -146,10 +146,10 @@ func TestRecordingStatsCountOneRecordPerWrittenLine(t *testing.T) {
 	}
 }
 
-// TestSendRefusesABatchIDLongerThanARecordingLine: Send's line bound ("Send also refuses an event whose recording line could
+// TestSendOfABatchIDLongerThanARecordingLineIsRefusedOrRecorded: Send's line bound ("Send also refuses an event whose recording line could
 // exceed the log-line limit") counts e.BatchID, which the typed line writes as "batch": a typed Send with a BatchID
 // longer than a line is refused, or the recording holds it; it never ends the recording.
-func TestSendRefusesABatchIDLongerThanARecordingLine(t *testing.T) {
+func TestSendOfABatchIDLongerThanARecordingLineIsRefusedOrRecorded(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "bk2-fwd.cep", forwardSrc)
 	w := &rcRec{}

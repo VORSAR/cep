@@ -1,0 +1,45 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the Send and TableWrite line-bound tests are named for what they assert: a value longer than a recording line is refused, or the recording holds it",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestSendRefusesABatchIDLongerThanARecordingLine",
+      "to": "TestSendOfABatchIDLongerThanARecordingLineIsRefusedOrRecorded"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestTableWriteRefusesARowLongerThanARecordingLine",
+      "to": "TestTableWriteOfARowLongerThanARecordingLineIsRefusedOrRecorded"
+    }
+  ],
+  "literals": [
+    {
+      "file": "gate/timing.json",
+      "line": 13,
+      "from": "\"TestSendRefusesABatchIDLongerThanARecordingLine\"",
+      "to": "\"TestSendOfABatchIDLongerThanARecordingLineIsRefusedOrRecorded\""
+    },
+    {
+      "file": "gate/timing.json",
+      "line": 14,
+      "from": "\"TestTableWriteRefusesARowLongerThanARecordingLine\"",
+      "to": "\"TestTableWriteOfARowLongerThanARecordingLineIsRefusedOrRecorded\""
+    },
+    {
+      "file": "gate/bench/tests/test_load.py",
+      "line": 36,
+      "from": "\"TestSendRefusesABatchIDLongerThanARecordingLine\"",
+      "to": "\"TestSendOfABatchIDLongerThanARecordingLineIsRefusedOrRecorded\""
+    },
+    {
+      "file": "gate/bench/tests/test_load.py",
+      "line": 37,
+      "from": "\"TestTableWriteRefusesARowLongerThanARecordingLine\"",
+      "to": "\"TestTableWriteOfARowLongerThanARecordingLineIsRefusedOrRecorded\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md"
+  ]
+}
