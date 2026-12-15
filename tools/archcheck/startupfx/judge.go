@@ -38,12 +38,12 @@ func (p *program) walker(k *pkg, fresh map[*types.Var]bool) *walker {
 	return &walker{p: p, k: k, fresh: fresh, low: noLow}
 }
 
-// judgeSpec judges one package-level var spec of package k; k is nil for a file no package of prog holds.
-func judgeSpec(prog *program, k *pkg, spec *ast.ValueSpec) []refusal {
+// judgeSpec judges one package-level var spec of the file.
+func (s source) judgeSpec(spec *ast.ValueSpec) []refusal {
 	if len(spec.Values) == len(spec.Names) {
 		var out []refusal
 		for i, v := range spec.Values {
-			if r := judgeInit(prog, k, v); r != "" {
+			if r := s.judgeInit(v); r != "" {
 				out = append(out, refusal{spec.Names[i].Pos(), spec.Names[i].Name, r})
 			}
 		}
@@ -56,18 +56,18 @@ func judgeSpec(prog *program, k *pkg, spec *ast.ValueSpec) []refusal {
 	for i, n := range spec.Names {
 		names[i] = n.Name
 	}
-	if r := judgeInit(prog, k, spec.Values[0]); r != "" {
+	if r := s.judgeInit(spec.Values[0]); r != "" {
 		return []refusal{{spec.Names[0].Pos(), strings.Join(names, ", "), r}}
 	}
 	return nil
 }
 
 // judgeInit judges one initialiser: a flag registration as the whole initialiser is judged by its arguments.
-func judgeInit(prog *program, k *pkg, v ast.Expr) string {
-	if k == nil {
-		return syntaxOnly(v)
+func (s source) judgeInit(v ast.Expr) string {
+	if s.k == nil {
+		return syntaxOnly(v, s.untyped)
 	}
-	w := prog.walker(k, nil)
+	w := s.prog.walker(s.k, nil)
 	if call, ok := ast.Unparen(v).(*ast.CallExpr); ok && w.flagRegistration(call) {
 		return w.exprs(call.Args...)
 	}
@@ -75,15 +75,15 @@ func judgeInit(prog *program, k *pkg, v ast.Expr) string {
 }
 
 // syntaxOnly judges an initialiser no type-checked package holds: any call or receive outside a function literal is
-// refused, since nothing says what it calls.
-func syntaxOnly(v ast.Expr) string {
+// refused, since nothing says what it calls; why says why the file has no types.
+func syntaxOnly(v ast.Expr, why string) string {
 	reason := ""
 	ast.Inspect(v, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.FuncLit:
 			return false
 		case *ast.CallExpr:
-			reason = cmp.Or(reason, "calls "+types.ExprString(n.Fun)+", in a file this machine's build leaves out")
+			reason = cmp.Or(reason, "calls "+types.ExprString(n.Fun)+", "+why)
 		case *ast.UnaryExpr:
 			if n.Op == token.ARROW {
 				reason = cmp.Or(reason, "receives from a channel")
