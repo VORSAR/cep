@@ -387,8 +387,9 @@ class AddedImportTest(unittest.TestCase):
     """A body change may add an import, or a name to one, when every occurrence of each name it binds at the after side
     lies inside a listed test or a function the proof accepts as changed with them, and it brings a module, or a
     function or constant of a repository module; the proof prints it. A name read anywhere else, a name the module bound
-    before, a builtin, a unittest harness name, a class or a name bound to one, a name from outside the repository, a
-    name bound twice or bound again inside a changed body, a * import or a name nothing reads differs at the import."""
+    before, a builtin, a unittest harness name, a dunder name, a class or a name bound to one, a name from outside the
+    repository, a name bound twice or bound again inside a changed body, a * import or a name nothing reads differs at
+    the import."""
 
     def test_body_change_adding_an_import_only_the_changed_test_reads_is_equal_and_printed(self) -> None:
         after = ADD_OS.replace(TWO_READS, "self.assertTrue(os.sep)")
@@ -433,6 +434,24 @@ class AddedImportTest(unittest.TestCase):
     def test_body_change_importing_a_function_as_teardownmodule_is_unequal(self) -> None:
         code, lines = _adding(f"from {MS} import alive as tearDownModule", "self.assertTrue(tearDownModule(1))")
         self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 2 differs"]))
+
+    def test_body_change_importing_a_function_as_a_dunder_name_is_unequal(self) -> None:
+        # unittest reads setUpModule and load_tests through the module's __getattr__, and its names through __dir__
+        for name in ("__getattr__", "__dir__", "__path__"):
+            with self.subTest(name):
+                code, lines = _adding(f"from {MS} import alive as {name}", f"self.assertTrue({name})")
+                self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 2 differs"]))
+
+    def test_body_change_importing_a_module_as_a_dunder_name_is_unequal(self) -> None:
+        code, lines = _adding("import os as __getattr__", "self.assertTrue(__getattr__)")
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 2 differs"]))
+
+    def test_body_change_importing_a_function_as_a_private_name_is_equal_and_printed(self) -> None:
+        for name in ("_alive", "__alive", "alive__"):
+            with self.subTest(name):
+                code, lines = _adding(f"from {MS} import alive as {name}", f"self.assertTrue({name}(1))")
+                self.assertEqual(code, 0, lines)
+                self.assertIn(f"renamecheck: {MA}: import {name} added; only changed bodies read it", lines)
 
     def test_body_change_importing_a_test_class_is_unequal(self) -> None:
         code, lines = _adding(f"from {MS} import ExtraTest", "self.assertTrue(ExtraTest)")
