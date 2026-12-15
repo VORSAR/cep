@@ -1,0 +1,326 @@
+package startupfx
+
+import (
+	"go/ast"
+	"go/token"
+	"go/types"
+	"math"
+	"strings"
+)
+
+// A pure expression computes a value and does nothing else. The judge reads an expression as pure when it is a
+// literal, a name (a read), a composite literal, conversion, selector, index, slice, type assertion, unary (but a
+// receive) or binary expression of pure parts, a function literal that is not called (a value: its body runs only if
+// something calls it), or a call of an allowed function (allowed.go) or of a function whose body is effect-free
+// (body.go), followed from source in any package, the standard library's included, with pure arguments. Anything
+// else is an effect named by its reason; a form the judge does not know is an effect too.
+
+// refusal is one variable whose initialiser has an effect.
+type refusal struct {
+	pos    token.Pos
+	name   string
+	reason string
+}
+
+// noLow is a walk that assumed nothing about a function still being judged.
+const noLow = math.MaxInt
+
+// walker judges the expressions and statements of one function body (or one initialiser) of package k.
+type walker struct {
+	p     *program
+	k     *pkg
+	fresh map[*types.Var]bool // the body's locals whose every assignment is fresh memory (body.go)
+	low   int                 // the shallowest function still being judged whose purity this walk assumed
+}
+
+func (p *program) walker(k *pkg, fresh map[*types.Var]bool) *walker {
+	return &walker{p: p, k: k, fresh: fresh, low: noLow}
+}
+
+// judgeSpec judges one package-level var spec of package k; k is nil for a file no package of prog holds.
+func judgeSpec(prog *program, k *pkg, spec *ast.ValueSpec) []refusal {
+	if len(spec.Values) == len(spec.Names) {
+		var out []refusal
+		for i, v := range spec.Values {
+			if r := judgeInit(prog, k, v); r != "" {
+				out = append(out, refusal{spec.Names[i].Pos(), spec.Names[i].Name, r})
+			}
+		}
+		return out
+	}
+	if len(spec.Values) == 0 {
+		return nil
+	}
+	names := make([]string, len(spec.Names))
+	for i, n := range spec.Names {
+		names[i] = n.Name
+	}
+	if r := judgeInit(prog, k, spec.Values[0]); r != "" {
+		return []refusal{{spec.Names[0].Pos(), strings.Join(names, ", "), r}}
+	}
+	return nil
+}
+
+// judgeInit judges one initialiser: a flag registration as the whole initialiser is judged by its arguments.
+func judgeInit(prog *program, k *pkg, v ast.Expr) string {
+	if k == nil {
+		return syntaxOnly(v)
+	}
+	w := prog.walker(k, nil)
+	if call, ok := ast.Unparen(v).(*ast.CallExpr); ok && w.flagRegistration(call) {
+		return w.exprs(call.Args...)
+	}
+	return w.expr(v)
+}
+
+// syntaxOnly judges an initialiser no type-checked package holds: any call or receive outside a function literal is
+// refused, since nothing says what it calls.
+func syntaxOnly(v ast.Expr) string {
+	reason := ""
+	ast.Inspect(v, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.FuncLit:
+			return false
+		case *ast.CallExpr:
+			reason = cmpOr(reason, "calls "+types.ExprString(n.Fun)+", in a file this machine's build leaves out")
+		case *ast.UnaryExpr:
+			if n.Op == token.ARROW {
+				reason = cmpOr(reason, "receives from a channel")
+			}
+		}
+		return reason == ""
+	})
+	return reason
+}
+
+// cmpOr is the first non-empty reason.
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+// exprs is the first effect among es, in order; nil entries are skipped.
+func (w *walker) exprs(es ...ast.Expr) string {
+	for _, e := range es {
+		if r := w.expr(e); r != "" {
+			return r
+		}
+	}
+	return ""
+}
+
+// isType reports a type expression: it computes nothing.
+func (w *walker) isType(e ast.Expr) bool {
+	tv, ok := w.k.info.Types[e]
+	return ok && tv.IsType()
+}
+
+// expr is e's first effect, or "" when e is pure.
+func (w *walker) expr(e ast.Expr) string {
+	if e == nil || w.isType(e) {
+		return ""
+	}
+	switch e := e.(type) {
+	case *ast.BasicLit, *ast.FuncLit:
+		return ""
+	case *ast.Ident:
+		return w.ident(e)
+	case *ast.CallExpr:
+		return w.call(e)
+	case *ast.SelectorExpr:
+		return w.selector(e)
+	case *ast.UnaryExpr:
+		if e.Op == token.ARROW {
+			return "receives from a channel"
+		}
+		return w.expr(e.X)
+	case *ast.CompositeLit:
+		return w.exprs(e.Elts...)
+	}
+	return w.compound(e)
+}
+
+// compound judges the expressions made of parts read in order.
+func (w *walker) compound(e ast.Expr) string {
+	switch e := e.(type) {
+	case *ast.ParenExpr:
+		return w.expr(e.X)
+	case *ast.StarExpr:
+		return w.expr(e.X)
+	case *ast.IndexExpr:
+		return w.exprs(e.X, e.Index)
+	case *ast.IndexListExpr:
+		return w.exprs(append([]ast.Expr{e.X}, e.Indices...)...)
+	case *ast.SliceExpr:
+		return w.exprs(e.X, e.Low, e.High, e.Max)
+	case *ast.BinaryExpr:
+		return w.exprs(e.X, e.Y)
+	case *ast.KeyValueExpr:
+		return w.exprs(e.Key, e.Value)
+	case *ast.TypeAssertExpr:
+		return w.expr(e.X)
+	}
+	return "uses an expression the judge does not read (" + types.ExprString(e) + ")"
+}
+
+// unsafeObject reports an object of package unsafe.
+func unsafeObject(obj types.Object) bool {
+	return obj != nil && obj.Pkg() != nil && obj.Pkg().Path() == "unsafe"
+}
+
+// ident is a name's read: pure, but for a name of package unsafe (a dot-import).
+func (w *walker) ident(id *ast.Ident) string {
+	if unsafeObject(w.k.info.Uses[id]) {
+		return "uses unsafe"
+	}
+	return ""
+}
+
+// selector is a qualified name (pure, but for package unsafe's), a field read or a method value.
+func (w *walker) selector(sel *ast.SelectorExpr) string {
+	if unsafeObject(w.k.info.Uses[sel.Sel]) {
+		return "uses unsafe"
+	}
+	if id, ok := sel.X.(*ast.Ident); ok {
+		if _, ok := w.k.info.Uses[id].(*types.PkgName); ok {
+			return ""
+		}
+	}
+	return w.expr(sel.X)
+}
+
+// callee is the object a call's function expression names: a function, a method, a builtin, a variable or field of
+// function type; nil for any other expression (a call's result, an index into a table of functions).
+func (w *walker) callee(fun ast.Expr) types.Object {
+	switch f := ast.Unparen(fun).(type) {
+	case *ast.Ident:
+		return w.k.info.Uses[f]
+	case *ast.SelectorExpr:
+		if sel := w.k.info.Selections[f]; sel != nil {
+			return sel.Obj()
+		}
+		return w.k.info.Uses[f.Sel]
+	case *ast.IndexExpr:
+		return w.callee(f.X)
+	case *ast.IndexListExpr:
+		return w.callee(f.X)
+	}
+	return nil
+}
+
+// receiver is the receiver expression of a method call through a selector, or nil.
+func (w *walker) receiver(fun ast.Expr) ast.Expr {
+	if sel, ok := ast.Unparen(fun).(*ast.SelectorExpr); ok && w.k.info.Selections[sel] != nil {
+		return sel.X
+	}
+	return nil
+}
+
+// call judges a call: a conversion, a function literal called in place, a builtin, a function or method, or a call
+// through a function value.
+func (w *walker) call(c *ast.CallExpr) string {
+	if w.isType(c.Fun) {
+		return w.conversion(c)
+	}
+	if lit, ok := ast.Unparen(c.Fun).(*ast.FuncLit); ok {
+		return cmpOr(w.exprs(c.Args...), w.literal(lit))
+	}
+	switch obj := w.callee(c.Fun).(type) {
+	case *types.Builtin:
+		return w.builtin(obj, c)
+	case *types.Func:
+		return w.function(obj, c)
+	case *types.Var:
+		return "calls the function value " + varName(obj, c.Fun)
+	}
+	return "calls the function value " + types.ExprString(c.Fun)
+}
+
+// varName names a variable: a package-level one by its package path, any other by its expression.
+func varName(v *types.Var, e ast.Expr) string {
+	if v.Pkg() != nil && v.Parent() == v.Pkg().Scope() {
+		return v.Pkg().Path() + "." + v.Name()
+	}
+	return types.ExprString(e)
+}
+
+// conversion is T(x): pure for a pure x, but for a conversion to unsafe.Pointer or uintptr, which hides a pointer.
+func (w *walker) conversion(c *ast.CallExpr) string {
+	if r := w.exprs(c.Args...); r != "" {
+		return r
+	}
+	if b, ok := w.k.info.Types[c.Fun].Type.Underlying().(*types.Basic); ok {
+		switch b.Kind() {
+		case types.UnsafePointer:
+			return "uses unsafe"
+		case types.Uintptr:
+			return "converts to uintptr"
+		}
+	}
+	return ""
+}
+
+// literal judges a function literal called in place: its body runs.
+func (w *walker) literal(lit *ast.FuncLit) string {
+	inner := w.p.walker(w.k, freshLocals(w.k, nil, lit.Type, lit.Body))
+	r := inner.block(lit.Body)
+	w.low = min(w.low, inner.low)
+	return r
+}
+
+// function judges a call of a declared function or method: its receiver and arguments, then the allowed list or its
+// body.
+func (w *walker) function(fn *types.Func, c *ast.CallExpr) string {
+	sig := fn.Type().(*types.Signature)
+	if recv := sig.Recv(); recv != nil && types.IsInterface(recv.Type()) {
+		return "calls the interface method " + fn.FullName()
+	}
+	if r := w.exprs(append([]ast.Expr{w.receiver(c.Fun)}, c.Args...)...); r != "" {
+		return r
+	}
+	if rule, ok := allowed[fn.Origin().FullName()]; ok {
+		return w.allowedCall(rule, fn, c)
+	}
+	r, low := w.p.funcEffect(fn)
+	w.low = min(w.low, low)
+	if r != "" {
+		return "calls " + fn.Origin().FullName() + ": " + r
+	}
+	return ""
+}
+
+// funcEffect is the first effect of fn's body, followed from source. A function still being judged (recursion) is
+// assumed effect-free; the verdict is kept only once it no longer rests on such an assumption, so a cycle is
+// effect-free only if every member is. An effect is kept at once: assumptions only ever hide effects.
+func (p *program) funcEffect(fn *types.Func) (string, int) {
+	fn = fn.Origin()
+	if r, ok := p.memo[fn]; ok {
+		return r, noLow
+	}
+	if depth, ok := p.onStack[fn]; ok {
+		return "", depth
+	}
+	fd := p.decls[fn]
+	if fd == nil {
+		return "its source is not read", noLow
+	}
+	if fd.Body == nil {
+		return "it has no Go body", noLow
+	}
+	depth := len(p.onStack)
+	p.onStack[fn] = depth
+	k := p.owner[fd]
+	w := p.walker(k, freshLocals(k, fd.Recv, fd.Type, fd.Body))
+	r := w.block(fd.Body)
+	delete(p.onStack, fn)
+	if r != "" {
+		p.memo[fn] = r
+		return r, noLow
+	}
+	if w.low >= depth {
+		p.memo[fn] = ""
+	}
+	return "", w.low
+}

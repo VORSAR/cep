@@ -1,0 +1,157 @@
+package p
+
+import (
+	"flag"
+	"fmt"
+	"regexp"
+)
+
+type box struct {
+	n int
+	a [2]int
+}
+
+type name string
+
+func (n name) String() string { return string(n) }
+
+type impl struct{}
+
+func (impl) M() int { return 1 }
+
+var shared = []int{1, 2, 3}
+
+var table = map[string]int{"a": 1}
+
+var ptr = &box{}
+
+var arr [2]int
+
+var counter int
+
+var pattern = "a"
+
+var stringer fmt.Stringer = name("x")
+
+var holder = struct{ f func() int }{f: func() int { return 1 }}
+
+var fs = flag.NewFlagSet("x", flag.ContinueOnError)
+
+func ranger(yield func(int) bool) {}
+
+func two() (int, int) {
+	counter = 1
+	return 1, 2
+}
+
+func nobody() int
+
+func even(n int) bool {
+	if n == 0 {
+		return true
+	}
+	return odd(n - 1)
+}
+
+func odd(n int) bool {
+	if n == 0 {
+		counter = 1
+		return false
+	}
+	return even(n - 1)
+}
+
+func ff() int {
+	_ = gg()
+	counter = 3
+	return 0
+}
+
+func gg() int {
+	if counter > 0 {
+		return ff()
+	}
+	return 0
+}
+
+func callM[T interface{ M() int }](x T) int { return x.M() }
+
+func maker() func() int { return func() int { return 1 } }
+
+var e1 = func() int { go func() {}(); return 0 }()
+
+var e2 = func() int { defer func() {}(); return 0 }()
+
+var e3 = func() int { select {} }()
+
+var e4 = func() int { c := make(chan int, 1); c <- 1; return 0 }()
+
+var e5 = func() int { c := make(chan int, 1); return <-c }()
+
+var e6 = func() int { close(make(chan int)); return 0 }()
+
+var e7 = func() int { println(1); return 0 }()
+
+var e8 = append(shared, 4)
+
+var e9 = copy(shared, []int{9})
+
+var e10 = func() int { clear(table); return 0 }()
+
+var e11 = func() int { delete(table, "a"); return 0 }()
+
+var e12 = func() int {
+	for i := range ranger {
+		_ = i
+	}
+	return 0
+}()
+
+var e13 = uintptr(1)
+
+var e14 = func() int { ptr.n = 2; return 0 }()
+
+var e15 = func() int { arr[0] = 1; return 0 }()
+
+var e16 = func() int { var b box; b.a[0] = 1; bp := &b; bp.n = 2; return b.n }()
+
+var e17 = func() int { counter++; return counter }()
+
+var e18 = stringer.String()
+
+var e19 = fmt.Sprintf("%v", name("x"))
+
+var e20 = regexp.MustCompile(pattern)
+
+var e21 = *flag.Int("n", 1, "n")
+
+var e22, e23 = two()
+
+var e24 = fs.Bool("b", false, "b")
+
+var e25 = nobody()
+
+var e26 = even(4)
+
+var e28 = ff()
+
+var e29 = gg()
+
+var e30 = callM(impl{})
+
+var e32 = holder.f()
+
+var e33 = maker()()
+
+var e34 = func() int {
+	for k := range table {
+		counter = len(k)
+	}
+	return 0
+}()
+
+var e35 = func() int {
+	for counter = range shared {
+	}
+	return 0
+}()

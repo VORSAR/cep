@@ -1,0 +1,189 @@
+// Package startupfx holds the rule that cep's Go code has no start-up effects, shared by archcheck (the gate) and
+// astequal (the move proof, which checks it on both sides of the commit it proves).
+//
+// Every Go file under the root is judged, production and test alike, found by walking the tree rather than by the
+// build's file list, so a file a build constraint leaves out on this machine is judged too. Left out: testdata and
+// vendor trees and the directories and files the go command itself ignores (a name starting with "." or "_").
+//
+//   - R1: no init function.
+//   - R2: every package-level variable's initialiser is pure: it computes a value and does nothing else (judge.go).
+//   - R3: no cgo (no import of "C").
+//   - R4: no //go:linkname directive (it lets a variable alias state outside the type checker's view).
+//
+// The judge fails closed: a form it does not recognise is an effect.
+package startupfx
+
+import (
+	"cmp"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// Finding is one breach of the rule: a root-relative file, a line and what is wrong there.
+type Finding struct {
+	File    string
+	Line    int
+	Message string
+}
+
+// String is the finding as "<file>:<line>: <message>".
+func (f Finding) String() string { return f.File + ":" + strconv.Itoa(f.Line) + ": " + f.Message }
+
+// The findings' fixed texts.
+const (
+	initText     = "init function; cep's Go code has no init functions"
+	cgoText      = `imports "C"; cep's Go code has no cgo`
+	linknameText = "//go:linkname directive; cep's Go code has no linkname"
+)
+
+// Check judges every Go file under root and gives its findings sorted by file, line and message. Files below a
+// directory holding a go.mod are type-checked with that module's packages, so calls are followed from source; a file
+// outside any module, or one this machine's build leaves out, is judged by its syntax alone, and any call in one of
+// its initialisers is refused.
+func Check(root string) ([]Finding, error) {
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		return nil, err
+	}
+	files, modules, err := walk(abs)
+	if err != nil {
+		return nil, err
+	}
+	programs := map[string]*program{}
+	for _, m := range modules {
+		if programs[m], err = loadModule(filepath.Join(abs, filepath.FromSlash(m))); err != nil {
+			return nil, err
+		}
+	}
+	var out []Finding
+	for _, rel := range files {
+		got, err := checkFile(abs, rel, programs[moduleOf(rel, modules)])
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, got...)
+	}
+	slices.SortFunc(out, func(a, b Finding) int {
+		return cmp.Or(strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), strings.Compare(a.Message, b.Message))
+	})
+	return out, nil
+}
+
+// skipped reports a name the walk leaves out: testdata and vendor directories, and what the go command ignores.
+func skipped(name string, dir bool) bool {
+	return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") ||
+		dir && (name == "testdata" || name == "vendor")
+}
+
+// walk gives the root-relative Go files under root and the root-relative directories holding a go.mod ("." for
+// root), each sorted.
+func walk(root string) (files, modules []string, err error) {
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		switch {
+		case d.IsDir() && rel != "." && skipped(d.Name(), true):
+			return filepath.SkipDir
+		case d.IsDir():
+		case d.Name() == "go.mod":
+			modules = append(modules, filepath.ToSlash(filepath.Dir(rel)))
+		case strings.HasSuffix(d.Name(), ".go") && !skipped(d.Name(), false):
+			files = append(files, rel)
+		}
+		return nil
+	})
+	slices.Sort(files)
+	slices.Sort(modules)
+	return files, modules, err
+}
+
+// moduleOf is the innermost module directory holding rel, or "" when none does.
+func moduleOf(rel string, modules []string) string {
+	best := ""
+	for _, m := range modules {
+		if (m == "." || strings.HasPrefix(rel, m+"/")) && (best == "" || len(m) > len(best)) {
+			best = m
+		}
+	}
+	return best
+}
+
+// checkFile judges one file: R1, R3 and R4 by its syntax, R2 with its type-checked package when prog holds it.
+func checkFile(root, rel string, prog *program) ([]Finding, error) {
+	abs := filepath.Join(root, filepath.FromSlash(rel))
+	var k *pkg
+	var f *ast.File
+	fset := token.NewFileSet()
+	if prog != nil && prog.byFile[abs] != nil {
+		k, fset = prog.byFile[abs], prog.fset
+		f = k.files[slices.Index(k.names, abs)]
+	} else {
+		src, err := os.ReadFile(abs)
+		if err != nil {
+			return nil, err
+		}
+		if f, err = parser.ParseFile(fset, abs, src, parser.ParseComments|parser.SkipObjectResolution); err != nil {
+			return nil, fmt.Errorf("%s: %w", rel, err)
+		}
+	}
+	at := func(pos token.Pos, msg string) Finding {
+		return Finding{File: rel, Line: fset.Position(pos).Line, Message: msg}
+	}
+	out := syntaxFindings(f, at)
+	for _, spec := range packageVars(f) {
+		for _, r := range judgeSpec(prog, k, spec) {
+			out = append(out, at(r.pos, r.name+" has a start-up effect: "+r.reason))
+		}
+	}
+	return out, nil
+}
+
+// syntaxFindings are R1, R3 and R4 in f.
+func syntaxFindings(f *ast.File, at func(token.Pos, string) Finding) []Finding {
+	var out []Finding
+	for _, d := range f.Decls {
+		if fd, ok := d.(*ast.FuncDecl); ok && fd.Recv == nil && fd.Name.Name == "init" {
+			out = append(out, at(fd.Pos(), initText))
+		}
+	}
+	for _, spec := range f.Imports {
+		if spec.Path.Value == `"C"` {
+			out = append(out, at(spec.Pos(), cgoText))
+		}
+	}
+	for _, group := range f.Comments {
+		for _, c := range group.List {
+			if strings.HasPrefix(c.Text, "//go:linkname") {
+				out = append(out, at(c.Pos(), linknameText))
+			}
+		}
+	}
+	return out
+}
+
+// packageVars are f's package-level var specs.
+func packageVars(f *ast.File) []*ast.ValueSpec {
+	var out []*ast.ValueSpec
+	for _, d := range f.Decls {
+		if gd, ok := d.(*ast.GenDecl); ok && gd.Tok == token.VAR {
+			for _, s := range gd.Specs {
+				out = append(out, s.(*ast.ValueSpec))
+			}
+		}
+	}
+	return out
+}
