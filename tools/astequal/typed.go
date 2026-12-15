@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"go/importer"
 	"go/token"
+	"go/types"
 	"io"
 	"os"
 	"os/exec"
@@ -96,10 +97,12 @@ func listRevisionSide(tree, revName string, fset *token.FileSet) (side, error) {
 	}
 	s := side{files: map[string][]byte{}, module: mainModulePath(entries), sources: map[string][]string{}}
 	exports := map[string]string{}
+	listed := &listedImporter{importMaps: map[string]map[string]string{}}
 	for _, e := range entries {
 		path, _, _ := strings.Cut(e.ImportPath, " ")
 		if !isInModule(path, s.module) {
 			exports[e.ImportPath] = e.Export
+			listed.importMaps[e.Dir] = e.ImportMap
 			for _, name := range e.GoFiles {
 				s.sources[e.ImportPath] = append(s.sources[e.ImportPath], filepath.Join(e.Dir, name))
 			}
@@ -120,13 +123,34 @@ func listRevisionSide(tree, revName string, fset *token.FileSet) (side, error) {
 	}
 	slices.SortFunc(s.units, func(a, b unit) int { return strings.Compare(a.variant, b.variant) })
 	s.binaryDeps = testBinaryDeps(entries, s.module)
-	s.external = importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) {
+	listed.gc = importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) {
 		if exports[path] == "" {
 			return nil, fmt.Errorf("no export data for %s at %s", path, revName)
 		}
 		return os.Open(exports[path])
 	})
+	s.external = listed
 	return s, nil
+}
+
+// listedImporter imports packages from the export data go list built for one revision.
+type listedImporter struct {
+	gc types.Importer
+	// importMaps are the ImportMaps of the packages outside the module, by directory. A standard package writes
+	// golang.org/x/net/... for the copy under GOROOT/src/vendor, which go list and the export data name
+	// vendor/golang.org/x/net/...; only the map says so.
+	importMaps map[string]map[string]string
+}
+
+// Import is the package at an import path already resolved, as a module unit's importer asks for it.
+func (l *listedImporter) Import(path string) (*types.Package, error) { return l.gc.Import(path) }
+
+// ImportFrom is the package the import path names where a source file in dir writes it.
+func (l *listedImporter) ImportFrom(path, dir string, _ types.ImportMode) (*types.Package, error) {
+	if to, ok := l.importMaps[dir][path]; ok {
+		path = to
+	}
+	return l.gc.Import(path)
 }
 
 // testBinaryDeps are the packages each module directory's test binary links, by the directory's module-relative path
