@@ -3,6 +3,7 @@ shares: which helpers only the listed tests reach."""
 
 import ast
 import builtins
+import collections
 import copy
 import dataclasses
 from collections.abc import Callable, Collection, Mapping
@@ -530,51 +531,119 @@ def _source_module(importer: rename_scopes.PyModule, node: ast.ImportFrom) -> st
     return f"{package}.{node.module}" if node.module else package
 
 
-def _is_constant(value: ast.expr | None) -> bool:
-    """Whether an assigned value is a constant, never a class: a literal, an f-string, a container display or
-    comprehension, an operator expression or comparison, or a call other than type(...). A name, an attribute, a
-    subscript, a conditional or a boolean operator may hand on a class, so none is a constant."""
-    match value:
-        case ast.Call(func=ast.Name(id="type")):
-            return False
-        case (
-            ast.Constant()
-            | ast.JoinedStr()
-            | ast.Tuple()
-            | ast.List()
-            | ast.Set()
-            | ast.Dict()
-            | ast.ListComp()
-            | ast.SetComp()
-            | ast.DictComp()
-            | ast.GeneratorExp()
-            | ast.BinOp()
-            | ast.UnaryOp()
-            | ast.Compare()
-            | ast.Call()
-        ):
-            return True
-    return False
+# The calls that make a plain value whatever their arguments are, never a class: a builtin's, and a function's of a
+# standard module, spelled through that module's own import. Any other call may hand on a class.
+PLAIN_BUILTINS = frozenset(
+    {"bool", "bytes", "complex", "dict", "float", "frozenset", "int", "len", "list", "range", "set", "sorted", "str"}
+    | {"tuple"}
+)
+PLAIN_FUNCTIONS = frozenset(
+    {"re.compile"}
+    | {f"os.path.{name}" for name in ("abspath", "basename", "dirname", "join", "normpath", "realpath", "relpath")}
+)
+
+
+def _bound_value(target: ast.expr, value: ast.expr, name: str) -> ast.expr | None:
+    """The expression an assignment's target gives name: the value itself, or, when both sides are displays of one
+    length with no starred item, the item at the name's place; None when the target does not bind name so."""
+    match target, value:
+        case ast.Name(id=found), _ if found == name:
+            return value
+        case ((ast.Tuple(elts=targets) | ast.List(elts=targets)), (ast.Tuple(elts=values) | ast.List(elts=values))):
+            if len(targets) == len(values) and not any(isinstance(e, ast.Starred) for e in (*targets, *values)):
+                pairs = zip(targets, values, strict=True)
+                return next((v for t, item in pairs if (v := _bound_value(t, item, name)) is not None), None)
+    return None
+
+
+def _is_function_or_constant(tree: ast.Module, name: str) -> bool:
+    """Whether a module binds name once, at its top level, to a function or a constant, never to what may be a class.
+    A function is an undecorated def. A constant is a literal, an f-string, a container display or comprehension, a
+    call of PLAIN_BUILTINS or PLAIN_FUNCTIONS, or an operator or comparison on constants, each operand such an
+    expression or a name the module binds once to one. Everything else may be a class: another call's or a
+    decorator's result, a name, an attribute, a subscript, a conditional, a boolean operator, an operator on a value of
+    an unknown type. So is every name of a module that imports *, which may bind any of them again."""
+    bound = collections.Counter(_module_bindings(tree))
+    judged: dict[str, bool] = {}  # a name being judged is no constant: one read in its own value
+
+    def is_plain_call(func: ast.expr) -> bool:
+        if isinstance(func, ast.Name):
+            return func.id in PLAIN_BUILTINS and func.id not in bound
+        spelled = ast.unparse(func)
+        root = spelled.partition(".")[0]
+        return (
+            spelled in PLAIN_FUNCTIONS
+            and bound[root] == 1
+            and any(
+                alias.asname is None and alias.name.partition(".")[0] == root
+                for statement in tree.body
+                if isinstance(statement, ast.Import)
+                for alias in statement.names
+            )
+        )
+
+    def is_constant(value: ast.expr) -> bool:
+        match value:
+            case ast.Constant() | ast.JoinedStr() | ast.Tuple() | ast.List() | ast.Set() | ast.Dict():
+                return True
+            case ast.ListComp() | ast.SetComp() | ast.DictComp() | ast.GeneratorExp():
+                return True
+            case ast.Call(func=func):
+                return is_plain_call(func)
+            case ast.BinOp(left=left, right=right):
+                return is_operand(left) and is_operand(right)
+            case ast.UnaryOp(operand=operand):
+                return is_operand(operand)
+            case ast.Compare(left=left, comparators=others):
+                return all(is_operand(part) for part in (left, *others))
+        return False
+
+    def is_operand(value: ast.expr) -> bool:
+        if not isinstance(value, ast.Name):
+            return is_constant(value)
+        if value.id not in judged:
+            judged[value.id] = False
+            judged[value.id] = names_constant(value.id)
+        return judged[value.id]
+
+    def names_constant(name: str) -> bool:
+        values = [
+            value
+            for statement in tree.body
+            if isinstance(statement, (ast.Assign, ast.AnnAssign)) and statement.value is not None
+            for target in (statement.targets if isinstance(statement, ast.Assign) else [statement.target])
+            if (value := _bound_value(target, statement.value, name)) is not None
+        ]
+        return bound[name] == 1 and len(values) == 1 and is_constant(values[0])
+
+    if "*" in bound or bound[name] != 1:
+        return False
+    judged[name] = False
+    return names_constant(name) or any(
+        isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and statement.name == name
+        and not statement.decorator_list
+        for statement in tree.body
+    )
 
 
 def _brings_no_class(
     index: Mapping[str, rename_scopes.PyModule], importer: str, node: ast.Import | ast.ImportFrom, alias: ast.alias
 ) -> bool:
-    """Whether an import's alias brings a module, or a function or constant its repository module defines once at the
-    top level. unittest's loader runs every TestCase class a test module holds, so an imported class, or a name the
-    proof cannot resolve to one of these (a name of a module outside the repository, a re-export), is never such a
-    name."""
+    """Whether an import's alias brings a module, or a function or constant of a repository module
+    (_is_function_or_constant). unittest's loader runs every TestCase class a test module holds, so an imported class,
+    or a name the proof cannot resolve to one of these (a name of a module outside the repository, a re-export), is
+    never such a name. A submodule is one only when its package leaves the name alone: an import reads the package's
+    own attribute, or asks its __getattr__, before it takes the submodule."""
+    if isinstance(node, ast.Import) and not alias.asname:
+        return True  # the name of a top-level package, always a module
     if isinstance(node, ast.Import):
-        return True
-    source = _source_module(index[importer], node)
-    if f"{source}.{alias.name}" in index:
-        return True
-    if source not in index or _module_bindings(index[source].tree).count(alias.name) != 1:
-        return False
-    statement = definitions(index[source].tree.body).get(alias.name)
-    if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)):
-        return True
-    return isinstance(statement, (ast.Assign, ast.AnnAssign)) and _is_constant(statement.value)
+        source, _, name = alias.name.rpartition(".")
+    else:
+        source, name = _source_module(index[importer], node), alias.name
+    if isinstance(node, ast.Import) or f"{source}.{name}" in index:
+        return source not in index or not {name, "__getattr__", "*"} & set(_module_bindings(index[source].tree))
+    return source in index and _is_function_or_constant(index[source].tree, name)
 
 
 def _added_imports(
