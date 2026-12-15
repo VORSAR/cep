@@ -30,7 +30,7 @@ type harness struct {
 
 // flagFuncs are the flag package's functions that register a flag and return its variable; the *Var forms register
 // into a variable the caller passes.
-var flagFuncs = []string{"Bool", "String", "Int", "Int64", "Uint", "Float64", "Duration", "Func", "Var"}
+var flagFuncs = []string{"Bool", "String", "Int", "Int64", "Uint", "Uint64", "Float64", "Duration", "Func", "Var"}
 
 // harnessOf is H(dir) at the side r was rewritten from; r must hold dir among its compared directories, its
 // identifiers rewritten to their symbolic keys and its comments not yet stripped by canonicalForm.
@@ -121,7 +121,8 @@ func (h *harness) addInitFlags(d *ast.FuncDecl, info *types.Info, pkgPath string
 	}
 }
 
-// isFlagCall reports a call of one of the flag package's registering functions or a *Var form of one.
+// isFlagCall reports a call of one of the flag package's registering functions or a *Var form of one, or of the same
+// method of flag.CommandLine, where those functions register.
 func isFlagCall(e ast.Expr, info *types.Info) bool {
 	call, ok := e.(*ast.CallExpr)
 	if !ok {
@@ -132,10 +133,21 @@ func isFlagCall(e ast.Expr, info *types.Info) bool {
 		return false
 	}
 	fn, ok := info.Uses[sel.Sel].(*types.Func)
-	if !ok || fn.Pkg() == nil || fn.Pkg().Path() != "flag" || fn.Signature().Recv() != nil {
+	if !ok || fn.Pkg() == nil || fn.Pkg().Path() != "flag" ||
+		fn.Signature().Recv() != nil && !isCommandLine(sel.X, info) {
 		return false
 	}
 	return slices.Contains(flagFuncs, fn.Name()) || strings.HasSuffix(fn.Name(), "Var")
+}
+
+// isCommandLine reports the expression flag.CommandLine.
+func isCommandLine(e ast.Expr, info *types.Info) bool {
+	sel, ok := e.(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	v, ok := info.Uses[sel.Sel].(*types.Var)
+	return ok && v.Pkg() != nil && v.Pkg().Path() == "flag" && v.Name() == "CommandLine"
 }
 
 // funcText is a function declaration's canonical text without its doc comment.
