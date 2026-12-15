@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest import mock
 
-from gate.bench import rename_map, rename_strings, renamecheck
+from gate.bench import rename_map, rename_scopes, rename_strings, renamecheck
 from gate.bench.rename_map import RenameMap
 from gate.bench.renamecheck import Verdict
 
@@ -422,3 +422,81 @@ class ImportedNamesOfAMove(unittest.TestCase):
         text = "EDITS = [mock.Mock]\n"
         code, lines = _moved(text, text, "EDITS", **{side: IMPORTS + head for side, head in heads.items()})
         self.assertEqual(code, 0, lines)
+
+
+# Each module binds t in scopes of its own around the moved statement, a different number of times, so a key that
+# counts over the module differs between the sides.
+SCOPES_BEFORE = IMPORTS + "\nFIRST = (lambda t: t, lambda t: -t)\n"
+SCOPES_AFTER = IMPORTS + "\nt = 0\n"
+
+
+class ScopesOfAModuleLevelStatementMove(unittest.TestCase):
+    """A lambda or generator expression outside every def moves with the statement that holds it: its names are keyed
+    within that statement, and everything else it reads is judged as a moved def's is."""
+
+    def assert_moves(self, text: str, *names: str) -> None:
+        code, lines = _moved(text, text, *(names or ("EDITS",)), from_head=SCOPES_BEFORE, to_head=SCOPES_AFTER)
+        self.assertEqual(code, 0, lines)
+
+    def assert_not_a_copy(self, before: str, after: str, *names: str, to_head: str = SCOPES_AFTER) -> None:
+        got = _moved(before, after, *(names or ("EDITS",)), from_head=SCOPES_BEFORE, to_head=to_head)
+        self.assertEqual(got, _not_a_copy("EDITS"))
+
+    def test_a_module_level_lambda_moves(self) -> None:
+        self.assert_moves('EDITS = (\n    ("one", lambda t: t + 1),\n    ("two", lambda t: t.replace("a", "b")),\n)\n')
+
+    def test_a_moved_lambda_that_changes_is_unequal(self) -> None:
+        before = "EDITS = lambda t, u=1: t - u\n"
+        self.assert_moves(before)
+        for what, after in (
+            ("its body", "EDITS = lambda t, u=1: t + u\n"),
+            ("the parameter it reads", "EDITS = lambda t, u=1: u - t\n"),
+            ("its default", "EDITS = lambda t, u=2: t - u\n"),
+            ("its parameters' order", "EDITS = lambda u, t=1: t - u\n"),
+        ):
+            with self.subTest(what):
+                self.assert_not_a_copy(before, after)
+
+    def test_a_module_level_generator_expression_moves(self) -> None:
+        self.assert_moves("EDITS = tuple(t * u for t in (1, 2) for u in (t, 3))\n")
+        self.assert_not_a_copy("EDITS = tuple(t for t in (1, 2))\n", "EDITS = tuple(-t for t in (1, 2))\n")
+
+    def test_a_nested_lambda_moves(self) -> None:
+        self.assert_moves("EDITS = lambda t: lambda u: (lambda t: t + u)(t)\n")
+        self.assert_not_a_copy("EDITS = lambda t: lambda u: t\n", "EDITS = lambda t: lambda u: u\n")
+
+    def test_a_lambda_in_a_decorator_or_a_default_moves(self) -> None:
+        self.assert_moves("@(lambda t: t)\n@(lambda t: t)\ndef edit(x=lambda t: t):\n    return x(1)\n", "edit")
+
+    def test_a_moved_lambda_reading_another_object_of_its_name_is_unequal(self) -> None:
+        text = "EDITS = lambda t: len(t)\n"
+        self.assert_moves(text)
+        self.assert_not_a_copy(text, text, to_head=SCOPES_AFTER + "\n\ndef len(x):\n    return 1\n")
+
+    def test_a_moved_lambda_reading_another_import_of_its_name_is_unequal(self) -> None:
+        from_head, to_head = (IMPORTS + f"from {m} import dumps as f\nKEPT = f\n" for m in ("json", "pickle"))
+        text = "EDITS = lambda t: f(t)\n"
+        self.assertEqual(_moved(text, text, "EDITS", from_head=from_head, to_head=to_head), _not_a_copy("EDITS"))
+        self.assertEqual(_moved(text, text, "EDITS", from_head=from_head, to_head=from_head)[0], 0)
+
+    def test_two_lambdas_swapped_in_one_statement_are_unequal(self) -> None:
+        first, second = "lambda t: t + 1", "lambda t: t + 2"
+        self.assert_not_a_copy(f"EDITS = ({first}, {second})\n", f"EDITS = ({second}, {first})\n")
+
+    def test_a_scope_is_counted_within_its_statement(self) -> None:
+        source = "t = 1\nA = lambda t: t\nB = (\n    lambda t: t,\n    lambda u: tuple(t for t in u),\n)\n"
+        module = rename_scopes.index_modules({FROM: source})[M_FROM]
+        names = rename_scopes.references({M_FROM: module}, M_FROM)
+        keys = [
+            (node.lineno, rename_scopes.statement_scope_key(module, found))
+            for node, found in names.items()
+            if isinstance(found, rename_scopes.Binding) and found.holder > 0
+        ]
+        self.assertEqual(sorted(keys), [(2, "#t@1"), (4, "#t@1"), (5, "#t@2"), (5, "#t@2"), (5, "#u@1")])
+
+    def test_a_lambda_of_a_statement_sharing_its_line_is_unequal(self) -> None:
+        """A scope is placed by its line, which here names two statements: the move is refused, though it is a copy."""
+        lines = "EDITS = lambda t: t{}OTHER = 1\n"
+        apart, together = lines.format("\n"), lines.format("; ")
+        self.assert_moves(apart, "EDITS", "OTHER")
+        self.assert_not_a_copy(together, together, "EDITS", "OTHER")
