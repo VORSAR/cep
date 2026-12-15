@@ -1,0 +1,16 @@
+{
+  "schema": 2,
+  "commit": "test(gate/toolchain/tests): the installer and FIFO tests take Exec and UNREACHABLE from support_install, so no toolchain test module imports another",
+  "moves": [
+    {
+      "from": "gate.toolchain.tests.test_install",
+      "to": "gate.toolchain.tests.support_install",
+      "decls": [
+        "UNREACHABLE",
+        "Exec"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ]
+}
