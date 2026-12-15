@@ -908,5 +908,286 @@ class MovedModuleStringsAreSearched(unittest.TestCase):
         self.assertEqual((got.refused, got.differ), ((KEY_LEFT.format("pkg/client.py:4"),), ()))
 
 
+LABELS = "pkg/test_labels.py"
+# Each check is registered under its two labels, which the runner prints: the shape of the language's semantics checks.
+CHECKS = (
+    "import sys\n\nCHECKS = []\n\n\ndef check(section, desc):\n    def deco(fn):\n"
+    "        CHECKS.append((section, desc, fn))\n        return fn\n\n    return deco\n\n\n"
+    '@check("2.1 · RT-09", "the delayed event is NOT late "\n       "downstream (D3)")\n'
+    "def _():\n    assert 1 == 1\n\n\n"
+    "def main():\n    for section, desc, fn in CHECKS:\n        fn()\n"
+    '        print(f"{section} · {desc} · OK", file=sys.stderr)\n    return len(CHECKS)\n'
+)
+SECTION = {"line": 14, "from": '"2.1 · RT-09"', "to": '"2.1 · derived stream"'}
+JOINED = {
+    "line": 14,
+    "from": '"the delayed event is NOT late "\n       "downstream (D3)"',
+    "to": '"the delayed event is NOT late "\n       "downstream"',
+}
+CLASS = "import unittest\n\n\nclass T(unittest.TestCase):\n"
+
+
+def _strings_only(
+    before: dict[str, str], after: dict[str, str], *literals: dict[str, object]
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The refusals and the differences of one commit under a map of literals entries alone, each in LABELS."""
+    data = {"schema": 2, "commit": "test: labels", "literals": [{"file": LABELS, **entry} for entry in literals]}
+    rmap = rename_map.load_map("test", json.dumps(data).encode())
+    changed = frozenset(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
+    verdict = renamecheck.compare_group(before, after, rmap, changed)
+    return verdict.refused, verdict.differ
+
+
+def _edited(text: str, *literals: dict[str, object]) -> str:
+    for entry in literals:
+        assert text.count(str(entry["from"])) == 1
+        text = text.replace(str(entry["from"]), str(entry["to"]))
+    return text
+
+
+class LiteralsOnlyMap(unittest.TestCase):
+    """A string-only commit: each listed edit is the whole change, in a string that is only shown to a reader."""
+
+    def verdict(
+        self, text: str, *literals: dict[str, object], **others: str
+    ) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        """The verdict on the commit that makes the literals' edits in LABELS beside the unchanged others."""
+        rest = {name.replace("__", "/") + ".py": body for name, body in others.items()}
+        return _strings_only({LABELS: text, **rest}, {LABELS: _edited(text, *literals), **rest}, *literals)
+
+    def assert_refused(self, text: str, literal: dict[str, object], reason: str, **others: str) -> None:
+        refused, differ = self.verdict(text, literal, **others)
+        self.assertEqual((len(refused), differ), (1, ()), refused)
+        self.assertTrue(refused[0].startswith("literals[0]: "), refused[0])
+        self.assertIn(reason, refused[0])
+
+    def test_literals_only_map_with_its_listed_edit_is_equal(self) -> None:
+        self.assertEqual(self.verdict(CHECKS, SECTION), ((), ()))
+        self.assertEqual(self.verdict(CHECKS, SECTION, JOINED), ((), ()))
+
+    def test_literals_only_map_with_another_edit_is_unequal(self) -> None:
+        after = _edited(CHECKS, SECTION)
+        for what, text, label in (
+            ("another label", _edited(after, JOINED), "_"),
+            ("code", after.replace("return len(CHECKS)", "return 0"), "main"),
+            ("the listed string, to other text", after.replace("derived stream", "a derived stream"), "_"),
+        ):
+            with self.subTest(what):
+                self.assertNotEqual(text, after)
+                got = _strings_only({LABELS: CHECKS}, {LABELS: text}, SECTION)
+                self.assertEqual(got, ((), (f"pkg.test_labels: {label} differs",)))
+
+    def test_a_second_changed_module_is_unequal(self) -> None:
+        before = {LABELS: CHECKS, "pkg/work.py": "LIMIT = 1\n"}
+        after = {LABELS: _edited(CHECKS, SECTION), "pkg/work.py": "LIMIT = 2\n"}
+        self.assertEqual(_strings_only(before, after, SECTION), ((), ("pkg.work: statement 1 differs",)))
+
+    def test_a_listed_edit_that_was_not_made_is_refused(self) -> None:
+        refused, differ = _strings_only({LABELS: CHECKS}, {LABELS: CHECKS}, SECTION)
+        self.assertEqual(
+            (refused, differ), ((f"literals[0]: {LABELS} is unchanged; the listed edit was not made",), ())
+        )
+
+    def test_an_edit_that_is_not_inside_one_string_constant_is_refused(self) -> None:
+        one = "is not an edit inside one string constant"
+        shown = 'NAME = "x"\nprint("late RT-1"{})\n'
+        for what, text, before, after in (
+            ("a string made two", shown.format(""), '"late RT-1"', '"late", "one"'),
+            ("code joined to it", shown.format(""), '"late RT-1"', '"late" + NAME'),
+            ("a field added", shown.format(""), '"late RT-1"', 'f"late {NAME}"'),
+            ("a string made bytes", shown.format(""), '"late RT-1"', 'b"late"'),
+            ("two strings at once", shown.format(', "RT-2"'), '"late RT-1", "RT-2"', '"late", "two"'),
+            ("a name", shown.format(", NAME"), "NAME)", "print)"),
+            ("a field of an f-string", 'X = Y = 1\nprint(f"late {X}")\n', "late {X}", "late {Y}"),
+            ("no text of it", 'print("late " "RT-1")\n', '"late " "RT-1"', '"late RT-1"'),
+            ("a string of bytes", 'print(b"late RT-1")\n', "RT-1", "by one"),
+        ):
+            with self.subTest(what):
+                line = 1 + text[: text.index(before)].count("\n")
+                self.assert_refused(text, {"line": line, "from": before, "to": after}, one)
+
+    def test_an_edit_that_leaves_no_python_is_refused(self) -> None:
+        literal = {"line": 1, "from": "RT-1", "to": 'by "one"'}
+        refused, _ = _strings_only({LABELS: 'print("late RT-1")\n'}, {LABELS: 'print("late by one")\n'}, literal)
+        shown = f'literals[0]: "RT-1" at {LABELS}:1 → "by "one""'
+        self.assertEqual(refused[0], f"{shown} is not an edit inside one string constant")
+
+    def test_an_edit_of_a_comment_between_joined_strings_is_refused(self) -> None:
+        text = 'print(\n    "late "  # noqa: T201\n    "RT-1"\n)\n'
+        literal = {"line": 2, "from": '"late "  # noqa: T201\n    "RT-1"', "to": '"late "\n    "by one"'}
+        self.assert_refused(text, literal, "changes a comment")
+
+    def test_a_docstring_is_refused(self) -> None:
+        self.assert_refused('"""Late RT-1."""\n', {"line": 1, "from": "RT-1", "to": "by one"}, "is a docstring")
+
+    def test_a_control_character_added_is_refused(self) -> None:
+        literal = {"line": 1, "from": "late RT-1", "to": "late\\nby one"}
+        self.assert_refused('print("late RT-1")\n', literal, "adds a character that is not printed")
+
+    def test_overlapping_edits_are_refused(self) -> None:
+        text = 'print("late RT-1 (D3)")\n'
+        first = {"line": 1, "from": "late RT-1", "to": "late by one"}
+        second = {"line": 1, "from": "RT-1 (D3)", "to": "by one"}
+        refused, differ = _strings_only({LABELS: text}, {LABELS: 'print("late by one")\n'}, first, second)
+        self.assertEqual((refused, differ), (('literals[1]: "RT-1 (D3)" overlaps literals[0]',), ()))
+
+    def test_edits_that_drop_a_string_together_are_refused(self) -> None:
+        """Either of two joined strings may become a blank and leave a string; both leave none."""
+        text = 'print("late " "RT-1")\n'
+        blanks = [{"line": 1, "from": spelled, "to": " "} for spelled in ('"late "', '"RT-1"')]
+        for blank in blanks:
+            self.assertEqual(self.verdict(text, blank), ((), ()))
+        reason = f"literals: {LABELS}: its edits together change more than the text of its strings"
+        self.assertEqual(self.verdict(text, *blanks), ((reason,), ()))
+
+    def test_two_edits_of_one_string_are_equal(self) -> None:
+        edits = [{"line": 1, "from": "RT-1", "to": "by one"}, {"line": 1, "from": " (D3)", "to": "!"}]
+        self.assertEqual(self.verdict('print("late RT-1 (D3)")\n', *edits), ((), ()))
+
+    def test_a_string_the_code_reads_is_refused(self) -> None:
+        """Each string is code to something, or goes where the proof does not follow it: the place is named."""
+        for what, text in (
+            ("an import path", 'import importlib\nimportlib.import_module("pkg.RT-1")\n'),
+            ("a name getattr looks up", 'import sys\ngetattr(sys, "RT-1", None)\n'),
+            ("a name mock.patch looks up", 'from unittest import mock\nmock.patch("pkg.RT-1")\n'),
+            ("a regex", 'import re\nre.compile("late RT-1")\n'),
+            ("a subprocess argument", 'import subprocess\nsubprocess.run(["git", "RT-1"])\n'),
+            ("an argparse flag", 'import argparse\nargparse.ArgumentParser().add_argument("--RT-1")\n'),
+            ("a format string", 'print("RT-1 {}".format(1))\n'),
+            ("a % format string", 'print("RT-1 %d" % 1)\n'),
+            ("a field's format", 'print(f"{1:RT-1}")\n'),
+            ("a compared text", 'import sys\nassert sys.argv != "RT-1"\n'),
+            ("a searched text", 'import sys\nprint("RT-1" in sys.argv)\n'),
+            ("a condition", 'if "RT-1":\n    print(1)\n'),
+            ("a key", 'print({"RT-1": 1})\n'),
+            ("a returned text", 'def f():\n    return "RT-1"\n'),
+            ("its length", 'print(len("RT-1"))\n'),
+            ("one character", 'print("RT-1"[0])\n'),
+            ("its characters", 'a, b, c, d = "RT-1"\n'),
+            ("a default", 'def f(x="RT-1"):\n    print(x)\n'),
+            ("a class's attribute", 'class C:\n    name = "RT-1"\n'),
+            ("a file it prints to", 'import io\nprint("RT-1", file=io.StringIO())\n'),
+            ("an exception's text", 'raise ValueError("RT-1")\n'),
+            ("a sorted list", 'print(sorted(["RT-1", "b"]))\n'),
+            ("a list that is compared", 'L = ["RT-1", "b"]\nassert L != []\n'),
+            ("a function's text used later", 'def f(x):\n    return x\n\n\nf("RT-1")\n'),
+            (
+                "a decorated function's",
+                'import functools\n\n\n@functools.cache\ndef f(x):\n    print(x)\n\n\nf("RT-1")\n',
+            ),
+            ("a function bound twice", 'def f(x):\n    print(x)\n\n\nf = print\nf("RT-1")\n'),
+            ("a namespace read as data", 'X = "RT-1"\nprint(X)\nprint(len(globals()))\n'),
+            ("a print of the module's own", 'def print(x):\n    return x\n\n\nprint("RT-1")\n'),
+            ("a print under a star import", 'from os.path import *\nprint("RT-1")\n'),
+            (
+                "a print the module captures",
+                'import contextlib\nwith contextlib.redirect_stdout(None):\n    print("RT-1")\n',
+            ),
+            ("a print to a replaced stream", 'import sys\nsys.stdout = None\nprint("RT-1")\n'),
+            (
+                "a print of a script it runs",
+                'import subprocess\nprint("RT-1")\nsubprocess.run(["python3", __file__])\n',
+            ),
+            ("a list of another kind", 'class L:\n    pass\n\n\nX = L()\nX.append("RT-1")\n'),
+        ):
+            with self.subTest(what):
+                line = 1 + text[: text.index("RT-1")].count("\n")
+                self.assert_refused(
+                    text, {"line": line, "from": "RT-1", "to": "by one now"}, "may be more than a label"
+                )
+
+    def test_a_string_only_shown_is_equal(self) -> None:
+        for what, text in (
+            ("printed", 'print("late", "RT-1")\n'),
+            ("printed to a standard stream", 'import sys\nprint("RT-1", file=sys.stdout)\n'),
+            ("joined", 'import sys\nprint("late" + "RT-1" + sys.argv[0])\n'),
+            ("formatted into a text", 'print("%s: %d" % ("RT-1", 1))\n'),
+            ("part of an f-string", 'X = 1\nprint(f"RT-1 {X} {X!r}")\n'),
+            ("a table's first column", 'for label, n in (("RT-1", 1), ("b", 2)):\n    print(label, n + 1)\n'),
+            ("a named table's", 'ROWS = [("RT-1", 1), ("b", 2)]\nfor label, n in ROWS:\n    print(label, n + 1)\n'),
+            ("a parameter by name", 'def f(*, x):\n    print(x)\n\n\nf(x="RT-1")\n'),
+            ("a comprehension's", 'print([n for label, n in (("RT-1", 1), ("b", 2))])\n'),
+        ):
+            with self.subTest(what):
+                line = 1 + text[: text.index("RT-1")].count("\n")
+                self.assertEqual(self.verdict(text, {"line": line, "from": "RT-1", "to": "by one now"}), ((), ()))
+
+    def test_an_assertions_message_is_equal(self) -> None:
+        for call in ('self.assertEqual(1, 1, "RT-1")', 'self.assertTrue(1, msg="RT-1")', 'self.fail(f"RT-1 {self}")'):
+            with self.subTest(call):
+                text = CLASS + f"    def test_a(self):\n        {call}\n"
+                self.assertEqual(self.verdict(text, {"line": 6, "from": "RT-1", "to": "by one now"}), ((), ()))
+
+    def test_a_message_something_may_read_is_refused(self) -> None:
+        test = CLASS + "    def test_a(self):\n"
+        for what, text in (
+            ("an asserted value", test + '        self.assertEqual("RT-1", 1)\n'),
+            ("a helper's", CLASS + '    def check(self):\n        self.assertTrue(1, "RT-1")\n'),
+            ("a caught one", test + '        with self.assertRaises(AssertionError):\n            self.fail("RT-1")\n'),
+            (
+                "a handled one",
+                test
+                + '        try:\n            self.fail("RT-1")\n        except AssertionError:\n            pass\n',
+            ),
+            ("a subtest's name", test + '        with self.subTest("RT-1"):\n            pass\n'),
+            ("another fail's", test + '        self.fail("RT-1")\n\n    def fail(self, msg):\n        pass\n'),
+            ("another self's", test + '        self = print\n        self.fail("RT-1")\n'),
+            ("an argument of a function it calls", test + '        self.assertRaises(KeyError, dict, msg="RT-1")\n'),
+            (
+                "a test another test calls",
+                test + '        self.fail("RT-1")\n\n    def test_b(self):\n        self.test_a()\n',
+            ),
+            ("a class the module runs itself", test + '        self.fail("RT-1")\n\n\nprint(T("test_a").run())\n'),
+            ("another class's", test.replace("unittest.TestCase", "object") + '        self.fail("RT-1")\n'),
+        ):
+            with self.subTest(what):
+                line = 1 + text[: text.index("RT-1")].count("\n")
+                self.assert_refused(
+                    text, {"line": line, "from": "RT-1", "to": "by one now"}, "may be more than a label"
+                )
+
+    def test_a_message_of_a_test_another_module_imports_is_refused(self) -> None:
+        text = CLASS + '    def test_a(self):\n        self.fail("RT-1")\n'
+        literal = {"line": 6, "from": "RT-1", "to": "by one now"}
+        self.assertEqual(self.verdict(text, literal), ((), ()))
+        self.assert_refused(text, literal, "passes it to self.fail", pkg__reader="from pkg.test_labels import T\n")
+
+    def test_a_print_in_a_module_another_imports_is_refused(self) -> None:
+        text = 'def main():\n    print("RT-1")\n'
+        literal = {"line": 2, "from": "RT-1", "to": "by one now"}
+        self.assertEqual(self.verdict(text, literal), ((), ()))
+        reader = "from pkg.test_labels import main\n"
+        self.assert_refused(text, literal, "pkg/reader.py imports the module", pkg__reader=reader)
+
+    def test_a_string_of_no_test_file_is_refused(self) -> None:
+        literal = {"file": "pkg/labels.py", "line": 1, "from": "RT-1", "to": "by one"}
+        sides = ({"pkg/labels.py": f'print("late {word}")\n'} for word in ("RT-1", "by one"))
+        self.assertEqual(_strings_only(*sides, literal), (("literals[0]: pkg/labels.py is no test module",), ()))
+
+    def test_an_entry_naming_the_tests_of_a_subtest_is_refused(self) -> None:
+        self.assert_refused(CHECKS, {**SECTION, "test": ["py:pkg.test_labels.T.test_a"]}, "has a test key")
+
+    def test_a_label_another_module_can_read_is_refused(self) -> None:
+        other = "may be more than a label: pkg/reader.py imports the module"
+        for text in ("from pkg.test_labels import CHECKS\n", "from pkg import test_labels\n", "import test_labels\n"):
+            with self.subTest(text):
+                self.assert_refused(CHECKS, SECTION, other, pkg__reader=text)
+
+    def test_a_label_a_driver_looks_for_is_refused(self) -> None:
+        driver = 'PATH = "pkg/test_labels.py"\nWANT = "{}"\n'
+        for want in ("2.1 · RT-09 · the", "RT-09 · the", "RT-", r"^2\\.1 · RT-\\d+", "derived stream"):
+            with self.subTest(want):
+                held = want.replace("\\\\", "\\")
+                reason = f'pkg/driver.py names the module and holds "{held}", which may look for the text'
+                self.assert_refused(CHECKS, SECTION, reason, pkg__driver=driver.format(want))
+        said = 'print("run test_labels.py for RT-09")\n'
+        self.assertEqual(self.verdict(CHECKS, SECTION, pkg__library=said), ((), ()))
+        self.assert_refused(
+            CHECKS, SECTION, "pkg/library.py names", pkg__library="import os\n\nos.system('ls')\n" + said
+        )
+        self.assertEqual(self.verdict(CHECKS, SECTION, pkg__driver=driver.format(" · OK")), ((), ()))
+        self.assertEqual(self.verdict(CHECKS, SECTION, pkg__driver='WANT = "RT-09"\n'), ((), ()))
+
+
 if __name__ == "__main__":
     unittest.main()
