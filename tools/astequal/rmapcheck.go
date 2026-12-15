@@ -389,7 +389,7 @@ var editableFields = []string{"find", "replace", "patch", "file", "pkg", "guards
 
 // v2EditableFields are the gate/nets.json fields a schema-2 re-anchor map may edit: editableFields, and a net's test
 // id fields.
-var v2EditableFields = slices.Concat(editableFields, []string{"test", "subtest", "py"})
+var v2EditableFields = []string{"find", "replace", "patch", "file", "pkg", "guards", "test", "subtest", "py"}
 
 // floorFiles are the files an integer (min_wants) edit may name.
 var floorFiles = []string{"gate/registry.json", "gate/law.json"}
