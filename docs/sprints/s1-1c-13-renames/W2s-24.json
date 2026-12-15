@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the Send and TableWrite line-bound tests' failure messages want the value refused, or the recording to hold it, as the tests assert",
+  "literals": [
+    {
+      "file": "internal/playback/recording_limits_test.go",
+      "line": 121,
+      "from": "\"TableWrite accepted a %d-byte string (err nil) that the recording cannot hold: Recording %+v; want TableWrite to refuse it\"",
+      "to": "\"TableWrite accepted a %d-byte string (err nil) that the recording cannot hold: Recording %+v; want TableWrite to refuse it, or the recording to hold it\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestTableWriteOfARowLongerThanARecordingLineIsRefusedOrRecorded"
+      ]
+    },
+    {
+      "file": "internal/playback/recording_limits_test.go",
+      "line": 161,
+      "from": "\"Send accepted an event (err nil) whose BatchID the recording cannot hold: Recording %+v; want Send to refuse it\"",
+      "to": "\"Send accepted an event (err nil) whose BatchID the recording cannot hold: Recording %+v; want Send to refuse it, or the recording to hold it\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestSendOfABatchIDLongerThanARecordingLineIsRefusedOrRecorded"
+      ]
+    }
+  ]
+}
