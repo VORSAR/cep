@@ -11,20 +11,14 @@ import unittest
 
 from gate.canary import sort
 from gate.canary.tests import test_commands as commands
+from gate.canary.tests.support import LINE_NAMES, LINES, REPO, pin_tests_text
 from gate.runner import main
 from gate.toolchain.tests import test_toolchain_lines as lines
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 MANIFEST_PIN = (
     "gate.toolchain.tests.test_manifest.Load.test_the_committed_tools_json_loads_in_file_order_for_both_platforms"
 )
 MANIFEST_FILE = "gate/toolchain/tests/test_manifest.py"
-LINES = "gate.toolchain.tests.test_toolchain_lines.ToolchainLines."
-LINE_NAMES = (
-    "test_a_missing_toolchain_line_is_named",
-    "test_a_stale_toolchain_line_is_named_with_both_versions",
-    "test_both_toolchain_lines_name_tools_jsons_go",
-)
 LINES_FILE = "gate/toolchain/tests/test_toolchain_lines.py"
 # The manifest pin's first text shape (pin_tests.json), as unittest shortens a long list's repr.
 MANIFEST_TEXT = (
@@ -32,11 +26,6 @@ MANIFEST_TEXT = (
     "!= [('py[93 chars]bin'), ('go', 'go1.27.4', 'go', 'bin'), ('go[84 chars]'.')]"
 )
 STALE = "update the toolchain line with the bump"
-
-
-def pin_tests_text() -> str:
-    with open(os.path.join(REPO, "gate", "canary", sort.FILE), encoding="utf-8") as f:
-        return f.read()
 
 
 def red(row: str, reason: str, *failures: tuple[str, str]) -> dict:
