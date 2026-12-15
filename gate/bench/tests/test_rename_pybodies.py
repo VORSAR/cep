@@ -354,6 +354,18 @@ class UnusedImportTest(unittest.TestCase):
         self.assertIn(f"renamecheck: {MA}: import sep dropped; nothing uses it after", lines)
 
 
+class DropHarnessImportTest(unittest.TestCase):
+    def test_dropping_an_import_that_binds_a_harness_name_is_unequal(self) -> None:
+        # nothing in the module reads the name, but unittest does
+        after = BODY.replace("self.assertEqual(shared(2), 4)", "self.assertEqual(shared(3), 6)")
+        for name in ("setUpModule", "tearDownModule", "load_tests", "__getattr__", "__dir__"):
+            with self.subTest(name):
+                before = BODY.replace("import unittest\n", f"import unittest\nfrom os import getcwd as {name}\n")
+                code, lines = _verdict({A: before}, {A: after}, _changed(f"py:{MA}.OneTest.test_two"))
+                # the after side's second statement is its first def
+                self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: only_one differs"]))
+
+
 class DropReadByNameTest(unittest.TestCase):
     """A body change or a removal does not drop an import that other code may read by the name's spelling."""
 
