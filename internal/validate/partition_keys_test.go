@@ -29,9 +29,28 @@ func checkCodes(t *testing.T, cases []struct{ name, rules, want, msg string }) {
 	}
 }
 
+// streamKeyedTwiceProgram keys stream S twice in one partition clause, by k and by j, in a rule that would alert once
+// per (k, j) per 5 min. Check refuses it: E-PART-004 at the second key.
+const streamKeyedTwiceProgram = `language cep/0.1;
+
+stream S (k string, j string, ts timestamp)
+  time ts watermark bounded 1 min;
+
+stream O (k string, j string, ts timestamp);
+
+rule Pair
+  intent 'Alert per (k, j) at most once per 5 min.'
+  partition by k of S, j of S ttl 10 min
+  from S
+  select k, j
+  output first every 5 min
+  insert into O;
+`
+
 // TestCheckRefusesAStreamKeyedTwice: one stream keyed twice in a partition clause is E-PART-004 (the planner carries
 // one key value per stream, so a second key would be silently dropped and alerts lost; a multi-part key is written
-// `(k, j) of S`); two streams keyed once each are accepted.
+// `(k, j) of S`); two streams keyed once each are accepted. A whole program that keys a stream twice gets no app and
+// that one diagnostic, so no plan ever keeps one key of the two and drops the other.
 func TestCheckRefusesAStreamKeyedTwice(t *testing.T) {
 	t.Parallel()
 	checkCodes(t, []struct{ name, rules, want, msg string }{
@@ -39,6 +58,10 @@ func TestCheckRefusesAStreamKeyedTwice(t *testing.T) {
 		{"a stream keyed twice by one attribute", "rule P intent 'x' partition by k of S, k of S ttl 10 min from S select k insert into Out;\n", "E-PART-004", ""},
 		{"two streams keyed once each", "rule P intent 'x' partition by k of S, k of R ttl 1 hour from every a = S -> b = R within 5 min after match skip past last late events drop select a.k as k insert into Out;\n", "", ""},
 	})
+	app, diags := Check(parse(t, streamKeyedTwiceProgram), Options{})
+	if app != nil || len(diags) != 1 || diags[0].Code != "E-PART-004" {
+		t.Fatalf("Check = app %v, %v; want no app and one E-PART-004", app != nil, diags)
+	}
 }
 
 // TestCheckNeverReportsARulesOwnKeyAsNullable: a rule's own partition-key attribute is never null when the rule runs
