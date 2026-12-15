@@ -24,13 +24,15 @@ type listEntry struct {
 	Name       string
 	Dir        string
 	GoFiles    []string
-	ImportMap  map[string]string
-	Error      *struct{ Err string }
+	// the files the build leaves out, those importing "C" among them since cgo is off
+	IgnoredGoFiles []string
+	ImportMap      map[string]string
+	Error          *struct{ Err string }
 }
 
 // pkg is one package (or test variant) the go command builds, parsed and type-checked from its source.
 type pkg struct {
-	path  string
+	entry listEntry
 	files []*ast.File
 	names []string // the absolute path of each of files
 	info  *types.Info
@@ -45,7 +47,7 @@ type program struct {
 	byFile  map[string]*pkg               // the package (the first in go list's order) holding each absolute file
 	decls   map[*types.Func]*ast.FuncDecl // every declared function and method
 	owner   map[*ast.FuncDecl]*pkg        // the package declaring each of decls
-	broken  map[string]string             // why the package holding each absolute file did not load
+	broken  map[string]string             // why a package did not load, by import path and by each absolute file
 	initial map[*types.Var]ast.Expr       // the single initialiser of each package-level variable that has one
 	initPkg map[*types.Var]*pkg           // the package declaring each of initial
 	memo    map[types.Object]string       // each judged function's (or function variable's) first effect, "" for none
@@ -58,7 +60,7 @@ type program struct {
 // from its Go files alone.
 func listCommand(dir string) *exec.Cmd {
 	cmd := exec.Command("go", "list", "-e", "-deps", "-test",
-		"-json=ImportPath,Name,Dir,GoFiles,ImportMap,Error", "./...")
+		"-json=ImportPath,Name,Dir,GoFiles,IgnoredGoFiles,ImportMap,Error", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(cmd.Environ(), "PWD="+dir,
 		"GOTOOLCHAIN=local", "GOENV=off", "GOFLAGS=", "GOWORK=off", "CGO_ENABLED=0")
@@ -121,7 +123,7 @@ func (p *program) check(e listEntry) (*pkg, error) {
 	if e.Error != nil {
 		return nil, errors.New(e.Error.Err)
 	}
-	k := &pkg{path: e.ImportPath, info: &types.Info{
+	k := &pkg{entry: e, info: &types.Info{
 		Types: map[ast.Expr]types.TypeAndValue{}, Defs: map[*ast.Ident]types.Object{},
 		Uses: map[*ast.Ident]types.Object{}, Selections: map[*ast.SelectorExpr]*types.Selection{},
 		Instances: map[*ast.Ident]types.Instance{},
@@ -150,6 +152,7 @@ func (p *program) markBroken(e listEntry, err error) {
 	if te, ok := errors.AsType[types.Error](err); ok {
 		why = te.Msg
 	}
+	p.broken[e.ImportPath] = why
 	for _, name := range e.GoFiles {
 		p.broken[filepath.Join(e.Dir, name)] = why
 	}

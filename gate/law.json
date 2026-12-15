@@ -331,6 +331,7 @@
         "tools/archcheck/startupfx/participle.go",
         "tools/archcheck/startupfx/rebound.go",
         "tools/archcheck/startupfx/startupfx.go",
+        "tools/archcheck/startupfx/work.go",
         "tools/archcheck/startupfx/write.go"
       ],
       "proofs": [
