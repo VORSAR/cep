@@ -23,6 +23,7 @@ func envTestFile(pkg, name, want string) string {
 func TestMovingAVariableWithAnEffectIsRefused(t *testing.T) {
 	t.Parallel()
 	q, b := envTestFile("q", "TestQ", ""), envTestFile("p", "TestB", "1")
+	var cases []startupCase
 	for _, c := range []struct {
 		name          string
 		before, after []string
@@ -31,15 +32,53 @@ func TestMovingAVariableWithAnEffectIsRefused(t *testing.T) {
 		{"a test staying in the source", []string{"p/b_test.go", b}, []string{"p/b_test.go", b}},
 		{"its whole binary", nil, nil},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			wantStartupRefused(t, src(append(c.before, "p/a_test.go", setErrFile("p"))...),
-				src(append(c.after, "q/a_test.go", setErrFile("q"))...),
-				effectOf("before", "p/a_test.go", "setErr", "calls os.Setenv: …"),
-				effectOf("after", "q/a_test.go", "setErr", "calls os.Setenv: …"))
-		})
+		cases = append(cases, startupCase{c.name, src(append(c.before, "p/a_test.go", setErrFile("p"))...),
+			src(append(c.after, "q/a_test.go", setErrFile("q"))...),
+			[]string{effectOf("before", "p/a_test.go", "setErr", "calls os.Setenv: …"),
+				effectOf("after", "q/a_test.go", "setErr", "calls os.Setenv: …")}})
 	}
+	wantStartupRefused(t, cases...)
 }
 
 // next is the effect of a variable initialised by a call of c.Next (counterProd).
 const next = "calls example.com/m/c.Next: writes example.com/m/c.n"
+
+// effectRule ends each refusal of a moved flag registration.
+const effectRule = "; a variable with a start-up effect moves only when no test stays in its source's binary and " +
+	"none runs in its destination's before the move"
+
+// registeringFile is a test file of package pkg holding TestA, which reads the flag variable n registered by call.
+func registeringFile(pkg, call string) string {
+	return "package " + pkg + "\n\nimport (\n\t\"flag\"\n\t\"testing\"\n)\n\nvar n = " + call + "\n\n" +
+		"func TestA(t *testing.T) { _ = *n }\n"
+}
+
+// Registering a flag is the one effect the start-up rule allows: a test binary run with the flag, or a test that looks
+// it up, sees the registration move.
+func TestMovingAFlagVariableBesideOtherTestsIsRefused(t *testing.T) {
+	t.Parallel()
+	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q", decls: []string{"p/p.TestA", "p/p.n"}}}}
+	q, b := []string{"q/q_test.go", emptyTest("q", "TestQ")}, []string{"p/b_test.go", emptyTest("p", "TestB")}
+	var cases []startupCase
+	for _, c := range []struct{ call, fn string }{
+		{`flag.Bool("cepn", false, "usage")`, "flag.Bool"},
+		{`flag.Uint64("cepn", 1, "usage")`, "flag.Uint64"},
+		{`flag.CommandLine.Bool("cepn", false, "usage")`, "(*flag.FlagSet).Bool"},
+		{`(flag.Int("cepn", 1, "usage"))`, "flag.Int"},
+	} {
+		moved := func(both []string) (before, after []string) {
+			return append([]string{"p/a_test.go", registeringFile("p", c.call)}, both...),
+				append([]string{"q/a_test.go", registeringFile("q", c.call)}, both...)
+		}
+		before, after := moved(q)
+		cases = append(cases, startupCase{name: c.call, before: src(before...), after: src(after...)}) // the rule allows it
+		refusedOnly(t, varMoveOutcome(t, m, before, after), "start-up p -> q: the arriving q.n has a start-up effect (calls "+
+			c.fn+") and q's test binary already runs TestQ"+effectRule)
+		before, after = moved(b)
+		refusedOnly(t, varMoveOutcome(t, m, before, after), "start-up p -> q: the departing p.n had a start-up effect (calls "+
+			c.fn+") and p's test binary still runs TestB"+effectRule)
+		before, after = moved(nil)
+		noOutcome(t, varMoveOutcome(t, m, before, after))
+	}
+	wantStartupRefused(t, cases...)
+}

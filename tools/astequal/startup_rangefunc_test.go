@@ -7,6 +7,7 @@ import (
 
 func TestMoveLeavingABuilderThatRangesOverAnEffectBehindIsRefused(t *testing.T) {
 	t.Parallel()
+	var cases []startupCase
 	const shared, loop = "var shared = []int{1}\n\n", "var builder = func() int {\n\tfor range ITER {\n\t}\n\treturn 1\n}()\n"
 	for _, c := range []struct{ name, iterator, operand string }{
 		{"a function", "func seq(yield func(int) bool) { shared[0] = 99 }\n\n", "seq"},
@@ -14,11 +15,10 @@ func TestMoveLeavingABuilderThatRangesOverAnEffectBehindIsRefused(t *testing.T) 
 		{"a method value", "type rows struct{}\n\nfunc (rows) all(yield func(int) bool) { shared[0] = 99 }\n\n",
 			"(rows{}).all"},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			wantBuilderEffect(t, "", shared+c.iterator+replaceIter(loop, c.operand), "ranges over a function")
-		})
+		cases = append(cases, builderCase(c.name, "", shared+c.iterator+replaceIter(loop, c.operand),
+			builderEffect("ranges over a function")))
 	}
+	wantStartupRefused(t, cases...)
 }
 
 func TestMoveLeavingABuilderThatRangesOverAFunctionWithNoEffectBehindIsEqual(t *testing.T) {
@@ -36,6 +36,7 @@ func replaceIter(loop, operand string) string {
 // behind had drained from ch.
 func TestMoveLeavingABuilderThatRangesOverAChannelBehindIsRefused(t *testing.T) {
 	t.Parallel()
+	var cases []startupCase
 	const ch = "var ch = func() chan int { c := make(chan int, 1); c <- 1; return c }()\n\n"
 	for _, c := range []struct{ name, body, effect string }{
 		{"a package-level channel", "var builder = func() int {\n\tfor v := range ch {\n\t\treturn v\n\t}\n" +
@@ -46,11 +47,10 @@ func TestMoveLeavingABuilderThatRangesOverAChannelBehindIsRefused(t *testing.T) 
 			"\treturn 0\n}\n\nvar builder = drain(ch)\n", "calls example.com/m/p_test.drain: ranges over a type parameter that " +
 			"may be a channel or a function"},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			wantBuilderEffects(t, "", ch+c.body, [2]string{"ch", "sends on a channel"}, [2]string{"builder", c.effect})
-		})
+		cases = append(cases, builderCase(c.name, "", ch+c.body, [2]string{"ch", "sends on a channel"},
+			builderEffect(c.effect)))
 	}
+	wantStartupRefused(t, cases...)
 }
 
 // A builder can range over a channel it made only after a send and a close, each an effect of its own, so no

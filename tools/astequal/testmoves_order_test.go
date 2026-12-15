@@ -199,7 +199,7 @@ func orderedArrivals(t *testing.T, m *renameMap, sidesOf func(init string) (befo
 	effects ...string) renameOutcome {
 	t.Helper()
 	before, after := sidesOf("c.Next()")
-	wantStartupRefused(t, src(before...), src(after...), effects...)
+	wantStartupRefused(t, startupCase{"c.Next()", src(before...), src(after...), effects})
 	before, after = sidesOf("int(7)")
 	return varMoveOutcome(t, m, before, after)
 }
@@ -284,6 +284,7 @@ func t0Beside(init string, pVars []string, file string) (before, after []string)
 func TestEffectfulMoveBesideAStayingVarIsRefused(t *testing.T) {
 	t.Parallel()
 	const t0 = "t0 = c.Next()"
+	var cases []startupCase
 	for _, c := range []struct {
 		name, file string
 		pVars      []string
@@ -292,21 +293,19 @@ func TestEffectfulMoveBesideAStayingVarIsRefused(t *testing.T) {
 		{"arriving after it", "z_test.go", []string{stay, t0}},
 		{"departing from before it", "z_test.go", []string{t0, stay}},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			before, after := t0Beside("c.Next()", c.pVars, c.file)
-			arrived := effectOf("after", "q/"+c.file, "t0", next)
-			want := []string{effectOf("before", "p/a_test.go", c.pVars[0][:2], next),
-				effectOf("before", "p/a_test.go", c.pVars[1][:2], next), effectOf("before", "q/b_test.go", "s0", next),
-				effectOf("after", "p/a_test.go", "s0", next)}
-			if c.file == "a_test.go" {
-				want = append(want, arrived, effectOf("after", "q/b_test.go", "s0", next))
-			} else {
-				want = append(want, effectOf("after", "q/b_test.go", "s0", next), arrived)
-			}
-			wantStartupRefused(t, src(before...), src(after...), want...)
-		})
+		before, after := t0Beside("c.Next()", c.pVars, c.file)
+		arrived := effectOf("after", "q/"+c.file, "t0", next)
+		want := []string{effectOf("before", "p/a_test.go", c.pVars[0][:2], next),
+			effectOf("before", "p/a_test.go", c.pVars[1][:2], next), effectOf("before", "q/b_test.go", "s0", next),
+			effectOf("after", "p/a_test.go", "s0", next)}
+		if c.file == "a_test.go" {
+			want = append(want, arrived, effectOf("after", "q/b_test.go", "s0", next))
+		} else {
+			want = append(want, effectOf("after", "q/b_test.go", "s0", next), arrived)
+		}
+		cases = append(cases, startupCase{c.name, src(before...), src(after...), want})
 	}
+	wantStartupRefused(t, cases...)
 }
 
 // The staying s0 = c.Next() is one the precondition refuses; the arriving t0 has no effect, so its own order is free.
@@ -320,12 +319,12 @@ func TestEffectfulDepartureFromThePackageUnderTestIsRefused(t *testing.T) {
 	t.Parallel()
 	testU := "\nfunc TestU(t *testing.T) { _ = u0 }\n"
 	p, q := counterFile("p_test", []string{stay}, testS), counterFile("q_test", []string{stay}, testQ)
-	wantStartupRefused(t,
+	wantStartupRefused(t, startupCase{"a departure from the package under test",
 		src("c/c.go", counterProd, "p/i_test.go", counterFile("p", []string{"u0 = c.Next()"}, testU),
 			"p/z_test.go", p, "q/b_test.go", q),
 		src("c/c.go", counterProd, "p/z_test.go", p, "q/b_test.go", q,
 			"q/z_test.go", counterFile("q_test", []string{"u0 = c.Next()"}, testU)),
-		effectOf("before", "p/i_test.go", "u0", next), effectOf("before", "p/z_test.go", "s0", next),
-		effectOf("before", "q/b_test.go", "s0", next), effectOf("after", "p/z_test.go", "s0", next),
-		effectOf("after", "q/b_test.go", "s0", next), effectOf("after", "q/z_test.go", "u0", next))
+		[]string{effectOf("before", "p/i_test.go", "u0", next), effectOf("before", "p/z_test.go", "s0", next),
+			effectOf("before", "q/b_test.go", "s0", next), effectOf("after", "p/z_test.go", "s0", next),
+			effectOf("after", "q/b_test.go", "s0", next), effectOf("after", "q/z_test.go", "u0", next)}})
 }

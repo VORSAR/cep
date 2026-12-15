@@ -10,8 +10,8 @@ const mutualRecursion = "\nvar count int\n\nfunc f(n int) int {\n\tif n == 0 {\n
 func TestMoveLeavingABuilderThatCallsIntoMutualRecursionBehindIsRefused(t *testing.T) {
 	t.Parallel()
 	const f = "calls example.com/m/p_test.f: writes example.com/m/p_test.count"
-	wantBuilderEffects(t, "", mutualRecursion+"\nvar first = f(1)\n\nvar builder = g(1)\n", [2]string{"first", f},
-		[2]string{"builder", "calls example.com/m/p_test.g: " + f})
+	wantStartupRefused(t, builderCase("mutual recursion", "", mutualRecursion+"\nvar first = f(1)\n\nvar builder = g(1)\n", [2]string{"first", f},
+		builderEffect("calls example.com/m/p_test.g: "+f)))
 }
 
 // Run with go test, the reshape passes before and, after it, c and d read 3 and 2 where they read 2 and 3.

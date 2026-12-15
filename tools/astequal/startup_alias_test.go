@@ -19,28 +19,6 @@ func stayingBuilderLines(t *testing.T, imports, body string) []string {
 	return slices.Concat(differ, refused)
 }
 
-// wantBuilderEffect fails t unless the start-up precondition refuses p/data_test.go's builder, at both sides, for
-// effect alone.
-func wantBuilderEffect(t *testing.T, imports, body, effect string) {
-	t.Helper()
-	wantBuilderEffects(t, imports, body, [2]string{"builder", effect})
-}
-
-// wantBuilderEffects is wantBuilderEffect for each of several variables of p/data_test.go, name and effect, in source
-// order.
-func wantBuilderEffects(t *testing.T, imports, body string, effects ...[2]string) {
-	t.Helper()
-	_, _, b, a := harnessMoveSides(t, moveTestFile("p_test", "1"), moveTestFile("q_test", "1"),
-		stayBehindFile, "p/data_test.go", stayingVar("p_test", imports, body))
-	var want []string
-	for _, sideName := range []string{"before", "after"} {
-		for _, e := range effects {
-			want = append(want, effectOf(sideName, "p/data_test.go", e[0], e[1]))
-		}
-	}
-	wantStartupRefused(t, b.files, a.files, want...)
-}
-
 // wantNoHarnessLine fails t when the move reports any harness line for the staying file.
 func wantNoHarnessLine(t *testing.T, imports, body string) {
 	t.Helper()
@@ -56,6 +34,7 @@ const sharedSlice = "var shared = []int{1, 2, 3}\n\nfunc get() []int { return sh
 // builder had made it [99 2 3].
 func TestMoveLeavingABuilderThatWritesThroughAnAliasBehindIsRefused(t *testing.T) {
 	t.Parallel()
+	var cases []startupCase
 	for _, c := range []struct{ name, body, effect string }{
 		{"a call's result", "var builder = func() int { s := get(); s[0] = 99; return 1 }()\n", "writes through s"},
 		{"a field", "var builder = func() int { var h struct{ s []int }; h.s = shared; h.s[0] = 99; return 1 }()\n",
@@ -83,11 +62,9 @@ func TestMoveLeavingABuilderThatWritesThroughAnAliasBehindIsRefused(t *testing.T
 		{"a type switch", "var builder = func() int {\n\tvar v any = shared\n\tswitch x := v.(type) {\n" +
 			"\tcase []int:\n\t\tx[0] = 99\n\t}\n\treturn 1\n}()\n", "writes through x"},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			wantBuilderEffect(t, "", sharedSlice+c.body, c.effect)
-		})
+		cases = append(cases, builderCase(c.name, "", sharedSlice+c.body, builderEffect(c.effect)))
 	}
+	wantStartupRefused(t, cases...)
 }
 
 func TestMoveLeavingABuilderThatWritesOnlyMemoryItMadeBehindIsEqual(t *testing.T) {
