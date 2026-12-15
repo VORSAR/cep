@@ -251,11 +251,15 @@ class Hogs(support.GateTest):
 
     def with_the_middle_hog_dead(self, *, reaped: bool, raising: Exception | None = None):
         """(the error out of a block of three hogs whose second died inside it, that hog's pid, each hog's exit status
-        as the block left it, what was printed). The dead hog is a zombie, or already reaped; raising ends the block."""
+        as the block left it, what was printed). The dead hog is a zombie, or already reaped; raising ends the block.
+        Its pid, which may be another process's once it is reaped, gets no signal; the two others get theirs."""
         procs: list[subprocess.Popen[bytes]] = []
         error: Exception | None = None
         out = io.StringIO()
-        with contextlib.redirect_stdout(out):
+        with (
+            contextlib.redirect_stdout(out),
+            mock.patch.object(stress.os, "killpg", wraps=os.killpg) as killpg,
+        ):
             try:
                 with stress.hogs(3, sys.executable) as procs:
                     for p in procs:
@@ -269,6 +273,8 @@ class Hogs(support.GateTest):
                         raise raising
             except (OSError, RuntimeError, ValueError) as e:
                 error = e
+        signalled = [call.args[0] for call in killpg.call_args_list]
+        self.assertEqual(signalled, [procs[0].pid, procs[2].pid], f"the dead hog is pid {procs[1].pid}")
         return error, procs[1].pid, [p.returncode for p in procs], out.getvalue()
 
     def test_a_hog_that_died_early_fails_the_block_once_every_hog_is_gone(self):
