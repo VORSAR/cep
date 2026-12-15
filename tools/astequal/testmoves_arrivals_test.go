@@ -16,34 +16,30 @@ func mFile(pkg, want string) string {
 		"\tif m != " + want + " {\n\t\tt.Fatal(m)\n\t}\n}\n"
 }
 
-// arrivalOf moves TestA and m from p's mAt to q's mTo beside s and w in p's swAt and q's swTo.
-func arrivalOf(t *testing.T, want, mAt, swAt, mTo, swTo string) renameOutcome {
-	t.Helper()
-	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q", decls: []string{"p/p.TestA", "p/p.m"},
-		copies: []pathMove{{from: "p/p.s", to: "q/q.s"}}}}}
-	both := []string{"p/" + swAt, sw("p"), "q/" + swTo, sw("q"), "p/b_test.go", emptyTest("p", "TestB"),
-		"q/q_test.go", emptyTest("q", "TestQ")}
-	return varMoveOutcome(t, m, append([]string{"p/" + mAt, mFile("p", want)}, both...),
-		append([]string{"q/" + mTo, mFile("q", want)}, both...))
-}
-
-// Run with go test, each case passes before the move and, moved, TestA reads m as 10 where it read 20, or as 20 where
-// it read 10.
-func TestArrivalThatReadsAVariableAStartUpWritesIsRefusedWhenItsWritersChange(t *testing.T) {
+// Run with go test, the first two cases pass before the move and, moved, TestA reads m as 10 where it read 20, or as
+// 20 where it read 10: w initialises on the other side of m. The rule refuses the writer wherever m lands, the third
+// case's same writers before it included.
+func TestArrivalThatReadsAVariableAStartUpWritesIsRefused(t *testing.T) {
 	t.Parallel()
-	const rule = "; an arriving variable that reads what a start-up writes must have the same writers initialise " +
-		"before it"
-	refusedOnly(t, arrivalOf(t, "20", "z_test.go", "s_test.go", "z_test.go", "zz_test.go"),
-		"order p -> q: the arriving q.m reads a variable a start-up writes, and other writers initialise before it: "+
-			"before [§.w writes §.s]; after []"+rule)
-	refusedOnly(t, arrivalOf(t, "10", "a_test.go", "s_test.go", "a_test.go", "0_test.go"),
-		"order p -> q: the arriving q.m reads a variable a start-up writes, and other writers initialise before it: "+
-			"before []; after [§.w writes §.s]"+rule)
-}
-
-func TestArrivalThatReadsAVariableAStartUpWritesWithTheSameWritersIsEqual(t *testing.T) {
-	t.Parallel()
-	noOutcome(t, arrivalOf(t, "20", "z_test.go", "s_test.go", "z_test.go", "s_test.go"))
+	for _, c := range []struct{ name, want, mAt, swAt, mTo, swTo string }{
+		{"the writer lands after it", "20", "z_test.go", "s_test.go", "z_test.go", "zz_test.go"},
+		{"the writer lands before it", "10", "a_test.go", "s_test.go", "a_test.go", "0_test.go"},
+		{"the same writers before it", "20", "z_test.go", "s_test.go", "z_test.go", "s_test.go"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			both := []string{"p/" + c.swAt, sw("p"), "q/" + c.swTo, sw("q"), "p/b_test.go", emptyTest("p", "TestB"),
+				"q/q_test.go", emptyTest("q", "TestQ")}
+			var want []string
+			for _, sideName := range []string{"before", "after"} {
+				want = append(want,
+					effectOf(sideName, "p/"+c.swAt, "w", "calls example.com/m/p.setS: writes example.com/m/p.s"),
+					effectOf(sideName, "q/"+c.swTo, "w", "calls example.com/m/q.setS: writes example.com/m/q.s"))
+			}
+			wantStartupRefused(t, src(append([]string{"p/" + c.mAt, mFile("p", c.want)}, both...)...),
+				src(append([]string{"q/" + c.mTo, mFile("q", c.want)}, both...)...), want...)
+		})
+	}
 }
 
 func TestArrivalThatReadsOnlyAVariableNoStartUpWritesMayLandAnywhere(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestMoveLeavingABuilderThatRangesOverAnEffectBehindDiffers(t *testing.T) {
+func TestMoveLeavingABuilderThatRangesOverAnEffectBehindIsRefused(t *testing.T) {
 	t.Parallel()
 	const shared, loop = "var shared = []int{1}\n\n", "var builder = func() int {\n\tfor range ITER {\n\t}\n\treturn 1\n}()\n"
 	for _, c := range []struct{ name, iterator, operand string }{
@@ -16,7 +16,7 @@ func TestMoveLeavingABuilderThatRangesOverAnEffectBehindDiffers(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			wantBuilderEffect(t, "", shared+c.iterator+replaceIter(loop, c.operand), "writes example.com/m/p_test.shared")
+			wantBuilderEffect(t, "", shared+c.iterator+replaceIter(loop, c.operand), "ranges over a function")
 		})
 	}
 }
@@ -34,20 +34,21 @@ func replaceIter(loop, operand string) string {
 
 // Run with go test, the operand case passes before the move and, moved, TestA receives the value the builder left
 // behind had drained from ch.
-func TestMoveLeavingABuilderThatRangesOverAChannelBehindDiffers(t *testing.T) {
+func TestMoveLeavingABuilderThatRangesOverAChannelBehindIsRefused(t *testing.T) {
 	t.Parallel()
 	const ch = "var ch = func() chan int { c := make(chan int, 1); c <- 1; return c }()\n\n"
-	for _, c := range []struct{ name, body string }{
+	for _, c := range []struct{ name, body, effect string }{
 		{"a package-level channel", "var builder = func() int {\n\tfor v := range ch {\n\t\treturn v\n\t}\n" +
-			"\treturn 0\n}()\n"},
+			"\treturn 0\n}()\n", "ranges over a channel"},
 		{"a call's result", "func get() chan int { return ch }\n\nvar builder = func() int {\n" +
-			"\tfor range get() {\n\t\treturn 1\n\t}\n\treturn 0\n}()\n"},
+			"\tfor range get() {\n\t\treturn 1\n\t}\n\treturn 0\n}()\n", "ranges over a channel"},
 		{"a type parameter", "func drain[C ~chan int](c C) int {\n\tfor v := range c {\n\t\treturn v\n\t}\n" +
-			"\treturn 0\n}\n\nvar builder = drain(ch)\n"},
+			"\treturn 0\n}\n\nvar builder = drain(ch)\n", "calls example.com/m/p_test.drain: ranges over a type parameter that " +
+			"may be a channel or a function"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			wantBuilderEffect(t, "", ch+c.body, "receives from a channel")
+			wantBuilderEffects(t, "", ch+c.body, [2]string{"ch", "sends on a channel"}, [2]string{"builder", c.effect})
 		})
 	}
 }

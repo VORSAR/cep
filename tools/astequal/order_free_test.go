@@ -41,16 +41,27 @@ func TestReshapeReorderingVariablesThatReadAVariableIsRefused(t *testing.T) {
 	wantReshapeExit(t, orderSplitCase("strings", "", base+left+right, base+right, left).run(t), 2, initOrderRefusalP)
 }
 
+// wantSplitRefused fails t unless the start-up precondition refuses first and second, which the split reorders, for
+// effect at both sides.
+func wantSplitRefused(t *testing.T, r reshapeCase, effect string) {
+	t.Helper()
+	wantStartupRefused(t, src(r.before...), src(r.after...),
+		effectOf("before", "p/a_test.go", "first", effect), effectOf("before", "p/a_test.go", "second", effect),
+		effectOf("after", "p/a_test.go", "second", effect), effectOf("after", "p/z_test.go", "first", effect))
+}
+
 func TestReshapeReorderingAVariableWithAnEffectIsRefused(t *testing.T) {
 	t.Parallel()
 	const note = "\nfunc note(s string) string { println(s); return s }\n"
 	first, second := "\nvar first = note(\"a\")\n", "\nvar second = note(\"b\")\n"
-	wantReshapeExit(t, orderSplitCase("", "", note+first+second, note+second, first).run(t), 2, initOrderRefusalP)
+	wantSplitRefused(t, orderSplitCase("", "", note+first+second, note+second, first),
+		"calls example.com/m/p.note: calls println")
 }
 
 func TestReshapeReorderingVariablesThatFormatATimeIsRefused(t *testing.T) {
 	t.Parallel()
 	first := "\nvar first = time.UnixMilli(0).Format(\"2006\")\n"
 	second := "\nvar second = time.UnixMilli(1).Format(\"2006\")\n"
-	wantReshapeExit(t, orderSplitCase("time", "time", first+second, second, first).run(t), 2, initOrderRefusalP)
+	wantSplitRefused(t, orderSplitCase("time", "time", first+second, second, first),
+		"calls (time.Time).Format on a time not known to be in UTC (it loads the process time zone)")
 }

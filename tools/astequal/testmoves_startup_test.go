@@ -30,41 +30,36 @@ func TestMoveLeavingAnEffectFreeBuilderBehindIsEqual(t *testing.T) {
 	}
 }
 
-func TestMoveLeavingAnEffectBehindDiffers(t *testing.T) {
+func TestMoveLeavingAnEffectBehindIsRefused(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct{ imports, body, want string }{
+	for _, c := range []struct{ imports, body, name, effect string }{
 		{"", "var skip bool\n\nfunc configure() bool { skip = true; return true }\n\nvar configured = configure()\n",
-			"harness p -> q: helper configured: before configured = configure(); after absent; its start-up writes " +
-				"example.com/m/p_test.skip"},
-		{"import \"os\"\n", "var setErr = os.Setenv(\"X\", \"1\")\n",
-			"harness p -> q: helper setErr: before setErr = os.Setenv(\"X\", \"1\"); after absent; its start-up calls " +
-				"os.Setenv"},
+			"configured", "calls example.com/m/p_test.configure: writes example.com/m/p_test.skip"},
+		{"import \"os\"\n", "var setErr = os.Setenv(\"X\", \"1\")\n", "setErr", "calls os.Setenv: …"},
 		{"import \"os\"\n", "func setenv() error { return os.Setenv(\"X\", \"1\") }\n\nvar setErr = setenv()\n",
-			"harness p -> q: helper setErr: before setErr = setenv(); after absent; its start-up calls os.Setenv"},
+			"setErr", "calls example.com/m/p_test.setenv: calls os.Setenv: …"},
 	} {
-		bc, ac, b, a := harnessMoveSides(t, moveTestFile("p_test", "1"), moveTestFile("q_test", "1"),
-			stayBehindFile, "p/data_test.go", stayingVar("p_test", c.imports, c.body))
-		if _, differ, _ := harnessLinesOf(t, bc, ac, b, a, helperCopy); !slices.Contains(differ, c.want) {
-			t.Errorf("differ %q, want it to hold %q", differ, c.want)
-		}
+		wantBuilderEffects(t, c.imports, c.body, [2]string{c.name, c.effect})
 	}
 }
 
-func TestMoveLeavingACallOffThePureListBehindNamesTheCall(t *testing.T) {
+// A library function that fills memory through a method of its own local has an effect by the rule, which counts every
+// write through a receiver: stricter than needed, and the refusal names the chain of calls.
+func TestMoveLeavingALibraryCallThatWritesThroughAReceiverBehindIsRefused(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct{ imports, body, want string }{
-		{"import \"strings\"\n", "var data = strings.ToUpper(\"x\")\n",
-			"harness p -> q: helper data: before data = strings.ToUpper(\"x\"); after absent; its start-up calls " +
-				"strings.ToUpper"},
-		{"import \"example.com/m/p\"\n", "var data = p.Exported()\n",
-			"harness p -> q: helper data: before data = p.Exported(); after absent; its start-up calls " +
-				"example.com/m/p.Exported"},
+	wantBuilderEffects(t, "import \"strings\"\n", "var data = strings.ToUpper(\"x\")\n",
+		[2]string{"data", "calls strings.ToUpper: …"})
+}
+
+// A call of a production function or of a library function is followed from its source, so a variable only its value
+// depends on stays behind.
+func TestMoveLeavingACallWithNoEffectBehindIsNotRefused(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ imports, body string }{
+		{"import \"strings\"\n", "var data = strings.TrimPrefix(\"xy\", \"x\")\n"},
+		{"import \"example.com/m/p\"\n", "var data = p.Exported()\n"},
 	} {
-		bc, ac, b, a := harnessMoveSides(t, moveTestFile("p_test", "1"), moveTestFile("q_test", "1"),
-			stayBehindFile, "p/data_test.go", stayingVar("p_test", c.imports, c.body))
-		if _, differ, _ := harnessLinesOf(t, bc, ac, b, a, helperCopy); !slices.Equal(differ, []string{c.want}) {
-			t.Errorf("differ %q, want %q", differ, c.want)
-		}
+		wantBuilderEffects(t, c.imports, c.body)
 	}
 }
 
