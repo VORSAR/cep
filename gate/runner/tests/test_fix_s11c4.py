@@ -19,11 +19,11 @@ from gate.runner.rows import deps as deps_row
 from gate.runner.rows import gomods, vulns
 from gate.runner.tests import support
 from gate.runner.tests import test_vulns_row as base
+from gate.runner.tests.support_deps import entry, listing
+from gate.runner.tests.support_vulndb import ROOT, SHA, member_db, semver, stamp
 from gate.runner.tests.support_vulndb import entry as osv_entry
-from gate.runner.tests.support_vulns import db_members, loaded, osv, stamp_time, zip_of
-from gate.runner.tests.test_deps import entry, listing
+from gate.runner.tests.support_vulns import NOW, db_members, loaded, osv, stamp_time, zip_of
 from gate.runner.tests.test_deps_rows import FakeRun
-from gate.runner.tests.test_vulndb import NOW, ROOT, SHA, member_db, semver, stamp
 
 EXAMPLE_DEP = gomods.Module("example.com/dep", "v1.0.0", "", "", "", True)
 
