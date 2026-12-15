@@ -107,6 +107,15 @@ def symbol_table_at(top: symtable.SymbolTable, scope: tuple[str, ...]) -> symtab
     return table
 
 
+def symbol_tables_at(top: symtable.SymbolTable, scope: tuple[str, ...]) -> list[symtable.SymbolTable]:
+    """Every class or function scope at a dotted scope path, in source order: more than one where a name of the path is
+    declared more than once, the first of them symbol_table_at's where that finds one."""
+    tables = [top]
+    for name in scope:
+        tables = [found for table in tables for found in named_children(table, name)]
+    return tables
+
+
 def binding_scopes(function: symtable.SymbolTable) -> list[symtable.SymbolTable]:
     """The function's own scope, then its generator-expression and lambda child scopes (at any depth through such
     scopes) in source order."""
@@ -265,10 +274,12 @@ def binding_key(index: dict[str, PyModule], binding: Binding, spellings: dict[Bi
     spelled = spellings.get(binding, binding.name)
     if binding.holder < 0:
         return f"{binding.module}:{'.'.join([*path, spelled])}"
-    function = symbol_table_at(index[binding.module].table, binding.scope)
-    if function is None:
+    # a binding does not say which of several functions of one path is its own: the first that has its scope is taken,
+    # at both sides of a compare, and the names around it are compared with the rest of the statement
+    functions = symbol_tables_at(index[binding.module].table, binding.scope)
+    scopes = next((s for s in map(binding_scopes, functions) if binding.holder <= len(s)), None)
+    if scopes is None:
         raise ValueError(f"no function scope {binding.module}:{'.'.join(binding.scope)}")
-    scopes = binding_scopes(function)
     ordinal = 1
     for holder in range(binding.holder):
         names = [s.get_name() for s in scopes[holder].get_symbols() if _binds(scopes[holder], holder, s.get_name())]
