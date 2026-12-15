@@ -1,0 +1,11 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the vulns fix-round tests' fixed example dependency is named for what it is",
+ "py": [
+  {
+   "module": "gate.runner.tests.test_fix_s11c4",
+   "object": "DEP",
+   "to": "EXAMPLE_DEP"
+  }
+ ]
+}
