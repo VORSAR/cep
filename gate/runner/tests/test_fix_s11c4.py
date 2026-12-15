@@ -25,7 +25,7 @@ from gate.runner.tests.test_deps_rows import FakeRun
 from gate.runner.tests.test_vulndb import NOW, ROOT, SHA, member_db, semver, stamp
 from gate.runner.tests.test_vulndb import entry as osv_entry
 
-DEP = gomods.Module("example.com/dep", "v1.0.0", "", "", "", True)
+EXAMPLE_DEP = gomods.Module("example.com/dep", "v1.0.0", "", "", "", True)
 
 
 class _Raising:
@@ -258,14 +258,14 @@ class NoStampBesideAZip(_Row):
     )
 
     def test_no_zip_and_no_stamp_is_exempted_the_witness(self):
-        faults, lines = self.scan(loaded(DEP))
+        faults, lines = self.scan(loaded(EXAMPLE_DEP))
         self.assertEqual(faults, [])
         self.assertTrue(any(line.startswith("vulns: not scanned: vulns: no vulndb.zip at ") for line in lines), lines)
 
     def test_a_zip_with_no_stamp_is_red_under_the_vulndb_waiver(self):
         with open(os.path.join(self.copy, "vulndb.zip"), "wb") as f:
             f.write(zip_of(db_members(osv("GO-2099-0400", "example.com/other", "1.0.1"))))
-        faults, _ = self.scan(loaded(DEP))
+        faults, _ = self.scan(loaded(EXAMPLE_DEP))
         self.assertIn(f"vulns: no stamp.json at {self.copy}: run make vulndb", faults)
 
 
@@ -292,7 +292,7 @@ class CorruptMemberRow(_Row):
                 },
                 f,
             )
-        faults, _ = self.scan(loaded(DEP))
+        faults, _ = self.scan(loaded(EXAMPLE_DEP))
         self.assertTrue(any(f.startswith(f"vulns: member {name} cannot be read: ") for f in faults), faults)
 
 
