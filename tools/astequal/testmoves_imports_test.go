@@ -445,3 +445,40 @@ func TestMoveBringingALibraryWhoseCgoFilesAreNotBuiltIsEqual(t *testing.T) {
 	noOutcome(t, listedMoveOutcome(t, append([]string{"p/a_test.go", callsZ("p_test", "TestA")}, both...),
 		append([]string{"q/a_test.go", callsZ("q_test", "TestA")}, both...)))
 }
+
+// callsZAndA is TestA of package pkg calling z.example/z and its package a, both with an init function.
+func callsZAndA(pkg string) string {
+	return "package " + pkg + "\n\nimport (\n\t\"testing\"\n\n\t\"z.example/z\"\n\t\"z.example/z/a\"\n)\n\n" +
+		"func TestA(t *testing.T) {\n\tif z.F() != a.F() {\n\t\tt.Fatal(\"F\")\n\t}\n}\n"
+}
+
+// The moved test's binary links z and z/a at both sides, p's before and q's, which is new, after. z comes first by
+// its path, until z itself imports z/a: the two init functions then run in the other order.
+func TestMoveBetweenBinariesInitialisingLibrariesInAnotherOrderIsRefused(t *testing.T) {
+	t.Parallel()
+	both := []string{"z/a/a.go", strings.Replace(zSetsMode, "package z", "package a", 1), "p/p.go", "package p\n",
+		"q/q.go", "package q\n"}
+	importsA := strings.Replace(zSetsMode, "import \"os\"", "import (\n\t\"os\"\n\n\t_ \"z.example/z/a\"\n)", 1)
+	at, rule := "moves[0]: the moved tests leave p's binary for q's: the test binary now initialises ",
+		" it; a move may change the order a test binary initialises its packages in only when none it reorders has "+
+			"start-up work"
+	refusedOnly(t, listedMoveOutcome(t,
+		slices.Concat([]string{"p/a_test.go", callsZAndA("p_test")}, both, libModule(zSetsMode)),
+		slices.Concat([]string{"q/a_test.go", callsZAndA("q_test")}, both, libModule(importsA))),
+		at+"z.example/z, whose start-up runs an init function, after z.example/z/a, not before"+rule,
+		at+"z.example/z/a, whose start-up runs an init function, before z.example/z, not after"+rule)
+}
+
+// p links package q, and q's binary its in-package test variant, which imports testing: testing and what it imports
+// initialise before q there and after it in p's binary. Only the order of the packages outside the module counts
+// between two binaries.
+func TestMoveBetweenBinariesInitialisingAModulePackageElsewhereIsEqual(t *testing.T) {
+	t.Parallel()
+	both := []string{"p/p.go", "package p\n", "q/q.go", "package q\n\nvar one = map[string]int{\"a\": 1}\n\n" +
+		"func F() int { return one[\"a\"] }\n", "q/b_test.go", "package q\n\nimport \"testing\"\n\n" +
+		"func TestB(t *testing.T) {}\n"}
+	usesQ := func(pkg string) string { return strings.ReplaceAll(callsA(pkg), "m/a\"", "m/q\"") }
+	noOutcome(t, listedMoveOutcome(t,
+		append([]string{"p/a_test.go", strings.Replace(usesQ("p_test"), "a.F()", "q.F()", 1)}, both...),
+		append([]string{"q/a_test.go", strings.Replace(usesQ("q_test"), "a.F()", "q.F()", 1)}, both...)))
+}

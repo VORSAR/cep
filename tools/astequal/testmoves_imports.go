@@ -79,14 +79,17 @@ func (mp *moveProof) movedBinaryRefusals(i int, mv testMove) []string {
 // the before side and the one of toDir at the after side initialise on different sides of a package both hold: that
 // package's start-up, or its own, then sees what the other's has or has not done yet. Two packages keep their order
 // unless what one of them imports changes, which a move does only to a package its in-package test files compile
-// into and to those that import it.
+// into and to those that import it. In one directory's binary a package is compared with every other, the packages
+// under test among them; in two directories' only with those judged names, as a module package's place there depends
+// on whether the binary tests it.
 func (mp *moveProof) initOrderRefusals(at, fromDir, toDir string, judged func(pkg string) bool) []string {
 	before, errBefore := binaryInitOrder(mp.before, fromDir)
 	after, errAfter := binaryInitOrder(mp.after, toDir)
 	if err := errors.Join(errBefore, errAfter); err != nil {
 		return []string{fmt.Sprintf("%s the order its packages initialise in is not read: %v", at, err)}
 	}
-	before = slices.DeleteFunc(before, func(pkg string) bool { return !slices.Contains(after, pkg) })
+	compared := func(pkg string) bool { return fromDir == toDir || judged(pkg) }
+	before = slices.DeleteFunc(before, func(pkg string) bool { return !slices.Contains(after, pkg) || !compared(pkg) })
 	after = slices.DeleteFunc(after, func(pkg string) bool { return !slices.Contains(before, pkg) })
 	var refused []string
 	for _, pkg := range after {
