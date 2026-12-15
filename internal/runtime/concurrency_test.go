@@ -46,7 +46,7 @@ rule Global
 // counter is consistent at the end (each body counted on its own shard, summed by Stats).
 func TestOnArrivalRulesCountNoFaultUnderConcurrentSendsTableWritesTicksAndStats(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "bk-race.cep", concurrentRulesProgram)
+	p := buildProgram(t, "race.cep", concurrentRulesProgram)
 	var outs atomic.Int64
 	sink := func(event.Event) error { outs.Add(1); return nil }
 	var clk atomic.Int64

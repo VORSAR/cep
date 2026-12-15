@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the keyed and race programs are built under names without a review prefix",
+  "literals": [
+    {
+      "file": "internal/runtime/concurrency_test.go",
+      "line": 49,
+      "from": "\"bk-race.cep\"",
+      "to": "\"race.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestOnArrivalRulesCountNoFaultUnderConcurrentSendsTableWritesTicksAndStats"
+      ]
+    },
+    {
+      "file": "internal/runtime/sync_allocs_test.go",
+      "line": 16,
+      "from": "\"bk-keyed.cep\"",
+      "to": "\"keyed.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestSyncEventStepAllocatesNothingForANonMatchingResidentKeyAsTimeAdvances"
+      ]
+    },
+    {
+      "file": "internal/runtime/sync_allocs_test.go",
+      "line": 53,
+      "from": "\"bk-keyed.cep\"",
+      "to": "\"keyed.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestSyncSuppressedMatchAllocatesNothing"
+      ]
+    },
+    {
+      "file": "internal/runtime/sync_ratelimit_test.go",
+      "line": 20,
+      "from": "\"bk-keyed.cep\"",
+      "to": "\"keyed.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestFirstEverySuppressesTiesOlderEventsAndExactlyTheIntervalsEnd"
+      ]
+    }
+  ]
+}

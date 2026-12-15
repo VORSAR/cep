@@ -17,7 +17,7 @@ import (
 // exactly t_out + D: suppressed. Suppressed counts 4.
 func TestFirstEverySuppressesTiesOlderEventsAndExactlyTheIntervalsEnd(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "bk-keyed.cep", keyedAlertProgram)
+	p := buildProgram(t, "keyed.cep", keyedAlertProgram)
 	var got []string
 	s := newFixtureSync(t, p, func(e event.Event) { got = append(got, e.Values[0].Str+"@"+rfc3339Millis(e.Ts)) })
 	for _, x := range []struct {
