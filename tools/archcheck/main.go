@@ -8,7 +8,7 @@
 // generated.json), the one allowlist grammar's files: archcheck reads each entry's target, and the suppressions row
 // validates the rest.
 //
-// Four checks, by reading each file's syntax with the standard library only:
+// Five checks, the first four by reading each file's syntax with the standard library only:
 //   - imports: a package imports only the module packages tools/importcheck/rules.json lists for it
 //     (the list is exhaustive), and third-party packages only where listed; where rules.json
 //     fences an import, the package uses only the listed identifiers of that import (for example, expr
@@ -24,7 +24,10 @@
 //     lookup table, each never written outside its declaration (an assignment, ++/--, delete or clear anywhere
 //     in the package is a write), or event's sync.Pool. A generated file is skipped
 //     only when generated.json lists it and its `// Code generated … DO NOT EDIT.` line precedes its package
-//     clause (go/ast.IsGenerated); a file with that line that is not listed gets every check and a finding.
+//     clause (go/ast.IsGenerated); a file with that line that is not listed gets every check and a finding;
+//   - startup-effects (package startupfx): no init function, no cgo, no //go:linkname, and no package-level variable
+//     whose initialiser does more than compute its value. It judges every Go file of the tree, test files and the
+//     gate's and the tools' own included, not the listed ones only, and it has no exceptions.
 //
 // With -tests it reads _test.go files only and runs the sleep fence (the testhygiene row; testing.md rule 1): no
 // time.Sleep, After, AfterFunc, Tick, NewTimer or NewTicker, and no dot-import of time, outside the files
@@ -61,6 +64,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/vorsar/cep/tools/archcheck/startupfx"
 )
 
 // RulesPath is where the import law lives, relative to the module root.
@@ -1623,6 +1628,13 @@ func run(root string, lists *Lists, listPath string) ([]string, int, error) {
 			return nil, 0, err
 		}
 		findings = append(findings, got...)
+	}
+	startup, err := startupfx.Check(root)
+	if err != nil {
+		return nil, 0, err
+	}
+	for _, f := range startup {
+		findings = append(findings, fmt.Sprintf("%s:%d: startup-effects: %s", f.File, f.Line, f.Message))
 	}
 	return findings, len(list), nil
 }
