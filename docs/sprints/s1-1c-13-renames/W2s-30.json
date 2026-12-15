@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "commit": "test(scenario): the table-snapshot test's program is snapshotProgram, not a facade-prefixed name",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/conformance/scenario_test",
+      "object": "fcSnapshotSrc",
+      "to": "snapshotProgram"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/bench/tests/test_rename_map.py",
+      "line": 25,
+      "index": 0,
+      "text": "\"cep_test.fcSnapshotSrc\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/kinds-move-changed.json",
+      "line": 10,
+      "index": 0,
+      "text": "\"cep_test.fcSnapshotSrc\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/kinds-move-removal.json",
+      "line": 10,
+      "index": 0,
+      "text": "\"cep_test.fcSnapshotSrc\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/kinds-rename-move.json",
+      "line": 10,
+      "index": 0,
+      "text": "\"cep_test.fcSnapshotSrc\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/moves-copy-extra-key.json",
+      "line": 10,
+      "index": 0,
+      "text": "\"cep_test.fcSnapshotSrc\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/moves-extra-key.json",
+      "line": 10,
+      "index": 0,
+      "text": "\"cep_test.fcSnapshotSrc\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/nets-edit-in-a-move.json",
+      "line": 10,
+      "index": 0,
+      "text": "\"cep_test.fcSnapshotSrc\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/two-languages-v2.json",
+      "line": 10,
+      "index": 0,
+      "text": "\"cep_test.fcSnapshotSrc\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/v1-moves.json",
+      "line": 10,
+      "index": 0,
+      "text": "\"cep_test.fcSnapshotSrc\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/valid/v2-move.json",
+      "line": 10,
+      "index": 0,
+      "text": "\"cep_test.fcSnapshotSrc\""
+    }
+  ],
+  "checked": [
+    "docs/sprints/s1-1c-13-design.md"
+  ]
+}
