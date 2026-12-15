@@ -20,7 +20,6 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -63,13 +62,15 @@ func Check(root string) ([]Finding, error) {
 			return nil, err
 		}
 	}
-	var out []Finding
-	for _, rel := range files {
-		got, err := checkFile(abs, rel, programs[moduleOf(rel, modules)])
-		if err != nil {
+	sources := make([]source, len(files))
+	for i, rel := range files {
+		if sources[i], err = read(abs, rel, programs[moduleOf(rel, modules)]); err != nil {
 			return nil, err
 		}
-		out = append(out, got...)
+	}
+	var out []Finding
+	for _, s := range sources {
+		out = append(out, s.findings()...)
 	}
 	slices.SortFunc(out, func(a, b Finding) int {
 		return cmp.Or(strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), strings.Compare(a.Message, b.Message))
@@ -122,34 +123,46 @@ func moduleOf(rel string, modules []string) string {
 	return best
 }
 
-// checkFile judges one file: R1, R3 and R4 by its syntax, R2 with its type-checked package when prog holds it.
-func checkFile(root, rel string, prog *program) ([]Finding, error) {
+// source is one judged file: its package in prog, or k nil when no package of prog holds it.
+type source struct {
+	rel  string
+	fset *token.FileSet
+	file *ast.File
+	prog *program
+	k    *pkg
+}
+
+// read finds rel's syntax in the package of prog holding it, or parses it when none does (prog is nil outside any
+// module) and tells prog which names it rebinds.
+func read(root, rel string, prog *program) (source, error) {
 	abs := filepath.Join(root, filepath.FromSlash(rel))
-	var k *pkg
-	var f *ast.File
-	fset := token.NewFileSet()
 	if prog != nil && prog.byFile[abs] != nil {
-		k, fset = prog.byFile[abs], prog.fset
-		f = k.files[slices.Index(k.names, abs)]
-	} else {
-		src, err := os.ReadFile(abs)
-		if err != nil {
-			return nil, err
-		}
-		if f, err = parser.ParseFile(fset, abs, src, parser.ParseComments|parser.SkipObjectResolution); err != nil {
-			return nil, fmt.Errorf("%s: %w", rel, err)
-		}
+		k := prog.byFile[abs]
+		return source{rel: rel, fset: prog.fset, file: k.files[slices.Index(k.names, abs)], prog: prog, k: k}, nil
 	}
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, abs, nil, parser.ParseComments|parser.SkipObjectResolution)
+	if err != nil {
+		return source{}, fmt.Errorf("%s: %w", rel, err)
+	}
+	if prog != nil {
+		prog.markUntyped(f)
+	}
+	return source{rel: rel, fset: fset, file: f}, nil
+}
+
+// findings judges the file: R1, R3 and R4 by its syntax, R2 with its type-checked package when it has one.
+func (s source) findings() []Finding {
 	at := func(pos token.Pos, msg string) Finding {
-		return Finding{File: rel, Line: fset.Position(pos).Line, Message: msg}
+		return Finding{File: s.rel, Line: s.fset.Position(pos).Line, Message: msg}
 	}
-	out := syntaxFindings(f, at)
-	for _, spec := range packageVars(f) {
-		for _, r := range judgeSpec(prog, k, spec) {
+	out := syntaxFindings(s.file, at)
+	for _, spec := range packageVars(s.file) {
+		for _, r := range judgeSpec(s.prog, s.k, spec) {
 			out = append(out, at(r.pos, r.name+" has a start-up effect: "+r.reason))
 		}
 	}
-	return out, nil
+	return out
 }
 
 // syntaxFindings are R1, R3 and R4 in f.

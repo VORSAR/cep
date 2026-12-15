@@ -155,3 +155,59 @@ var e35 = func() int {
 	}
 	return 0
 }()
+
+type outer struct{ *box }
+
+func drain[C ~chan int](c C) int {
+	for range c {
+	}
+	return 0
+}
+
+func captured() int {
+	m := table
+	func() {
+		if len(m) > 5 {
+			m = map[string]int{}
+		}
+		m["a"] = 2
+	}()
+	return 0
+}
+
+func bump() int {
+	counter++
+	return 0
+}
+
+var e40 = drain(make(chan int))
+
+var e41 = captured()
+
+var e42 = func() int {
+	o := outer{ptr}
+	o.n = 2
+	return 0
+}()
+
+var e43 = func() int {
+	o := &outer{ptr}
+	o.n = 2
+	return 0
+}()
+
+var e44 = func() int {
+	var xs [2]int
+	for xs[bump()] = range 2 {
+	}
+	return 0
+}()
+
+func (impl) as[T any](x T) T { return x }
+
+func made() impl {
+	counter = 5
+	return impl{}
+}
+
+var e45 = made().as[int](1)

@@ -1,6 +1,7 @@
 package startupfx
 
 import (
+	"cmp"
 	"go/ast"
 	"go/token"
 	"go/types"
@@ -82,23 +83,15 @@ func syntaxOnly(v ast.Expr) string {
 		case *ast.FuncLit:
 			return false
 		case *ast.CallExpr:
-			reason = cmpOr(reason, "calls "+types.ExprString(n.Fun)+", in a file this machine's build leaves out")
+			reason = cmp.Or(reason, "calls "+types.ExprString(n.Fun)+", in a file this machine's build leaves out")
 		case *ast.UnaryExpr:
 			if n.Op == token.ARROW {
-				reason = cmpOr(reason, "receives from a channel")
+				reason = cmp.Or(reason, "receives from a channel")
 			}
 		}
 		return reason == ""
 	})
 	return reason
-}
-
-// cmpOr is the first non-empty reason.
-func cmpOr(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }
 
 // exprs is the first effect among es, in order; nil entries are skipped.
@@ -212,6 +205,12 @@ func (w *walker) callee(fun ast.Expr) types.Object {
 
 // receiver is the receiver expression of a method call through a selector, or nil.
 func (w *walker) receiver(fun ast.Expr) ast.Expr {
+	switch f := ast.Unparen(fun).(type) {
+	case *ast.IndexExpr: // a generic method's instantiation
+		return w.receiver(f.X)
+	case *ast.IndexListExpr:
+		return w.receiver(f.X)
+	}
 	if sel, ok := ast.Unparen(fun).(*ast.SelectorExpr); ok && w.k.info.Selections[sel] != nil {
 		return sel.X
 	}
@@ -225,7 +224,7 @@ func (w *walker) call(c *ast.CallExpr) string {
 		return w.conversion(c)
 	}
 	if lit, ok := ast.Unparen(c.Fun).(*ast.FuncLit); ok {
-		return cmpOr(w.exprs(c.Args...), w.literal(lit))
+		return cmp.Or(w.exprs(c.Args...), w.literal(lit))
 	}
 	switch obj := w.callee(c.Fun).(type) {
 	case *types.Builtin:
@@ -233,15 +232,15 @@ func (w *walker) call(c *ast.CallExpr) string {
 	case *types.Func:
 		return w.function(obj, c)
 	case *types.Var:
-		return "calls the function value " + varName(obj, c.Fun)
+		return w.variable(obj, c)
 	}
 	return "calls the function value " + types.ExprString(c.Fun)
 }
 
 // varName names a variable: a package-level one by its package path, any other by its expression.
 func varName(v *types.Var, e ast.Expr) string {
-	if v.Pkg() != nil && v.Parent() == v.Pkg().Scope() {
-		return v.Pkg().Path() + "." + v.Name()
+	if isPackageLevel(v) {
+		return varKey(v)
 	}
 	return types.ExprString(e)
 }
@@ -264,7 +263,7 @@ func (w *walker) conversion(c *ast.CallExpr) string {
 
 // literal judges a function literal called in place: its body runs.
 func (w *walker) literal(lit *ast.FuncLit) string {
-	inner := w.p.walker(w.k, freshLocals(w.k, nil, lit.Type, lit.Body))
+	inner := w.p.walker(w.k, freshLocals(w.k, lit.Type, lit.Body))
 	r := inner.block(lit.Body)
 	w.low = min(w.low, inner.low)
 	return r
@@ -283,44 +282,55 @@ func (w *walker) function(fn *types.Func, c *ast.CallExpr) string {
 	if rule, ok := allowed[fn.Origin().FullName()]; ok {
 		return w.allowedCall(rule, fn, c)
 	}
-	r, low := w.p.funcEffect(fn)
+	fn = fn.Origin()
+	fd := w.p.decls[fn]
+	if fd == nil {
+		return "calls " + fn.FullName() + ": its source is not read"
+	}
+	return w.followed(fn, fn.FullName(), code{k: w.p.owner[fd], typ: fd.Type, body: fd.Body})
+}
+
+// code is the body a call runs, with the package whose syntax info describes it.
+type code struct {
+	k    *pkg
+	typ  *ast.FuncType
+	body *ast.BlockStmt
+}
+
+// followed judges a call of obj, a function or a function variable, by the body it runs.
+func (w *walker) followed(obj types.Object, name string, src code) string {
+	r, low := w.p.effectOf(obj, src)
 	w.low = min(w.low, low)
 	if r != "" {
-		return "calls " + fn.Origin().FullName() + ": " + r
+		return "calls " + name + ": " + r
 	}
 	return ""
 }
 
-// funcEffect is the first effect of fn's body, followed from source. A function still being judged (recursion) is
-// assumed effect-free; the verdict is kept only once it no longer rests on such an assumption, so a cycle is
-// effect-free only if every member is. An effect is kept at once: assumptions only ever hide effects.
-func (p *program) funcEffect(fn *types.Func) (string, int) {
-	fn = fn.Origin()
-	if r, ok := p.memo[fn]; ok {
+// effectOf is the first effect of obj's body. A function still being judged (recursion) is assumed effect-free; the
+// verdict is kept only once it no longer rests on such an assumption, so a cycle is effect-free only if every member
+// is. An effect is kept at once: assumptions only ever hide effects.
+func (p *program) effectOf(obj types.Object, src code) (string, int) {
+	if r, ok := p.memo[obj]; ok {
 		return r, noLow
 	}
-	if depth, ok := p.onStack[fn]; ok {
+	if depth, ok := p.onStack[obj]; ok {
 		return "", depth
 	}
-	fd := p.decls[fn]
-	if fd == nil {
-		return "its source is not read", noLow
-	}
-	if fd.Body == nil {
+	if src.body == nil {
 		return "it has no Go body", noLow
 	}
 	depth := len(p.onStack)
-	p.onStack[fn] = depth
-	k := p.owner[fd]
-	w := p.walker(k, freshLocals(k, fd.Recv, fd.Type, fd.Body))
-	r := w.block(fd.Body)
-	delete(p.onStack, fn)
+	p.onStack[obj] = depth
+	w := p.walker(src.k, freshLocals(src.k, src.typ, src.body))
+	r := w.block(src.body)
+	delete(p.onStack, obj)
 	if r != "" {
-		p.memo[fn] = r
+		p.memo[obj] = r
 		return r, noLow
 	}
 	if w.low >= depth {
-		p.memo[fn] = ""
+		p.memo[obj] = ""
 	}
 	return "", w.low
 }

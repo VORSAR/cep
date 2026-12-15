@@ -35,6 +35,22 @@ func fixtureRoot(t *testing.T, name string) string {
 	return root
 }
 
+// findingLines are the findings as text, one each.
+func findingLines(got []Finding) []string {
+	lines := make([]string, len(got))
+	for i, g := range got {
+		lines[i] = g.String()
+	}
+	return lines
+}
+
+// unmatched are the wants no finding stands at.
+func unmatched(got []Finding, wants []want) []want {
+	return slices.DeleteFunc(slices.Clone(wants), func(w want) bool {
+		return slices.ContainsFunc(got, func(g Finding) bool { return g.File == w.file && g.Line == w.line })
+	})
+}
+
 // checkFixture runs Check over a module copied from testdata/<name> and compares its findings, in order, with wants.
 func checkFixture(t *testing.T, name string, wants ...want) {
 	t.Helper()
@@ -43,7 +59,8 @@ func checkFixture(t *testing.T, name string, wants ...want) {
 		t.Fatalf("Check(%s): %v", name, err)
 	}
 	if len(got) != len(wants) {
-		t.Fatalf("Check(%s): %d findings %q, want %d", name, len(got), got, len(wants))
+		t.Fatalf("Check(%s): %d findings, want %d; it has\n%s\nnot found: %v", name, len(got), len(wants),
+			strings.Join(findingLines(got), "\n"), unmatched(got, wants))
 	}
 	for i, w := range wants {
 		g := got[i]
@@ -125,10 +142,27 @@ func TestStartupEffectsPlantedCgo(t *testing.T) {
 	checkFixture(t, "plantedcgo", want{file: "p/c.go", line: 4, msg: `imports "C"; cep's Go code has no cgo`})
 }
 
+// A call through a package-level function variable is followed only when no code of any package, test files and files
+// this machine's build leaves out included, rebinds the variable or takes its address: otherwise the call may run
+// another function than the literal the variable starts with.
 func TestStartupEffectsPlantedFuncVarCall(t *testing.T) {
 	t.Parallel()
-	checkFixture(t, "plantedfuncvarcall", want{file: "p/p.go", line: 5,
-		msg: "data has a start-up effect: calls the function value example.com/m/p.hook"})
+	var wants []want
+	for _, c := range []struct{ name, msg string }{
+		{"data", "calls the function value example.com/m/p.hook"},
+		{"viaAddressed", "calls the function value example.com/m/p.addressed"},
+		{"viaOther", "calls the function value example.com/m/p.Other"},
+		{"viaRanged", "calls the function value example.com/m/p.ranged"},
+		{"viaTested", "calls the function value example.com/m/p.tested"},
+		{"viaExcluded", "calls the function value example.com/m/p.excluded"},
+		{"viaUnset", "calls the function value example.com/m/p.unset"},
+		{"viaMade", "calls the function value example.com/m/p.made"},
+		{"viaEffect", "calls example.com/m/p.effect: writes example.com/m/p.state"},
+	} {
+		wants = append(wants, want{file: "p/p.go", line: lineOf(t, "plantedfuncvarcall", "p/p.go", c.name),
+			msg: c.name + " has a start-up effect: " + c.msg})
+	}
+	checkFixture(t, "plantedfuncvarcall", wants...)
 }
 
 // time.Date outside UTC and Format on a time not known to be in UTC read the process time zone; the UTC forms do not.

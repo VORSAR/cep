@@ -117,7 +117,7 @@ func (w *walker) isPackageVar(e ast.Expr, path, name string) bool {
 		return false
 	}
 	v, ok := w.k.info.Uses[sel.Sel].(*types.Var)
-	return ok && v.Pkg() != nil && v.Pkg().Path() == path && v.Name() == name && v.Parent() == v.Pkg().Scope()
+	return ok && isPackageLevel(v) && varKey(v) == path+"."+name
 }
 
 // isUTC reports e naming time.UTC.

@@ -1,6 +1,7 @@
 package startupfx
 
 import (
+	"cmp"
 	"go/ast"
 	"go/token"
 	"go/types"
@@ -17,23 +18,32 @@ import (
 var pureBuiltins = map[string]bool{"cap": true, "complex": true, "imag": true, "len": true, "make": true,
 	"max": true, "min": true, "new": true, "panic": true, "real": true, "recover": true}
 
-// freshLocals are the locals of a body whose every assignment is fresh memory; parameters and the receiver never
-// are, named results start as their zero value.
-func freshLocals(k *pkg, recv *ast.FieldList, ft *ast.FuncType, body *ast.BlockStmt) map[*types.Var]bool {
+// freshLocals are the variables a body declares, its named results among them, whose every assignment is fresh
+// memory. Its parameters and receiver never are, nor is a variable a function literal captures: the body sees only
+// some of their assignments.
+func freshLocals(k *pkg, ft *ast.FuncType, body *ast.BlockStmt) map[*types.Var]bool {
 	m := &freshMarks{k: k, good: map[*types.Var]bool{}, bad: map[*types.Var]bool{}}
-	m.fields(recv, false)
-	m.fields(ft.Params, false)
-	m.fields(ft.Results, true)
+	if ft.Results != nil {
+		for _, f := range ft.Results.List {
+			for _, n := range f.Names {
+				m.mark(n, true)
+			}
+		}
+	}
 	ast.Inspect(body, func(n ast.Node) bool {
 		m.node(n)
 		return true
 	})
 	fresh := map[*types.Var]bool{}
 	for v := range m.good {
-		fresh[v] = !m.bad[v]
+		declared := inside(v.Pos(), body) || ft.Results != nil && inside(v.Pos(), ft.Results)
+		fresh[v] = declared && !m.bad[v]
 	}
 	return fresh
 }
+
+// inside reports a position within n.
+func inside(pos token.Pos, n ast.Node) bool { return n.Pos() <= pos && pos < n.End() }
 
 // freshMarks gathers, per local, whether some assignment makes it fresh (good) and whether some does not (bad).
 type freshMarks struct {
@@ -52,18 +62,6 @@ func (m *freshMarks) mark(id *ast.Ident, fresh bool) {
 		m.good[v] = true
 	case ok:
 		m.bad[v] = true
-	}
-}
-
-// fields marks the names a field list declares.
-func (m *freshMarks) fields(l *ast.FieldList, fresh bool) {
-	if l == nil {
-		return
-	}
-	for _, f := range l.List {
-		for _, n := range f.Names {
-			m.mark(n, fresh)
-		}
 	}
 }
 
@@ -144,7 +142,7 @@ func (w *walker) stmt(s ast.Stmt) string {
 	case *ast.AssignStmt:
 		return w.assign(s)
 	case *ast.IncDecStmt:
-		return cmpOr(w.lhsReads(s.X), w.write(s.X))
+		return w.store(s.X)
 	case *ast.DeclStmt:
 		return w.decl(s)
 	case *ast.ReturnStmt:
@@ -161,15 +159,15 @@ func (w *walker) stmt(s ast.Stmt) string {
 func (w *walker) control(s ast.Stmt) string {
 	switch s := s.(type) {
 	case *ast.IfStmt:
-		return cmpOr(cmpOr(w.stmt(s.Init), w.expr(s.Cond)), cmpOr(w.block(s.Body), w.stmt(s.Else)))
+		return cmp.Or(w.stmt(s.Init), w.expr(s.Cond), w.block(s.Body), w.stmt(s.Else))
 	case *ast.ForStmt:
-		return cmpOr(cmpOr(w.stmt(s.Init), w.expr(s.Cond)), cmpOr(w.stmt(s.Post), w.block(s.Body)))
+		return cmp.Or(w.stmt(s.Init), w.expr(s.Cond), w.stmt(s.Post), w.block(s.Body))
 	case *ast.RangeStmt:
 		return w.rangeStmt(s)
 	case *ast.SwitchStmt:
-		return cmpOr(cmpOr(w.stmt(s.Init), w.expr(s.Tag)), w.clauses(s.Body))
+		return cmp.Or(w.stmt(s.Init), w.expr(s.Tag), w.clauses(s.Body))
 	case *ast.TypeSwitchStmt:
-		return cmpOr(cmpOr(w.stmt(s.Init), w.expr(switchSubject(s.Assign))), w.clauses(s.Body))
+		return cmp.Or(w.stmt(s.Init), w.expr(switchSubject(s.Assign)), w.clauses(s.Body))
 	case *ast.GoStmt:
 		return "starts a goroutine"
 	case *ast.DeferStmt:
@@ -199,7 +197,7 @@ func switchSubject(guard ast.Stmt) ast.Expr {
 func (w *walker) clauses(body *ast.BlockStmt) string {
 	for _, c := range body.List {
 		cc := c.(*ast.CaseClause)
-		if r := cmpOr(w.exprs(cc.List...), w.stmts(cc.Body)); r != "" {
+		if r := cmp.Or(w.exprs(cc.List...), w.stmts(cc.Body)); r != "" {
 			return r
 		}
 	}
@@ -208,21 +206,54 @@ func (w *walker) clauses(body *ast.BlockStmt) string {
 
 // rangeStmt is a loop over anything but a channel (a receive) or a function (it calls the function).
 func (w *walker) rangeStmt(s *ast.RangeStmt) string {
-	if r := w.expr(s.X); r != "" {
+	if r := cmp.Or(w.expr(s.X), rangeEffect(w.k.info.Types[s.X].Type)); r != "" {
 		return r
 	}
-	switch w.k.info.Types[s.X].Type.Underlying().(type) {
+	if s.Tok == token.ASSIGN {
+		if r := cmp.Or(w.store(s.Key), w.store(s.Value)); r != "" {
+			return r
+		}
+	}
+	return w.block(s.Body)
+}
+
+// rangeEffect is the effect of ranging over a value of type t. A type parameter's argument is one of its
+// constraint's terms, so each of them is judged, and a constraint that names none may be anything.
+func rangeEffect(t types.Type) string {
+	switch t.Underlying().(type) {
 	case *types.Chan:
 		return "ranges over a channel"
 	case *types.Signature:
 		return "ranges over a function"
 	}
-	if s.Tok == token.ASSIGN {
-		if r := cmpOr(w.write(s.Key), w.write(s.Value)); r != "" {
-			return r
+	if tp, ok := types.Unalias(t).(*types.TypeParam); ok && !rangesOverData(tp.Constraint()) {
+		return "ranges over a type parameter that may be a channel or a function"
+	}
+	return ""
+}
+
+// rangesOverData reports a constraint whose every type is neither a channel nor a function: it names its types, and
+// each of them is data.
+func rangesOverData(constraint types.Type) bool {
+	i, ok := constraint.Underlying().(*types.Interface)
+	if !ok {
+		return rangeEffect(constraint) == ""
+	}
+	for e := range i.EmbeddedTypes() {
+		if u, ok := e.(*types.Union); ok && unionOfData(u) || !ok && rangesOverData(e) {
+			return true // the constraint's types are among e's
 		}
 	}
-	return w.block(s.Body)
+	return false
+}
+
+func unionOfData(u *types.Union) bool {
+	for t := range u.Terms() {
+		if !rangesOverData(t.Type()) {
+			return false
+		}
+	}
+	return true
 }
 
 // decl judges a local declaration's initialisers.
@@ -245,17 +276,18 @@ func (w *walker) assign(s *ast.AssignStmt) string {
 		return r
 	}
 	for _, l := range s.Lhs {
-		if r := cmpOr(w.lhsReads(l), w.write(l)); r != "" {
+		if r := w.store(l); r != "" {
 			return r
 		}
 	}
 	return ""
 }
 
-// lhsReads judges what an assignment's target reads to find where it writes: indexes and the operands under them.
-func (w *walker) lhsReads(l ast.Expr) string {
-	if _, ok := ast.Unparen(l).(*ast.Ident); ok {
-		return ""
+// store judges one assignment target (nil for none): what it reads to find where it writes (indexes and the operands
+// under them), then the write.
+func (w *walker) store(target ast.Expr) string {
+	if _, ok := ast.Unparen(target).(*ast.Ident); ok || target == nil {
+		return w.write(target)
 	}
-	return w.expr(l)
+	return cmp.Or(w.expr(target), w.write(target))
 }
