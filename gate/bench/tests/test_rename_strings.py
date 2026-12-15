@@ -965,6 +965,26 @@ class LiteralsOnlyMap(unittest.TestCase):
         self.assertEqual(self.verdict(CHECKS, SECTION), ((), ()))
         self.assertEqual(self.verdict(CHECKS, SECTION, JOINED), ((), ()))
 
+    def test_a_module_of_functions_of_one_name_is_compared(self) -> None:
+        """The checks are all named _: a function inside a later one, and a lambda there, are not in the first."""
+        second = (
+            '@check("2.2", "two")\ndef _():\n    def once(x, d=0):\n'
+            "        return sorted([x, d], key=lambda y: y + d)\n\n"
+            "    assert once(1) == [0, 1]\n    assert max([1], key=lambda z: z) == 1\n\n\ndef main"
+        )
+        text = CHECKS.replace("def main", second)
+        self.assertEqual(self.verdict(text, SECTION), ((), ()))
+        for old, new in (
+            ("y + d", "y + y"),
+            ("lambda z: z", "lambda z: -z"),
+            ("return sorted([x, d]", "return sorted([d, x]"),
+        ):
+            with self.subTest(new):
+                after = _edited(text, SECTION).replace(old, new)
+                self.assertEqual(
+                    _strings_only({LABELS: text}, {LABELS: after}, SECTION), ((), ("pkg.test_labels: _ differs",))
+                )
+
     def test_literals_only_map_with_another_edit_is_unequal(self) -> None:
         after = _edited(CHECKS, SECTION)
         for what, text, label in (
