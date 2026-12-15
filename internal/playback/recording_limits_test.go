@@ -118,7 +118,7 @@ func TestTableWriteOfARowLongerThanARecordingLineIsRefusedOrRecorded(t *testing.
 	live.payload(0, fmt.Sprintf(`{"k":"b","ts":%q}`, rfc3339Millis(ldT0)))
 	res := live.finish()
 	if rs := res.stats.Recording[0]; err == nil && rs.Failed {
-		t.Errorf("TableWrite accepted a %d-byte string (err nil) that the recording cannot hold: Recording %+v; want TableWrite to refuse it", len(big), rs)
+		t.Errorf("TableWrite accepted a %d-byte string (err nil) that the recording cannot hold: Recording %+v; want TableWrite to refuse it, or the recording to hold it", len(big), rs)
 	}
 }
 
@@ -158,7 +158,7 @@ func TestSendOfABatchIDLongerThanARecordingLineIsRefusedOrRecorded(t *testing.T)
 	err := live.r.Send(live.ctx, 0, e)
 	res := live.finish()
 	if rs := res.stats.Recording[0]; err == nil && rs.Failed {
-		t.Errorf("Send accepted an event (err nil) whose BatchID the recording cannot hold: Recording %+v; want Send to refuse it", rs)
+		t.Errorf("Send accepted an event (err nil) whose BatchID the recording cannot hold: Recording %+v; want Send to refuse it, or the recording to hold it", rs)
 	}
 }
 
