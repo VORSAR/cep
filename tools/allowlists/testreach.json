@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "note": "The lookups of a module at run time that the testreach row allows (gate/runner/testreach.py, clause 3). A target is '<file>::<function> <lookup>' and waives that lookup in that function only; an entry that waives nothing is red. The move proof reads this list from its own tree and refuses a commit that changes a listed function.",
+  "rule": "testreach",
+  "entries": [
+    {
+      "target": "gate/bench/rename_scopes.py::import_isolated importlib.import_module",
+      "kind": "PERMANENT",
+      "reason": "imports a standard-library module by name; its callers pass no other names",
+      "ref": "docs/sprints/decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built",
+      "sprint": "S1.1c-13"
+    },
+    {
+      "target": "gate/bench/rename_scopes.py::import_isolated sys.modules",
+      "kind": "PERMANENT",
+      "reason": "returns a standard-library module already imported, so its import runs no code twice",
+      "ref": "docs/sprints/decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built",
+      "sprint": "S1.1c-13"
+    },
+    {
+      "target": "gate/bench/tests/test_rename_members.py::StdlibImportTest.test_an_import_runs_in_an_empty_directory_with_its_output_captured sys.modules",
+      "kind": "PERMANENT",
+      "reason": "removes the invented module zz_planted_cfg that the test itself plants",
+      "ref": "docs/sprints/decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built",
+      "sprint": "S1.1c-13"
+    },
+    {
+      "target": "gate/bench/tests/test_renamecheck_cli.py::PackageImportTest.test_script_delegates_to_package_main runpy.run_path",
+      "kind": "PERMANENT",
+      "reason": "runs gate/bench/renamecheck.py, product code, as a script",
+      "ref": "docs/sprints/decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built",
+      "sprint": "S1.1c-13"
+    },
+    {
+      "target": "gate/hooks/tests/test_launcher.py::load importlib.machinery.SourceFileLoader",
+      "kind": "PERMANENT",
+      "reason": "loads .githooks/pre-commit and gate/run.py, which no import can name",
+      "ref": "docs/sprints/decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built",
+      "sprint": "S1.1c-13"
+    },
+    {
+      "target": "gate/runner/pyshim.py::run loadTestsFromName",
+      "kind": "PERMANENT",
+      "reason": "unittest's own loading of the module the pytests row runs",
+      "ref": "docs/sprints/decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built",
+      "sprint": "S1.1c-13"
+    },
+    {
+      "target": "gate/runner/stress.py::child loadTestsFromName",
+      "kind": "PERMANENT",
+      "reason": "unittest's own loading of the modules the stress row runs",
+      "ref": "docs/sprints/decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built",
+      "sprint": "S1.1c-13"
+    },
+    {
+      "target": "gate/runner/tests/test_timing.py::_resolves importlib.import_module",
+      "kind": "PERMANENT",
+      "reason": "asserts that each id of gate/timing.json resolves, so a lost name is a red test",
+      "ref": "docs/sprints/decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built",
+      "sprint": "S1.1c-13"
+    }
+  ]
+}
