@@ -1,0 +1,40 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the vulns and deps tests take the copy check's fixtures, the fixed clock and the deps register's builders from their support modules",
+ "moves": [
+  {
+   "from": "gate.runner.tests.test_vulndb",
+   "to": "gate.runner.tests.support_vulndb",
+   "decls": [
+    "SHA",
+    "ROOT",
+    "semver",
+    "member_db",
+    "stamp"
+   ],
+   "qualifiers": {},
+   "copies": []
+  },
+  {
+   "from": "gate.runner.tests.test_vulndb",
+   "to": "gate.runner.tests.support_vulns",
+   "decls": [
+    "NOW"
+   ],
+   "qualifiers": {},
+   "copies": []
+  },
+  {
+   "from": "gate.runner.tests.test_deps",
+   "to": "gate.runner.tests.support_deps",
+   "decls": [
+    "SPRINT",
+    "REF",
+    "entry",
+    "listing"
+   ],
+   "qualifiers": {},
+   "copies": []
+  }
+ ]
+}
