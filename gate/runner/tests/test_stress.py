@@ -1,11 +1,15 @@
 """gate/runner/stress.py, the stress harness, and the stress row's time budget."""
 
+import contextlib
+import io
 import json
 import os
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
+from gate import wait
 from gate.runner import registry, stress
 from gate.runner.tests import support
 
@@ -238,6 +242,77 @@ class Hogs(support.GateTest):
             self.assertEqual(len(procs), 2)
             self.assertEqual([p.poll() for p in procs], [None, None])
         self.assertEqual([p.returncode for p in procs], [-9, -9])
+
+    def is_zombie(self, pid: int) -> bool:
+        """Whether ps lists the process as exited and not reaped, asked without reaping it."""
+        _, out, _ = support.run_tool(["ps", "-o", "stat=", "-p", str(pid)], self.root)
+        return out.strip().startswith(b"Z")
+
+    def with_the_middle_hog_dead(self, *, reaped: bool, raising: Exception | None = None):
+        """(the error out of a block of three hogs whose second died inside it, that hog's pid, each hog's exit status
+        as the block left it, what was printed). The dead hog is a zombie, or already reaped; raising ends the block."""
+        procs: list[subprocess.Popen[bytes]] = []
+        error: Exception | None = None
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            try:
+                with stress.hogs(3, sys.executable) as procs:
+                    for p in procs:
+                        self.addCleanup(p.wait)
+                        self.addCleanup(p.kill)  # a hog the block leaves running ends with the test
+                    procs[1].kill()
+                    wait.until("the killed hog to be a zombie", lambda: self.is_zombie(procs[1].pid), cap_s=60)
+                    if reaped:
+                        procs[1].wait()
+                    if raising is not None:
+                        raise raising
+            except (OSError, RuntimeError, ValueError) as e:
+                error = e
+        return error, procs[1].pid, [p.returncode for p in procs], out.getvalue()
+
+    def test_a_hog_that_died_early_fails_the_block_once_every_hog_is_gone(self):
+        for reaped in (False, True):  # killpg's answers for it: EPERM on macOS for a zombie, ESRCH once reaped
+            with self.subTest(reaped=reaped):
+                error, pid, exits, printed = self.with_the_middle_hog_dead(reaped=reaped)
+                self.assertEqual(exits, [-9, -9, -9], f"a hog outlived the block: {error!r}")
+                self.assertIsInstance(error, RuntimeError)
+                self.assertEqual(str(error), f"1 of 3 hogs died before the block ended: pid {pid} (exit -9)")
+                self.assertEqual(printed, "")
+
+    def test_the_blocks_own_error_wins_over_a_hog_that_died_early(self):
+        for reaped in (False, True):
+            with self.subTest(reaped=reaped):
+                own = ValueError("the block's own")
+                error, pid, exits, printed = self.with_the_middle_hog_dead(reaped=reaped, raising=own)
+                self.assertIs(error, own)
+                self.assertEqual(exits, [-9, -9, -9], "a hog outlived the block")
+                self.assertEqual(printed, f"error: 1 of 3 hogs died before the block ended: pid {pid} (exit -9)\n")
+
+    def exits_when_the_middle_kill_answers(self, answer: OSError) -> list[int | None]:
+        """Each hog's exit status after a block of three healthy hogs, killpg killing the second and raising answer."""
+        real, procs = os.killpg, []
+
+        def killpg(pgid: int, sig: int) -> None:
+            real(pgid, sig)
+            if pgid == procs[1].pid:
+                raise answer
+
+        with mock.patch.object(stress.os, "killpg", killpg), stress.hogs(3, sys.executable) as started:
+            procs += started
+            for p in procs:
+                self.addCleanup(p.wait)
+                self.addCleanup(p.kill)
+        return [p.returncode for p in procs]
+
+    def test_a_hog_that_exits_as_it_is_killed_fails_nothing_and_stops_no_other_kill(self):
+        # It ended between the last look at it and its kill, after the block: the block had its whole load.
+        for answer in (ProcessLookupError(), PermissionError()):
+            with self.subTest(answer=type(answer).__name__):
+                self.assertEqual(self.exits_when_the_middle_kill_answers(answer), [-9, -9, -9])
+
+    def test_any_other_error_of_a_kill_is_loud(self):
+        with self.assertRaisesRegex(OSError, "Invalid argument"):
+            self.exits_when_the_middle_kill_answers(OSError(22, "Invalid argument"))
 
     def test_the_default_is_twice_the_cores(self):
         self.assertEqual(stress.hog_count(lambda: 6), 12)
