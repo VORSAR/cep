@@ -47,6 +47,21 @@ func TestStartupWorkUnreadableSourceIsWork(t *testing.T) {
 	}
 }
 
+func TestStartupWorkWithoutATreeIsWork(t *testing.T) {
+	t.Parallel()
+	var none *Tree
+	if got := none.StartupWork("errors"); got != "is not read: no tree is loaded" {
+		t.Errorf("a nil tree: StartupWork = %q, want it not read", got)
+	}
+	tree, err := Load(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := tree.StartupWork("errors"); got != "is not read: the tree holds no module" {
+		t.Errorf("a tree with no module: StartupWork = %q, want it not read", got)
+	}
+}
+
 // The packages are loaded with cgo off, so a file importing "C" is not among those judged: what it starts is unknown.
 func TestStartupWorkCgoIsWork(t *testing.T) {
 	t.Parallel()
