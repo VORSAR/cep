@@ -237,6 +237,13 @@ class Environment(support.GateTest):
         self.assertEqual(argv, ["py", "-s", "-B", "-P", "-X", "dev", "-W", "error", "s.py", "--child"])
 
 
+class ReaderGone(io.StringIO):
+    """A stdout whose reader has closed its end of the pipe."""
+
+    def write(self, text: str) -> int:
+        raise BrokenPipeError(32, "Broken pipe")
+
+
 class Hogs(support.GateTest):
     def test_hogs_run_inside_the_block_and_are_gone_after_it(self):
         with stress.hogs(2, sys.executable) as procs:
@@ -249,13 +256,15 @@ class Hogs(support.GateTest):
         _, out, _ = support.run_tool(["ps", "-o", "stat=", "-p", str(pid)], self.root)
         return out.strip().startswith(b"Z")
 
-    def with_the_middle_hog_dead(self, *, reaped: bool, raising: Exception | None = None):
+    def with_the_middle_hog_dead(
+        self, *, reaped: bool, raising: Exception | None = None, stdout: io.StringIO | None = None
+    ):
         """(the error out of a block of three hogs whose second died inside it, that hog's pid, each hog's exit status
         as the block left it, what was printed). The dead hog is a zombie, or already reaped; raising ends the block.
         Its pid, which may be another process's once it is reaped, gets no signal; the two others get theirs."""
         procs: list[subprocess.Popen[bytes]] = []
         error: Exception | None = None
-        out = io.StringIO()
+        out = stdout or io.StringIO()
         with (
             contextlib.redirect_stdout(out),
             mock.patch.object(stress.os, "killpg", wraps=os.killpg) as killpg,
@@ -275,7 +284,7 @@ class Hogs(support.GateTest):
                 error = e
         signalled = [call.args[0] for call in killpg.call_args_list]
         self.assertEqual(signalled, [procs[0].pid, procs[2].pid], f"the dead hog is pid {procs[1].pid}")
-        return error, procs[1].pid, [p.returncode for p in procs], out.getvalue()
+        return error, procs[1].pid, [p.returncode for p in procs], "" if out.closed else out.getvalue()
 
     def test_a_hog_that_died_early_fails_the_block_once_every_hog_is_gone(self):
         for reaped in (False, True):  # killpg's answers for it: EPERM on macOS for a zombie, ESRCH once reaped
@@ -294,6 +303,16 @@ class Hogs(support.GateTest):
                 self.assertIs(error, own)
                 self.assertEqual(exits, [-9, -9, -9], "a hog outlived the block")
                 self.assertEqual(printed, f"error: 1 of 3 hogs died before the block ended: pid {pid} (exit -9)\n")
+
+    def test_a_stdout_that_cannot_be_written_hides_no_error_of_the_block(self):
+        closed = io.StringIO()
+        closed.close()
+        for stdout in (ReaderGone(), closed):
+            with self.subTest(stdout=type(stdout).__name__):
+                own = ValueError("the block's own")
+                error, _, exits, _ = self.with_the_middle_hog_dead(reaped=False, raising=own, stdout=stdout)
+                self.assertIs(error, own)
+                self.assertEqual(exits, [-9, -9, -9], "a hog outlived the block")
 
     def exits_when_the_middle_kill_answers(self, answer: OSError) -> list[int | None]:
         """Each hog's exit status after a block of three healthy hogs, killpg killing the second and raising answer."""
