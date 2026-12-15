@@ -29,6 +29,7 @@ type Setter interface{ Set(n int) }
 var (
 	Count  int
 	Order  = []int{2, 1}
+	Lines  = [][]byte{[]byte("a"), []byte("b")}
 	Names  = map[string]int{"a": 1}
 	Shared = &Cell{N: 1}
 	Value  Cell
@@ -59,6 +60,8 @@ func Each(cells []*Cell, f func(*Cell)) {
 		f(c)
 	}
 }
+
+func Len(line []byte) int { return len(line) }
 
 func First(xs []int) int { return xs[0] }
 
@@ -321,5 +324,54 @@ func TestMoveOfATestReadingAVariableWhoseStartUpWroteIsNoWrite(t *testing.T) {
 		if strings.HasPrefix(r, "writes ") {
 			t.Errorf("refused %q; want no run-time write", r)
 		}
+	}
+}
+
+// The staying test hands memory of its own and the variable's to the same helper: it appends to its own line, whose
+// spare memory no other code holds, and writes a map and a cell that no part of the variable can be, by their types.
+func TestMoveOfATestReadingWhatAnotherTestKeepsApartIsEqual(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ name, body, writer string }{
+		{"a line of its own", "_ = p.Len(p.Lines[0])", `read := func(line []byte) int { return p.Len(line[:0]) }
+	var line []byte
+	for range 3 {
+		line = append(line, 'x')
+	}
+	read(line)
+	for _, l := range append(append([][]byte{}, p.Lines...), line) {
+		read(l)
+	}`},
+		{"another part of one struct", `_ = p.Names["a"]`, `type holder struct {
+		names map[string]int
+		cells []*p.Cell
+		seen  map[string]bool
+	}
+	h := &holder{names: p.Names, cells: []*p.Cell{{N: 1}}, seen: map[string]bool{}}
+	h.cells[0].N = 2
+	h.seen["a"] = true
+	delete(h.seen, "a")`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			noOutcome(t, writeOutcome(t, "", tc.body, "", tc.writer))
+		})
+	}
+}
+
+// The same shapes writing what the variable does hold stay refused: a line cut short and appended to, and the map.
+func TestMoveOfATestReadingWhatAnotherTestWritesBesideItsOwnIsRefused(t *testing.T) {
+	t.Parallel()
+	const p = "example.com/m/p."
+	for _, tc := range []struct{ name, body, writer, variable, how string }{
+		{"a line cut short", "_ = p.Len(p.Lines[0])", `for _, l := range append([][]byte{}, p.Lines...) {
+		_ = append(l[:0], 'x')
+	}`, p + "Lines", "calls append on l[:0]"},
+		{"the variable's part of one struct", `_ = p.Names["a"]`, `h := &struct{ names map[string]int; seen map[string]bool }{names: p.Names}
+	h.names["a"] = 2`, p + "Names", "writes through h.names"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			refusedOnly(t, writeOutcome(t, "", tc.body, "", tc.writer), readRefusal(tc.variable, tc.how))
+		})
 	}
 }
