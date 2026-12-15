@@ -2,6 +2,7 @@ package main
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -165,5 +166,12 @@ func TestRenameMapReshapesTestMovesAndExceptionsBesideTheOtherKeys(t *testing.T)
 	v1 := []byte(`{"schema": 1, "commit": "test(x): one change", "reshapes": [` + formReshape + `], ` + goRename + `}`)
 	if _, err := loadMap("m.json", v1); errorText(err) != "map m.json: reshapes needs schema 2" {
 		t.Errorf("a schema-1 map with reshapes: got %v", err)
+	}
+}
+
+// v2EditableFields repeats editableFields' entries: a field a rename may edit, a re-anchor may edit too.
+func TestASchemaTwoMapMayEditEveryFieldARenameMayEdit(t *testing.T) {
+	if n := len(editableFields); len(v2EditableFields) <= n || !slices.Equal(v2EditableFields[:n], editableFields) {
+		t.Errorf("v2EditableFields %q, want editableFields %q first, then more", v2EditableFields, editableFields)
 	}
 }
