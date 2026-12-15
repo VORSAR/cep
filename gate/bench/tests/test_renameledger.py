@@ -875,11 +875,13 @@ class Stop(unittest.TestCase):
                     fake_pid = int(f.read())
                 proc.send_signal(signal.SIGTERM)
                 code = proc.wait(timeout=60)
-                with self.assertRaises(ProcessLookupError):  # its own session, gone with the ledger's stop
+                # Its own session, gone with the ledger's stop. A live one, this user's own, takes the signal and
+                # raises nothing; EPERM is macOS's answer for a group with only a zombie, or one ps still holds.
+                with self.assertRaises((ProcessLookupError, PermissionError)):
                     os.killpg(fake_pid, 0)
             finally:
                 for pgid in (proc.pid, fake_pid):
-                    with contextlib.suppress(ProcessLookupError):
+                    with contextlib.suppress(ProcessLookupError, PermissionError):  # EPERM: as above, none left
                         if pgid:
                             os.killpg(pgid, signal.SIGKILL)
                 proc.wait()
