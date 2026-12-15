@@ -97,8 +97,7 @@ func entryHarnessLines(mv testMove, e entryHarness, moved map[string]string) (pr
 	return printed, differ, registeredTwice(mv.to, a)
 }
 
-// helperLines name each helper the two sides' check 1 roots reach whose body differs, or that only one reaches; a
-// variable compared for its start-up's effect names the effect.
+// helperLines name each helper the two sides' check 1 roots reach whose body differs, or that only one reaches.
 func helperLines(at string, b, a entryHelperSet) []string {
 	keys := slices.AppendSeq(slices.Collect(maps.Keys(b.texts)), maps.Keys(a.texts))
 	var differ []string
@@ -106,12 +105,8 @@ func helperLines(at string, b, a entryHelperSet) []string {
 		if b.texts[key] == a.texts[key] {
 			continue
 		}
-		line := fmt.Sprintf("%shelper %s: before %s; after %s", at, strings.TrimPrefix(key, "§."),
-			cmp.Or(b.sources[key], "absent"), cmp.Or(a.sources[key], "absent"))
-		if effect := cmp.Or(b.effects[key], a.effects[key]); effect != "" {
-			line += "; its start-up " + effect
-		}
-		differ = append(differ, line)
+		differ = append(differ, fmt.Sprintf("%shelper %s: before %s; after %s", at, strings.TrimPrefix(key, "§."),
+			cmp.Or(b.sources[key], "absent"), cmp.Or(a.sources[key], "absent")))
 	}
 	return differ
 }
