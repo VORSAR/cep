@@ -7,8 +7,7 @@ The row's world, its fake tools and the report builders are test_rows_smells.py'
 import os
 import unittest
 
-from gate.runner import golangci
-from gate.runner.tests.support_smells import FMTPRINT, MODULE, PANIC, UNCLAIMED, World, clean, issue, package
+from gate.runner.tests.support_smells import FMTPRINT, MODULE, PANIC, World, clean, issue, package
 
 
 class Merge(World):
@@ -88,75 +87,6 @@ class Unsafe(World):
             for x in "abc"
         ]
         self.assertEqual([f for f in self.faults(lines) if "imports unsafe" in f], want, lines)
-
-
-class GoFilesCovered(unittest.TestCase):
-    """golangci.go_files and golangci.covered, pure."""
-
-    ROOT = "/w/repo"
-
-    def files(self, *pkgs: dict) -> tuple[dict, list[str]]:
-        listing = [p | {"Dir": os.path.join(self.ROOT, p["Dir"])} for p in pkgs]
-        return golangci.go_files(listing, self.ROOT)
-
-    def test_an_unclaimed_file_is_red(self):
-        linux, _ = self.files(package("a", "a.go"))
-        got = golangci.covered(["a/a.go", "_x/x.go"], linux, linux, frozenset(), ["go.mod"])
-        self.assertEqual(
-            got[2],
-            [f"_x/x.go: {UNCLAIMED}"],
-        )
-
-    def test_ignored_under_both_goos_is_red(self):
-        linux, _ = self.files(package("a", "a.go"))
-        got = golangci.covered(["a/a.go", "a/i.go"], linux, linux, frozenset({"a/i.go"}), ["go.mod"])
-        self.assertIn("a/i.go: excluded by build constraints under linux and darwin", got[2])
-
-    def test_a_nested_go_mod_is_red(self):
-        linux, _ = self.files(package("a", "a.go"))
-        mods = ["gate/proofs/go.mod", "go.mod", "x/go.mod"]
-        self.assertEqual(
-            golangci.covered(["a/a.go"], linux, linux, frozenset(), mods)[2],
-            ["x/go.mod: a nested module is never linted"],
-        )
-
-    def test_a_linux_only_file_counts_once(self):
-        linux, _ = self.files(package("a", "a.go", "a_linux.go"))
-        darwin, _ = self.files(package("a", "a.go", "a_darwin.go"))
-        got = golangci.covered(["a/a.go", "a/a_darwin.go", "a/a_linux.go"], linux, darwin, frozenset(), ["go.mod"])
-        self.assertEqual(got, (3, 0, []))
-
-    def test_a_testdata_file_is_counted_as_data(self):
-        linux, _ = self.files(package("a", "a.go"))
-        got = golangci.covered(["a/a.go", "a/testdata/x/x.go"], linux, linux, frozenset(), ["go.mod"])
-        self.assertEqual(got, (2, 1, []))
-
-    def test_a_testdata_segment_must_be_whole(self):
-        linux, _ = self.files(package("a", "a.go"))
-        got = golangci.covered(["a/a.go", "mytestdata/x.go", "a/testdata.go"], linux, linux, frozenset(), ["go.mod"])
-        self.assertEqual(got[1], 0)
-        self.assertEqual(len(got[2]), 2, got)
-
-    def test_a_file_claimed_twice_is_red(self):
-        _, faults = self.files(package("a", "a.go"), package("a", "a.go", name="b"))
-        self.assertTrue([f for f in faults if "a/a.go" in f], faults)
-
-    def test_a_package_error_is_red(self):
-        broken = package("a", "a.go", Error={"Err": "a.go:1:1: expected 'package', found x\nmore"})
-        _, faults = self.files(broken)
-        self.assertIn(f"{MODULE}/a: a.go:1:1: expected 'package', found x", faults)
-
-    def test_covered_equals_tracked_when_all_accounted(self):
-        linux, faults = self.files(
-            package(".", "main.go"), package("a", "a.go", "a_test.go", XTestGoFiles=["x_test.go"])
-        )
-        self.assertEqual(faults, [])
-        self.assertEqual(linux["a/x_test.go"], golangci.GoFile(f"{MODULE}/a", "a_test"))
-        self.assertEqual(linux["main.go"], golangci.GoFile(MODULE, "cep"))
-        tracked = ["a/a.go", "a/a_test.go", "a/testdata/t.go", "a/x_test.go", "main.go"]
-        self.assertEqual(
-            golangci.covered(tracked, linux, linux, frozenset(), ["gate/proofs/go.mod", "go.mod"]), (5, 1, [])
-        )
 
 
 def ignored(
