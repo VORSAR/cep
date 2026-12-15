@@ -47,7 +47,7 @@ func typedArrivalEvent(k string, ts int64) event.Event {
 // handed out, strictly rising.
 func TestArrivalStampsLiveEventsInArrivalOrder(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-arrival.cep", arrivalStreamProgram)
+	p := buildProgram(t, "arrival.cep", arrivalStreamProgram)
 	clk := newSteppingClock(ldT0, ldSec)
 	live := startLive(t, p, 2, clk.now, nil)
 	callers := []event.Event{typedArrivalEvent("a", ldT0+60*ldMin), typedArrivalEvent("b", ldT0-60*ldMin), typedArrivalEvent("c", 0), typedArrivalEvent("d", ldT0+60*ldMin)}
@@ -121,7 +121,7 @@ func (w *rcRec) text() string {
 // event line carries ts only when its stream has no time attribute). The recording's Records count equals its lines.
 func TestArrivalRecordingReplaysByteForByte(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-arrival.cep", arrivalStreamProgram)
+	p := buildProgram(t, "arrival.cep", arrivalStreamProgram)
 	w := &rcRec{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	if err := live.r.Send(live.ctx, 0, typedArrivalEvent("a", ldT0+60*ldMin)); err != nil {
@@ -235,7 +235,7 @@ func assertCountersEqual(t *testing.T, live, replay *runOutputs, nStreams, nRule
 // live counters are pinned too, so equal counters are not two zeros.
 func TestRecorderReplayGivesTheLiveRun(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-recorder.cep", keyedRecorderProgram)
+	p := buildProgram(t, "recorder.cep", keyedRecorderProgram)
 	w := &rcRec{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	sendMixedFaults(t, live)
@@ -270,7 +270,7 @@ func TestRecorderReplayGivesTheLiveRun(t *testing.T) {
 // again (not even by Stop). N runs over the header, an early event, the rejected line and a late record.
 func TestRecorderFailureLeavesDetectionRunning(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-recorder.cep", keyedRecorderProgram)
+	p := buildProgram(t, "recorder.cep", keyedRecorderProgram)
 	plain := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, nil)
 	sendMixedFaults(t, plain)
 	want := plain.finish()
@@ -357,7 +357,7 @@ func (d *rcDouble) BatchEnd(stream int, batch string) error {
 // called again and the app's outputs are unchanged.
 func TestRecorderCallOrder(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-recorder.cep", keyedRecorderProgram)
+	p := buildProgram(t, "recorder.cep", keyedRecorderProgram)
 	d := &rcDouble{}
 	clk := newSteppingClock(ldT0, ldSec)
 	live := startLive(t, p, 2, clk.now, d)

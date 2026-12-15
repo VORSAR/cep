@@ -28,7 +28,7 @@ func nowFromStamps(stamps ...int64) func() int64 {
 // recording gives the live outputs.
 func TestRecordingStampsNeverFallBelowTheStart(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-arrival.cep", arrivalStreamProgram)
+	p := buildProgram(t, "arrival.cep", arrivalStreamProgram)
 	w := &rcRec{}
 	start := ldT0 + 10*ldSec
 	live := startLive(t, p, 1, nowFromStamps(start, start-ldSec, start-2*ldSec, start+ldSec), playback.NewRecorder(w, p))

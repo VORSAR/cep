@@ -156,7 +156,7 @@ func divideEventLine(at int64, k string, n, d int64) string {
 // NewDriverWithOutputs for the outputs, and through runtime.Sync for the counters.
 func TestDriverWithOutputsCountsAnExpressionErrorForItsRuleOnly(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-err.cep", perRuleErrorProgram)
+	p := buildProgram(t, "err.cep", perRuleErrorProgram)
 	log := ldLog(divideEventLine(0, "a", 6, 2), divideEventLine(ldSec, "a", 6, 0))
 	outs, _ := replayWithLines(t, p, log)
 	var got []string

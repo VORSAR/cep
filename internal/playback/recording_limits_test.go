@@ -40,7 +40,7 @@ rule R
 // instance: the key part named text_invisibles is the flag, false for both, so the second is suppressed.
 func TestATextInvisiblesKeyPartReplaysAsLive(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "bk2-invis-key.cep", invisiblesKeySrc)
+	p := buildProgram(t, "invis-key.cep", invisiblesKeySrc)
 	w := &rcRec{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	for i, slot := range []bool{true, false} {
@@ -85,7 +85,7 @@ rule Fwd
 // the payload is rejected (syntax) or recorded so that it replays; it never ends the recording.
 func TestAPayloadWhoseCleanedTextOutgrowsTheLineIsRejectedOrReplays(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "bk2-fwd.cep", forwardSrc)
+	p := buildProgram(t, "fwd.cep", forwardSrc)
 	w := &rcRec{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	bad := strings.Repeat("\xff", 6<<20)
@@ -110,7 +110,7 @@ func TestAPayloadWhoseCleanedTextOutgrowsTheLineIsRejectedOrReplays(t *testing.T
 // (lineBound): the Go entry points refuse every value a recording cannot copy exactly.
 func TestTableWriteOfARowLongerThanARecordingLineIsRefusedOrRecorded(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "bk2-fwd.cep", forwardSrc)
+	p := buildProgram(t, "fwd.cep", forwardSrc)
 	w := &rcRec{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	big := strings.Repeat("x", event.MaxLogLine)
@@ -128,7 +128,7 @@ func TestTableWriteOfARowLongerThanARecordingLineIsRefusedOrRecorded(t *testing.
 // empty write's extra count.)
 func TestRecordingStatsCountOneRecordPerWrittenLine(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "bk2-fwd.cep", forwardSrc)
+	p := buildProgram(t, "fwd.cep", forwardSrc)
 	w := &rcRec{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	if err := live.r.TableWrite(live.ctx, 0, 0, runtime.TablePut, [][]event.Value{{ldStr("x")}, {ldStr("y")}, {ldStr("z")}}); err != nil {
@@ -151,7 +151,7 @@ func TestRecordingStatsCountOneRecordPerWrittenLine(t *testing.T) {
 // longer than a line is refused, or the recording holds it; it never ends the recording.
 func TestSendOfABatchIDLongerThanARecordingLineIsRefusedOrRecorded(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "bk2-fwd.cep", forwardSrc)
+	p := buildProgram(t, "fwd.cep", forwardSrc)
 	w := &rcRec{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	e := event.Event{StreamID: 0, Ts: ldT0, BatchID: strings.Repeat("b", event.MaxLogLine), Values: []event.Value{ldStr("a"), {Kind: event.TTimestamp, T: ldT0}}}
@@ -182,7 +182,7 @@ rule Fwd
 // accepts are recorded and replayed to the live run's outputs and counters; one level more is refused by Send.
 func TestTheDeepestAcceptedPayloadAndObjectRecordAndReplay(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "bk2-obj.cep", objectSrc)
+	p := buildProgram(t, "obj.cep", objectSrc)
 	w := &rcRec{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	nest := func(n int) string { return strings.Repeat("[", n) + strings.Repeat("]", n) }
@@ -243,7 +243,7 @@ rule All
 // per-key outputs and exact counters. Run with -race.
 func TestConcurrentPayloadSendsReplayToTheLiveOutputs(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "bk2-keyed.cep", keyedRecordingSrc)
+	p := buildProgram(t, "keyed.cep", keyedRecordingSrc)
 	w := &rcRec{}
 	live := startLive(t, p, 4, newSteppingClock(ldT0, 7).now, playback.NewRecorder(w, p))
 	const workers, each = 8, 150
@@ -305,7 +305,7 @@ func TestConcurrentPayloadSendsReplayToTheLiveOutputs(t *testing.T) {
 // say it is sound always reads back.
 func TestATickPastTheYear9999NeverLeavesAnUnreadableRecording(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "bk2-fwd.cep", forwardSrc)
+	p := buildProgram(t, "fwd.cep", forwardSrc)
 	w := &rcRec{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	live.payload(0, fmt.Sprintf(`{"k":"a","ts":%q}`, rfc3339Millis(ldT0)))

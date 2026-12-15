@@ -87,7 +87,7 @@ func xpK(n, j int, k string) plan.ThenRecord {
 // xpPlan is xpSrc built, its Expects replaced by blocks.
 func xpPlan(t testing.TB, blocks ...plan.Expect) *plan.App {
 	t.Helper()
-	p := buildProgram(t, "qa-expect.cep", xpSrc)
+	p := buildProgram(t, "expect.cep", xpSrc)
 	p.Expects = blocks
 	return p
 }

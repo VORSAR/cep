@@ -17,7 +17,7 @@ import (
 //   - Recording: T@10:20, then the stop: the drain level is 10:20 + 1 ms, past a's due: a purges (Purged 1).
 func TestOnArrivalKeysPurgeAtDrainAndEnd(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-d1.cep", laggingStreamSrc)
+	p := buildProgram(t, "lagging.cep", laggingStreamSrc)
 	for _, c := range []struct{ name, log string }{
 		{"fixture end", ldLog(laggingStreamLine("S", 0, "a"))},
 		{"recording stop", ldLog(
@@ -86,7 +86,7 @@ func laggingStreamLine(stream string, at int64, k string) string {
 // and 10:00 is past the interval anyway). Exactly the written rule's alerts: 08:30 and 10:00.
 func TestOnArrivalPurgesOnItsStreamsAdmission(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-d1.cep", laggingStreamSrc)
+	p := buildProgram(t, "lagging.cep", laggingStreamSrc)
 	log := ldLog(
 		laggingStreamLine("T", 0, "x"),
 		laggingStreamLine("S", -90*ldMin, "a"),

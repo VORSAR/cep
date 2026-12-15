@@ -42,7 +42,7 @@ func (w *bdStuck) Write(b []byte) (int, error) {
 // only until its own deadline, then succeeds.
 func TestARecordingThatFallsBehindStops(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-recorder.cep", keyedRecorderProgram)
+	p := buildProgram(t, "recorder.cep", keyedRecorderProgram)
 	w := &bdStuck{release: make(chan struct{})}
 	var mu sync.Mutex
 	outs := 0
@@ -129,7 +129,7 @@ func (w *frGated) Write(b []byte) (int, error) {
 // holds whole lines only, Records counts them, the message names the last record queued, and the file replays.
 func TestARecordingThatOverflowsStaysReadable(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-recorder.cep", keyedRecorderProgram)
+	p := buildProgram(t, "recorder.cep", keyedRecorderProgram)
 	w := &frGated{gate: make(chan struct{})}
 	bw := bufio.NewWriterSize(w, 4096)
 	app := runtime.FromPlan(p, freshTables(t, p), nil)
