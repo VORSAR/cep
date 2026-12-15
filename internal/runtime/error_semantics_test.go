@@ -1,82 +1,16 @@
-package playback_test
+package runtime_test
 
-// The runtime's error semantics (SEMANTICS §10) and the invisible-character flag, live: the program's text through
-// the real runtime, its payloads through SendPayload. startCounting runs them: the live harness (live_helpers_test.go)
-// without its canonical rendering, which is playback's.
+// The runtime's error semantics (SEMANTICS §10) and the invisible-character flag, live: a program's text through the
+// real runtime, its payloads through SendPayload, its outputs counted or read by value.
 
 import (
-	"context"
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/vorsar/cep/internal/event"
-	"github.com/vorsar/cep/internal/plan"
 	"github.com/vorsar/cep/internal/runtime"
 )
-
-// startCounting is startLive for tests that count outputs or read two values of each: no recorder, and every output
-// kept as keep writes it instead of as its canonical line, so it needs nothing of playback. Each output must still
-// carry its stream's attributes, each of its declared type, and no timestamp outside the years 0000 to 9999.
-func startCounting(t testing.TB, p *plan.App, shards int, now func() int64, keep func(event.Schema, event.Event) string) *liveRun {
-	t.Helper()
-	l := &liveRun{t: t, p: p, res: runOutputs{outs: map[int][]string{}}}
-	var sinks []runtime.SinkBinding
-	for i, st := range p.Streams {
-		if !st.Derived {
-			continue
-		}
-		sinks = append(sinks, runtime.SinkBinding{Stream: i, Sink: func(e event.Event) error {
-			line := "" // an output that does not conform counts, unread: keep may index past its values
-			if err := conforms(st.Schema, e); err != nil {
-				t.Errorf("output %v: %v", e, err)
-			} else {
-				line = keep(st.Schema, e)
-			}
-			l.mu.Lock()
-			l.res.outs[e.StreamID] = append(l.res.outs[e.StreamID], line)
-			l.mu.Unlock()
-			return nil
-		}})
-	}
-	r, err := runtime.Start(runtime.Config{Shards: shards, Now: now, TickEvery: 0}, []runtime.App{runtime.FromPlan(p, nil, sinks)})
-	if err != nil {
-		t.Fatalf("runtime.Start (shards %d): %v", shards, err)
-	}
-	l.r = r
-	l.ctx, l.cancel = context.WithTimeout(context.Background(), 60*time.Second) // only breaks a hang
-	t.Cleanup(func() {
-		cctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		if err := r.Close(cctx); err != nil {
-			t.Errorf("Close: %v", err)
-		}
-		l.cancel()
-	})
-	return l
-}
-
-// conforms is nil when e carries one value per attribute of s, each of its declared type (a null keeps its type), and
-// every timestamp in it, e's own included, is an instant RFC 3339 can write: the years 0000 to 9999.
-func conforms(s event.Schema, e event.Event) error {
-	if len(e.Values) != s.NumAttrs() {
-		return fmt.Errorf("stream %q: %d values for %d attributes", s.Stream(), len(e.Values), s.NumAttrs())
-	}
-	for i, v := range e.Values {
-		a := s.Attr(i)
-		if v.Kind != a.Type {
-			return fmt.Errorf("stream %q: attribute %q holds a %v value; it is declared %v", s.Stream(), a.Name, v.Kind, a.Type)
-		}
-		if v.Kind == event.TTimestamp && !v.Null && !event.TimestampInRange(v.T) {
-			return fmt.Errorf("stream %q: attribute %q holds %d ms, outside the years 0000 to 9999", s.Stream(), a.Name, v.T)
-		}
-	}
-	if !event.TimestampInRange(e.Ts) {
-		return fmt.Errorf("stream %q: Ts %d ms, outside the years 0000 to 9999", s.Stream(), e.Ts)
-	}
-	return nil
-}
 
 // outputValues is e's values, for the tests that count outputs and print them only on a failure.
 func outputValues(_ event.Schema, e event.Event) string { return fmt.Sprint(e.Values) }
@@ -132,7 +66,7 @@ rule Plain
 // streamSPayload is an S payload at T0 + at; fields overrides or adds members verbatim (a member written twice keeps its
 // last value): streamSPayload(0, `"d":0`) divides by zero.
 func streamSPayload(at int64, fields ...string) string {
-	base := fmt.Sprintf(`{"k":"a","n":6,"d":2,"tag":"7","ts":%q`, rfc3339Millis(ldT0+at))
+	base := fmt.Sprintf(`{"k":"a","n":6,"d":2,"tag":"7","ts":%q`, rfc3339Millis(rtT0+at))
 	for _, f := range fields {
 		base += "," + f
 	}
@@ -162,7 +96,7 @@ func TestEachErrorClassMovesOnlyItsOwnCounters(t *testing.T) {
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Rejected: 1}},
 		{name: "a value of the wrong type", payloads: []string{streamSPayload(0, `"n":"six"`)},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Rejected: 1}},
-		{name: "a non-optional attribute missing", payloads: []string{fmt.Sprintf(`{"k":"a","d":2,"tag":"7","ts":%q}`, rfc3339Millis(ldT0))},
+		{name: "a non-optional attribute missing", payloads: []string{fmt.Sprintf(`{"k":"a","d":2,"tag":"7","ts":%q}`, rfc3339Millis(rtT0))},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Rejected: 1}},
 		{name: "a non-optional attribute null", payloads: []string{streamSPayload(0, `"n":null`)},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Rejected: 1}},
@@ -170,21 +104,21 @@ func TestEachErrorClassMovesOnlyItsOwnCounters(t *testing.T) {
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Rejected: 1}},
 		{name: "the time attribute null", payloads: []string{streamSPayload(0, `"ts":null`)},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Rejected: 1}},
-		{name: "a rejected payload between two good ones", payloads: []string{streamSPayload(0), `{"k":`, streamSPayload(ldSec)},
+		{name: "a rejected payload between two good ones", payloads: []string{streamSPayload(0), `{"k":`, streamSPayload(rtSec)},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Rejected: 1}, outs: [3]int{2, 2, 2}},
 		// Line 2: an undeclared key — counted per occurrence, the event goes on.
-		{name: "keys the schema does not declare", payloads: []string{streamSPayload(0, `"extra":1`, `"more":"x"`), streamSPayload(ldSec, `"extra":true`)},
+		{name: "keys the schema does not declare", payloads: []string{streamSPayload(0, `"extra":1`, `"more":"x"`), streamSPayload(rtSec, `"extra":true`)},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Unknown: 3}, outs: [3]int{2, 2, 2}},
 		// Line 3: a payload's own text_invisibles — counted, whatever its value; the event goes on.
-		{name: "a payload's own text_invisibles", payloads: []string{streamSPayload(0, `"text_invisibles":false`), streamSPayload(ldSec, `"text_invisibles":true`)},
+		{name: "a payload's own text_invisibles", payloads: []string{streamSPayload(0, `"text_invisibles":false`), streamSPayload(rtSec, `"text_invisibles":true`)},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{FlagOverrides: 2}, outs: [3]int{2, 2, 2}},
 		// Line 4: stream-late — StreamStats.Late, dropped for every rule (10:10, then 10:00 behind the 1 min bound).
-		{name: "stream-late", payloads: []string{streamSPayload(10 * ldMin), streamSPayload(0)},
+		{name: "stream-late", payloads: []string{streamSPayload(10 * rtMin), streamSPayload(0)},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Late: 1}, outs: [3]int{1, 1, 1}},
 		// Line 5: a null key part — Divide's KeyErrors, dropped for Divide only.
 		{name: "a null key", payloads: []string{streamSPayload(0, `"k":null`)},
 			rules: [3]ruleWant{{KeyErrors: 1}, {}, {}}, outs: [3]int{0, 1, 1}},
-		{name: "an absent optional key", payloads: []string{fmt.Sprintf(`{"n":6,"d":2,"tag":"7","ts":%q}`, rfc3339Millis(ldT0))},
+		{name: "an absent optional key", payloads: []string{fmt.Sprintf(`{"n":6,"d":2,"tag":"7","ts":%q}`, rfc3339Millis(rtT0))},
 			rules: [3]ruleWant{{KeyErrors: 1}, {}, {}}, outs: [3]int{0, 1, 1}},
 		// Line 6: expression errors — the rule's Errored, dropped for that rule only.
 		{name: "division by zero", payloads: []string{streamSPayload(0, `"d":0`)},
@@ -192,16 +126,16 @@ func TestEachErrorClassMovesOnlyItsOwnCounters(t *testing.T) {
 		{name: "a failed cast", payloads: []string{streamSPayload(0, `"tag":"seven"`)},
 			rules: [3]ruleWant{{}, {Errored: 1}, {}}, outs: [3]int{1, 0, 1}},
 		// Line 7: a malformed typed Send — an error to the caller, nothing counted, nothing emitted.
-		{name: "a typed Send with too few values", send: &event.Event{StreamID: 0, Ts: ldT0, Values: []event.Value{ldStr("a")}}, sendErr: true},
-		{name: "a typed Send with a null non-optional value", sendErr: true, send: &event.Event{StreamID: 0, Ts: ldT0, Values: []event.Value{
-			ldStr("a"), {Kind: event.TInt, Null: true}, {Kind: event.TInt, I: 2}, ldStr("7"), {Kind: event.TTimestamp, T: ldT0}}}},
+		{name: "a typed Send with too few values", send: &event.Event{StreamID: 0, Ts: rtT0, Values: []event.Value{rtStr("a")}}, sendErr: true},
+		{name: "a typed Send with a null non-optional value", sendErr: true, send: &event.Event{StreamID: 0, Ts: rtT0, Values: []event.Value{
+			rtStr("a"), {Kind: event.TInt, Null: true}, {Kind: event.TInt, I: 2}, rtStr("7"), {Kind: event.TTimestamp, T: rtT0}}}},
 	}
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
 			t.Parallel()
 			p := buildProgram(t, "errors.cep", errorClassesProgram)
 			s := streamIndex(t, p, "S")
-			live := startCounting(t, p, 2, newSteppingClock(ldT0, ldSec).now, outputValues)
+			live := startCounting(t, p, 2, newSteppingClock(rtT0, rtSec).now, outputValues)
 			for _, js := range row.payloads {
 				live.payload(s, js)
 			}
@@ -237,7 +171,7 @@ func TestEachErrorClassMovesOnlyItsOwnCounters(t *testing.T) {
 func TestSendPayloadRefusesAWrongTarget(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "errors.cep", errorClassesProgram)
-	live := startCounting(t, p, 1, newSteppingClock(ldT0, ldSec).now, outputValues)
+	live := startCounting(t, p, 1, newSteppingClock(rtT0, rtSec).now, outputValues)
 	if err := live.r.SendPayload(live.ctx, 0, streamIndex(t, p, "S"), []byte(streamSPayload(0))); err != nil {
 		t.Fatalf("SendPayload on S: %v; want nil", err)
 	}
@@ -296,13 +230,13 @@ type flagCase struct {
 // flagCases are the invisible-flag events on stream name, each with a distinct key, 1 s apart.
 func flagCases(name string) []flagCase {
 	pl := func(at int64, k, note, extra string) string {
-		return fmt.Sprintf(`{"k":%q,"note":"%s","ts":%q%s}`, k, note, rfc3339Millis(ldT0+at), extra)
+		return fmt.Sprintf(`{"k":%q,"note":"%s","ts":%q%s}`, k, note, rfc3339Millis(rtT0+at), extra)
 	}
 	return []flagCase{
 		{"clean", pl(0, "clean", "plain text", ""), false},
-		{"computed", pl(ldSec, "computed", "a"+zeroWidthSpaceEscape+"b", ""), true},                                           // no text_invisibles: computed
-		{"overridden-false", pl(2*ldSec, "overridden-false", "a"+zeroWidthSpaceEscape+"b", `,"text_invisibles":false`), true}, // a payload's false over a ZWSP → true
-		{"overridden-true", pl(3*ldSec, "overridden-true", "plain", `,"text_invisibles":true`), false},                        // a payload's true over clean text → false
+		{"computed", pl(rtSec, "computed", "a"+zeroWidthSpaceEscape+"b", ""), true},                                           // no text_invisibles: computed
+		{"overridden-false", pl(2*rtSec, "overridden-false", "a"+zeroWidthSpaceEscape+"b", `,"text_invisibles":false`), true}, // a payload's false over a ZWSP → true
+		{"overridden-true", pl(3*rtSec, "overridden-true", "plain", `,"text_invisibles":true`), false},                        // a payload's true over clean text → false
 		{"typed", "", false}, // a typed Send with Invisibles: true over clean text → false
 	}
 }
@@ -313,7 +247,7 @@ func runFlagCases(t *testing.T, src, name, out string) (map[string]string, int64
 	t.Helper()
 	p := buildProgram(t, "flag.cep", src)
 	s := streamIndex(t, p, name)
-	live := startCounting(t, p, 1, newSteppingClock(ldT0, ldSec).now, keyAndFlag)
+	live := startCounting(t, p, 1, newSteppingClock(rtT0, rtSec).now, keyAndFlag)
 	sch := p.Streams[s].Schema
 	for _, c := range flagCases(name) {
 		if c.payload != "" {
@@ -325,16 +259,16 @@ func runFlagCases(t *testing.T, src, name, out string) (map[string]string, int64
 			a := sch.Attr(i)
 			switch {
 			case a.Name == "k":
-				vals[i] = ldStr(c.k)
+				vals[i] = rtStr(c.k)
 			case a.Name == "note":
-				vals[i] = ldStr("plain")
+				vals[i] = rtStr("plain")
 			case a.Name == event.InvisiblesAttr:
 				vals[i] = event.Value{Kind: event.TBool, B: true} // a caller's value in the declared slot: overwritten
 			case a.Type == event.TTimestamp:
-				vals[i] = event.Value{Kind: event.TTimestamp, T: ldT0 + 4*ldSec}
+				vals[i] = event.Value{Kind: event.TTimestamp, T: rtT0 + 4*rtSec}
 			}
 		}
-		if err := live.r.Send(live.ctx, 0, event.Event{StreamID: s, Ts: ldT0 + 4*ldSec, Values: vals, Invisibles: true}); err != nil {
+		if err := live.r.Send(live.ctx, 0, event.Event{StreamID: s, Ts: rtT0 + 4*rtSec, Values: vals, Invisibles: true}); err != nil {
 			t.Fatalf("typed Send: %v", err)
 		}
 	}

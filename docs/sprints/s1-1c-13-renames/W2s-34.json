@@ -1,0 +1,143 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the live error-semantics and invisibles-flag tests move from playback to runtime, which they test; the live-run helpers they use are copied",
+  "moves": [
+    {
+      "from": "internal/playback",
+      "to": "internal/runtime",
+      "decls": [
+        "internal/playback/playback_test.startCounting",
+        "internal/playback/playback_test.conforms",
+        "internal/playback/playback_test.outputValues",
+        "internal/playback/playback_test.keyAndFlag",
+        "internal/playback/playback_test.errorClassesProgram",
+        "internal/playback/playback_test.streamSPayload",
+        "internal/playback/playback_test.TestEachErrorClassMovesOnlyItsOwnCounters",
+        "internal/playback/playback_test.TestSendPayloadRefusesAWrongTarget",
+        "internal/playback/playback_test.invisiblesFlagProgram",
+        "internal/playback/playback_test.flagCase",
+        "internal/playback/playback_test.flagCases",
+        "internal/playback/playback_test.runFlagCases",
+        "internal/playback/playback_test.checkFlags",
+        "internal/playback/playback_test.TestInvisiblesFlagIsReadableOnEveryStream"
+      ],
+      "qualifiers": {},
+      "copies": [
+        {
+          "from": "internal/playback/playback_test.runOutputs",
+          "to": "internal/runtime/runtime_test.runOutputs"
+        },
+        {
+          "from": "internal/playback/playback_test.streamIndex",
+          "to": "internal/runtime/runtime_test.streamIndex"
+        },
+        {
+          "from": "internal/playback/playback_test.steppingClock",
+          "to": "internal/runtime/runtime_test.steppingClock"
+        },
+        {
+          "from": "internal/playback/playback_test.steppingClock.now",
+          "to": "internal/runtime/runtime_test.steppingClock.now"
+        },
+        {
+          "from": "internal/playback/playback_test.steppingClock.handedOut",
+          "to": "internal/runtime/runtime_test.steppingClock.handedOut"
+        },
+        {
+          "from": "internal/playback/playback_test.newSteppingClock",
+          "to": "internal/runtime/runtime_test.newSteppingClock"
+        },
+        {
+          "from": "internal/playback/playback_test.liveRun",
+          "to": "internal/runtime/runtime_test.liveRun"
+        },
+        {
+          "from": "internal/playback/playback_test.liveRun.payload",
+          "to": "internal/runtime/runtime_test.liveRun.payload"
+        },
+        {
+          "from": "internal/playback/playback_test.liveRun.finish",
+          "to": "internal/runtime/runtime_test.liveRun.finish"
+        },
+        {
+          "from": "internal/playback/playback_test.streamStatsOf",
+          "to": "internal/runtime/runtime_test.streamStatsOf"
+        },
+        {
+          "from": "internal/playback/playback_test.comparableRuleStats",
+          "to": "internal/runtime/runtime_test.comparableRuleStats"
+        },
+        {
+          "from": "internal/playback/playback_test.ruleIndex",
+          "to": "internal/runtime/runtime_test.ruleIndex"
+        },
+        {
+          "from": "internal/playback/playback_test.zeroWidthSpaceEscape",
+          "to": "internal/runtime/runtime_test.zeroWidthSpaceEscape"
+        },
+        {
+          "from": "internal/playback/playback_test.buildProgram",
+          "to": "internal/runtime/runtime_test.buildProgram"
+        },
+        {
+          "from": "internal/playback/playback_test.rfc3339Millis",
+          "to": "internal/runtime/runtime_test.rfc3339Millis"
+        },
+        {
+          "from": "internal/playback/playback_test.ldT0",
+          "to": "internal/runtime/runtime_test.rtT0"
+        },
+        {
+          "from": "internal/playback/playback_test.ldSec",
+          "to": "internal/runtime/runtime_test.rtSec"
+        },
+        {
+          "from": "internal/playback/playback_test.ldMin",
+          "to": "internal/runtime/runtime_test.rtMin"
+        },
+        {
+          "from": "internal/playback/playback_test.ldStr",
+          "to": "internal/runtime/runtime_test.rtStr"
+        }
+      ]
+    }
+  ],
+  "literals": [
+    {
+      "file": "gate/timing.json",
+      "line": 16,
+      "from": "internal/playback",
+      "to": "internal/runtime"
+    },
+    {
+      "file": "gate/timing.json",
+      "line": 17,
+      "from": "internal/playback",
+      "to": "internal/runtime"
+    },
+    {
+      "file": "gate/timing.json",
+      "line": 25,
+      "from": "internal/playback",
+      "to": "internal/runtime"
+    },
+    {
+      "file": "gate/bench/tests/test_load.py",
+      "line": 39,
+      "from": "internal/playback",
+      "to": "internal/runtime"
+    },
+    {
+      "file": "gate/bench/tests/test_load.py",
+      "line": 41,
+      "from": "internal/playback",
+      "to": "internal/runtime"
+    },
+    {
+      "file": "gate/bench/tests/test_load.py",
+      "line": 49,
+      "from": "internal/playback",
+      "to": "internal/runtime"
+    }
+  ]
+}
