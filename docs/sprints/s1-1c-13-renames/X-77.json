@@ -1,0 +1,20 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the nets of the removed stream-keyed-twice test onto TestCheckRefusesAStreamKeyedTwice, which holds its checks",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-90a",
+      "field": "test",
+      "from": "TestCheckRefusesAStreamKeyedTwiceInOnePartitionClause",
+      "to": "TestCheckRefusesAStreamKeyedTwice"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-90b",
+      "field": "test",
+      "from": "TestCheckRefusesAStreamKeyedTwiceInOnePartitionClause",
+      "to": "TestCheckRefusesAStreamKeyedTwice"
+    }
+  ]
+}
