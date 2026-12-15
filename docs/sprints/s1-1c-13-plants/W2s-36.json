@@ -1,0 +1,249 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W2s-36#0",
+      "assertion": "io/inmemory/sink_test.go:62",
+      "file": "io/inmemory/sink.go",
+      "find": "{ return cepio.Append }",
+      "replace": "{ return cepio.Append + 1 }",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkAcceptsAppend"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkAcceptsAppend"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-36#1",
+      "assertion": "io/inmemory/source_test.go:49",
+      "file": "io/inmemory/source.go",
+      "find": "\tcase <-ctx.Done():\n\t\treturn ctx.Err()\n\t}\n}",
+      "replace": "\t}\n}",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestCloseUnblocksAPushParkedWithNoPump"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestCloseUnblocksAPushParkedWithNoPump"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-36#2",
+      "assertion": "io/inmemory/source_test.go:58",
+      "file": "io/inmemory/source.go",
+      "find": "\tif s.opened.Load() {\n\t\t<-s.done\n\t}\n",
+      "replace": "\t<-s.done\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestCloseUnblocksAPushParkedWithNoPump"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestCloseUnblocksAPushParkedWithNoPump"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-36#3",
+      "assertion": "io/inmemory/source_test.go:66",
+      "file": "io/inmemory/source.go",
+      "find": "\tif s.opened.Load() {\n\t\t<-s.done\n\t}\n",
+      "replace": "\t<-make(chan struct{})\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestCloseUnblocksAPushParkedWithNoPump"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestCloseUnblocksAPushParkedWithNoPump"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-36#4",
+      "assertion": "io/inmemory/source_test.go:74",
+      "file": "io/inmemory/source.go",
+      "find": "\tcase <-s.quit:\n\t\treturn ErrClosed\n\tcase <-ctx.Done():\n",
+      "replace": "\tcase <-s.quit:\n\t\treturn errors.New(\"planted: closed while parked\")\n\tcase <-ctx.Done():\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestCloseUnblocksAPushParkedWithNoPump"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestCloseUnblocksAPushParkedWithNoPump"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-36#5",
+      "assertion": "io/inmemory/source_test.go:77",
+      "file": "io/inmemory/source.go",
+      "find": "\tcase <-s.quit:\n\t\treturn ErrClosed\n\tcase <-ctx.Done():\n",
+      "replace": "\tcase <-ctx.Done():\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestCloseUnblocksAPushParkedWithNoPump"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestCloseUnblocksAPushParkedWithNoPump"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-36#6",
+      "assertion": "io/inmemory/source_test.go:180",
+      "successor": "io/inmemory/source_test.go:167",
+      "file": "io/inmemory/source.go",
+      "find": "\tcase <-s.quit:\n\t\treturn ErrClosed\n\tdefault:\n",
+      "replace": "\tcase <-s.quit:\n\t\treturn errors.New(\"planted: pushed after Close\")\n\tdefault:\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestPushAfterCloseIsAnError"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestPushAfterCloseIsAnError"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-36#7",
+      "assertion": "io/inmemory/source_test.go:183",
+      "file": "io/inmemory/source.go",
+      "find": "\treturn s.push(ctx, queuedEntry{batch: batchID})",
+      "replace": "\treturn nil",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestPushAfterCloseIsAnError"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestPushAfterCloseIsAnError"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-36#8",
+      "assertion": "io/inmemory/source_test.go:250",
+      "successor": "io/inmemory/source_test.go:237",
+      "file": "io/inmemory/source.go",
+      "find": "\tif err := ctx.Err(); err != nil {\n\t\treturn err\n",
+      "replace": "\tif err := ctx.Err(); err != nil {\n\t\treturn nil\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSourceRefusesBadPushesAndHonoursItsContext"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSourceRefusesBadPushesAndHonoursItsContext"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-36#9",
+      "assertion": "io/inmemory/source_test.go:259",
+      "file": "io/inmemory/source.go",
+      "find": "\tcase <-ctx.Done():\n\t\treturn ctx.Err()\n\t}\n}",
+      "replace": "\tcase <-(chan struct{})(nil):\n\t\treturn ctx.Err()\n\t}\n}",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSourceRefusesBadPushesAndHonoursItsContext"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSourceRefusesBadPushesAndHonoursItsContext"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-36#10",
+      "assertion": "io/inmemory/source_test.go:263",
+      "file": "io/inmemory/source.go",
+      "find": "\tcase <-ctx.Done():\n\t\treturn ctx.Err()\n\t}\n}",
+      "replace": "\tcase <-ctx.Done():\n\t\treturn ErrClosed\n\t}\n}",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSourceRefusesBadPushesAndHonoursItsContext"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSourceRefusesBadPushesAndHonoursItsContext"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-36#11",
+      "assertion": "io/inmemory/source_test.go:269",
+      "successor": "io/inmemory/source_test.go:256",
+      "file": "io/inmemory/source.go",
+      "find": "\treturn s.push(ctx, queuedEntry{batch: batchID, fill: fill})",
+      "replace": "\tif cap(s.ch) == 4 {\n\t\treturn ErrReopened\n\t}\n\treturn s.push(ctx, queuedEntry{batch: batchID, fill: fill})",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSourceRefusesBadPushesAndHonoursItsContext"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSourceRefusesBadPushesAndHonoursItsContext"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-36#12",
+      "assertion": "io/inmemory/source_test.go:273",
+      "file": "io/inmemory/source.go",
+      "find": "\t\t\t\treturn err\n\t\t\t}\n\t\tcase <-s.quit:",
+      "replace": "\t\t\t\treturn ErrReopened\n\t\t\t}\n\t\tcase <-s.quit:",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSourceRefusesBadPushesAndHonoursItsContext"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSourceRefusesBadPushesAndHonoursItsContext"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-36#13",
+      "assertion": "io/inmemory/source_test.go:276",
+      "file": "io/inmemory/source.go",
+      "find": "s.dropped.Add(int64(1 + len(s.ch)))",
+      "replace": "s.dropped.Add(int64(len(s.ch)))",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSourceRefusesBadPushesAndHonoursItsContext"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSourceRefusesBadPushesAndHonoursItsContext"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-36#14",
+      "assertion": "io/inmemory/source_test.go:280",
+      "successor": "io/inmemory/source_test.go:267",
+      "file": "io/inmemory/source.go",
+      "find": "\tcase <-s.quit:\n\t\treturn ErrClosed\n\tdefault:\n",
+      "replace": "\tcase <-s.quit:\n\t\treturn errors.New(\"planted: closed\")\n\tdefault:\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSourceRefusesBadPushesAndHonoursItsContext"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSourceRefusesBadPushesAndHonoursItsContext"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

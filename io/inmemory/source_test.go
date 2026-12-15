@@ -19,28 +19,15 @@ type nopEmitter struct{}
 func (nopEmitter) Emit(context.Context, string, func(cepio.RowWriter) error) error { return nil }
 func (nopEmitter) EndBatch(context.Context, string) error                          { return nil }
 
-// bkParkCtx is a context that never ends and closes parked the first time Done is read: Source.push reads Done only
-// in its blocking select, so parked means the Push waits to hand its row to a pump.
-type bkParkCtx struct {
-	context.Context
-	once   sync.Once
-	parked chan struct{}
-}
-
-func (c *bkParkCtx) Done() <-chan struct{} {
-	c.once.Do(func() { close(c.parked) })
-	return nil
-}
-
 // TestCloseUnblocksAPushParkedWithNoPump (Source.Close's doc: "Before Open it returns at once"; Push's doc: "ErrClosed
 // after Close"): a Push parked on an unbuffered source with no pump, then Close; Close returns at once and the Push
 // returns ErrClosed.
 func TestCloseUnblocksAPushParkedWithNoPump(t *testing.T) {
 	t.Parallel()
 	src := inmemory.NewSource(0)
-	pctx := &bkParkCtx{Context: context.Background(), parked: make(chan struct{})}
+	pctx := &parkSignalCtx{Context: context.Background(), parked: make(chan struct{})}
 	pushed := make(chan error, 1)
-	go func() { pushed <- src.Push(pctx, "", keyRow("a", 1)) }()
+	go func() { pushed <- src.Push(pctx, "", fcRow("a", 1, fcAt(1))) }()
 	parkCtx, cancelPark := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancelPark()
 	select {
@@ -176,7 +163,7 @@ func TestPushAfterCloseIsAnError(t *testing.T) {
 	ctx := testCtx(t)
 	src := inmemory.NewSource(1)
 	src.Close()
-	if err := src.Push(ctx, "", keyRow("a", 1)); !errors.Is(err, inmemory.ErrClosed) {
+	if err := src.Push(ctx, "", fcRow("a", 1, fcAt(1))); !errors.Is(err, inmemory.ErrClosed) {
 		t.Errorf("Push after Close: %v; want ErrClosed", err)
 	}
 	if err := src.EndBatch(ctx, "b"); !errors.Is(err, inmemory.ErrClosed) {
@@ -246,13 +233,13 @@ func TestSourceRefusesBadPushesAndHonoursItsContext(t *testing.T) {
 	}
 	expired, cancel := context.WithCancel(ctx)
 	cancel()
-	if err := s.Push(expired, "", keyRow("a", 1)); !errors.Is(err, context.Canceled) {
+	if err := s.Push(expired, "", fcRow("a", 1, fcAt(1))); !errors.Is(err, context.Canceled) {
 		t.Errorf("Push with an expired context: %v; want context.Canceled", err)
 	}
 	short, cancelShort := context.WithCancel(ctx)
 	pctx := &parkSignalCtx{Context: short, parked: make(chan struct{})}
 	done := make(chan error, 1)
-	go func() { done <- s.Push(pctx, "", keyRow("a", 1)) }() // unbuffered, no pump: blocks until short ends
+	go func() { done <- s.Push(pctx, "", fcRow("a", 1, fcAt(1))) }() // unbuffered, no pump: blocks until short ends
 	select {
 	case <-pctx.parked: // past the expired-context check: the Push waits in its select
 	case <-ctx.Done():
@@ -265,7 +252,7 @@ func TestSourceRefusesBadPushesAndHonoursItsContext(t *testing.T) {
 
 	b := inmemory.NewSource(4)
 	for i := 1; i <= 3; i++ {
-		if err := b.Push(ctx, "", keyRow("a", i)); err != nil {
+		if err := b.Push(ctx, "", fcRow("a", int64(i), fcAt(float64(i)))); err != nil {
 			t.Fatalf("Push %d: %v", i, err)
 		}
 	}
@@ -276,7 +263,7 @@ func TestSourceRefusesBadPushesAndHonoursItsContext(t *testing.T) {
 		t.Errorf("Dropped %d; want 3 (the refused row and the two behind it)", got)
 	}
 	b.Close()
-	if err := b.Push(ctx, "", keyRow("a", 4)); !errors.Is(err, inmemory.ErrClosed) {
+	if err := b.Push(ctx, "", fcRow("a", 4, fcAt(4))); !errors.Is(err, inmemory.ErrClosed) {
 		t.Errorf("Push after Close: %v; want ErrClosed", err)
 	}
 }
