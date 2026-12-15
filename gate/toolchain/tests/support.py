@@ -201,7 +201,8 @@ class Child:
 
 
 def kill_group(pgid: int) -> None:
-    with contextlib.suppress(ProcessLookupError):
+    # EPERM too: macOS's answer for a group with only a zombie, or one ps still holds: nothing left to stop
+    with contextlib.suppress(ProcessLookupError, PermissionError):
         os.killpg(pgid, signal.SIGKILL)
 
 
