@@ -3,6 +3,8 @@ package main
 import (
 	"go/token"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -176,5 +178,82 @@ func TestChangedPathsBetweenRevisionsAndWorkTree(t *testing.T) {
 	}
 	if _, err := changedPaths(dir, "no-such-rev", ""); err == nil {
 		t.Error("a bad revision: want an error, got none")
+	}
+}
+
+// moduleExports are the compiled archives go list -export names for the module's packages at rev, loaded and left.
+func moduleExports(t *testing.T, dir, rev string) map[string]string {
+	t.Helper()
+	tree, cleanup, err := revisionTree(dir, rev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	entries, err := goListEntries(tree, rev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exports := map[string]string{}
+	for _, e := range entries {
+		if isInModule(e.ImportPath, "example.com/m") && e.Export != "" {
+			exports[e.ImportPath] = e.Export
+		}
+	}
+	return exports
+}
+
+// The go command names an archive by what it holds, its package's directory included, so a second run over a revision
+// compiles nothing again only when its worktree is where the first one's was. Not parallel: it sets TMPDIR, so no
+// other run takes the directories it compares.
+func TestSuccessiveRunsShareWhatTheyCompile(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	dir := gitRepo(t, tinyModuleFiles())
+	rev := gitIn(t, dir, "rev-parse", "HEAD")
+	first, second := moduleExports(t, dir, rev), moduleExports(t, dir, rev)
+	if len(first) == 0 || !maps.Equal(first, second) {
+		t.Errorf("the archives of a second run\n %v\nwant the first's\n %v", second, first)
+	}
+}
+
+// An interrupted run leaves its worktree registered, and a clean-up of the temporary directory deletes it: the next run
+// takes the place all the same. Not parallel: it sets TMPDIR.
+func TestWorktreeTakesThePlaceOfADeletedOne(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	dir := gitRepo(t, tinyModuleFiles())
+	left, _, err := revisionTree(dir, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Dir(left)); err != nil {
+		t.Fatal(err)
+	}
+	tree, cleanup, err := revisionTree(dir, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	if tree != left {
+		t.Errorf("the worktree is at %s, want %s", tree, left)
+	}
+}
+
+// Two worktrees held at once, as a proof's two sides are, lie apart.
+func TestWorktreesHeldAtOnceLieApart(t *testing.T) {
+	t.Parallel()
+	dir := gitRepo(t, tinyModuleFiles())
+	var trees []string
+	for range 2 {
+		tree, cleanup, err := revisionTree(dir, "HEAD")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer cleanup()
+		trees = append(trees, tree)
+	}
+	if trees[0] == trees[1] {
+		t.Errorf("both worktrees at %s", trees[0])
+	}
+	if n := worktreeCount(t, dir); n != 3 {
+		t.Errorf("%d worktrees, want the repository's and the two", n)
 	}
 }
