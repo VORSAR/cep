@@ -9,6 +9,7 @@ job absent: its artifact is missing); `pins` and `breaks` the sort's lines.
 import unittest
 
 from gate.canary.candidate import Candidate, Upgrade
+from gate.canary.tests.support import JOBS, needs
 
 BUILD = "build 20261026 → 20261110"
 TODAY = (
@@ -16,15 +17,7 @@ TODAY = (
     Upgrade("python-floor", "3.12.16", "3.12.16", BUILD),
     Upgrade("ruff", "0.17.3", "0.17.5"),
 )
-JOBS = ("lint", "test", "proofs", "determinism-macos")
 RATE = "ruff: GitHub's rate limit (5000/h) is spent until 2026-11-13T20:00:00Z"
-
-
-def needs(candidate: str = "success", **jobs: str) -> dict:
-    out = {"candidate": {"result": candidate, "outputs": {}}}
-    for job in JOBS:
-        out[job] = {"result": jobs.get(job.replace("-", "_"), "success"), "outputs": {}}
-    return out
 
 
 def green_records() -> dict:
