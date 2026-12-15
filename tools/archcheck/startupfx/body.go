@@ -76,7 +76,7 @@ func (m *freshMarks) node(n ast.Node) {
 		}
 	case *ast.RangeStmt:
 		for _, e := range []ast.Expr{n.Key, n.Value} {
-			if id, ok := e.(*ast.Ident); ok {
+			if id, ok := ast.Unparen(e).(*ast.Ident); ok {
 				m.mark(id, false)
 			}
 		}
@@ -89,7 +89,7 @@ func (m *freshMarks) assign(n *ast.AssignStmt) {
 		return
 	}
 	for i, l := range n.Lhs {
-		if id, ok := l.(*ast.Ident); ok {
+		if id, ok := ast.Unparen(l).(*ast.Ident); ok {
 			m.mark(id, len(n.Lhs) == len(n.Rhs) && isFresh(m.k, n.Rhs[i]))
 		}
 	}

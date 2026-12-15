@@ -74,7 +74,10 @@ func (w *walker) methodFault(name string, t types.Type) string {
 	}
 	for sel := range types.NewMethodSet(t).Methods() {
 		fn := sel.Obj().(*types.Func).Origin()
-		if types.IsInterface(fn.Signature().Recv().Type()) {
+		if w.p.builtElsewhere(fn, t) {
+			return "calls " + name + " with a definition whose method " + fn.FullName() + " another build declares"
+		}
+		if isInterfaceMethod(fn) {
 			continue
 		}
 		if r := w.body(fn); r != "" {

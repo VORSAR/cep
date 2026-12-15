@@ -57,3 +57,19 @@ var effect = func() int {
 }
 
 var viaEffect = effect()
+
+type handler func() int
+
+func (h *handler) set(f handler) { *h = f }
+
+var method handler = func() int { return 0 }
+
+var viaMethod = method()
+
+func rebindMethod() { method.set(nil) }
+
+var valued handler = func() int { return 0 }
+
+var viaValued = valued()
+
+func setter() func(handler) { return valued.set }

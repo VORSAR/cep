@@ -33,7 +33,7 @@ func (p *program) isRebound(v *types.Var) bool {
 	if p.rebound[varKey(v)] || p.untyped[v.Name()] {
 		return true
 	}
-	return !p.main[v.Pkg().Path()] && p.libraryNames()[v.Name()]
+	return !p.isModules(v.Pkg()) && p.libraryNames()[v.Name()]
 }
 
 // libraryNames are the names the libraries' code rebinds or takes the address of.
@@ -54,7 +54,11 @@ func (p *program) libraryNames() map[string]bool {
 // markRebound records the package-level variables f rebinds or takes the address of.
 func (p *program) markRebound(k *pkg, f *ast.File) {
 	ast.Inspect(f, func(n ast.Node) bool {
-		for _, id := range reboundNames(n) {
+		targets := reboundTargets(n)
+		if sel, ok := n.(*ast.SelectorExpr); ok && takesAddress(k.info.Selections[sel]) {
+			targets = []ast.Expr{sel.X}
+		}
+		for _, id := range targetNames(targets) {
 			if v, ok := k.info.Uses[id].(*types.Var); ok && isPackageLevel(v) {
 				p.rebound[varKey(v)] = true
 			}
@@ -63,30 +67,47 @@ func (p *program) markRebound(k *pkg, f *ast.File) {
 	})
 }
 
-// markNames records in names every name f rebinds or takes the address of.
+// takesAddress reports a selected method whose pointer receiver is its operand's address, taken with no & in sight.
+func takesAddress(sel *types.Selection) bool {
+	if sel == nil || sel.Kind() != types.MethodVal || isPointerType(sel.Recv()) {
+		return false
+	}
+	recv := sel.Obj().(*types.Func).Signature().Recv()
+	return recv != nil && isPointerType(recv.Type())
+}
+
+// markNames records in names every name f rebinds or takes the address of, a name anything is selected from included:
+// with no types, the selected may be a method that takes its address.
 func markNames(f *ast.File, names map[string]bool) {
 	ast.Inspect(f, func(n ast.Node) bool {
-		for _, id := range reboundNames(n) {
+		targets := reboundTargets(n)
+		if sel, ok := n.(*ast.SelectorExpr); ok {
+			targets = []ast.Expr{sel.X}
+		}
+		for _, id := range targetNames(targets) {
 			names[id.Name] = true
 		}
 		return true
 	})
 }
 
-// reboundNames are the names n assigns, as the target itself (x = …, p.X = …, a range with =), or takes the address
-// of.
-func reboundNames(n ast.Node) []*ast.Ident {
-	var targets []ast.Expr
+// reboundTargets are the expressions n assigns or takes the address of with &.
+func reboundTargets(n ast.Node) []ast.Expr {
 	switch n := n.(type) {
 	case *ast.AssignStmt:
-		targets = n.Lhs
+		return n.Lhs
 	case *ast.RangeStmt:
-		targets = []ast.Expr{n.Key, n.Value}
+		return []ast.Expr{n.Key, n.Value}
 	case *ast.UnaryExpr:
 		if n.Op == token.AND {
-			targets = []ast.Expr{n.X}
+			return []ast.Expr{n.X}
 		}
 	}
+	return nil
+}
+
+// targetNames are the names among targets: x, or the X of p.X.
+func targetNames(targets []ast.Expr) []*ast.Ident {
 	var out []*ast.Ident
 	for _, t := range targets {
 		switch t := ast.Unparen(t).(type) {

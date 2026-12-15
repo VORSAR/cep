@@ -163,3 +163,9 @@ var c23 = func() int {
 type inner struct{ n int }
 
 type outer struct{ inner }
+
+type impl struct{}
+
+func (impl) as[T any](x T) T { return x }
+
+var c24 = impl{}.as[int](1)

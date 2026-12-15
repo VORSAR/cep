@@ -71,18 +71,35 @@ func Load(root string) (*Tree, error) {
 	if err != nil {
 		return nil, err
 	}
-	t := &Tree{sources: make([]source, len(files)), programs: map[string]*program{}}
+	t := &Tree{programs: map[string]*program{}}
 	for _, m := range modules {
 		if t.programs[m], err = loadModule(filepath.Join(abs, filepath.FromSlash(m))); err != nil {
 			return nil, err
 		}
 	}
-	for i, rel := range files {
-		if t.sources[i], err = read(abs, rel, t.programs[moduleOf(rel, modules)]); err != nil {
+	for _, rel := range t.withLinked(abs, files) {
+		s, err := read(abs, rel, t.programs[moduleOf(rel, modules)])
+		if err != nil {
 			return nil, err
 		}
+		t.sources = append(t.sources, s)
 	}
 	return t, nil
+}
+
+// withLinked adds to files, sorted, each file of a module's own package the walk left out though an import links it:
+// one in a testdata directory, under a name starting with "_", or behind a symbolic link.
+func (t *Tree) withLinked(root string, files []string) []string {
+	for _, p := range t.programs {
+		for name, ks := range p.byFile {
+			rel, err := filepath.Rel(root, name)
+			if rel = filepath.ToSlash(rel); err == nil && ks[0].entry.isMain() && !slices.Contains(files, rel) {
+				files = append(files, rel)
+			}
+		}
+	}
+	slices.Sort(files)
+	return files
 }
 
 // Findings are the rule's breaches in the tree, sorted by file, line and message.
@@ -142,34 +159,37 @@ func moduleOf(rel string, modules []string) string {
 	return best
 }
 
-// source is one judged file: its package in prog, or k nil and the reason when no package of prog holds it.
+// source is one judged file: the packages of prog holding it, the package itself and each test variant, or none and the
+// reason.
 type source struct {
 	untyped string
-	rel     string
+	rel     string // the file below the root
+	abs     string
 	fset    *token.FileSet
-	file    *ast.File
+	file    *ast.File // the first package's syntax
 	prog    *program
-	k       *pkg
+	ks      []*pkg
 }
 
-// read finds rel's syntax in the package of prog holding it, or parses it when none does (prog is nil outside any
+// read finds rel's syntax in the packages of prog holding it, or parses it when none does (prog is nil outside any
 // module) and tells prog which names it rebinds.
 func read(root, rel string, prog *program) (source, error) {
 	abs := filepath.Join(root, filepath.FromSlash(rel))
-	if prog != nil && prog.byFile[abs] != nil {
-		k := prog.byFile[abs]
-		return source{rel: rel, fset: prog.fset, file: k.files[slices.Index(k.names, abs)], prog: prog, k: k}, nil
+	if prog != nil && len(prog.byFile[abs]) > 0 {
+		ks := prog.byFile[abs]
+		return source{rel: rel, abs: abs, fset: prog.fset, file: ks[0].fileAt(abs), prog: prog, ks: ks}, nil
 	}
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, abs, nil, parser.ParseComments|parser.SkipObjectResolution)
 	if err != nil {
 		return source{}, fmt.Errorf("%s: %w", rel, err)
 	}
-	s := source{rel: rel, fset: fset, file: f, untyped: "in a file outside any module"}
+	s := source{rel: rel, abs: abs, fset: fset, file: f, untyped: "in a file outside any module"}
 	if prog == nil {
 		return s, nil
 	}
 	markNames(f, prog.untyped)
+	prog.markElsewhere(filepath.Dir(abs), f)
 	s.untyped = "in a file this machine's build leaves out"
 	if why, ok := prog.broken[abs]; ok {
 		s.untyped = "in a package that does not type-check (" + why + ")"
@@ -177,15 +197,32 @@ func read(root, rel string, prog *program) (source, error) {
 	return s, nil
 }
 
-// findings judges the file: R1, R3 and R4 by its syntax, R2 with its type-checked package when it has one.
+// findings judges the file: R1, R3 and R4 by its syntax, R2 in each package holding it. A package's test files may give
+// its types methods, so one initialiser may run other code in a test variant than in the package itself.
 func (s source) findings() []Finding {
 	at := func(pos token.Pos, msg string) Finding {
-		return Finding{File: s.rel, Line: s.fset.Position(pos).Line, Message: msg}
+		return Finding{File: s.rel, Line: s.fset.PositionFor(pos, false).Line, Message: msg}
 	}
 	out := syntaxFindings(s.file, at)
-	for _, spec := range packageVars(s.file) {
-		for _, r := range s.judgeSpec(spec) {
-			out = append(out, at(r.pos, r.name+" has a start-up effect: "+r.reason))
+	for _, r := range s.refusals() {
+		if f := at(r.pos, r.name+" has a start-up effect: "+r.reason); !slices.Contains(out, f) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// refusals are the file's package-level variables with an effect, in each package holding it.
+func (s source) refusals() []refusal {
+	var out []refusal
+	for _, k := range s.ks {
+		for _, spec := range packageVars(k.fileAt(s.abs)) {
+			out = append(out, s.judgeSpec(k, spec)...)
+		}
+	}
+	if len(s.ks) == 0 {
+		for _, spec := range packageVars(s.file) {
+			out = append(out, s.judgeSpec(nil, spec)...)
 		}
 	}
 	return out

@@ -83,3 +83,7 @@ func (named) Symbols() map[string]lexer.TokenType {
 func (named) Lex(string, io.Reader) (lexer.Lexer, error) { return nil, nil }
 
 var constantMethod = participle.MustBuild[G](participle.Lexer(named("x")))
+
+type late struct{ lexer.Definition }
+
+var testMethod = participle.MustBuild[G](participle.Lexer(late{Definition: rules}))

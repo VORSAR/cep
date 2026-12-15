@@ -221,3 +221,27 @@ func lookup() int { return flag.CommandLine.NFlag() }
 var e48 = flag.CommandLine
 
 var e49 = fs.Lookup("n") == nil
+
+var e50 = parenthesised()
+
+func parenthesised() int {
+	m := map[string]int{}
+	(m) = table
+	m["a"] = 3
+	return 0
+}
+
+var e51 = func() int {
+	m := map[string]int{}
+	for _, (m) = range []map[string]int{table} {
+	}
+	m["a"] = 4
+	return 0
+}()
+
+func (impl) counted[T any](x T) T {
+	counter++
+	return x
+}
+
+var e52 = impl{}.counted[int](1)
