@@ -1,0 +1,29 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the apidiff row's package-removal and module-rename tests join the apidiff row's tests",
+ "moves": [
+  {
+   "from": "gate.runner.tests.test_apidiff_breakit",
+   "to": "gate.runner.tests.test_apidiff",
+   "decls": [
+    "ApidiffPackageRemovalAndModuleRename"
+   ],
+   "qualifiers": {},
+   "copies": []
+  }
+ ],
+ "edits": [
+  {
+   "file": "gate/registry.json",
+   "pointer": "/rows/24/min_wants",
+   "from": 94,
+   "to": 93
+  },
+  {
+   "file": "gate/law.json",
+   "pointer": "/instruments/23/min_wants",
+   "from": 94,
+   "to": 93
+  }
+ ]
+}
