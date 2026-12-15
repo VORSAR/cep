@@ -10,6 +10,7 @@ import unittest
 from datetime import date
 
 from gate.runner import allowlists, deps, sprintid
+from gate.runner.tests.support_deps import REF, SPRINT, entry, listing
 
 ALLOWLIST = "tools/deps-allowlist.json"
 ALLOWED_TEXT = "(allowed: Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC)"
@@ -26,8 +27,6 @@ BSD2 = (
 BSD3 = BSD2 + "3. Neither the name of the holder nor the names of its contributors may be used to endorse or promote\n"
 ISC = "ISC License\n\nPermission to use, copy, modify, and/or distribute this software for any purpose\n"
 GPL3 = "                    GNU GENERAL PUBLIC LICENSE\n                       Version 3, 29 June 2007\n"
-SPRINT = "S1.1c-1"
-REF = "docs/sprints/decisions.md#owner-decisions-2026-11-11"
 CTX = allowlists.EntryContext(  # every entry's sprint and ref pass; test_deps_lane_d.py holds their faults
     today=date(2026, 11, 12),
     tier="T2",
@@ -36,26 +35,6 @@ CTX = allowlists.EntryContext(  # every entry's sprint and ref pass; test_deps_l
     issues=frozenset(),
     resolve=lambda ref: "" if ref == REF else f"unresolved {ref}",
 )
-
-
-def entry(module: str, version: str = "v1.0.0", license: str = "MIT") -> dict:
-    return {
-        "module": module,
-        "version": version,
-        "scope": "runtime",
-        "license": license,
-        "approved": "2026-11-11",
-        "why": "a fixture",
-        "sprint": SPRINT,
-        "ref": REF,
-    }
-
-
-def listing(*entries: dict, schema: int = 1, note: str | None = "a fixture") -> str:
-    data: dict = {"schema": schema, "modules": list(entries)}
-    if note is not None:
-        data["note"] = note
-    return json.dumps(data)
 
 
 def E(module: str, version: str = "v1.0.0", license: str = "MIT") -> deps.Entry:
