@@ -12,7 +12,7 @@ from gate.toolchain import install, manifest
 from gate.toolchain.tests import support
 from gate.toolchain.tests.support import Member
 
-MEMBERS = [
+SMALL_TOOL_MEMBERS = [
     Member("demo", "d", mode=0o755),
     Member("demo/bin/demo", data=b"#!tool\n", mode=0o775),
     Member("demo/bin/link", "l", link="demo"),
@@ -24,7 +24,7 @@ MEMBERS = [
 class ArchivePinsAgainstTheInstaller(support.ToolchainTest):
     def setUp(self) -> None:
         super().setUp()
-        self.archive = support.write_archive(os.path.join(self.world, "demo.tar.gz"), MEMBERS)
+        self.archive = support.write_archive(os.path.join(self.world, "demo.tar.gz"), SMALL_TOOL_MEMBERS)
         self.temp = os.path.join(self.world, "private-tmp")
         os.makedirs(self.temp)
         patch = mock.patch.object(tempfile, "tempdir", self.temp)  # archive_pins' mkdtemp() lands here
