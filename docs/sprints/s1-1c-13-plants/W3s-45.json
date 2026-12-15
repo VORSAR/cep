@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-45#0",
+      "assertion": "gate/toolchain/tests/test_breakit_archive.py:49",
+      "file": "gate/toolchain/install.py",
+      "find": "print(f\"{tool.name} {tool.version}: {state}\", file=out, flush=True)",
+      "replace": "print(f\"{tool.name} {tool.version} {state}\", file=out, flush=True)",
+      "before": {
+        "py": "gate.toolchain.tests.test_breakit_archive.TruncatedArchive.test_the_whole_archive_installs_both_members"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_breakit_archive.TruncatedArchive.test_the_whole_archive_installs_both_members"
+      }
+    },
+    {
+      "id": "W3s-45#1",
+      "assertion": "gate/toolchain/tests/test_breakit_archive.py:50",
+      "file": "gate/toolchain/install.py",
+      "find": "                        self._member(tf, member)\n",
+      "replace": "                        if not member.name.endswith(\"second\"):\n                            self._member(tf, member)\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_breakit_archive.TruncatedArchive.test_the_whole_archive_installs_both_members"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_breakit_archive.TruncatedArchive.test_the_whole_archive_installs_both_members"
+      }
+    },
+    {
+      "id": "W3s-45#2",
+      "assertion": "gate/toolchain/tests/test_breakit_archive.py:58",
+      "file": "gate/toolchain/install.py",
+      "find": "                _check_ends_whole(tf)\n",
+      "replace": "                pass\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_breakit_archive.TruncatedArchive.test_a_tar_stream_cut_inside_a_header_is_refused"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_breakit_archive.TruncatedArchive.test_a_tar_stream_cut_inside_a_header_is_refused"
+      }
+    },
+    {
+      "id": "W3s-45#3",
+      "assertion": "gate/toolchain/tests/test_breakit_archive.py:59",
+      "file": "gate/toolchain/install.py",
+      "find": "    print(\"GATE FAILED\", file=out)\n",
+      "replace": "    print(\"GATE STOPPED\", file=out)\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_breakit_archive.TruncatedArchive.test_a_tar_stream_cut_inside_a_header_is_refused"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_breakit_archive.TruncatedArchive.test_a_tar_stream_cut_inside_a_header_is_refused"
+      }
+    },
+    {
+      "id": "W3s-45#4",
+      "assertion": "gate/toolchain/tests/test_breakit_archive.py:60",
+      "file": "gate/toolchain/install.py",
+      "find": "            except _Rejected as e:\n                raise InstallError(\n",
+      "replace": "            except _Rejected as e:\n                os.makedirs(os.path.join(home, \"bin\"))\n                raise InstallError(\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_breakit_archive.TruncatedArchive.test_a_tar_stream_cut_inside_a_header_is_refused"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_breakit_archive.TruncatedArchive.test_a_tar_stream_cut_inside_a_header_is_refused"
+      }
+    }
+  ]
+}
