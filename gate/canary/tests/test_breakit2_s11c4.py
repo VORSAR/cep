@@ -20,7 +20,7 @@ AssertionError: ManifestError not raised
 """
 
 
-class Summary(unittest.TestCase):
+class SummaryBreaks(unittest.TestCase):
     # test_commands.Summary's world (a repo with tools.json and pin_tests.json, the artifacts, the candidate), without
     # running its own tests a second time.
     setUp = commands.Summary.setUp
