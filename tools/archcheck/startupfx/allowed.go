@@ -176,3 +176,11 @@ func (w *walker) fmtSafe(a ast.Expr) bool {
 	fn, ok := w.p.objectIn(v, init.Fun).(*types.Func)
 	return ok && (fn.FullName() == "errors.New" || fn.FullName() == "fmt.Errorf")
 }
+
+// ComputesFromArguments reports a library function a start-up may call that computes its result from its arguments
+// alone: an allowed function but a flag's registration, which others can observe, and a parser builder, which calls
+// its definition's methods.
+func ComputesFromArguments(fn *types.Func) bool {
+	rule, ok := allowed[fn.Origin().FullName()]
+	return ok && rule != flagCommand && rule != definitionArgs
+}

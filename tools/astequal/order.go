@@ -70,11 +70,11 @@ func (r *rewrittenSide) initialiserKeys() map[ast.Expr]string {
 	return initialisers
 }
 
-// initRoles are the roles of the compared units' initialisation-order entries, by key. free are the order-free ones
-// (startup.orderFree): with no effect and no package-level variable read, the initialiser gives the same value at any
-// place in the order, and no initialiser whose reads Go's order follows can observe where it ran. dynamic are those
-// whose start-up makes a call the judge does not follow (startup.dynamic). dispatched are the free ones such a call
-// may read with no initialisation dependency: Go's order follows every reference but a method called through an
+// initRoles are the roles of the compared units' initialisation-order entries, by key, given a start-up with no
+// effects. free are the order-free ones (initialiserReads.orderFree): with no package-level variable read, the
+// initialiser gives the same value at any place in the order, and no initialiser whose reads Go's order follows can
+// observe where it ran. dynamic are those that make a call the walk does not follow. dispatched are the free ones such
+// a call may read with no initialisation dependency: Go's order follows every reference but a method called through an
 // interface (a function value comes from a reference some initialiser makes), so only a method can read a variable
 // unseen, and only a test-file method can name a test-file variable. A free entry setting a variable of a
 // production file, or one a test-file method reaches (methodReached), is dispatched.
@@ -85,7 +85,6 @@ type initRoles struct {
 // orderFreeEntries are the initRoles of the compared units' initialisation-order entries.
 func (r *rewrittenSide) orderFreeEntries(dirs map[string]bool) initRoles {
 	initialisers := r.initialiserKeys()
-	j := newStartupJudge(r.side)
 	reached, k := methodReached(r.side, dirs)
 	roles := initRoles{free: map[string]bool{}, dynamic: map[string]bool{}, dispatched: map[string]bool{}}
 	for _, cu := range r.side.units {
@@ -93,9 +92,9 @@ func (r *rewrittenSide) orderFreeEntries(dirs map[string]bool) initRoles {
 			continue
 		}
 		for _, initializer := range cu.info.InitOrder {
-			key, s := r.initializerKey(initializer, initialisers), j.exprs(cu.info, initializer.Rhs)
-			roles.free[key], roles.dynamic[key] = s.orderFree(), s.dynamic
-			roles.dispatched[key] = s.orderFree() && slices.ContainsFunc(initializer.Lhs, func(v *types.Var) bool {
+			key, reads := r.initializerKey(initializer, initialisers), readsOf(r.side, cu.info, initializer.Rhs)
+			roles.free[key], roles.dynamic[key] = reads.orderFree(), reads.unfollowed
+			roles.dispatched[key] = reads.orderFree() && slices.ContainsFunc(initializer.Lhs, func(v *types.Var) bool {
 				return !isTestFileObject(r.side, v) || reached[k.key(v)]
 			})
 		}
