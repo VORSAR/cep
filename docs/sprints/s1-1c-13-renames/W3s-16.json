@@ -1,0 +1,62 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the copy check's fixtures are copied into support_vulndb, and the deps register's builders into support_deps",
+ "moves": [
+  {
+   "from": "gate.runner.tests.test_vulndb",
+   "to": "gate.runner.tests.support_vulndb",
+   "decls": [],
+   "qualifiers": {},
+   "copies": [
+    {
+     "from": "gate.runner.tests.test_vulndb:SHA",
+     "to": "gate.runner.tests.support_vulndb:SHA"
+    },
+    {
+     "from": "gate.runner.tests.test_vulndb:ROOT",
+     "to": "gate.runner.tests.support_vulndb:ROOT"
+    },
+    {
+     "from": "gate.runner.tests.test_vulndb:entry",
+     "to": "gate.runner.tests.support_vulndb:entry"
+    },
+    {
+     "from": "gate.runner.tests.test_vulndb:semver",
+     "to": "gate.runner.tests.support_vulndb:semver"
+    },
+    {
+     "from": "gate.runner.tests.test_vulndb:member_db",
+     "to": "gate.runner.tests.support_vulndb:member_db"
+    },
+    {
+     "from": "gate.runner.tests.test_vulndb:stamp",
+     "to": "gate.runner.tests.support_vulndb:stamp"
+    }
+   ]
+  },
+  {
+   "from": "gate.runner.tests.test_deps",
+   "to": "gate.runner.tests.support_deps",
+   "decls": [],
+   "qualifiers": {},
+   "copies": [
+    {
+     "from": "gate.runner.tests.test_deps:SPRINT",
+     "to": "gate.runner.tests.support_deps:SPRINT"
+    },
+    {
+     "from": "gate.runner.tests.test_deps:REF",
+     "to": "gate.runner.tests.support_deps:REF"
+    },
+    {
+     "from": "gate.runner.tests.test_deps:entry",
+     "to": "gate.runner.tests.support_deps:entry"
+    },
+    {
+     "from": "gate.runner.tests.test_deps:listing",
+     "to": "gate.runner.tests.support_deps:listing"
+    }
+   ]
+  }
+ ]
+}
