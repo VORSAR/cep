@@ -61,8 +61,8 @@ var directoryFuncs = map[[2]string]bool{
 	{"runtime", "Caller"}: true, {"runtime", "Callers"}: true,
 }
 
-// directoryRefusals refuse a moved or copied declaration that reads its from directory's testdata or calls a function
-// whose result depends on the package's directory.
+// directoryRefusals refuse a moved or copied declaration that reads its from directory's testdata, calls a function
+// whose result depends on the package's directory, or reads a name of its test binary or package (nameRefusals).
 func directoryRefusals(c *typeCheckedSide, p movedPair, tracked map[string]bool) []string {
 	node := declNodeOf(c, p.before)
 	if node == nil {
@@ -89,7 +89,7 @@ func directoryRefusals(c *typeCheckedSide, p movedPair, tracked map[string]bool)
 		}
 		return true
 	})
-	return slices.Compact(refused)
+	return slices.Compact(append(refused, nameRefusals(c, p, node, info)...))
 }
 
 // directoryFunc is the called function as <package>.<Name> when it is one of directoryFuncs; "" for any other call.
