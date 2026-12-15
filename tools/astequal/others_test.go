@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -364,5 +365,96 @@ func TestPathFormsNetsPkgBareSubstituted(t *testing.T) {
 	}
 	if got := applyPathForms(netsFile, "internal/plan", m, lawModule, nil); got != "internal/plan" {
 		t.Errorf("applyPathForms(nets.json, internal/plan) = %q, want it unchanged for the whole file", got)
+	}
+}
+
+// timedMove is the move of TestMoved from internal/a to the directory to, TestKept staying in internal/a, with each
+// side's gate/timing.json and gate/bench/tests/test_load.py and the literals that edit them.
+func timedMove(t *testing.T, to string, before, after [2]string, literals ...literalEdit) renameOutcome {
+	t.Helper()
+	test := func(pkg, name string) string {
+		return "package " + pkg + "\n\nimport \"testing\"\n\nfunc " + name + "(t *testing.T) {}\n"
+	}
+	both := []string{"internal/a/keep_test.go", test("a", "TestKept"), to + "/stay_test.go", test("b", "TestStays")}
+	gate := func(s [2]string) []string {
+		return []string{"gate/timing.json", s[0], "gate/bench/tests/test_load.py", s[1]}
+	}
+	m := &renameMap{schema: 2, literals: literals, moves: []testMove{{from: "internal/a", to: to,
+		decls: []string{"internal/a/a.TestMoved"}}}}
+	return kindOutcome(t, m,
+		slices.Concat(both, []string{"internal/a/moved_test.go", test("a", "TestMoved")}, gate(before)),
+		slices.Concat(both, []string{to + "/moved_test.go", test("b", "TestMoved")}, gate(after)))
+}
+
+// timedIn are gate/timing.json and test_load.py naming TestMoved in package moved, on line 2 of each, and TestKept in
+// package kept, on line 3.
+func timedIn(moved, kept string) [2]string {
+	entry := func(pkg, name string) string {
+		return `{"pkg": "` + pkg + `", "test": "` + name + `", "count": 10, "timeout_s": 300}`
+	}
+	return [2]string{
+		"{\"schema\": 1, \"go\": [\n" + entry(moved, "TestMoved") + ",\n" + entry(kept, "TestKept") + "\n], \"py\": []}\n",
+		"WALLS = {\n    (\"" + moved + "\", \"TestMoved\"): 0.8,\n    (\"" + kept + "\", \"TestKept\"): 0.7,\n}\n",
+	}
+}
+
+// packageLiterals edit from to the package to on the line of gate/timing.json and of test_load.py.
+func packageLiterals(to string, line int) []literalEdit {
+	return []literalEdit{{file: "gate/timing.json", line: line, from: "internal/a", to: to},
+		{file: "gate/bench/tests/test_load.py", line: line, from: "internal/a", to: to}}
+}
+
+// A move takes its test's package name with it in the data files that name the test.
+func TestMoveEditsTheLiteralsNamingItsTest(t *testing.T) {
+	t.Parallel()
+	o := timedMove(t, "internal/b", timedIn("internal/a", "internal/a"), timedIn("internal/b", "internal/a"),
+		packageLiterals("internal/b", 2)...)
+	if exitOf(o) != 0 {
+		t.Fatalf("exit %d, differ %q, refused %q; want 0", exitOf(o), o.differ, o.refused)
+	}
+}
+
+// TestKept stays in internal/a: its package name is no rename of the move that takes TestMoved away.
+func TestMoveDoesNotEditTheLiteralsOfAnotherTest(t *testing.T) {
+	t.Parallel()
+	o := timedMove(t, "internal/b", timedIn("internal/a", "internal/a"), timedIn("internal/b", "internal/b"),
+		slices.Concat(packageLiterals("internal/b", 2), packageLiterals("internal/b", 3))...)
+	want := []string{ // the files in path order
+		`literals[3]: "internal/a" → "internal/b" is not a rename under this map (a → b is not a pair of the map)`,
+		`literals[2]: "internal/a" → "internal/b" is not a rename under this map (a → b is not a pair of the map)`}
+	if exitOf(o) != 2 || !slices.Equal(o.refused, want) {
+		t.Fatalf("exit %d, differ %q, refused %q; want 2 with %q", exitOf(o), o.differ, o.refused, want)
+	}
+}
+
+// A test of the moved one's name in another package stays, and so does its row.
+func TestMoveDoesNotEditTheLiteralOfANamesakeElsewhere(t *testing.T) {
+	t.Parallel()
+	namesake := func(s [2]string) [2]string {
+		return [2]string{strings.Replace(s[0], "TestKept", "TestMoved", 1), strings.Replace(s[1], "TestKept", "TestMoved", 1)}
+	}
+	o := timedMove(t, "internal/b", namesake(timedIn("internal/a", "internal/x/a")),
+		namesake(timedIn("internal/b", "internal/x/b")), slices.Concat(packageLiterals("internal/b", 2),
+			[]literalEdit{{file: "gate/timing.json", line: 3, from: "internal/x/a", to: "internal/x/b"},
+				{file: "gate/bench/tests/test_load.py", line: 3, from: "internal/x/a", to: "internal/x/b"}})...)
+	want := []string{
+		`literals[3]: "internal/x/a" → "internal/x/b" is not a rename under this map (a → b is not a pair of the map)`,
+		`literals[2]: "internal/x/a" → "internal/x/b" is not a rename under this map (a → b is not a pair of the map)`}
+	if exitOf(o) != 2 || !slices.Equal(o.refused, want) {
+		t.Fatalf("exit %d, differ %q, refused %q; want 2 with %q", exitOf(o), o.differ, o.refused, want)
+	}
+}
+
+// Directories of different depths pair no element, so no literal of the move is a rename.
+func TestMoveBetweenDirectoriesOfDifferentDepthEditsNoLiteral(t *testing.T) {
+	t.Parallel()
+	for _, to := range []string{"b", "internal/c/b"} {
+		o := timedMove(t, to, timedIn("internal/a", "internal/a"), timedIn(to, "internal/a"), packageLiterals(to, 2)...)
+		want := []string{
+			`literals[1]: "internal/a" → "` + to + `" is not a rename under this map (runs differ in number)`,
+			`literals[0]: "internal/a" → "` + to + `" is not a rename under this map (runs differ in number)`}
+		if exitOf(o) != 2 || !slices.Equal(o.refused, want) {
+			t.Errorf("to %s: exit %d, differ %q, refused %q; want 2 with %q", to, exitOf(o), o.differ, o.refused, want)
+		}
 	}
 }

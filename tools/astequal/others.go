@@ -28,10 +28,9 @@ const (
 // importRulesFile is the one file whose bare package directories take the path forms.
 const importRulesFile = "tools/importcheck/rules.json"
 
-// changedFileRule picks the one rule of the changed-file table that examines path. A Python-owned file is
-// matched before the file kinds, so a .md or .go file of a gate testdata directory is refused; a
-// Go-owned golden or testdata file (.go files under testdata/ included) is rule R when a text entry
-// names it and refused when none does.
+// changedFileRule picks the one rule of the changed-file table that examines path. A Python-owned file is matched
+// before the file kinds, so a .md or .go file of a gate testdata directory is refused; a Go-owned golden or testdata
+// file (.go files under testdata/ included) is rule R when a text entry names it and refused when none does.
 func changedFileRule(path string, m *renameMap, mapPath string) changedFileKind {
 	inText := slices.ContainsFunc(m.text, func(t textFile) bool { return t.file == path })
 	switch {
@@ -49,8 +48,7 @@ func changedFileRule(path string, m *renameMap, mapPath string) changedFileKind 
 	return sourceOrDataFileRule(path, inText)
 }
 
-// sourceOrDataFileRule is the rest of the changed-file table, for a path that is neither the map nor a golden
-// or testdata file.
+// sourceOrDataFileRule is the rest of the changed-file table: a path neither the map nor a golden or testdata file.
 func sourceOrDataFileRule(path string, inText bool) changedFileKind {
 	switch {
 	case strings.HasSuffix(path, ".go") && strings.HasPrefix(path, "gate/proofs/"):
@@ -166,8 +164,7 @@ func isGoldenOrTestdata(path string) bool {
 	return strings.HasSuffix(path, ".golden") || slices.Contains(strings.Split(path, "/"), "testdata")
 }
 
-// isPythonOwned reports a golden or testdata file of the gate: under gate/ and inside a testdata
-// directory or ending .golden.
+// isPythonOwned reports a golden or testdata file of the gate (under gate/).
 func isPythonOwned(path string) bool {
 	return strings.HasPrefix(path, "gate/") && isGoldenOrTestdata(path)
 }
@@ -177,15 +174,13 @@ func pythonOwnedRefusal(path string) string {
 	return path + " is Python-owned; no Python test regenerates a file"
 }
 
-// goldenNotInTextRefusal is the exit-2 message of rule R for a changed Go-owned golden or
-// testdata file that no text entry names.
+// goldenNotInTextRefusal is rule R's exit-2 message for a changed Go-owned golden or testdata file not in text.
 func goldenNotInTextRefusal(path string) string {
 	return path + " changed and is not in text (a golden is regenerated only with its test named)"
 }
 
-// unpairedPaths refuses each path added or deleted (on one side only) that no files or packages entry
-// pairs: a deleted path by an entry's from, an added path by its to. The map itself is excepted.
-// The messages are sorted.
+// unpairedPaths refuses, sorted, each path added or deleted (on one side only) that no files or packages entry pairs:
+// a deleted path by an entry's from, an added path by its to. The map itself is excepted.
 func unpairedPaths(changedBefore, changedAfter []string, m *renameMap, mapPath string) []string {
 	var refused []string
 	for _, p := range changedBefore {
@@ -203,8 +198,7 @@ func unpairedPaths(changedBefore, changedAfter []string, m *renameMap, mapPath s
 }
 
 func pathMoveFrom(move pathMove) string { return move.from }
-
-func pathMoveTo(move pathMove) string { return move.to }
+func pathMoveTo(move pathMove) string   { return move.to }
 
 // isPairedPath reports whether a files entry's side is path or a packages entry's side holds it.
 func isPairedPath(path string, m *renameMap, sideOf func(pathMove) string) bool {
@@ -212,10 +206,9 @@ func isPairedPath(path string, m *renameMap, sideOf func(pathMove) string) bool 
 		slices.ContainsFunc(m.packages, func(move pathMove) bool { return strings.HasPrefix(path, sideOf(move)+"/") })
 }
 
-// applyPathForms applies the path forms P to one whole string value of file: the first
-// files or packages entry whose form the value takes is substituted; anything else, prose holding a
-// path included, is returned unchanged. module is the module path ("github.com/vorsar/cep");
-// trackedBefore holds the before side's tracked file paths.
+// applyPathForms applies the path forms P to one whole string value of file: the first files or packages entry whose
+// form the value takes is substituted; anything else, prose holding a path included, is returned unchanged. module is
+// the module path ("github.com/vorsar/cep"); trackedBefore holds the before side's tracked file paths.
 func applyPathForms(file, value string, m *renameMap, module string, trackedBefore map[string]bool) string {
 	for _, move := range m.files {
 		if moved, ok := applyFileForms(value, move); ok {
@@ -230,10 +223,9 @@ func applyPathForms(file, value string, m *renameMap, module string, trackedBefo
 	return value
 }
 
-// applyNetsFieldPathForms applies the path forms to one string field of a net in gate/nets.json. A
-// net's pkg and file are repo-relative paths by the nets schema, so when applyPathForms leaves them
-// as they are, a bare value equal to a packages entry's from, or starting from/, takes its to; every
-// other field (find, replace, patch, guards) takes applyPathForms alone.
+// applyNetsFieldPathForms applies the path forms to one string field of a net in gate/nets.json. A net's pkg and file
+// are repo-relative paths by the nets schema, so when applyPathForms leaves them as they are, a bare value equal to a
+// packages entry's from, or starting from/, takes its to; every other field takes applyPathForms alone.
 func applyNetsFieldPathForms(field, value string, m *renameMap, anchor pathFormsAnchor) string {
 	moved := applyPathForms(netsFile, value, m, anchor.module, anchor.trackedBefore)
 	if moved != value || (field != "pkg" && field != "file") {
@@ -247,8 +239,7 @@ func applyNetsFieldPathForms(field, value string, m *renameMap, anchor pathForms
 	return value
 }
 
-// applyFileForms substitutes a files entry: the path whole or followed by '/', ':' or '#'; for a
-// .py file also its dotted module whole or followed by '.'.
+// applyFileForms substitutes a files entry: the path, whole or before '/', ':' or '#', or a .py file's dotted module.
 func applyFileForms(value string, move pathMove) (string, bool) {
 	if rest, ok := strings.CutPrefix(value, move.from); ok && (rest == "" || strings.ContainsAny(rest[:1], "/:#")) {
 		return move.to + rest, true
@@ -289,12 +280,7 @@ func applyPackageForms(file, value string, move pathMove, module string, tracked
 
 // isPackagePattern reports a rest made only of the patterns `*` and `...`.
 func isPackagePattern(rest string) bool {
-	for element := range strings.SplitSeq(rest, "/") {
-		if element != "*" && element != "..." {
-			return false
-		}
-	}
-	return true
+	return !slices.ContainsFunc(strings.Split(rest, "/"), func(e string) bool { return e != "*" && e != "..." })
 }
 
 // namesTrackedPath reports whether path, without a trailing /... or /*, is a tracked file or a
@@ -324,9 +310,9 @@ type locatedLiteral struct {
 	edit          literalEdit
 }
 
-// compareRuleT is rule T, for data and other-language files: after must be before with
-// path's literals entries applied, each located by its line or found once, each passing the token
-// rule. differ names the first differing after-side line; refused holds the exit-2 messages.
+// compareRuleT is rule T, for data and other-language files: after must be before with path's literals entries
+// applied, each located by its line or found once, each passing the token rule. differ names the first differing
+// after-side line; refused holds the exit-2 messages.
 func compareRuleT(path string, before, after []byte, m *renameMap) (differ, refused []string) {
 	var located []locatedLiteral
 	for i, edit := range m.literals {
@@ -339,7 +325,8 @@ func compareRuleT(path string, before, after []byte, m *renameMap) (differ, refu
 			continue
 		}
 		located = append(located, locatedLiteral{i, offset, edit})
-		if refusal := literalTokenRefusal(i, edit, m); refusal != "" {
+		line, _, _ := bytes.Cut(before[bytes.LastIndexByte(before[:offset], '\n')+1:], []byte("\n"))
+		if refusal := literalTokenRefusal(i, edit, m, line); refusal != "" {
 			refused = append(refused, refusal)
 		}
 	}
@@ -409,17 +396,30 @@ func splitsWord(body []byte, place int) bool {
 	return 0 < place && place < len(body) && isIdentifierByte(body[place-1]) && isIdentifierByte(body[place])
 }
 
-// literalTokenRefusal applies the token rule to the text between the literal's quotes; a literals-only map's listed
-// edit is itself the change it allows.
-func literalTokenRefusal(i int, edit literalEdit, m *renameMap) string {
-	if m.isLiteralsOnly() {
-		return "" // a string-only commit's listed edit is itself the change it allows
-	}
-	reason, ok := applyTokenRule(betweenQuotes(edit.from), betweenQuotes(edit.to), renamePairs(m))
-	if ok {
+// literalTokenRefusal applies the token rule to the text between the quotes of edit's literal, which is on line; a
+// literals-only map's listed edit is itself the change it allows.
+func literalTokenRefusal(i int, edit literalEdit, m *renameMap, line []byte) string {
+	pairs := renamePairs(m)
+	addMovedTestPairs(edit, m, line, pairs)
+	reason, ok := applyTokenRule(betweenQuotes(edit.from), betweenQuotes(edit.to), pairs)
+	if ok || m.isLiteralsOnly() {
 		return ""
 	}
 	return fmt.Sprintf(`literals[%d]: "%s" → "%s" is not a rename under this map (%s)`, i, edit.from, edit.to, reason)
+}
+
+// addMovedTestPairs adds the differing elements of the two directories of each Go move when edit's literal is the
+// first and line names a test of the move: a data file's row goes with its test, and no other row changes.
+func addMovedTestPairs(edit literalEdit, m *renameMap, line []byte, pairs map[string][]string) {
+	for _, mv := range m.moves {
+		named := slices.ContainsFunc(mv.decls, func(d string) bool {
+			o, ok := parseTestObject(d)
+			return ok && isRunTestName(o.name) && bytes.Contains(line, []byte(`"`+o.name+`"`))
+		})
+		if named && betweenQuotes(edit.from) == mv.from {
+			addDifferingElements(mv.from, mv.to, "/", func(old, to string) { pairs[old] = append(pairs[old], to) })
+		}
+	}
 }
 
 // betweenQuotes strips the outer quote characters of a whole quoted token; other text is returned as is.
@@ -430,9 +430,9 @@ func betweenQuotes(s string) string {
 	return s
 }
 
-// renamePairs holds the token rule's old → new pairs: each go and py entry's last
-// element and its to, each files move's differing parts (addFileMoveElements), and each packages pair's
-// differing path elements. One old spelling may have several targets, each listed once in map order.
+// renamePairs holds the token rule's old → new pairs: each go and py entry's last element and its to, each files
+// move's differing parts (addFileMoveElements), and each packages pair's differing path elements. One old spelling may
+// have several targets, each listed once in map order. A Go move's directories are addMovedTestPairs'.
 func renamePairs(m *renameMap) map[string][]string {
 	pairs := map[string][]string{}
 	add := func(old, to string) {
@@ -455,8 +455,8 @@ func renamePairs(m *renameMap) map[string][]string {
 	return pairs
 }
 
-// addDifferingElements adds each element of from that differs from to's element at the same place,
-// both split on sep; paths of different lengths pair nothing.
+// addDifferingElements adds each element of from that differs from to's element at the same place, both split on sep;
+// paths of different lengths pair nothing.
 func addDifferingElements(from, to, sep string, add func(old, to string)) {
 	fromElements, toElements := strings.Split(from, sep), strings.Split(to, sep)
 	if len(fromElements) != len(toElements) {
