@@ -9,31 +9,6 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// keyedAlertProgram: one keyed plain rule with a filter that the probe events fail; a second stream so a fixture's virtual
-// floor moves too.
-const keyedAlertProgram = `language cep/0.1;
-
-stream S (k string, n int, ts timestamp)
-  time ts watermark bounded 1 min;
-
-stream T (k string, ts timestamp)
-  time ts watermark ascending;
-
-stream O (k string, n int, ts timestamp);
-
-rule Keyed
-  intent 'Alert per key when n is large.'
-  partition by k of S ttl 10 min
-  from S[n > 100]
-  select k, n
-  output first every 5 min
-  insert into O;
-`
-
-func keyedEvent(k string, n, ts int64) event.Event {
-	return event.Event{StreamID: 0, Ts: ts, Values: []event.Value{rtStr(k), {Kind: event.TInt, I: n}, {Kind: event.TTimestamp, T: ts}}}
-}
-
 // TestSyncEventStepAllocatesNothingForANonMatchingResidentKeyAsTimeAdvances: the replay path's event step allocates nothing for a non-matching
 // event of a resident key. TestSyncNoMatchAllocatesNothing holds the event time still (no watermark moves); here each
 // event is 1 ms later, so the stream's admission and the virtual floor move every step, as in any real recording.

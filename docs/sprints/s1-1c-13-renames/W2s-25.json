@@ -1,0 +1,17 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the keyed alert program and its event, which the Sync allocation and rate-limit tests share, join program_helpers_test.go",
+  "reshapes": [
+    {
+      "dir": "internal/runtime",
+      "from": [
+        "sync_allocs_test.go",
+        "program_helpers_test.go"
+      ],
+      "to": [
+        "sync_allocs_test.go",
+        "program_helpers_test.go"
+      ]
+    }
+  ]
+}
