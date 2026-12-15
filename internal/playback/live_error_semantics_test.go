@@ -115,7 +115,7 @@ func TestEachErrorClassMovesOnlyItsOwnCounters(t *testing.T) {
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
 			t.Parallel()
-			p := buildProgram(t, "qa-errors.cep", errorClassesProgram)
+			p := buildProgram(t, "errors.cep", errorClassesProgram)
 			s := streamIndex(t, p, "S")
 			live := startLive(t, p, 2, newSteppingClock(ldT0, ldSec).now, nil)
 			for _, js := range row.payloads {
@@ -152,7 +152,7 @@ func TestEachErrorClassMovesOnlyItsOwnCounters(t *testing.T) {
 // to the caller, as Send's is; a well-formed payload on a source stream is not.
 func TestSendPayloadRefusesAWrongTarget(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-errors.cep", errorClassesProgram)
+	p := buildProgram(t, "errors.cep", errorClassesProgram)
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, nil)
 	if err := live.r.SendPayload(live.ctx, 0, streamIndex(t, p, "S"), []byte(streamSPayload(0))); err != nil {
 		t.Fatalf("SendPayload on S: %v; want nil", err)
@@ -227,7 +227,7 @@ func flagCases(name string) []flagCase {
 // the flag each key's output carries, and the stream's counters.
 func runFlagCases(t *testing.T, src, name, out string) (map[string]string, int64) {
 	t.Helper()
-	p := buildProgram(t, "qa-flag.cep", src)
+	p := buildProgram(t, "flag.cep", src)
 	s := streamIndex(t, p, name)
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, nil)
 	sch := p.Streams[s].Schema
