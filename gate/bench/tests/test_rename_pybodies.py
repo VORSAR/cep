@@ -354,6 +354,39 @@ class UnusedImportTest(unittest.TestCase):
         self.assertIn(f"renamecheck: {MA}: import sep dropped; nothing uses it after", lines)
 
 
+class DropReadByNameTest(unittest.TestCase):
+    """A body change or a removal does not drop an import that other code may read by the name's spelling."""
+
+    B = "gate/zz/tests/test_b.py"
+
+    def _dropping_os(self, b: str, note: str = "x") -> tuple[int, list[str]]:
+        """The verdict on a body change of test_two that stops reading os, whose import the commit drops, beside b."""
+        before = BODY.replace("import unittest\n", "import os\nimport unittest\n").replace(
+            "self.assertEqual(shared(2), 4)", f"self.assertTrue(os.sep, {note!r})"
+        )
+        after = BODY.replace("self.assertEqual(shared(2), 4)", f"self.assertTrue(shared(2), {note!r})")
+        return _verdict({A: before, self.B: b}, {A: after, self.B: b}, _changed(f"py:{MA}.OneTest.test_two"))
+
+    def test_dropping_an_import_another_module_reads_by_name_is_unequal(self) -> None:
+        for b in (
+            f'from unittest import mock\n\nPATCH = mock.patch("{MA}.os.sep", "/q")\n',
+            "from gate.zz.tests import test_a\n\nSEP = test_a.os.sep\n",
+            'from gate.zz.tests import test_a\n\nOS = getattr(test_a, "os", None)\n',
+            f"from {MA} import os\n",
+        ):
+            with self.subTest(b):
+                self.assertEqual(self._dropping_os(b), (1, [f"renamecheck: {MA}: statement 1 differs"]))
+
+    def test_dropping_an_import_its_own_module_names_in_a_string_is_unequal(self) -> None:
+        self.assertEqual(self._dropping_os("", note="os"), (1, [f"renamecheck: {MA}: statement 1 differs"]))
+
+    def test_dropping_an_import_a_message_only_mentions_is_equal_and_printed(self) -> None:
+        b = 'from gate.zz.tests import test_a\n\nNOTE = test_a, "the os path"\n'
+        code, lines = self._dropping_os(b, note="os-release is read")
+        self.assertEqual(code, 0, lines)
+        self.assertIn(f"renamecheck: {MA}: import os dropped; nothing uses it after", lines)
+
+
 ADD_OS = BODY.replace("import unittest\n", "import os\nimport unittest\n")
 TWO_READS = "self.assertEqual(shared(2), 4)"
 OS_ADDED = f"renamecheck: {MA}: import os added; only changed bodies read it"
