@@ -71,25 +71,22 @@ func renamesVerdict(dir, mapPath, before, after string) (renameOutcome, error) {
 // compareRevisionSides loads both sides with one file set, each with the changed paths, its tracked paths and the bytes
 // of its tracked files, and compares them under the map; when the compare finds no difference, the leftover scan at the
 // after side; when nothing is refused, rule G's check 1 and rule R run in the after side's tree, kept until they have
-// run. The nothing-compared refusal names the two revisions.
+// run. The nothing-compared refusal names the two revisions. A map whose proof assumes a start-up with no effects is
+// compared only when neither tree has one (startupRefusals).
 func compareRevisionSides(dir, before, after string, m *renameMap, changed []string) (renameOutcome, error) {
 	fset := token.NewFileSet()
-	b, beforeTree, cleanupBefore, err := loadRevisionSide(dir, before, fset)
+	b, beforeTree, cleanupBefore, err := loadChangedSide(dir, before, changed, fset)
 	if err != nil {
 		return renameOutcome{}, err
 	}
 	defer cleanupBefore()
-	a, afterTree, cleanupAfter, err := loadRevisionSide(dir, after, fset)
+	a, afterTree, cleanupAfter, err := loadChangedSide(dir, after, changed, fset)
 	if err != nil {
 		return renameOutcome{}, err
 	}
 	defer cleanupAfter()
-	b.changed, a.changed = changed, changed
-	if err := loadTrackedFiles(dir, beforeTree, before, &b); err != nil {
-		return renameOutcome{}, err
-	}
-	if err := loadTrackedFiles(dir, afterTree, after, &a); err != nil {
-		return renameOutcome{}, err
+	if refused, err := m.startupRefusals(&b, &a, beforeTree, afterTree); err != nil || len(refused) > 0 {
+		return renameOutcome{refused: refused, kind: m.kind()}, err
 	}
 	if m.kind() != kindRename {
 		return compareKindRevisions(b, a, m, fset, [2]string{before, after})
@@ -109,6 +106,21 @@ func compareRevisionSides(dir, before, after string, m *renameMap, changed []str
 	o, err := withRenameV2Checks(v, b, a, m, fset)
 	o.printed = slices.Concat(compared.printed, o.printed)
 	return o, err
+}
+
+// loadChangedSide is loadRevisionSide with the changed paths, the tracked paths and the bytes of the tracked files
+// (loadTrackedFiles).
+func loadChangedSide(dir, rev string, changed []string, fset *token.FileSet) (side, string, func(), error) {
+	s, tree, cleanup, err := loadRevisionSide(dir, rev, fset)
+	if err != nil {
+		return side{}, "", nil, err
+	}
+	s.changed = changed
+	if err := loadTrackedFiles(dir, tree, rev, &s); err != nil {
+		cleanup()
+		return side{}, "", nil, err
+	}
+	return s, tree, cleanup, nil
 }
 
 // nameRevisions rewrites the nothing-compared refusal among refused to name the two revisions, and a move target's to
