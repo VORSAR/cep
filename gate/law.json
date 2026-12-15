@@ -323,12 +323,20 @@
       "row": "archcheck",
       "lands_in": "S1.1b",
       "code": [
-        "tools/archcheck/main.go"
+        "tools/archcheck/main.go",
+        "tools/archcheck/startupfx/allowed.go",
+        "tools/archcheck/startupfx/body.go",
+        "tools/archcheck/startupfx/judge.go",
+        "tools/archcheck/startupfx/load.go",
+        "tools/archcheck/startupfx/participle.go",
+        "tools/archcheck/startupfx/rebound.go",
+        "tools/archcheck/startupfx/startupfx.go",
+        "tools/archcheck/startupfx/write.go"
       ],
       "proofs": [
         {
           "path": "gate/proofs/drivers/test_archcheck_planted.py",
-          "cases": 1
+          "cases": 3
         }
       ],
       "tiers": [
