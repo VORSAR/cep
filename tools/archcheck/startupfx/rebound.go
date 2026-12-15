@@ -7,9 +7,10 @@ import (
 )
 
 // A call through a package-level function variable runs the function literal the variable is declared with only when
-// nothing ever rebinds it. The rebound variables are those some loaded package's code assigns or takes the address
-// of, at start-up or later, keyed by package path and name since a package's test variant declares its variables
-// anew. A file this machine's build leaves out has no types: any name it assigns or takes the address of counts.
+// nothing ever rebinds it. The rebound variables are those some code of the module assigns or takes the address of, at
+// start-up or later, keyed by package path and name since a package's test variant declares its variables anew. A file
+// this machine's build leaves out has no types, nor has a library's code here: any name either assigns or takes the
+// address of counts, a library's for the libraries' own variables alone, since it can name none of the module's.
 
 // varKey identifies a package-level variable across its package's test variants.
 func varKey(v *types.Var) string { return v.Pkg().Path() + "." + v.Name() }
@@ -23,11 +24,31 @@ func (p *program) isRebound(v *types.Var) bool {
 		p.rebound = map[string]bool{}
 		for _, k := range p.byPath {
 			for _, f := range k.files {
-				p.markRebound(k, f)
+				if k.entry.isMain() {
+					p.markRebound(k, f)
+				}
 			}
 		}
 	}
-	return p.rebound[varKey(v)] || p.untyped[v.Name()]
+	if p.rebound[varKey(v)] || p.untyped[v.Name()] {
+		return true
+	}
+	return !p.main[v.Pkg().Path()] && p.libraryNames()[v.Name()]
+}
+
+// libraryNames are the names the libraries' code rebinds or takes the address of.
+func (p *program) libraryNames() map[string]bool {
+	if p.library == nil {
+		p.library = map[string]bool{}
+		for _, k := range p.byPath {
+			for _, f := range k.files {
+				if !k.entry.isMain() {
+					markNames(f, p.library)
+				}
+			}
+		}
+	}
+	return p.library
 }
 
 // markRebound records the package-level variables f rebinds or takes the address of.
@@ -42,11 +63,11 @@ func (p *program) markRebound(k *pkg, f *ast.File) {
 	})
 }
 
-// markUntyped records every name f, a file no loaded package holds, rebinds or takes the address of.
-func (p *program) markUntyped(f *ast.File) {
+// markNames records in names every name f rebinds or takes the address of.
+func markNames(f *ast.File, names map[string]bool) {
 	ast.Inspect(f, func(n ast.Node) bool {
 		for _, id := range reboundNames(n) {
-			p.untyped[id.Name] = true
+			names[id.Name] = true
 		}
 		return true
 	})
@@ -88,7 +109,7 @@ func (w *walker) variable(v *types.Var, c *ast.CallExpr) string {
 	if r := w.exprs(c.Args...); r != "" {
 		return r
 	}
-	if r := w.followed(v, code{k: w.p.initPkg[v], typ: lit.Type, body: lit.Body}); r != "" {
+	if r := w.followed(code{k: w.p.initPkg[v], node: lit, typ: lit.Type, body: lit.Body}); r != "" {
 		return "calls " + varKey(v) + ": " + r
 	}
 	return ""

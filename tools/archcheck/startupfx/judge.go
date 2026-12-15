@@ -305,47 +305,51 @@ func (w *walker) body(fn *types.Func) string {
 	if fd == nil {
 		return "its source is not read"
 	}
-	return w.followed(fn, code{k: w.p.owner[fd], typ: fd.Type, body: fd.Body})
+	return w.followed(code{k: w.p.owner[fd], node: fd, typ: fd.Type, body: fd.Body})
 }
 
-// code is the body a call runs, with the package whose syntax info describes it.
+// code is the body a call runs, the declaration or literal it is of, and the package whose syntax info describes it.
 type code struct {
 	k    *pkg
+	node ast.Node
 	typ  *ast.FuncType
 	body *ast.BlockStmt
 }
 
-// followed is the first effect of the body a call of obj, a function or a function variable, runs.
-func (w *walker) followed(obj types.Object, src code) string {
-	r, low := w.p.effectOf(obj, src)
+// followed is the first effect of the body a call runs.
+func (w *walker) followed(src code) string {
+	r, low := w.p.effectOf(src)
 	w.low = min(w.low, low)
 	return r
 }
 
-// effectOf is the first effect of obj's body. A function still being judged (recursion) is assumed effect-free; the
+// effectOf is the first effect of a body. A function still being judged (recursion) is assumed effect-free; the
 // verdict is kept only once it no longer rests on such an assumption, so a cycle is effect-free only if every member
 // is. An effect is kept at once: assumptions only ever hide effects.
-func (p *program) effectOf(obj types.Object, src code) (string, int) {
-	if r, ok := p.memo[obj]; ok {
+func (p *program) effectOf(src code) (string, int) {
+	if r, ok := p.memo[src.node]; ok {
 		return r, noLow
 	}
-	if depth, ok := p.onStack[obj]; ok {
+	if depth, ok := p.onStack[src.node]; ok {
 		return "", depth
 	}
 	if src.body == nil {
 		return "it has no Go body", noLow
 	}
+	if k := p.withBodies(src.k); k.fault != "" {
+		return "its source does not type-check: " + k.fault, noLow
+	}
 	depth := len(p.onStack)
-	p.onStack[obj] = depth
+	p.onStack[src.node] = depth
 	w := p.walker(src.k, freshLocals(src.k, src.typ, src.body))
 	r := w.block(src.body)
-	delete(p.onStack, obj)
+	delete(p.onStack, src.node)
 	if r != "" {
-		p.memo[obj] = r
+		p.memo[src.node] = r
 		return r, noLow
 	}
 	if w.low >= depth {
-		p.memo[obj] = ""
+		p.memo[src.node] = ""
 	}
 	return "", w.low
 }
