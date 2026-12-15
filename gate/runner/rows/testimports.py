@@ -31,7 +31,7 @@ import warnings
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
 
-from gate.runner import rows
+from gate.runner import rows, testreach
 
 TEST_MODULE = re.compile(r"test_\w*")  # the last dotted part of a test module's name
 BORROW = "borrow from a support module"
@@ -64,29 +64,6 @@ def is_test_file(path: str) -> bool:
     return name.endswith(".py") and TEST_MODULE.fullmatch(name.removesuffix(".py")) is not None
 
 
-def constant_text(node: ast.expr) -> str | None:
-    """The value of a string constant, a `+` of them, or an f-string of them; None for anything computed."""
-    match node:
-        case ast.Constant(value=str() as value):
-            return value
-        case ast.BinOp(left=left, op=ast.Add(), right=right):
-            first, second = constant_text(left), constant_text(right)
-            return None if first is None or second is None else first + second
-        case ast.JoinedStr(values=values):
-            parts = []
-            for value in values:
-                if isinstance(value, ast.FormattedValue):
-                    if value.conversion != -1 or value.format_spec is not None:
-                        return None
-                    value = value.value
-                part = constant_text(value)
-                if part is None:
-                    return None
-                parts.append(part)
-            return "".join(parts)
-    return None
-
-
 def _argument(call: ast.Call, position: int, keyword: str) -> ast.expr | None:
     if len(call.args) > position and not any(isinstance(a, ast.Starred) for a in call.args[: position + 1]):
         return call.args[position]
@@ -106,7 +83,7 @@ def _dynamic(call: ast.Call) -> TestImport | None:
         return None
     form, position, keyword, kind = spec
     argument = _argument(call, position, keyword)
-    target = None if argument is None else constant_text(argument)
+    target = None if argument is None else testreach.constant_text(argument)
     if target is None:
         return None
     named = is_test_module(target) if kind == MODULE else is_test_file(target)

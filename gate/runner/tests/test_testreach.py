@@ -1,0 +1,1188 @@
+"""gate/runner/testreach.py: the rule's cases, each a small package of test code judged whole.
+
+Every case is source text with the findings it must give, written by hand from the rule's messages. The world is one
+product module, support modules that import each other, and a test module; a case adds or replaces files, most often
+gate/x/tests/test_t.py, whose first two lines import unittest and mock. An allowed shape gives no finding, and its
+witness is a refused twin in the same file, so silence is the rule's judgement.
+"""
+
+import ast
+import unittest
+
+from gate.runner import testreach
+
+PACKAGE = "gate.x.tests"
+T = "gate/x/tests/test_t.py"
+C = "gate/x/tests/support_c.py"
+PROD = "gate/x/prod.py"
+WORLD = {
+    "gate/__init__.py": "",
+    "gate/x/__init__.py": "",
+    "gate/x/tests/__init__.py": '"""The package\'s tests."""\n',
+    PROD: (
+        "import importlib\nimport os\nimport sys\n\nROOT = '/r'\n\n\n"
+        "def run():\n    return os.sep, sys.argv, importlib.abc\n"
+    ),
+    "gate/x/tests/support_a.py": "ROOT = '/r'\nPATH = '/p'\n",
+    "gate/x/tests/support_b.py": (
+        "from gate.x.tests.support_a import ROOT\n\nPATH = '/p'\nSEEN = []\n\n\ndef use():\n    return ROOT\n"
+    ),
+    "gate/x/tests/support_h.py": "from gate.x.tests import support_b\n\n\ndef target():\n    return support_b.PATH\n",
+    "gate/x/tests/test_a.py": "ROOT = '/r'\n",
+}
+HEAD = "import unittest\nfrom unittest import mock\n"
+BODY = 3  # the first line of a case's own text
+A, B, H = (f"from {PACKAGE} import {name}\n" for name in ("test_a", "support_b", "support_h"))
+
+
+def method(body: str) -> str:
+    """A test method around `body`, which starts on the second line."""
+    return "def test(self):\n    " + body.replace("\n", "\n    ") + "\n"
+
+
+def as_value(name: str, module: str) -> str:
+    return f"{name} is the test module {PACKAGE}.{module} used as a value; read its names as {name}.<attribute>"
+
+
+def through(holder: str, name: str, module: str) -> str:
+    module = f"{PACKAGE}.{module}"
+    return f"{PACKAGE}.{holder}.{name} is the test module {module}; import {module} itself"
+
+
+def unbound(module: str, name: str) -> str:
+    return f"{PACKAGE}.{module} binds no {name} the check can see"
+
+
+def lookup(call: str) -> str:
+    return f"{call} finds a module or its names at run time; import what is read"
+
+
+def whole_module(name: str) -> str:
+    return f"{name} is set-up for the whole module; put it in the test's class"
+
+
+def effect(name: str, why: str) -> str:
+    return f"{name}'s value has an effect as the module loads: {why}"
+
+
+def own(what: str) -> str:
+    return f"{what} is the module's own name; a moved test would read another"
+
+
+def shared(name: str) -> str:
+    return f"{name} is shared by the module's tests; each test owns its world (testing.md rule 3)"
+
+
+STATEMENT = "this statement runs as the module loads; move it into a test or a class's setUp"
+
+
+class Rule(unittest.TestCase):
+    """What every case class shares: a world, and the rule's lines over it."""
+
+    maxDiff = None
+
+    def found(self, files: dict[str, str]) -> list[str]:
+        return [str(f) for f in testreach.findings({**WORLD, **files})]
+
+    def assertEach(self, cases: dict[str, tuple[str, int, str]], path: str = T) -> None:
+        """Each case's text, after the two import lines, gives its one finding at the case's own line."""
+        for name, (text, line, want) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(self.found({path: HEAD + text}), [f"{path}:{BODY - 1 + line}: {want}"])
+
+    def assertAllowed(self, cases: dict[str, str]) -> None:
+        """Each case's text gives no finding; with a star import after it, that one finding."""
+        for name, text in cases.items():
+            with self.subTest(name):
+                self.assertEqual(self.found({T: HEAD + text}), [])
+                last = (HEAD + text).count("\n") + 1
+                witness = f"{T}:{last}: star import from os; import each name"
+                self.assertEqual(self.found({T: HEAD + text + "from os import *\n"}), [witness])
+
+
+class Scope(unittest.TestCase):
+    """Which files the rule judges, and as what."""
+
+    def test_the_scope_is_the_gates_python_without_its_fixtures(self):
+        judged = ("gate/a.py", "gate/x/tests/test_a.py", "gate/proofs/drivers/support.py")
+        left_out = ("gate/x/testdata/a.py", "gate/a.json", "docs/language/checks/test_semantics.py", "tools/a.py")
+        self.assertEqual([p for p in (*judged, *left_out) if testreach.in_scope(p)], list(judged))
+
+    def test_test_code_is_what_a_tests_directory_or_the_drivers_hold(self):
+        tests = (
+            "gate/tests/test_a.py",
+            "gate/x/tests/support.py",
+            "gate/x/tests/__init__.py",
+            "gate/x/tests/deep/b.py",
+            "gate/proofs/drivers/test_a.py",
+            "gate/x/test_stray.py",
+        )
+        product = ("gate/x/a.py", "gate/x/testdata/tests/test_a.py", "gate/proofs/row.py", "docs/tests/test_a.py")
+        self.assertEqual([p for p in (*tests, *product) if testreach.is_test_code(p)], list(tests))
+
+
+class Imports(Rule):
+    """Clause 1: test code is imported by its full name, and reached through nothing else."""
+
+    def test_an_import_in_another_form_is_refused(self):
+        relative = "relative import; name the module in full"
+        holds = "which holds test code; import the module itself"
+        self.assertEach(
+            {
+                "relative name": ("from .support_b import PATH\n", 1, relative),
+                "relative module": ("from . import support_b\n", 1, relative),
+                "relative in a function": ("def f():\n    from ..tests import support_b\n", 2, relative),
+                "star": (
+                    f"from {PACKAGE}.support_b import *\n",
+                    1,
+                    f"star import from {PACKAGE}.support_b; import each name",
+                ),
+                "product star": ("from gate.x.prod import *\n", 1, "star import from gate.x.prod; import each name"),
+                "package": ("from gate import x\n", 1, f"binds the package gate.x, {holds}"),
+                "package under an alias": ("import gate.x as y\n", 1, f"binds the package gate.x, {holds}"),
+                "tests package": ("from gate.x import tests\n", 1, f"binds the package gate.x.tests, {holds}"),
+                "dotted with no alias": (f"import {PACKAGE}.test_a\n", 1, f"binds the package gate, {holds}"),
+                "dotted product": ("import gate.x.prod\n", 1, f"binds the package gate, {holds}"),
+            }
+        )
+
+    def test_a_test_module_reached_through_another_is_refused(self):
+        b = through("support_h", "support_b", "support_b")
+        self.assertEach(
+            {
+                "getattr on it": (H + method('getattr(support_h.support_b, "ROOT", None)'), 3, b),
+                "its attribute": (H + method("support_h.support_b.ROOT"), 3, b),
+                "patch.object on it": (H + method('mock.patch.object(support_h.support_b, "ROOT")'), 3, b),
+                "imported from the holder": (f"from {PACKAGE}.support_h import support_b\n", 1, b),
+                "imported under an alias": (f"from {PACKAGE}.support_h import support_b as s\n", 1, b),
+            }
+        )
+
+    def test_a_name_the_module_does_not_bind_is_refused(self):
+        self.assertEach(
+            {
+                "read": (B + method("support_b.GONE"), 3, unbound("support_b", "GONE")),
+                "imported": (f"from {PACKAGE}.support_b import GONE\n", 1, unbound("support_b", "GONE")),
+                "from the package": (f"from {PACKAGE} import gone\n", 1, f"{PACKAGE} binds no gone the check can see"),
+                "a module that is not there": (
+                    "import gate.gone as g\n",
+                    1,
+                    "gate.gone is no module the check can see",
+                ),
+                "a path edit's module": ("import test_a\n", 1, "test_a is no module the check can see"),
+            }
+        )
+
+    def test_a_name_bound_in_a_comprehension_or_deleted_is_not_bound(self):
+        holder = {C: "KEYS = [key for key in 'ab']\nGONE = 1\ndel GONE\n"}
+        for name in ("key", "GONE"):
+            with self.subTest(name):
+                text = HEAD + f"from {PACKAGE}.support_c import {name}\n"
+                self.assertEqual(self.found({**holder, T: text}), [f"{T}:3: {unbound('support_c', name)}"])
+
+    def test_a_test_packages_init_holds_a_docstring_only(self):
+        init = "gate/x/tests/__init__.py"
+        text = "a test package's __init__.py holds only a docstring"
+        self.assertEqual(self.found({init: '"""Tests."""\n'}), [])
+        self.assertEqual(self.found({init: '"""Tests."""\nROOT = 1\n'}), [f"{init}:2: {text}"])
+        self.assertEqual(self.found({init: f"from {PACKAGE} import support_b\n"})[0], f"{init}:1: {text}")
+
+    def test_product_code_importing_test_code_is_refused(self):
+        for text, module in (
+            (f"from {PACKAGE} import support_b\n", f"{PACKAGE}.support_b"),
+            (f"from {PACKAGE}.support_b import PATH\n", f"{PACKAGE}.support_b"),
+            (f"from {PACKAGE}.support_b import *\n", f"{PACKAGE}.support_b"),
+            (f"import {PACKAGE}.support_b\n", f"{PACKAGE}.support_b"),
+            (f"def f():\n    import {PACKAGE}.test_a as a\n", f"{PACKAGE}.test_a"),
+            ("from gate.x import tests\n", PACKAGE),
+            ("from .tests import support_b\n", f"{PACKAGE}.support_b"),
+            ("from . import tests\n", PACKAGE),
+        ):
+            with self.subTest(text):
+                line = text.count("\n")
+                self.assertEqual(
+                    self.found({PROD: text}), [f"{PROD}:{line}: product code imports the test code {module}"]
+                )
+
+
+class ModuleAsAValue(Rule):
+    """Clause 2: a test module's name stands only before an attribute that is read."""
+
+    def test_a_test_module_used_as_a_value_is_refused(self):
+        a, b = as_value("test_a", "test_a"), as_value("support_b", "support_b")
+        self.assertEach(
+            {
+                "vars": (B + method("for n, v in vars(support_b).items():\n    pass"), 3, b),
+                "dir": (A + method("dir(test_a)"), 3, a),
+                "a helper": (A + method('patched(test_a, ROOT="/q")'), 3, a),
+                "match": (A + method("match test_a:\n    case object(ROOT=r):\n        pass"), 3, a),
+                "hasattr": (A + method("self.assertFalse(hasattr(test_a, 'os'))"), 3, a),
+                "getattr": (A + method('getattr(test_a, "ROOT")'), 3, a),
+                "patch.object": (A + method('mock.patch.object(test_a, "ROOT", "/q")'), 3, a),
+                "stored": (B + method("self.mod = support_b"), 3, b),
+                "a name's value": (B + "OTHER = support_b\n", 2, b),
+                "in a container": (B + "ALL = [support_b]\n", 2, b),
+                "returned": (B + "def f():\n    return support_b\n", 3, b),
+                "a default": (B + "def f(m=support_b):\n    pass\n", 2, b),
+                "an attribute set": (B + method("support_b.PATH = 1"), 3, b),
+                "an attribute deleted": (B + method("del support_b.PATH"), 3, b),
+                "its namespace": (B + method("support_b.__dict__"), 3, b),
+                "its name": (B + method("support_b.__name__"), 3, b),
+                "a type alias": (B + "type M = support_b\n", 2, b),
+                "an import in a class body": ("class K:\n    from gate.x.tests import support_b\n", 2, b),
+                "a local of the same name": (B + "def f(support_b):\n    return support_b\n", 3, b),
+                "imported in a function": (
+                    f"def f():\n    import {PACKAGE}.support_b as s\n    g(s)\n",
+                    3,
+                    as_value("s", "support_b"),
+                ),
+            }
+        )
+
+    def test_a_helper_that_returns_a_module_is_refused_at_the_helper(self):
+        holder = "gate/x/tests/support_h.py"
+        text = f"from {PACKAGE} import support_b\n\n\ndef target():\n    return support_b\n"
+        self.assertEqual(self.found({holder: text}), [f"{holder}:5: {as_value('support_b', 'support_b')}"])
+
+
+class Lookups(Rule):
+    """Clause 3: nothing finds a module or a namespace at run time, in test code or in product code."""
+
+    def test_a_lookup_is_refused_wherever_it_is_named(self):
+        self.assertEach(
+            {
+                "sys.modules": ("import sys\n" + method("sys.modules['x']"), 3, lookup("sys.modules")),
+                "from sys import modules": (
+                    "from sys import modules\n" + method("modules['x']"),
+                    3,
+                    lookup("sys.modules"),
+                ),
+                "under an alias": ("import sys as s\n" + method("s.modules.get('x')"), 3, lookup("sys.modules")),
+                "a frame": ("import sys\n" + method("sys._getframe()"), 3, lookup("sys._getframe")),
+                "a frame's globals": (method("self.frame.f_globals"), 2, lookup("f_globals")),
+                "a function's globals": (method("type(self).setUp.__globals__"), 2, lookup("__globals__")),
+                "globals": (method("globals().get('os')"), 2, lookup("globals")),
+                "globals at module level": ("ALL = list(globals)\n", 1, lookup("globals")),
+                "locals": (method("locals()"), 2, lookup("locals")),
+                "vars of nothing": (method("vars()"), 2, lookup("vars()")),
+                "dir of nothing": ("NAMES = dir()\n", 1, lookup("dir()")),
+                "dir as a value": (method("map(dir, self.all)"), 2, lookup("dir()")),
+                "eval": (method("eval(\"ROOT + ''\")"), 2, lookup("eval")),
+                "exec": (method("exec('X = 1')"), 2, lookup("exec")),
+                "__import__": (method('__import__("gate.x.prod")'), 2, lookup("__import__")),
+                "through builtins": ("import builtins\n" + method('builtins.eval("1")'), 3, lookup("builtins.eval")),
+                "the loader": (method("unittest.TestLoader().discover('.')"), 2, lookup("discover")),
+                "the loader by name": (
+                    method("unittest.defaultTestLoader.loadTestsFromName('x')"),
+                    2,
+                    lookup("loadTestsFromName"),
+                ),
+                "unittest's program": (method("unittest.TestProgram(module='x')"), 2, lookup("TestProgram")),
+                "unittest.main in a test": (method("unittest.main(module='x')"), 2, lookup("unittest.main")),
+                "attrgetter": (
+                    "import operator\n" + method('operator.attrgetter("a.b")(self)'),
+                    3,
+                    lookup("operator.attrgetter"),
+                ),
+                "a class's subclasses": (method("unittest.TestCase.__subclasses__()"), 2, lookup("__subclasses__")),
+                "annotations evaluated": (
+                    "import typing\n" + method("typing.get_type_hints(self)"),
+                    3,
+                    lookup("typing.get_type_hints"),
+                ),
+                "a module's loader": (method("__spec__.loader"), 2, lookup("__spec__")),
+            }
+        )
+
+    def test_a_module_that_finds_others_is_refused_whole(self):
+        # imp and the frozen two are modules under a `_` only, and no test package is installed with the pinned Python.
+        for module in sorted(testreach.FINDERS - {"frozen_importlib", "frozen_importlib_external", "imp", "test"}):
+            with self.subTest(module):
+                text = HEAD + f"import {module} as m\n" + method("m.anything(1)")
+                self.assertEqual(self.found({T: text}), [f"{T}:5: {lookup(module + '.anything')}"])
+
+    def test_a_lookup_reached_through_another_module_is_refused(self):
+        self.assertEach(
+            {
+                "a product module's sys": (
+                    "from gate.x import prod\n" + method("prod.sys.modules"),
+                    3,
+                    lookup("sys.modules"),
+                ),
+                "imported from it": (
+                    "from gate.x.prod import sys as s\n" + method("s.modules"),
+                    3,
+                    lookup("sys.modules"),
+                ),
+                "a standard module's": ("import os\n" + method("os.sys.modules"), 3, lookup("sys.modules")),
+                "a private one": ("import tempfile\n" + method("tempfile._sys.modules"), 3, lookup("sys.modules")),
+                "mock's own": (method('mock.pkgutil.resolve_name("x")'), 2, lookup("pkgutil.resolve_name")),
+                "mock's importer": (method('mock._importer("x")'), 2, lookup("unittest.mock._importer")),
+                "from an unknown value": (method("self.git.sys.modules"), 2, lookup("sys.modules")),
+                "a C twin": ("import _pickle\n" + method("_pickle.loads(b'')"), 3, lookup("pickle.loads")),
+            }
+        )
+
+    def test_a_module_that_holds_a_lookup_is_no_value(self):
+        self.assertEach(
+            {
+                "sys": ("import sys\n" + method("getter(sys)"), 3, lookup("sys as a value")),
+                "a computed attribute": (
+                    "import sys\n" + method("getattr(sys, self.name)"),
+                    3,
+                    lookup("sys as a value"),
+                ),
+                "renamed": ("import sys\nS = sys\n", 2, lookup("sys as a value")),
+                "mock": ("M = mock\n", 1, lookup("unittest.mock as a value")),
+                "unittest": (method("f(unittest)"), 2, lookup("unittest as a value")),
+                "builtins": ("import builtins\n" + method("vars(builtins)"), 3, lookup("builtins as a value")),
+                "importlib": ("import importlib\n" + method("f(importlib)"), 3, lookup("importlib as a value")),
+                "a product module's": (
+                    "from gate.x import prod\n" + method("f(prod.sys)"),
+                    3,
+                    lookup("sys as a value"),
+                ),
+                "in a class body": ("class K:\n    import sys as s\n", 2, lookup("sys as a value")),
+                "its function in a class body": ("class K:\n    from sys import modules\n", 2, lookup("sys.modules")),
+            }
+        )
+
+    def test_a_constant_name_is_an_attribute(self):
+        self.assertEach(
+            {
+                "getattr": ("import sys\n" + method('getattr(sys, "mod" + "ules")'), 3, lookup("sys.modules")),
+                "patch.object": (
+                    "import sys\n" + method('mock.patch.object(sys, "modules", {})'),
+                    3,
+                    lookup("sys.modules"),
+                ),
+                "a frame's": (method('getattr(self.frame, "f_globals")'), 2, lookup("f_globals")),
+                "a judged one": (
+                    "import importlib\n" + method('getattr(importlib, "import_module")("x")'),
+                    3,
+                    lookup("importlib.import_module"),
+                ),
+            }
+        )
+
+    def test_a_name_read_out_of_a_namespace_is_an_attribute(self):
+        prod = "from gate.x import prod\n"
+        self.assertEach(
+            {
+                "vars": (prod + method('vars(prod)["sys"]'), 3, lookup("sys as a value")),
+                "its namespace": (prod + method('prod.__dict__["sys"]'), 3, lookup("sys as a value")),
+                "getattr": (prod + method('getattr(prod, "sys").modules'), 3, lookup("sys as a value")),
+                "sys's own": ("import sys\n" + method('sys.__dict__["argv"]'), 3, lookup("sys.__dict__")),
+                "a match": (prod + method("match prod:\n    case object(sys=s):\n        s.modules"), 4, lookup("sys")),
+            }
+        )
+
+    def test_a_listed_product_lookup_is_not_given_test_code(self):
+        """A product function that looks up what it is given is a lookup itself, judged by the constants it gets."""
+        prod = {PROD: "import importlib\n\n\ndef load(name):\n    return importlib.import_module(name)\n"}
+        site = testreach.Finding(
+            PROD, 5, "3", lookup("importlib.import_module"), f"{PROD}::load importlib.import_module"
+        )
+        for text, want in (
+            ('prod.load("gate.x.tests.test_a")', ["gate.x.prod.load('gate.x.tests.test_a')"]),
+            ('prod.load(name="gate.x.tests")', ["gate.x.prod.load('gate.x.tests')"]),
+            ('prod.load("json")', []),
+            ("prod.load(self.name)", []),
+        ):
+            with self.subTest(text):
+                files = {**prod, T: HEAD + "from gate.x import prod\n" + method(text)}
+                found = testreach.findings({**WORLD, **files})
+                self.assertIn(site, found)
+                lines = [str(f) for f in found if f != site]
+                self.assertEqual(
+                    lines, [f"{T}:5: {call} finds a module at run time; import what is read" for call in want]
+                )
+
+    def test_a_judged_lookup_naming_test_code_or_computed_is_refused(self):
+        module, patch = lookup("importlib.import_module"), lookup("unittest.mock.patch")
+        location, loader = (
+            lookup("importlib.util.spec_from_file_location"),
+            lookup("importlib.machinery.SourceFileLoader"),
+        )
+        path, run = lookup("runpy.run_path"), lookup("runpy.run_module")
+        imp = "import importlib.machinery\nimport importlib.util\nimport runpy\n"
+        cases = {
+            "a test module": ('importlib.import_module("gate.x.tests.test_a")', module),
+            "joined": ('importlib.import_module("gate.x.tests." + "test" + "_a")', module),
+            "computed": ('importlib.import_module(f"gate.x.tests.support_{k}")', module),
+            "computed below a product package": ('importlib.import_module(f"gate.x.{k}")', module),
+            "computed below a standard module": ('importlib.import_module(f"os.{k}")', module),
+            "a variable": ("importlib.import_module(name)", module),
+            "relative": ('importlib.import_module(".test_a", "gate.x.tests")', module),
+            "by its bare name": ('importlib.import_module("test_a")', module),
+            "a package": ('importlib.import_module("gate.x")', module),
+            "a finder": ('importlib.import_module("pickle")', module),
+            "no argument": ("importlib.import_module(**kw)", module),
+            "not called": ("f(importlib.import_module)", module),
+            "run as a module": ('runpy.run_module("gate.x.tests.test_a")', run),
+            "a path": ('runpy.run_path("gate/x/tests/test_a.py")', path),
+            "a directory": ('runpy.run_path("gate/x")', path),
+            "a computed path": ("runpy.run_path(PATH)", path),
+            "a joined path": ('importlib.util.spec_from_file_location("b", os.path.join(d, "support_b.py"))', location),
+            "a loader": ('importlib.machinery.SourceFileLoader("b", "gate/x/tests/support_b.py")', loader),
+            "a patch": ('mock.patch("gate.x.tests.test_a.ROOT", "/q")', patch),
+            "a patch by keyword": ('mock.patch(target="gate.x.tests.test_a.ROOT")', patch),
+            "a computed patch": ('mock.patch(f"gate.x.tests.test_{k}.ROOT")', patch),
+            "a name": ("mock.patch(TARGET)", patch),
+            "a patch of a lookup": ('mock.patch("sys.modules", {})', patch),
+            "a patch of a module's lookup": ('mock.patch("gate.x.prod.sys.modules", {})', patch),
+            "patch.dict of a string": (
+                'mock.patch.dict("gate.x.tests.support_b.SEEN")',
+                lookup("unittest.mock.patch.dict"),
+            ),
+            "patch.dict of an unknown": ("mock.patch.dict(self.where)", lookup("unittest.mock.patch.dict")),
+            "patch.multiple of a string": (
+                'mock.patch.multiple("gate.x.tests.test_a", ROOT=1)',
+                lookup("unittest.mock.patch.multiple"),
+            ),
+            "patch.multiple of a module's lookup": (
+                'mock.patch.multiple("gate.x.prod.sys", modules={})',
+                lookup("unittest.mock.patch.multiple"),
+            ),
+            "patch as a value": ("f(mock.patch)", patch),
+        }
+        self.assertEach({k: (imp + method(text), 5, want) for k, (text, want) in cases.items()})
+
+    def test_product_code_is_judged_too(self):
+        for text, line, want in (
+            ("import sys\n\nMODULES = sys.modules\n", 3, "sys.modules"),
+            (
+                "import importlib\n\n\ndef f(name):\n    return importlib.import_module(name)\n",
+                5,
+                "importlib.import_module",
+            ),
+            ("import runpy\n\nload = runpy.run_path\n", 3, "runpy.run_path"),
+            ("def f():\n    return globals()\n", 2, "globals"),
+            ("from inspect import getmodule as g\n\nM = g(1)\n", 3, "inspect.getmodule"),
+            ("from sys import *\n", 1, "sys.*"),
+        ):
+            with self.subTest(text):
+                self.assertEqual(self.found({PROD: text}), [f"{PROD}:{line}: {lookup(want)}"])
+
+    def test_product_code_may_hold_a_module_as_a_value(self):
+        self.assertEqual(self.found({PROD: "import builtins\nimport sys\n\nNAMES = vars(builtins)\nS = sys\n"}), [])
+
+    def test_a_lookup_renamed_in_product_code_is_followed(self):
+        text = HEAD + "from gate.x import prod\n" + method("prod.S.modules")
+        self.assertEqual(self.found({PROD: "import sys\n\nS = sys\n", T: text}), [f"{T}:5: {lookup('sys.modules')}"])
+
+    def test_a_parameter_named_dir_is_not_the_builtin(self):
+        self.assertAllowed({"a parameter": "def f(dir, files):\n    return files.get(dir)\n"})
+
+    def test_a_method_named_run_module_is_not_runpy(self):
+        self.assertAllowed({"a method": method('self.run_module("gate.x.tests.test_a")\nself.patch()')})
+
+
+class ModuleSetUp(Rule):
+    """Clause 4: a module and a class body only import, define and assign."""
+
+    def test_a_name_unittest_or_python_reads_on_the_module_is_refused(self):
+        prepare = "def prepare():\n    pass\n"
+        for name in ("setUpModule", "tearDownModule", "load_tests", "__getattr__", "__dir__", "__all__"):
+            with self.subTest(name):
+                self.assertEach(
+                    {
+                        "def": (f"def {name}():\n    pass\n", 1, whole_module(name)),
+                        "assigned": (prepare + f"{name} = prepare\n", 3, whole_module(name)),
+                        "annotated": (prepare + f"{name}: object = prepare\n", 3, whole_module(name)),
+                        "in a tuple": (prepare + f"{name}, X = prepare, 1\n", 3, whole_module(name)),
+                        "a lambda": (f"{name} = lambda: None\n", 1, whole_module(name)),
+                        "imported": (f"from gate.x.prod import run as {name}\n", 1, whole_module(name)),
+                        "a walrus": (f"X = ({name} := 1)\n", 1, whole_module(name)),
+                        "a walrus in a comprehension": (f"X = [({name} := k) for k in 'ab']\n", 1, whole_module(name)),
+                    }
+                )
+
+    def test_a_nested_binding_is_refused_with_its_statement(self):
+        for text, line in (
+            ("if True:\n    def setUpModule(): pass\n", 4),
+            ("try:\n    from gate.x.prod import run as setUpModule\nexcept ImportError:\n    pass\n", 4),
+            ("with open('x') as setUpModule:\n    pass\n", 3),
+            ("for setUpModule in (1, 2):\n    pass\n", 3),
+        ):
+            with self.subTest(text):
+                want = sorted([(3, STATEMENT), (line, whole_module("setUpModule"))])
+                self.assertEqual(self.found({T: HEAD + text}), [f"{T}:{n}: {text}" for n, text in want])
+
+    def test_module_wide_set_up_from_inside_a_test_is_refused(self):
+        self.assertEach(
+            {
+                "a clean-up": (method("unittest.addModuleCleanup(print)"), 2, whole_module("addModuleCleanup")),
+                "a context": (method("unittest.enterModuleContext(x)"), 2, whole_module("enterModuleContext")),
+            }
+        )
+
+    def test_a_statement_that_does_something_is_refused(self):
+        self.assertEach(
+            {
+                "a call": ("print('x')\n", 1, STATEMENT),
+                "if": ("if True:\n    X = 1\n", 1, STATEMENT),
+                "try": ("try:\n    X = 1\nexcept ValueError:\n    X = 2\n", 1, STATEMENT),
+                "for": ("for x in ():\n    pass\n", 1, STATEMENT),
+                "with": ("with open('x'):\n    pass\n", 1, STATEMENT),
+                "assert": ("assert True\n", 1, STATEMENT),
+                "an item": ("X = {}\nX['a'] = 1\n", 2, STATEMENT),
+                "an attribute": ("class K:\n    pass\n\n\nK.a = 1\n", 5, STATEMENT),
+                "an item deleted": ("X = {}\ndel X['a']\n", 2, STATEMENT),
+                "a class body": ("class K:\n    print('x')\n", 2, STATEMENT),
+                "a nested class body": ("class K:\n    class L:\n        print('x')\n", 3, STATEMENT),
+                "while": ("while False:\n    pass\n", 1, STATEMENT),
+                "a main block that does more": (
+                    "if __name__ == '__main__':\n    print('x')\n    unittest.main()\n",
+                    1,
+                    STATEMENT,
+                ),
+                "a main block with an else": (
+                    "if __name__ == '__main__':\n    unittest.main()\nelse:\n    pass\n",
+                    1,
+                    STATEMENT,
+                ),
+            }
+        )
+
+    def test_the_environment_set_at_module_level_is_refused(self):
+        text = HEAD + 'import os\nos.environ["X"] = "1"\n'
+        self.assertEqual(self.found({T: text}), [f"{T}:4: {STATEMENT}"])
+
+
+class Initialisers(Rule):
+    """Clause 5: what is evaluated as the module loads only makes a value."""
+
+    def test_an_initialiser_that_sets_the_environment_is_refused(self):
+        text = 'import os\ndef prepare():\n    os.environ["X"] = "1"\nDONE = prepare()\n'
+        why = "stores os.environ['X'] in gate.x.tests.test_t.prepare"
+        want = [f"{T}:5: {shared('os')}", f"{T}:6: {effect('DONE', why)}"]
+        self.assertEqual(self.found({T: HEAD + text}), want)
+
+    def test_a_bare_decorator_is_judged_as_a_call(self):
+        seen = "SEEN = []\ndef reg(f):\n    SEEN.append(f)\n    return f\n"
+        why = "SEEN.append changes a value made elsewhere in gate.x.tests.test_t.reg"
+        called = (
+            "SEEN = []\ndef reg(name):\n    def keep(f):\n        SEEN.append(f)\n        return f\n    return keep\n"
+        )
+        for name, text, line in (
+            ("bare", seen + "@reg\ndef f():\n    pass\n", 5),
+            ("on a class", seen + "@reg\nclass K:\n    pass\n", 5),
+            ("on a method", seen + "class K:\n    @reg\n    def f(self):\n        pass\n", 6),
+            ("called", called + "@reg('x')\ndef f():\n    pass\n", 7),
+        ):
+            with self.subTest(name):
+                lines = self.found({T: HEAD + text})
+                decorated = "K" if name == "on a class" else "f"
+                self.assertEqual(lines[-1], f"{T}:{BODY - 1 + line}: {effect(decorated, why)}")
+
+    def test_an_effect_is_found_wherever_the_module_evaluates_it(self):
+        go = "def go(*a):\n    print(*a)\n"
+        why = "print in gate.x.tests.test_t.go"
+        self.assertEach(
+            {
+                "assigned": (go + "X = go()\n", 3, effect("X", why)),
+                "annotated": (go + "X: int = go()\n", 3, effect("X", why)),
+                "deep in a value": (go + "X = {'a': [1, (go(),)]}\n", 3, effect("X", why)),
+                "a default": (go + "def f(x=go()):\n    pass\n", 3, effect("f", why)),
+                "a keyword default": (go + "def f(*, x=go()):\n    pass\n", 3, effect("f", why)),
+                "a lambda's default": (go + "X = lambda a=go(): a\n", 3, effect("X", why)),
+                "a base": (go + "class K(go()):\n    pass\n", 3, effect("K", why)),
+                "a class's value": (go + "class K:\n    X = go()\n", 4, effect("X", why)),
+                "a class's method default": (
+                    go + "class K:\n    def f(self, x=go()):\n        pass\n",
+                    4,
+                    effect("f", why),
+                ),
+                "a function given to a standard one": (go + "X = list(map(go, [1]))\n", 3, effect("X", why)),
+                "a lambda given to one": (go + "X = sorted([1], key=lambda k: go(k))\n", 3, effect("X", why)),
+                "an f-string": (go + "X = f'{go()}'\n", 3, effect("X", why)),
+                "added": (go + "X = 1\nX += go()\n", 4, effect("X", why)),
+            }
+        )
+
+    def test_what_a_followed_function_does_is_refused_by_name(self):
+        where = " in gate.x.tests.test_t.go"
+        for body, why in (
+            ("open('x', 'w')", "open for writing"),
+            ("open('x', mode=m)", "open for writing"),
+            ("os.remove('x')", "os.remove"),
+            ("os.environ.update(a=1)", "os.environ.update"),
+            ("pathlib.Path('x').replace('y')", "pathlib.Path('x').replace()"),
+            ("pathlib.Path('x').write_text('y')", "pathlib.Path('x').write_text()"),
+            ("pathlib.Path.unlink('x')", "pathlib.Path.unlink"),
+            ("subprocess.run(['x'])", "subprocess.run"),
+            ("global X", "global X"),
+            ("m['a'] = 1", "stores m['a']"),
+            ("m.append(1)", "m.append changes a value made elsewhere"),
+            ("m += [1]", "changes m in place"),
+            ("s = SEEN\n    s.append(1)", "s.append changes a value made elsewhere"),
+            ("for s in SEEN:\n        s['a'] = 1", "stores s['a']"),
+            ("s = [SEEN]\n    s[0].append(1)", "s[0].append changes a value made elsewhere"),
+            ("m()", "calls m, which it was given"),
+            ("(lambda: 1)()", "calls lambda: 1"),
+            ("getattr(os, 'remove')('x')", "calls getattr(os, 'remove')"),
+            ("type('T', (), {})", "type"),
+            ("zipfile.ZipFile('x', 'w')", "zipfile.ZipFile"),
+            ("with lock:\n        pass", "with lock"),
+            ("input()", "input"),
+        ):
+            with self.subTest(body):
+                text = (
+                    "import os, pathlib, subprocess, zipfile\nSEEN = [{}]\n" + f"def go(m):\n    {body}\nX = go([])\n"
+                )
+                lines = [line for line in self.found({T: HEAD + text}) if "'s value has" in line]
+                self.assertEqual(
+                    lines, [f"{T}:{HEAD.count(chr(10)) + text.count(chr(10))}: {effect('X', why + where)}"]
+                )
+
+    def test_a_function_a_standard_callable_calls_is_judged(self):
+        self.assertEach(
+            {
+                "map of a builtin": ("X = list(map(print, 'ab'))\n", 1, effect("X", "print")),
+                "map of a standard one": ("import os\nX = list(map(os.remove, 'ab'))\n", 2, effect("X", "os.remove")),
+                "a key": ("import os\nX = sorted(['a'], key=os.remove)\n", 2, effect("X", "os.remove")),
+                "a substitution": ("import os, re\nX = re.sub('a', os.remove, 'a')\n", 2, effect("X", "os.remove")),
+                "a pattern's": (
+                    "import os, re\nX = re.compile('a').sub(os.remove, 'a')\n",
+                    2,
+                    effect("X", "os.remove"),
+                ),
+                "a bound method": (
+                    "import json\n" + B + "X = json.loads('{}', object_hook=support_b.SEEN.append)\n",
+                    3,
+                    effect("X", "support_b.SEEN.append changes a value made elsewhere"),
+                ),
+                "next of a shared one": (
+                    B + "X = next(support_b.SEEN)\n",
+                    2,
+                    effect("X", "next(support_b.SEEN) changes a value made elsewhere"),
+                ),
+                "a renamed builtin": ("Y = print\nX = Y('x')\n", 2, effect("X", "gate.x.tests.test_t.Y")),
+                "a renamed standard one": ("import os\nY = os.remove\nX = Y('x')\n", 3, effect("X", "os.remove")),
+                "a field's factory": (
+                    "import dataclasses, os\n@dataclasses.dataclass\nclass K:\n"
+                    "    a: int = dataclasses.field(default_factory=lambda: os.remove('x'))\n",
+                    4,
+                    effect("a", "os.remove"),
+                ),
+            }
+        )
+
+    def test_a_shared_value_put_in_an_own_one_stays_shared(self):
+        where = " changes a value made elsewhere in gate.x.tests.test_t.go"
+        for body, why in (
+            ("s = {}\n    s['a'] = SEEN\n    s['a'].append(1)", "s['a'].append"),
+            ("s = []\n    s.append(SEEN)\n    s[0].append(1)", "s[0].append"),
+            ("s = {}\n    s.setdefault('a', SEEN).append(1)", "s.setdefault('a', SEEN).append"),
+            ("s = list(SEEN)\n    s[0].append(1)", "s[0].append"),
+        ):
+            with self.subTest(body):
+                text = f"SEEN = [[]]\ndef go():\n    {body}\nX = go()\n"
+                self.assertEqual(self.found({T: HEAD + text})[-1].partition(": ")[2], effect("X", why + where))
+
+    def test_an_effect_is_followed_into_other_modules_and_classes(self):
+        prod = (
+            "import os\n\n\ndef clean():\n    os.remove('x')\n\n\nclass K:\n    def __init__(self):\n        clean()\n"
+        )
+        base = "class Base:\n    def __init_subclass__(cls):\n        print(cls)\n"
+        why = "os.remove in gate.x.prod.clean"
+        for name, files, line, want in (
+            ("a function", {PROD: prod, T: HEAD + "from gate.x import prod\nX = prod.clean()\n"}, 4, effect("X", why)),
+            ("a class", {PROD: prod, T: HEAD + "from gate.x.prod import K\nX = K()\n"}, 4, effect("X", why)),
+            (
+                "a subclass",
+                {PROD: prod, T: HEAD + "from gate.x.prod import K\nclass L(K):\n    pass\nX = L()\n"},
+                6,
+                effect("X", why),
+            ),
+            (
+                "a base's hook",
+                {PROD: base, T: HEAD + "from gate.x.prod import Base\nclass L(Base):\n    pass\n"},
+                4,
+                effect("L", "__init_subclass__ of gate.x.prod.Base"),
+            ),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.found({**files}), [f"{T}:{line}: {want}"])
+
+    def test_code_a_class_runs_by_itself_is_refused(self):
+        self.assertEach(
+            {
+                "a metaclass": ("class K(metaclass=type):\n    pass\n", 1, effect("K", "a metaclass")),
+                "__init_subclass__": (
+                    "class K:\n    def __init_subclass__(cls):\n        pass\n",
+                    2,
+                    effect("__init_subclass__", "runs as a class that uses it is made"),
+                ),
+                "__set_name__": (
+                    "class K:\n    def __set_name__(self, o, n):\n        pass\n",
+                    2,
+                    effect("__set_name__", "runs as a class that uses it is made"),
+                ),
+                "an operator": (
+                    "class K:\n    def __add__(self, o):\n        print(o)\nX = K() + 1\n",
+                    4,
+                    effect("X", "print in gate.x.tests.test_t.K.__add__"),
+                ),
+                "a property": (
+                    "class K:\n    @property\n    def p(self):\n        print(1)\nX = K().p\n",
+                    5,
+                    effect("X", "print in gate.x.tests.test_t.K.p"),
+                ),
+                "a standard base with an effect": (
+                    "import subprocess\nclass K(subprocess.Popen):\n    pass\nX = K(['x'])\n",
+                    4,
+                    effect("X", "base class subprocess.Popen in gate.x.tests.test_t.K"),
+                ),
+            }
+        )
+
+    def test_a_value_of_another_module_changed_in_place_is_refused(self):
+        text = f"from {PACKAGE}.support_b import SEEN\nSEEN += [1]\n"
+        self.assertEach({"added to": (text, 2, effect("SEEN", "changes a value made elsewhere"))})
+
+    def test_every_listed_standard_callable_is_allowed(self):
+        calls = {
+            "ast.literal_eval": "ast.literal_eval('1')",
+            "ast.parse": "ast.parse('1')",
+            "calendar.timegm": "calendar.timegm((2026, 1, 1, 0, 0, 0))",
+            "contextlib.contextmanager": "contextlib.contextmanager(len)",
+            "copy.copy": "copy.copy([1])",
+            "copy.deepcopy": "copy.deepcopy([1])",
+            "functools.cache": "functools.cache(len)",
+            "functools.lru_cache": "functools.lru_cache(len)",
+            "functools.partial": "functools.partial(len)",
+            "hashlib.sha256": "hashlib.sha256(b'').hexdigest()",
+            "io.BytesIO": "io.BytesIO(b'')",
+            "io.StringIO": "io.StringIO('')",
+            "json.dumps": "json.dumps({})",
+            "json.loads": "json.loads('{}')",
+            "os.environ.get": "os.environ.get('X')",
+            "pathlib.Path": "pathlib.Path('x').resolve()",
+            "tomllib.load": "tomllib.load(open('x', 'rb'))",
+            "tomllib.loads": "tomllib.loads('')",
+            "types.SimpleNamespace": "types.SimpleNamespace(a=1)",
+            "unicodedata.category": "unicodedata.category('a')",
+            "unicodedata.normalize": "unicodedata.normalize('NFC', 'a')",
+            "unittest.expectedFailure": "unittest.expectedFailure(len)",
+            "unittest.mock.patch": "mock.patch('gate.x.prod.ROOT')",
+            "unittest.mock.patch.dict": "mock.patch.dict(os.environ)",
+            "unittest.mock.patch.multiple": "mock.patch.multiple(prod, ROOT=1)",
+            "unittest.mock.patch.object": "mock.patch.object(prod, 'ROOT')",
+            "unittest.skip": "unittest.skip('x')",
+            "unittest.skipIf": "unittest.skipIf(True, 'x')",
+            "unittest.skipUnless": "unittest.skipUnless(True, 'x')",
+            "zlib.compress": "zlib.compress(b'')",
+            "collections": "collections.Counter('ab')",
+            "dataclasses": "dataclasses.field(default=1)",
+            "datetime": "datetime.datetime.fromisoformat('2026-01-01')",
+            "itertools": "itertools.chain([1], [2])",
+            "math": "math.sqrt(4)",
+            "os.path": "os.path.join('a', 'b')",
+            "re": "re.compile('a')",
+            "textwrap": "textwrap.dedent(' a')",
+        }
+        self.assertEqual(sorted(calls), sorted(testreach.PURE | testreach.PURE_MODULES), "one case for each entry")
+        head = "".join(f"import {name.rpartition('.')[0] or name}\n" for name in sorted(calls) if "mock" not in name)
+        head = head.replace("import os.environ\n", "import os\n") + "from gate.x import prod\n"
+        self.assertAllowed({name: head + f"X = {call}\n" for name, call in calls.items()})
+
+    def test_a_value_made_in_place_is_allowed(self):
+        self.assertAllowed(
+            {
+                "a function that fills its own list": (
+                    "def f(n):\n    out = []\n    for k in range(n):\n        out.append(k)\n    return out\nX = f(3)\n"
+                ),
+                "a function that edits its own copy": (
+                    "import copy\ndef f(d):\n    new = copy.deepcopy(d)\n    new['a']['b'] = 1\n    return new\n"
+                    "X = f({'a': {}})\n"
+                ),
+                "a file read": (
+                    "def f():\n    with open('x', encoding='utf-8') as h:\n        return h.read()\nX = f()\n"
+                ),
+                "an archive in memory": (
+                    "import io, zipfile\ndef f():\n    b = io.BytesIO()\n    with zipfile.ZipFile(b, 'w') as z:\n"
+                    "        z.writestr('a', 'b')\n    return b.getvalue()\nX = f()\n"
+                ),
+                "an imported constant's method": "from gate.x.prod import ROOT\nX = ROOT.replace('/r', '/q')\n",
+                "a dataclass": (
+                    "import dataclasses\n@dataclasses.dataclass(frozen=True)\nclass R:\n    a: int = 1\nX = R(2)\n"
+                ),
+                "a property and its setter": (
+                    "class K:\n    @property\n    def p(self):\n        return 1\n"
+                    "    @p.setter\n    def p(self, v):\n        pass\n"
+                ),
+                "a lambda that is not called": "X = {'a': lambda: print('x')}\n",
+                "a patch decorator": (
+                    "class K(unittest.TestCase):\n    @mock.patch('gate.x.prod.ROOT')\n"
+                    "    def test(self, m):\n        pass\n"
+                ),
+                "a recursive function": "def f(n):\n    return f(n - 1) if n else 0\nX = f(3)\n",
+            }
+        )
+
+    def test_an_archive_on_disk_is_refused(self):
+        text = "import zipfile\ndef f(p):\n    with zipfile.ZipFile(p, 'w') as z:\n        z.close()\nX = f('x')\n"
+        self.assertEach({"a path": (text, 5, effect("X", "with zipfile.ZipFile(p, 'w') in gate.x.tests.test_t.f"))})
+
+
+class OwnName(Rule):
+    """Clause 6: a test does not read what a move changes: its module's own name, or a docstring."""
+
+    def test_the_modules_own_name_is_refused(self):
+        self.assertEach(
+            {
+                "compared": (method('if __name__ == "gate.x.tests.test_t":\n    pass'), 2, own("__name__")),
+                "its main test in a function": (method('if __name__ == "__main__":\n    pass'), 2, own("__name__")),
+                "a constant": ("NAME = __name__\n", 1, own("__name__")),
+                "__module__": (method("type(self).__module__"), 2, own("__module__")),
+                "__module__ by name": (method('getattr(self, "__module__")'), 2, own("__module__")),
+                "id()": (method("self.id()"), 2, own("id()")),
+                "id as a value": (method("f(self.id)"), 2, own("id()")),
+                "another's id()": (method("case.id()"), 2, own("id()")),
+                "__file__": (method('__file__.endswith("x")'), 2, own("__file__")),
+                "__file__ as a value": ("HERE = __file__\n", 1, own("__file__")),
+                "the file's name": ("import pathlib\nX = pathlib.Path(__file__).name\n", 2, own("__file__")),
+                "the whole path": ("import os\nX = os.path.abspath(__file__)\n", 2, own("__file__")),
+                "dirname of something else": ("import os\nX = os.path.dirname(__file__ + 'x')\n", 2, own("__file__")),
+                "__package__": (method("__package__"), 2, own("__package__")),
+                "the module's docstring": (method("__doc__"), 2, own("__doc__")),
+                "a docstring": (method("Y.__doc__"), 2, own("__doc__")),
+                "a docstring by name": (method("getattr(Y, '__doc__')"), 2, own("__doc__")),
+                "a test's source file": (method("self.run.__code__.co_filename"), 2, own("co_filename")),
+                "shortDescription": (method("self.shortDescription()"), 2, own("shortDescription")),
+            }
+        )
+
+
+class SharedValues(Rule):
+    """Clause 7: no function changes a value the module's tests share."""
+
+    def test_a_shared_value_changed_by_a_function_is_refused(self):
+        self.assertEach(
+            {
+                "global": ("N = 0\ndef f():\n    global N\n    N = 1\n", 3, shared("N")),
+                "an item": ("SEEN = {}\n" + method("SEEN['a'] = 1"), 3, shared("SEEN")),
+                "an item of an item": ("SEEN = {}\n" + method("SEEN['a']['b'] = 1"), 3, shared("SEEN")),
+                "an item deleted": ("SEEN = {}\n" + method("del SEEN['a']"), 3, shared("SEEN")),
+                "a mutator": ("SEEN = []\n" + method("SEEN.append(1)"), 3, shared("SEEN")),
+                "a mutator on a part": ("SEEN = {}\n" + method("SEEN['a'].add(1)"), 3, shared("SEEN")),
+                "added to": ("SEEN = {}\n" + method("SEEN['a'] += 1"), 3, shared("SEEN")),
+                "a counter": ("import itertools\nIDS = itertools.count()\n" + method("next(IDS)"), 4, shared("IDS")),
+                "a class's attribute": ("class K:\n    n = 0\n" + method("K.n += 1"), 4, shared("K")),
+                "a function's attribute": ("def g():\n    pass\n" + method("g.calls = 1"), 4, shared("g")),
+                "in a lambda": ("SEEN = []\nX = lambda: SEEN.append(1)\n", 2, shared("SEEN")),
+                "in a nested function": ("SEEN = []\n" + method("def g():\n    SEEN.append(1)"), 4, shared("SEEN")),
+                "another module's": (B + method("support_b.SEEN.append(1)"), 3, shared("support_b.SEEN")),
+                "another module's item": (B + method("support_b.SEEN[0] = 1"), 3, shared("support_b.SEEN")),
+                "an imported value": (
+                    f"from {PACKAGE}.support_b import SEEN\n" + method("SEEN.clear()"),
+                    3,
+                    shared("SEEN"),
+                ),
+                "the environment": ("import os\n" + method("os.environ['A'] = '1'"), 3, shared("os")),
+                "the environment's update": ("import os\n" + method("os.environ.update(A='1')"), 3, shared("os")),
+                "a product module's name": ("from gate.x import prod\n" + method("prod.ROOT = 1"), 3, shared("prod")),
+            }
+        )
+
+    def test_a_shared_value_changed_under_another_name_is_refused(self):
+        rows = "ROWS = [{}]\n"
+        case = rows + "class K(unittest.TestCase):\n"
+        self.assertEach(
+            {
+                "a local": (rows + method("r = ROWS\nr.append(1)"), 4, shared("ROWS")),
+                "a part": (rows + method("r = ROWS[0]\nr['a'] = 1"), 4, shared("ROWS")),
+                "an item of a loop": (rows + method("for r in ROWS:\n    r['a'] = 1"), 4, shared("ROWS")),
+                "a value of a loop": (rows + method("for k, v in ROWS.items():\n    v.append(1)"), 4, shared("ROWS")),
+                "a default": (rows + "def f(r=None):\n    r = r or ROWS\n    r.append(1)\n", 4, shared("ROWS")),
+                "a walrus": (rows + method("(r := ROWS).append(1)"), 3, shared("ROWS")),
+                "a comprehension's item": (rows + method("[r.update(a=1) for r in ROWS]"), 3, shared("ROWS")),
+                "its method handed on": (rows + method("self.addCleanup(ROWS.clear)"), 3, shared("ROWS")),
+                "its method as a stand-in": (rows + method("mock.Mock(side_effect=ROWS.append)"), 3, shared("ROWS")),
+                "what a function returns": (
+                    rows + "def rows():\n    return ROWS\n" + method("r = rows()\nr.append(1)"),
+                    6,
+                    shared("ROWS"),
+                ),
+                "what a cached one returns": (
+                    "import functools\n@functools.cache\ndef rows():\n    return []\n" + method("rows().append(1)"),
+                    6,
+                    shared("rows()"),
+                ),
+                "a choice": (rows + method("(ROWS or []).append(1)"), 3, shared("ROWS")),
+                "the test's attribute": (
+                    case
+                    + "    def setUp(self):\n        self.r = ROWS\n    def test(self):\n        self.r.append(1)\n",
+                    6,
+                    shared("ROWS"),
+                ),
+                "the class's": (
+                    case + "    r = ROWS\n    def test(self):\n        self.r.append(1)\n",
+                    5,
+                    shared("ROWS"),
+                ),
+            }
+        )
+
+    def test_a_shared_value_given_to_a_function_that_changes_it_is_refused(self):
+        rows = "ROWS = []\n"
+        fill = rows + "def fill(x, rows):\n    rows.append(x)\n"
+        case = rows + "class K(unittest.TestCase):\n    def fill(self, rows):\n        rows.append(1)\n"
+        self.assertEach(
+            {
+                "by position": (fill + method("fill(1, ROWS)"), 5, shared("ROWS")),
+                "by keyword": (fill + method("fill(1, rows=ROWS)"), 5, shared("ROWS")),
+                "through a second": (
+                    fill + "def more(r):\n    fill(1, r)\n" + method("more(ROWS)"),
+                    7,
+                    shared("ROWS"),
+                ),
+                "a method": (case + "    def test(self):\n        self.fill(ROWS)\n", 6, shared("ROWS")),
+                "a local function": (rows + method("def f(r):\n    r.append(1)\nf(ROWS)"), 5, shared("ROWS")),
+                "a lambda": (rows + method("f = lambda r: r.append(1)\nf(ROWS)"), 4, shared("ROWS")),
+                "gathered": (
+                    rows + "def f(*rows):\n    rows[0].append(1)\n" + method("f(ROWS)"),
+                    5,
+                    shared("ROWS"),
+                ),
+                "a stream": ("import io\nOUT = io.StringIO()\n" + method("OUT.write('x')"), 4, shared("OUT")),
+                "an attribute set by name": ("import os\n" + method("setattr(os.path, 'sep', 1)"), 3, shared("os")),
+            }
+        )
+        self.assertAllowed({"what it does not change": fill + method("fill(ROWS, [])\nfill(1, list(ROWS))")})
+
+    def test_a_functions_own_value_is_its_to_change(self):
+        self.assertAllowed(
+            {
+                "a local": "SEEN = []\n" + method("SEEN = []\nSEEN.append(1)"),
+                "a parameter": "SEEN = []\ndef f(SEEN):\n    SEEN.append(1)\n",
+                "an enclosing function's": method("seen = []\ndef g():\n    seen.append(1)"),
+                "the test's attribute": method("self.seen = []\nself.seen.append(1)"),
+                "a class attribute": (
+                    "class K(unittest.TestCase):\n    @classmethod\n    def setUpClass(cls):\n        cls.seen = []\n"
+                ),
+                "a module's function named as a mutator": f"from {PACKAGE} import support_b\n"
+                + method("support_b.use()"),
+                "a product module's own state": "import sys\n" + method("sys.path.insert(0, 'x')"),
+            }
+        )
+
+
+class ProgramText(Rule):
+    """Clause 8: no string holds an import of a test module that exists."""
+
+    def imports(self, shown: str, module: str = "test_a") -> str:
+        return f"{shown} imports the test module {PACKAGE}.{module}; a moved name would break the program it holds"
+
+    def test_a_string_importing_a_real_test_module_is_refused(self):
+        line = f"from {PACKAGE}.test_a import ROOT"
+        want = self.imports(repr(line))
+        self.assertEach(
+            {
+                "an argument": (method(f'run([exe, "-c", "{line}"])'), 2, want),
+                "a line of a program": (f'PROGRAM = """\nimport os\n{line}\n"""\n', 1, want),
+                "joined": (f'PROGRAM = "from {PACKAGE}." + "test_a import ROOT"\n', 1, want),
+                "bytes": (f'PROGRAM = b"{line}"\n', 1, want),
+                "from the package": (
+                    f'PROGRAM = "from {PACKAGE} import (support_b, test_a)"\n',
+                    1,
+                    self.imports(repr(f"from {PACKAGE} import (support_b, test_a)")),
+                ),
+                "a plain import": (
+                    f'PROGRAM = "import os, {PACKAGE}.test_a as a"\n',
+                    1,
+                    self.imports(repr(f"import os, {PACKAGE}.test_a as a")),
+                ),
+                "inside a shell command": (
+                    f"PROGRAM = 'python3 -c \"import {PACKAGE}.test_a\"'\n",
+                    1,
+                    self.imports(repr(f'python3 -c "import {PACKAGE}.test_a"')),
+                ),
+                "with a computed part elsewhere": (
+                    f'def f(x):\n    return f"import {PACKAGE}.test_a; g({{x}})"\n',
+                    2,
+                    self.imports(repr(f"import {PACKAGE}.test_a; g({{}})")),
+                ),
+                "a computed test module": (
+                    f'def f(x):\n    return f"import {PACKAGE}.test_{{x}}"\n',
+                    2,
+                    self.imports(repr(f"import {PACKAGE}.test_{{}}")),
+                ),
+                "a dynamic import": (
+                    f"PROGRAM = \"importlib.import_module('{PACKAGE}.test_a')\"\n",
+                    1,
+                    self.imports(repr(f"importlib.import_module('{PACKAGE}.test_a')")),
+                ),
+            }
+        )
+
+    def test_a_module_named_by_a_constant_or_filled_in_is_seen(self):
+        line = f"from {PACKAGE}.test_a import ROOT"
+        want = self.imports(repr(line))
+        self.assertEach(
+            {
+                "a constant": (f'M = "{PACKAGE}.test_a"\ndef f():\n    return f"from {{M}} import ROOT"\n', 3, want),
+                "%": (f'X = "from %s import ROOT" % "{PACKAGE}.test_a"\n', 1, want),
+                "format": (f'X = "from {{}} import ROOT".format("{PACKAGE}.test_a")\n', 1, want),
+                "a line continued": (
+                    f'X = "from {PACKAGE} import \\\\\\n  test_a"\n',
+                    1,
+                    self.imports(repr(f"from {PACKAGE} import \\")),
+                ),
+                "a comment": (
+                    f'X = "from {PACKAGE} import (  # why\\n  test_a)"\n',
+                    1,
+                    self.imports(repr(f"from {PACKAGE} import (  # why")),
+                ),
+            }
+        )
+
+    def test_an_invented_module_or_plain_data_is_allowed(self):
+        self.assertAllowed(
+            {
+                "an invented module": 'TEXT = "from gate.zz.tests.test_a import ROOT"\n',
+                "a name as data": f'DATA = {{"from": "{PACKAGE}.test_a", "ROOT": "ROOT"}}\n',
+                "a product module": 'TEXT = "from gate.x.prod import ROOT"\n',
+                "a computed product module": 'def f(x):\n    return f"import gate.x.{x}"\n',
+                "prose": method('self.assertTrue(1, "the import of test_a")'),
+            }
+        )
+
+
+class Allowed(Rule):
+    """The shapes test code is written in."""
+
+    def test_a_visible_read_and_a_product_patch_are_allowed(self):
+        product = (
+            'mock.patch.object(prod, "ROOT", 1)\nprod.os.sep\nvars(prod)\n'
+            'getattr(prod, "ROOT")\ngetattr(prod, self.n)\n'
+            'mock.patch("gate.x.prod.ROOT")\nmock.patch(f"gate.x.prod.{n}")\nmock.patch("subprocess.run")\n'
+            "mock.patch.dict(os.environ, {})\nmock.patch.dict({}, a=1)\nmock.patch.dict(prod.__dict__)"
+        )
+        self.assertAllowed(
+            {
+                "a support module's name": B + method("support_b.PATH"),
+                "a name imported from it": f"from {PACKAGE}.support_b import PATH\n" + method("PATH"),
+                "a name it imported itself": f"from {PACKAGE}.support_b import ROOT\n" + B + method("support_b.ROOT"),
+                "a full import under an alias": f"import {PACKAGE}.support_b as s\n" + method("s.use()"),
+                "a value made of one": B + "X = support_b.PATH\n",
+                "product patches": "import os\nfrom gate.x import prod\n" + method(product),
+                "the arguments' names": method("vars(args)"),
+                "the main block": 'if __name__ == "__main__":\n    unittest.main()\n',
+                "the main block with its import": (
+                    'if __name__ == "__main__":\n    import unittest\n\n    unittest.main()\n'
+                ),
+                "a name deleted": "X = 1\ndel X\n",
+                "the file's directory": "import os\nR = os.path.dirname(os.path.abspath(__file__))\n",
+                "the file's directory by pathlib": "import pathlib\nR = pathlib.Path(__file__).resolve().parents[2]\n",
+                "constants": "A, B = 1, 2\nA += 1\nX: int = 3\nY: int\nR = frozenset({1})\ntype Z = int\n",
+                "a class body": (
+                    'class K:\n    """Doc."""\n\n    X = 1\n    Y: int\n\n    class L:\n        pass\n\n'
+                    "    def f(self):\n        pass\n"
+                ),
+                "a product module by a constant name": "import importlib\n"
+                + method('importlib.import_module("gate.x.prod")'),
+                "a product path": "import runpy\n" + method('runpy.run_path("gate/x/prod.py")'),
+                "a stand-in for a lookup": "import importlib\n"
+                + method('mock.patch.object(importlib, "import_module")'),
+                "a constant attribute of sys": "import sys\n"
+                + method('mock.patch.object(sys, "argv", [])\nsys.__stderr__'),
+                "the allowed finders": (
+                    "import gc\nimport importlib.abc\nimport importlib.util\n"
+                    + method("gc.collect()\nimportlib.util.module_from_spec(s)\nimportlib.util.spec_from_loader(n, l)")
+                    + "class F(importlib.abc.Loader):\n    pass\n"
+                ),
+            }
+        )
+
+
+class Exceptions(Rule):
+    """A listed site waives one lookup in one function; only clause 3 has sites."""
+
+    TEXT = (
+        HEAD
+        + "import sys\n\n\nclass K:\n    def f(self):\n        sys.modules\n        globals()\n\n"
+        + "    def g(self):\n        sys.modules\n"
+    )
+    SITE = f"{T}::K.f sys.modules"
+
+    def test_a_site_waives_its_lookup_in_its_function_only(self):
+        found = testreach.findings({**WORLD, T: self.TEXT})
+        live, unused = testreach.waived(found, [self.SITE])
+        want = [f"{T}:9: {lookup('globals')}", f"{T}:12: {lookup('sys.modules')}"]
+        self.assertEqual(([str(f) for f in live], unused), (want, []))
+
+    def test_a_site_that_waives_nothing_is_unused(self):
+        found = testreach.findings({**WORLD, T: self.TEXT})
+        gone = f"{T}::K.h sys.modules"
+        live, unused = testreach.waived(found, [gone, self.SITE])
+        self.assertEqual((len(live), unused), (2, [gone]))
+
+    def test_no_other_clause_has_a_site(self):
+        found = testreach.findings({**WORLD, T: HEAD + B + "print(support_b, __name__)\n"})
+        self.assertEqual({f.clause: f.site for f in found}, {"2": "", "4": "", "6": ""})
+        self.assertEqual(testreach.waived(found, [""])[0], found)
+
+    def test_module_level_code_has_a_site_too(self):
+        found = testreach.findings({**WORLD, T: HEAD + "import sys\nX = sys.modules\n"})
+        self.assertEqual([f.site for f in found], [f"{T}::<module> sys.modules"])
+
+
+def occurrences(path: str, text: str) -> set[tuple[str, int]]:
+    """(path, line) of every place a file spells a test module of WORLD in code: a name an import binds to one, and
+    each import of one, found without the rule."""
+    tree = ast.parse(text)
+    names = {"test_a", "support_a", "support_b", "support_h", "s"}
+    lines = {n.lineno for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id in names}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom) and ((n.module or "").rpartition(".")[2] in names or n.level):
+            lines.add(n.lineno)
+    return {(path, line) for line in lines}
+
+
+class VisibleReads(Rule):
+    """visible_reads names every read of a test module's name; what it cannot name, `findings` refuses."""
+
+    TEXT = (
+        f"import {PACKAGE}.support_b as s\n"
+        + H
+        + f"from {PACKAGE}.support_a import PATH as P\n"
+        + method("s.use()\nsupport_h.target()\ndef g():\n    return s.PATH")
+    )
+
+    def test_each_from_import_and_attribute_is_a_read(self):
+        got = testreach.visible_reads({**WORLD, T: HEAD + self.TEXT})
+        b, h, a = (f"{PACKAGE}.{name}" for name in ("support_b", "support_h", "support_a"))
+        want = {
+            (a, "PATH"): [(T, 5)],
+            (a, "ROOT"): [("gate/x/tests/support_b.py", 1)],
+            (b, "PATH"): [("gate/x/tests/support_h.py", 5), (T, 10)],
+            (b, "use"): [(T, 7)],
+            (h, "target"): [(T, 8)],
+        }
+        self.assertEqual(got, want)
+
+    def test_every_visible_read_is_a_form_the_rule_allows(self):
+        """Each line that spells a test module is a read or a finding, never neither and never both."""
+        shapes = (
+            self.TEXT,
+            H + method("support_h.support_b.ROOT"),
+            B + method("support_b.PATH = 1\nsupport_b.PATH\nf(support_b)\nsupport_b.__dict__\nsupport_b.GONE"),
+            A + method("test_a.ROOT"),
+            f"from .support_b import PATH\nfrom {PACKAGE}.support_b import *\nfrom {PACKAGE}.support_b import GONE\n",
+            f"def f():\n    from {PACKAGE} import support_b as s\n    return s.PATH, [\n        s]\n",
+            f"class K:\n    from {PACKAGE}.support_b import PATH\n\n    def f(self):\n        return self.PATH\n",
+        )
+        for text in shapes:
+            with self.subTest(text):
+                world = {**WORLD, T: HEAD + text}
+                read = {(p, line) for places in testreach.visible_reads(world).values() for p, line in places if p == T}
+                refused = {(f.path, f.line) for f in testreach.findings(world) if f.clause in ("1a", "1c", "2")}
+                self.assertEqual(read | refused, occurrences(T, HEAD + text))
+                self.assertEqual(read & refused, set())
+
+
+if __name__ == "__main__":
+    unittest.main()
