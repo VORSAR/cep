@@ -69,8 +69,8 @@ def hog_count(cpu_count: Callable[[], int | None] = os.process_cpu_count) -> int
     return 2 * (cpu_count() or 1)
 
 
-def _stop_hogs(procs: Sequence[subprocess.Popen[bytes]]) -> str:
-    """Kill and reap every hog; names those that had already died, "" when none had."""
+def _kill_hogs(procs: Sequence[subprocess.Popen[bytes]], killed: list[subprocess.Popen[bytes]]) -> str:
+    """KILL to every hog, each added to killed once sent; names those that had already died, "" when none had."""
     dead: list[str] = []
     for proc in procs:
         if (code := proc.poll()) is not None:  # reaped by now, so its pid may be another process's: no signal
@@ -80,8 +80,7 @@ def _stop_hogs(procs: Sequence[subprocess.Popen[bytes]]) -> str:
         # group with only a zombie
         with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(proc.pid, signal.SIGKILL)
-    for proc in procs:
-        proc.wait()
+        killed.append(proc)
     return f"{len(dead)} of {len(procs)} hogs died before the block ended: {', '.join(dead)}" if dead else ""
 
 
@@ -89,19 +88,33 @@ def _stop_hogs(procs: Sequence[subprocess.Popen[bytes]]) -> str:
 def hogs(count: int, python: str) -> Iterator[list[subprocess.Popen[bytes]]]:
     """Busy processes for the length of the block, each its own group, all gone after it. A hog never ends on its own,
     so one that died early left the block with less load than its result claims: that is a RuntimeError, or only a
-    printed line when the block raised an error of its own, which goes on."""
+    printed line when the block raised an error of its own, which goes on. A stop that arrives while the hogs are being
+    killed is raised once every one has its KILL."""
     procs: list[subprocess.Popen[bytes]] = []
+    killed: list[subprocess.Popen[bytes]] = []
+    mask = signal.pthread_sigmask(signal.SIG_BLOCK, ())  # the caller's
     try:
-        for _ in range(count):
-            with term.critical():  # a stop waits until the hog is held, so the cleanup stops it
-                procs.append(term.popen([python, "-I", "-c", HOG], stdin=subprocess.DEVNULL))
-        yield procs
+        try:
+            for _ in range(count):
+                with term.critical():  # a stop waits until the hog is held, so the cleanup stops it
+                    procs.append(term.popen([python, "-I", "-c", HOG], stdin=subprocess.DEVNULL))
+            yield procs
+        finally:
+            # inside the outer try: a stop that arrived just before is raised here, and the hogs still get their KILL
+            signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT, signal.SIGTERM})
     except BaseException:
-        if died := _stop_hogs(procs):
+        if died := _kill_hogs(procs, killed):
             print(f"error: {died}", flush=True)
         raise
-    if died := _stop_hogs(procs):
-        raise RuntimeError(died)
+    else:
+        if died := _kill_hogs(procs, killed):
+            raise RuntimeError(died)
+    finally:
+        try:
+            signal.pthread_sigmask(signal.SIG_SETMASK, mask)  # raises a stop held meanwhile
+        finally:
+            for proc in killed:  # with the signals free again, so a wait that never ends can be interrupted
+                proc.wait()
 
 
 class _Outcomes(unittest.TestResult):

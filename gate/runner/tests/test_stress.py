@@ -4,12 +4,13 @@ import contextlib
 import io
 import json
 import os
+import signal
 import subprocess
 import sys
 import unittest
 from unittest import mock
 
-from gate import wait
+from gate import term, wait
 from gate.runner import registry, stress
 from gate.runner.tests import support
 
@@ -313,6 +314,56 @@ class Hogs(support.GateTest):
     def test_any_other_error_of_a_kill_is_loud(self):
         with self.assertRaisesRegex(OSError, "Invalid argument"):
             self.exits_when_the_middle_kill_answers(OSError(22, "Invalid argument"))
+
+    def stopped_in_the_cleanup(
+        self, stop: signal.Signals, *, at: str, raising: Exception | None
+    ) -> BaseException | None:
+        """What a block of three hogs raised when stop arrived in its cleanup: as the signals are being held, or after
+        the first kill. Every hog must be gone and reaped, and the caller's signal mask back."""
+        mask = signal.pthread_sigmask(signal.SIG_BLOCK, ())
+        self.addCleanup(signal.pthread_sigmask, signal.SIG_SETMASK, mask)
+        self.addCleanup(signal.signal, signal.SIGTERM, signal.getsignal(signal.SIGTERM))
+        term.install()
+        # a program started with SIGINT ignored, as a shell's background job is, has no handler of its own
+        self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.default_int_handler))
+        module = stress.os if at == "killpg" else stress.signal
+        real, sent = getattr(module, at), []
+
+        def with_the_stop(*args):
+            if sent or args[1:] == ((),):  # sent once, and not by the call that only reads the mask
+                return real(*args)
+            sent.append(stop)
+            if at == "pthread_sigmask":
+                signal.raise_signal(stop)
+            answer = real(*args)
+            if at == "killpg":
+                signal.raise_signal(stop)
+            return answer
+
+        procs: list[subprocess.Popen[bytes]] = []
+        error: BaseException | None = None
+        try:
+            with mock.patch.object(module, at, with_the_stop), stress.hogs(3, sys.executable) as procs:
+                for p in procs:
+                    self.addCleanup(p.wait)
+                    self.addCleanup(p.kill)
+                if raising is not None:
+                    raise raising
+        except (term.Terminated, KeyboardInterrupt, ValueError) as e:
+            error = e
+        self.assertEqual(sent, [stop], "the stop was never sent")
+        self.assertEqual([p.returncode for p in procs], [-9, -9, -9], "a hog outlived the block")
+        self.assertEqual(signal.pthread_sigmask(signal.SIG_BLOCK, ()), mask)
+        return error
+
+    def test_a_stop_in_the_cleanup_is_raised_once_every_hog_is_gone(self):
+        for stop, want in ((signal.SIGTERM, term.Terminated), (signal.SIGINT, KeyboardInterrupt)):
+            for at in ("killpg", "pthread_sigmask"):
+                for raising in (None, ValueError("the block's own")):
+                    with self.subTest(stop=stop.name, at=at, raising=raising):
+                        error = self.stopped_in_the_cleanup(stop, at=at, raising=raising)
+                        self.assertIsInstance(error, want)
+                        self.assertIs(error.__context__, raising)  # the block's own error is not lost
 
     def test_the_default_is_twice_the_cores(self):
         self.assertEqual(stress.hog_count(lambda: 6), 12)
