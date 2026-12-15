@@ -13,7 +13,7 @@ import (
 // event of a resident key. TestSyncNoMatchAllocatesNothing holds the event time still (no watermark moves); here each
 // event is 1 ms later, so the stream's admission and the virtual floor move every step, as in any real recording.
 func TestSyncEventStepAllocatesNothingForANonMatchingResidentKeyAsTimeAdvances(t *testing.T) {
-	p := buildProgram(t, "bk-keyed.cep", keyedAlertProgram)
+	p := buildProgram(t, "keyed.cep", keyedAlertProgram)
 	outs := 0
 	s := newFixtureSync(t, p, func(event.Event) { outs++ })
 	ts := rtT0
@@ -50,7 +50,7 @@ func TestSyncNoMatchAllocatesNothing(t *testing.T) {
 // TestSyncSuppressedMatchAllocatesNothing (zero allocations per event through the rate limit): a
 // matching event the rate limit suppresses allocates nothing on the one-thread replay path.
 func TestSyncSuppressedMatchAllocatesNothing(t *testing.T) {
-	p := buildProgram(t, "bk-keyed.cep", keyedAlertProgram) // partition by k of S ttl 10 min; from S[n > 100]; output first every 5 min
+	p := buildProgram(t, "keyed.cep", keyedAlertProgram) // partition by k of S ttl 10 min; from S[n > 100]; output first every 5 min
 	outs := 0
 	s := newFixtureSync(t, p, func(event.Event) { outs++ })
 	ts := rtT0
