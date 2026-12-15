@@ -1,0 +1,27 @@
+{
+  "schema": 2,
+  "commit": "test(validate): the stream-keyed-twice test of bounds_test.go is removed with its program; TestCheckRefusesAStreamKeyedTwice holds its checks",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/validate.TestCheckRefusesAStreamKeyedTwice",
+      "finding": "ARCH-L-2",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W2s-49.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/validate.TestCheckRefusesAStreamKeyedTwiceInOnePartitionClause",
+      "finding": "ARCH-L-2",
+      "into": [
+        "go:github.com/vorsar/cep/internal/validate.TestCheckRefusesAStreamKeyedTwice"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W2s-49.json"
+        ]
+      }
+    }
+  ]
+}

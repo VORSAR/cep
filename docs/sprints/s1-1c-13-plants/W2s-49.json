@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W2s-49#0",
+      "assertion": "internal/validate/bounds_test.go:42",
+      "file": "internal/validate/validate.go",
+      "find": "return nil, c.diags",
+      "replace": "return cp, c.diags",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestCheckRefusesAStreamKeyedTwiceInOnePartitionClause"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestCheckRefusesAStreamKeyedTwice"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-49#1",
+      "assertion": "internal/validate/bounds_test.go:38",
+      "file": "internal/parser/grammar.go",
+      "find": "'output' 'first' 'every'",
+      "replace": "'output' 'last' 'every'",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestCheckRefusesAStreamKeyedTwiceInOnePartitionClause"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestCheckRefusesAStreamKeyedTwice"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
