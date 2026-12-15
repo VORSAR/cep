@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W2s-48#0",
+      "assertion": "internal/validate/partition_keys_test.go:63",
+      "added": true,
+      "file": "internal/validate/validate.go",
+      "find": "return nil, c.diags",
+      "replace": "return cp, c.diags",
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestCheckRefusesAStreamKeyedTwice"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-48#1",
+      "assertion": "internal/validate/partition_keys_test.go:61",
+      "added": true,
+      "file": "internal/parser/grammar.go",
+      "find": "'output' 'first' 'every'",
+      "replace": "'output' 'last' 'every'",
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestCheckRefusesAStreamKeyedTwice"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
