@@ -17,7 +17,8 @@ clauses 1e and 3 judge. One clause each:
 5. the values, decorators, defaults and base classes evaluated as the module loads have no effect;
 6. a test does not read its own module's name or a docstring;
 7. a function changes no value the module's tests share;
-8. no string holds an import of a real test module.
+8. no string holds an import of a `test_*` module that exists: the text of a program a child process runs. One that
+   imports a support module is not refused, so a move of a support module's name looks for it by text.
 
 A name is resolved through the file's imports, then through the bindings of each module of gate/ it names. An import
 anywhere in a file counts for all of it, so a shadowed name is refused, never missed. Whatever the rule cannot resolve
@@ -133,6 +134,7 @@ CHANGERS = _words(
     "operator.iadd operator.ior operator.setitem random.shuffle"
 )
 
+ITEMWISE = frozenset({"enumerate", "iter", "list", "reversed", "sorted", "tuple", "zip"})  # give the items themselves
 PARTS = frozenset({"get", "items", "values"})  # methods giving an object's parts, not copies of them
 
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -579,6 +581,9 @@ class _Reach:
             case ast.Name(id="vars" | "dir" as name, ctx=ast.Load()) if not self._is_parameter(node):
                 if not (isinstance(parent, ast.Call) and parent.func is node and (parent.args or parent.keywords)):
                     yield f"{name}()"
+            case ast.Name(id="getattr", ctx=ast.Load()) if self.file.test:
+                if not (isinstance(parent, ast.Call) and parent.func is node):
+                    yield "getattr as a value"  # what is read with it, and off what, is not in sight
             case ast.Attribute(attr=attr) if attr in LOOKUP_ATTRIBUTES:
                 yield attr
             case ast.Call() | ast.Subscript():
@@ -613,8 +618,10 @@ class _Reach:
                         yield from self._refused(None, None, full)
 
     def _named_attribute(self, call: ast.Call | ast.Subscript) -> list[tuple[ast.expr, str]]:
-        if isinstance(call, ast.Subscript):  # `vars(o)["name"]`, `o.__dict__["name"]`
-            name, value = constant_text(call.slice), call.value
+        reader = call.func if isinstance(call, ast.Call) and call.args else None
+        read = isinstance(reader, ast.Attribute) and reader.attr in ("get", "pop", "setdefault")
+        if isinstance(call, ast.Subscript) or read:  # `vars(o)["name"]`, `o.__dict__.get("name")`
+            name, value = constant_text(call.args[0] if read else call.slice), reader.value if read else call.value
             if name is not None and isinstance(value, ast.Attribute) and value.attr == "__dict__":
                 return [(value.value, name)]
             if name is not None and isinstance(value, ast.Call) and _chain(value.func) == "vars" and value.args:
@@ -732,6 +739,9 @@ class _Reach:
                     yield "id()"
             case ast.Call():
                 yield from (name for _, name in self._named_attribute(node) if name in OWN_ATTRIBUTES)
+                by_name = self._named_attribute(node) if _chain(node.func) == "getattr" else []
+                if any(name == "id" and _chain(target) == "self" for target, name in by_name):
+                    yield "id()"
 
     def _directory_only(self, node: ast.expr) -> bool:
         """`__file__`, made absolute or a Path at most, is read for its directory alone."""
@@ -939,7 +949,7 @@ class _Setup:
         if (scope, root.id) in self.seen:
             return None
         self.seen.add((scope, root.id))
-        for value, _ in _Scope(self.file, scope).assigned.get(root.id, []) if isinstance(scope, FUNCTIONS) else []:
+        for value in self._given_values(scope, root.id):
             for one in _alternatives(value):
                 if isinstance(one, ast.Call) and isinstance(one.func, ast.Attribute) and one.func.attr in PARTS:
                     one = one.func.value
@@ -948,6 +958,21 @@ class _Setup:
                     return owner
         self.seen.discard((scope, root.id))
         return None
+
+    def _given_values(self, scope: ast.AST, name: str) -> Iterator[ast.expr]:
+        """What a function gives one of its names: a default, and each value assigned; for an item of a loop over
+        `zip(a, b)` and its like, the collections themselves."""
+        a = scope.args
+        positional = [p.arg for p in (*a.posonlyargs, *a.args)]
+        defaults = zip(reversed(positional), reversed(a.defaults), strict=False)
+        yield from (value for parameter, value in defaults if parameter == name)
+        keywords = zip(a.kwonlyargs, a.kw_defaults, strict=True)
+        yield from (value for parameter, value in keywords if parameter.arg == name and value is not None)
+        for value, iterated in _Scope(self.file, scope).assigned.get(name, []) if isinstance(scope, FUNCTIONS) else []:
+            if iterated and isinstance(value, ast.Call) and _chain(value.func) in ITEMWISE:
+                yield from value.args
+            else:
+                yield value
 
     def _kept(self) -> dict[str, str]:
         """An attribute of a class or its instances -> the shared value it was given: `self.rows = ROWS`."""
@@ -1455,6 +1480,7 @@ class _Effects:
             if func.id == "open":
                 mode = _argument(call, 1, "mode")
                 reads = mode is None or (isinstance(mode, ast.Constant) and mode.value in OPENS)
+                reads = reads and not any(k.arg in (None, "opener") for k in call.keywords)
                 return "" if reads else "open for writing"
             if func.id not in BUILTINS or (func.id == "type" and len(call.args) != 1):
                 return func.id
