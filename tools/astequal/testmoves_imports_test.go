@@ -164,3 +164,62 @@ func TestMoveBringingAStandardPackageWithAnInitIsRefused(t *testing.T) {
 		t.Fatalf("differ %q, refused %q; want refused to hold %q", o.differ, o.refused, want)
 	}
 }
+
+// decodesPNG is TestA of package pkg, which wants image.Decode to know the png format: image/png registers it with
+// package image in an init function, so the test passes only in a binary that links image/png.
+func decodesPNG(pkg string) string {
+	return "package " + pkg + "\n\nimport (\n\t\"bytes\"\n\t\"image\"\n\t\"testing\"\n)\n\n" +
+		"func TestA(t *testing.T) {\n\tif _, _, err := image.Decode(bytes.NewReader(nil)); err != image.ErrFormat {\n" +
+		"\t\tt.Fatal(err)\n\t}\n}\n"
+}
+
+// pngProd is a production file of package pkg that links image/png into every binary holding pkg.
+func pngProd(pkg string) string { return "package " + pkg + "\n\nimport _ \"image/png\"\n" }
+
+// Run with go test, the moved TestA passes in p's binary, which links image/png through p's production file, and
+// fails in q's, which does not: the moved test's own binary loses a package with start-up work. q keeps TestQ, so q's
+// binary exists at both sides and its own set is unchanged.
+func TestMoveIntoABinaryLackingAPackageWithStartUpWorkIsRefused(t *testing.T) {
+	t.Parallel()
+	both := []string{"p/p.go", pngProd("p"), "p/b_test.go", "package p\n", "q/q.go", "package q\n",
+		"q/q_test.go", "package q\n\nimport \"testing\"\n\nfunc TestQ(t *testing.T) {}\n"}
+	refusedOnly(t, listedMoveOutcome(t, append([]string{"p/a_test.go", decodesPNG("p_test")}, both...),
+		append([]string{"q/a_test.go", decodesPNG("q_test")}, both...)),
+		"moves[0]: the moved tests' test binary no longer links image/png (p's binary before, q's after), whose "+
+			"start-up runs an init function; a moved test's binary must link the same packages with start-up work "+
+			"before and after")
+}
+
+// The same move into a directory with no test before: q's binary is new, and the moved test's binary still loses
+// image/png.
+func TestMoveIntoANewBinaryLackingAPackageWithStartUpWorkIsRefused(t *testing.T) {
+	t.Parallel()
+	both := []string{"p/p.go", pngProd("p"), "p/b_test.go", "package p\n", "q/q.go", "package q\n"}
+	refusedOnly(t, listedMoveOutcome(t, append([]string{"p/a_test.go", decodesPNG("p_test")}, both...),
+		append([]string{"q/a_test.go", decodesPNG("q_test")}, both...)),
+		"moves[0]: the moved tests' test binary no longer links image/png (p's binary before, q's after), whose "+
+			"start-up runs an init function; a moved test's binary must link the same packages with start-up work "+
+			"before and after")
+}
+
+// The mirror: the moved test's before binary lacks image/png and its after binary, q's, links it; p's binary
+// disappears with the move.
+func TestMoveIntoABinaryGainingAPackageWithStartUpWorkIsRefused(t *testing.T) {
+	t.Parallel()
+	both := []string{"p/p.go", "package p\n", "q/q.go", pngProd("q"),
+		"q/q_test.go", "package q\n\nimport \"testing\"\n\nfunc TestQ(t *testing.T) {}\n"}
+	refusedOnly(t, listedMoveOutcome(t, append([]string{"p/a_test.go", slicesTest("p_test")}, both...),
+		append([]string{"q/a_test.go", slicesTest("q_test")}, both...)),
+		"moves[0]: the moved tests' test binary now links image/png (p's binary before, q's after), whose "+
+			"start-up runs an init function; a moved test's binary must link the same packages with start-up work "+
+			"before and after")
+}
+
+// Both binaries link image/png: the moved test sees the same start-up work before and after.
+func TestMoveBetweenBinariesLinkingTheSamePackagesWithStartUpWorkIsEqual(t *testing.T) {
+	t.Parallel()
+	both := []string{"p/p.go", pngProd("p"), "p/b_test.go", "package p\n", "q/q.go", pngProd("q"),
+		"q/q_test.go", "package q\n\nimport \"testing\"\n\nfunc TestQ(t *testing.T) {}\n"}
+	noOutcome(t, listedMoveOutcome(t, append([]string{"p/a_test.go", decodesPNG("p_test")}, both...),
+		append([]string{"q/a_test.go", decodesPNG("q_test")}, both...)))
+}

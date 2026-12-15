@@ -12,10 +12,12 @@ import (
 	"strings"
 )
 
-// importRefusals judge the packages each move's directories' test binaries import: a package a move adds to a binary
-// or removes from it runs its start-up there or no longer does, which the binary's tests may observe. A binary that
-// exists at both sides is refused when a package it imports at one side only, directly or not, has start-up work
-// (startupWork); a binary the move creates or empties has no test at the other side to observe it.
+// importRefusals judge the packages the test binaries of each move's directories link: a package a move adds to a
+// binary or removes from it runs its start-up there or no longer does, which the binary's tests may observe. A binary
+// that exists at both sides is refused when a package it links at one side only has start-up work (startupWork); a
+// binary the move creates or empties has no staying test to observe it. A moved test leaves its source's binary for
+// its destination's, so each move is refused too when the two link different packages with start-up work
+// (movedBinaryRefusals), also when the destination's binary is new or the source's disappears.
 func (mp *moveProof) importRefusals() []string {
 	dirs := map[string]bool{}
 	for _, mv := range mp.m.moves {
@@ -28,6 +30,38 @@ func (mp *moveProof) importRefusals() []string {
 		before, after := binaryImports(mp.before, mp.bc, dir), binaryImports(mp.after, mp.ac, dir)
 		if before != nil && after != nil {
 			refused = append(refused, mp.importChangeRefusals(dir, before, after)...)
+		}
+	}
+	for i, mv := range mp.m.moves {
+		if mv.from != mv.to {
+			refused = append(refused, mp.movedBinaryRefusals(i, mv)...)
+		}
+	}
+	return refused
+}
+
+// movedBinaryRefusals refuse each library package (one outside the module) with start-up work that the test binary
+// of move mv's source at the before side and that of its destination at the after side do not both link: the moved
+// tests ran beside its start-up before and do not after, or the reverse. Module packages are left to the start-up
+// judging of module code. A side where the directory has no test binary links nothing.
+func (mp *moveProof) movedBinaryRefusals(i int, mv testMove) []string {
+	before, after := binaryImports(mp.before, mp.bc, mv.from), binaryImports(mp.after, mp.ac, mv.to)
+	linked := map[string]bool{}
+	maps.Copy(linked, before)
+	maps.Copy(linked, after)
+	var refused []string
+	for _, pkg := range slices.Sorted(maps.Keys(linked)) {
+		if before[pkg] == after[pkg] || isInModule(pkg, mp.before.module) || isInModule(pkg, mp.after.module) {
+			continue
+		}
+		c, verb := mp.ac, "now links"
+		if before[pkg] {
+			c, verb = mp.bc, "no longer links"
+		}
+		if work := startupWork(sideOf(c, mp), c, pkg); work != "" {
+			refused = append(refused, fmt.Sprintf("moves[%d]: the moved tests' test binary %s %s (%s's binary before, "+
+				"%s's after), whose start-up %s; a moved test's binary must link the same packages with start-up work "+
+				"before and after", i, verb, pkg, mv.from, mv.to, work))
 		}
 	}
 	return refused
