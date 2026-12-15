@@ -34,15 +34,16 @@ func (mp *moveProof) arrivals() []arrival {
 }
 
 // skipArrivals adds each arriving variable's after key to skip, so the order check leaves it out of both sides, and
-// returns the refusals of the arrivals' own order (arrivalOrderRefusals), of their place against the staying
-// variables (startLastRefusals), and of a start-up effect a test may observe move (observedEffectRefusals), sorted.
+// returns the refusals of the arrivals' own order (arrivalOrderRefusals) and of a start-up effect a test may observe
+// move (observedEffectRefusals), sorted. An arrival may land anywhere among the variables that stay: no start-up writes
+// a variable or reads the registered flags (startupRefusals), so neither's value depends on the other's place.
 func (mp *moveProof) skipArrivals(skip map[string]bool) []string {
 	arrivals := mp.arrivals()
 	for _, a := range arrivals {
 		skip[mp.ka.key(a.after)] = true
 	}
 	return slices.Sorted(slices.Values(slices.Concat(mp.arrivalOrderRefusals(arrivals),
-		mp.startLastRefusals(arrivals), mp.observedEffectRefusals(arrivals))))
+		mp.observedEffectRefusals(arrivals))))
 }
 
 // initPlace is a variable's place in the start-up of its directory's test binary: the package under test (compiled
@@ -103,63 +104,6 @@ func initPlaces(c *typeCheckedSide) map[*types.Var]binaryVar {
 		}
 	}
 	return places
-}
-
-// startLastRefusals judge each moved variable whose start-up has an effect (startupJudge): an arriving one initialises
-// after every variable that stays in its destination's test binary, and a departing one (moved, not copied)
-// initialised after every variable that stays in its source's, so every staying initialiser sees the state it saw
-// before. A moved variable with no effect cannot change a staying variable's value wherever it initialises, and its own
-// value depends on no writer, since no start-up writes a variable (startupRefusals).
-func (mp *moveProof) startLastRefusals(arrivals []arrival) []string {
-	before, after := initPlaces(mp.bc), initPlaces(mp.ac)
-	arriving, departing := map[*types.Var]bool{}, map[*types.Var]bool{}
-	for _, a := range arrivals {
-		arriving[a.after] = true
-		if !a.copied {
-			departing[a.before] = true
-		}
-	}
-	jb, ja := newStartupJudge(mp.bc), newStartupJudge(mp.ac)
-	var refused []string
-	for _, a := range arrivals {
-		order := fmt.Sprintf("order %s -> %s:", before[a.before].dir, after[a.after].dir)
-		if effect, staying := firstStayingAfter(ja, after, a.after, arriving); staying != nil {
-			refused = append(refused, fmt.Sprintf("%s the arriving %s has a start-up effect (%s) and initialises "+
-				"before %s, which stays; an arriving variable with an effect must initialise after every variable "+
-				"that stays", order, qualifiedName(a.after), effect, qualifiedName(staying)))
-		}
-		if effect, staying := firstStayingAfter(jb, before, a.before, departing); !a.copied && staying != nil {
-			refused = append(refused, fmt.Sprintf("%s the departing %s had a start-up effect (%s) and initialised "+
-				"before %s, which stays; a departing variable with an effect must have initialised after every "+
-				"variable that stays", order, qualifiedName(a.before), effect, qualifiedName(staying)))
-		}
-	}
-	return refused
-}
-
-// firstStayingAfter is the first effect of v's start-up and the first variable of v's test binary in vars that
-// initialises after v and is not moving; "" and nil when v has no initialiser, its start-up has no effect, or no
-// staying variable initialises after it.
-func firstStayingAfter(j *startupJudge, vars map[*types.Var]binaryVar, v *types.Var, moving map[*types.Var]bool) (
-	effect string, staying *types.Var) {
-	bv, held := vars[v]
-	if !held {
-		return "", nil
-	}
-	start := j.exprs(bv.info, bv.value)
-	if start.effectFree() {
-		return "", nil
-	}
-	for w, wv := range vars {
-		if !moving[w] && wv.dir == bv.dir && wv.compare(bv.initPlace) > 0 &&
-			(staying == nil || wv.compare(vars[staying].initPlace) < 0) {
-			staying = w
-		}
-	}
-	if staying == nil {
-		return "", nil
-	}
-	return start.effects[0], staying
 }
 
 // qualifiedName is a package-level variable's name after its package's: p_test.t0.
