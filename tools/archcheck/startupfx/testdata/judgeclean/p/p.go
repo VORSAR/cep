@@ -138,3 +138,28 @@ func named() (out []int) {
 type fieldValue struct{}
 
 func (fieldValue) get() int { return 1 }
+
+// twice is never rebound and its address never taken, so a call of it runs this literal.
+var twice = func(n int) int { return n * 2 }
+
+var c21 = twice(2)
+
+var c22 = sum([]int{1, 2})
+
+func sum[S ~[]E, E ~int](s S) E {
+	var total E
+	for _, e := range s {
+		total += e
+	}
+	return total
+}
+
+var c23 = func() int {
+	o := outer{inner: inner{n: 1}}
+	o.n = 2
+	return o.n
+}()
+
+type inner struct{ n int }
+
+type outer struct{ inner }

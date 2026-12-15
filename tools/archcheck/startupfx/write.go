@@ -17,6 +17,9 @@ func (w *walker) write(target ast.Expr) string {
 		case *ast.Ident:
 			return w.writeVar(t)
 		case *ast.SelectorExpr:
+			if f := w.embeddedPointer(t); f != "" {
+				return "writes through " + types.ExprString(t.X) + "." + f
+			}
 			if w.isPointer(t.X) {
 				return w.through(t.X)
 			}
@@ -34,10 +37,35 @@ func (w *walker) write(target ast.Expr) string {
 	}
 }
 
+// embeddedPointer names the first embedded pointer a field selection passes through on its way to a promoted field,
+// or is "": the field lies in the memory that pointer names, not in its operand's.
+func (w *walker) embeddedPointer(sel *ast.SelectorExpr) string {
+	s := w.k.info.Selections[sel]
+	if s == nil {
+		return ""
+	}
+	t := s.Recv()
+	for _, i := range s.Index()[:len(s.Index())-1] {
+		if p, ok := t.Underlying().(*types.Pointer); ok {
+			t = p.Elem()
+		}
+		f := t.Underlying().(*types.Struct).Field(i)
+		if t = f.Type(); isPointerType(t) {
+			return f.Name()
+		}
+	}
+	return ""
+}
+
+func isPointerType(t types.Type) bool {
+	_, ok := t.Underlying().(*types.Pointer)
+	return ok
+}
+
 // isPointer reports an expression of pointer type (a field selected through it writes the memory it points to).
 func (w *walker) isPointer(e ast.Expr) bool {
-	_, ok := w.k.info.Types[e].Type.Underlying().(*types.Pointer)
-	return ok
+	tv, ok := w.k.info.Types[e]
+	return ok && isPointerType(tv.Type)
 }
 
 // writeVar is a store into a variable's own memory: an effect for a package-level variable only.
@@ -49,8 +77,8 @@ func (w *walker) writeVar(id *ast.Ident) string {
 	if !ok {
 		v, ok = w.k.info.Defs[id].(*types.Var)
 	}
-	if ok && v.Pkg() != nil && v.Parent() == v.Pkg().Scope() {
-		return "writes " + v.Pkg().Path() + "." + v.Name()
+	if ok && isPackageLevel(v) {
+		return "writes " + varKey(v)
 	}
 	if !ok {
 		return "writes " + id.Name

@@ -47,8 +47,10 @@ type program struct {
 	owner   map[*ast.FuncDecl]*pkg        // the package declaring each of decls
 	initial map[*types.Var]ast.Expr       // the single initialiser of each package-level variable that has one
 	initPkg map[*types.Var]*pkg           // the package declaring each of initial
-	memo    map[*types.Func]string        // each judged function's first effect, "" for none (judge.go)
-	onStack map[*types.Func]int           // the functions being judged, by depth
+	memo    map[types.Object]string       // each judged function's (or function variable's) first effect, "" for none
+	onStack map[types.Object]int          // those being judged, by depth
+	rebound map[string]bool               // the package-level variables some code rebinds (rebound.go), once gathered
+	untyped map[string]bool               // the names the files no loaded package holds rebind
 }
 
 // listCommand is `go list` over the module at dir under the gate's Go environment: cgo off, so every package is read
@@ -98,7 +100,8 @@ func loadModule(dir string) (*program, error) {
 	}
 	p := &program{fset: token.NewFileSet(), byPath: map[string]*pkg{}, byFile: map[string]*pkg{},
 		decls: map[*types.Func]*ast.FuncDecl{}, owner: map[*ast.FuncDecl]*pkg{}, initial: map[*types.Var]ast.Expr{},
-		initPkg: map[*types.Var]*pkg{}, memo: map[*types.Func]string{}, onStack: map[*types.Func]int{}}
+		initPkg: map[*types.Var]*pkg{}, memo: map[types.Object]string{},
+		onStack: map[types.Object]int{}, untyped: map[string]bool{}}
 	for _, e := range entries {
 		if e.Name == "main" && strings.HasSuffix(e.ImportPath, ".test") {
 			continue

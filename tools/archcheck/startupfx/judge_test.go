@@ -62,6 +62,13 @@ func TestStartupEffectsJudgeCases(t *testing.T) {
 		{pp, "e33", "calls the function value maker()"},
 		{pp, "e34", "writes example.com/m/p.counter"},
 		{pp, "e35", "writes example.com/m/p.counter"},
+		{pp, "e40", "calls example.com/m/p.drain: ranges over a type parameter that may be a channel or a function"},
+		// A literal called in place knows only its own assignments of a variable it captures.
+		{pp, "e41", "calls example.com/m/p.captured: writes through m"},
+		{pp, "e42", "writes through o.box"},
+		{pp, "e43", "writes through o.box"},
+		{pp, "e44", "calls example.com/m/p.bump: writes example.com/m/p.counter"},
+		{pp, "e45", "calls example.com/m/p.made: writes example.com/m/p.counter"},
 		{u, "e31", "uses unsafe"},
 		{w, "e36", "calls os.Getpid, in a file this machine's build leaves out"},
 		{w, "e37", "receives from a channel"},
