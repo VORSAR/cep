@@ -6,17 +6,10 @@ read `none`. Expected text written by hand."""
 import unittest
 
 from gate.canary.candidate import Candidate, Upgrade
+from gate.canary.tests.support import JOBS, needs
 
-JOBS = ("lint", "test", "proofs", "determinism-macos")
 PIN = "gate.toolchain.tests.test_manifest.RealPins.test_ruff_version (gate/toolchain/tests/test_manifest.py)"
 RUFF = Candidate({}, (Upgrade("ruff", "0.17.3", "0.17.5"),))
-
-
-def needs(candidate: str = "success", **jobs: str) -> dict:
-    out = {"candidate": {"result": candidate, "outputs": {}}}
-    for job in JOBS:
-        out[job] = {"result": jobs.get(job.replace("-", "_"), "success"), "outputs": {}}
-    return out
 
 
 def records(**verdicts: str) -> dict:

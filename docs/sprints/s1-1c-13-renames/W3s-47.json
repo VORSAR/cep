@@ -1,0 +1,38 @@
+{
+  "schema": 2,
+  "commit": "test(gate/canary/tests): the summary and sort tests read the jobs, the needs document, the pin file's text and the toolchain-line names from the support module",
+  "moves": [
+    {
+      "from": "gate.canary.tests.test_fix_s11c4",
+      "to": "gate.canary.tests.support",
+      "decls": [
+        "REPO",
+        "LINES",
+        "LINE_NAMES",
+        "pin_tests_text"
+      ],
+      "qualifiers": {},
+      "copies": []
+    },
+    {
+      "from": "gate.canary.tests.test_summary",
+      "to": "gate.canary.tests.support",
+      "decls": [
+        "JOBS",
+        "needs"
+      ],
+      "qualifiers": {},
+      "copies": []
+    },
+    {
+      "from": "gate.canary.tests.test_f1b_summary",
+      "to": "gate.canary.tests.support",
+      "decls": [
+        "JOBS",
+        "needs"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ]
+}
