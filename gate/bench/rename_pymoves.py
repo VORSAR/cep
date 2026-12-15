@@ -322,7 +322,8 @@ def _inner_label(old: ast.stmt, new: ast.stmt, name: str) -> str:
 
 
 def _harness(index: dict[str, rename_scopes.PyModule], module: str) -> dict[str, str]:
-    """A module's harness, the module docstring excluded: setUpModule, tearDownModule and load_tests by name, and each
+    """A module's harness, the module docstring excluded: setUpModule, tearDownModule and load_tests by name, each
+    top-level import that binds a harness or dunder name (rename_byname.is_harness_name) by that name, and each
     module-level expression statement (an addModuleCleanup call among them) as expression <k>; name → its text."""
     if module not in index:
         return {}
@@ -331,6 +332,15 @@ def _harness(index: dict[str, rename_scopes.PyModule], module: str) -> dict[str,
     for k, statement in enumerate(index[module].tree.body):
         if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)) and statement.name in HARNESS_FUNCTIONS:
             harness[statement.name] = ast.unparse(statement).replace("\n", " ")
+        elif isinstance(statement, (ast.Import, ast.ImportFrom)):
+            source = (
+                f"from {'.' * statement.level}{statement.module or ''} "
+                if isinstance(statement, ast.ImportFrom)
+                else ""
+            )
+            for alias in statement.names:
+                if rename_byname.is_harness_name(alias.asname or alias.name):
+                    harness[alias.asname or alias.name] = f"{source}import {ast.unparse(alias)}"
         elif isinstance(statement, ast.Expr) and not (k == 0 and _is_docstring(statement)):
             expressions += 1
             harness[f"expression {expressions}"] = ast.unparse(statement)

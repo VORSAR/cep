@@ -1,6 +1,7 @@
 """Which names of a module other code may read by their spelling, where no statement of the module shows it: through
-another module's import, an attribute of the module, or a string that getattr, mock.patch or importlib takes. A move or
-a body change that leaves the module without such a name would break that reader, or make it skip what it checks."""
+another module's import, an attribute of the module, a string that getattr, mock.patch or importlib takes, or unittest's
+own lookups. A move or a body change that leaves the module without such a name would break that reader, or make it skip
+what it checks."""
 
 import ast
 import dataclasses
@@ -8,6 +9,13 @@ import functools
 import re
 
 from gate.bench import rename_scopes
+
+
+def is_harness_name(name: str) -> bool:
+    """Whether a name, bound in a test module, changes how Python or unittest reads the module: load_tests, a setUp or
+    tearDown name, or any dunder name. unittest looks setUpModule, tearDownModule and load_tests up with getattr and
+    walks dir(module), so the module's own __getattr__ and __dir__ answer for them."""
+    return name == "load_tests" or name.startswith(("setUp", "tearDown")) or (name[:2] == name[-2:] == "__")
 
 
 def from_source(importer: rename_scopes.PyModule, node: ast.ImportFrom) -> str:
@@ -169,9 +177,15 @@ class Unseen:
         return ""
 
     def __call__(self, name: str) -> bool:
-        """Whether the name may be read at all so: imported, looked up, or read in the module's own namespace."""
+        """Whether the name may be read at all so: by unittest, imported, looked up, or read in the module's own
+        namespace."""
         own = self.written.spelled.get(self.module)
-        return (own is not None and own.own_namespace) or self.imported(name) or bool(self.reader(name))
+        return (
+            is_harness_name(name)
+            or (own is not None and own.own_namespace)
+            or self.imported(name)
+            or bool(self.reader(name))
+        )
 
 
 def read_unseen(written: Written, module: str) -> Unseen:

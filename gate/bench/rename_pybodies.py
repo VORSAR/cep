@@ -130,13 +130,6 @@ INHERITED_REFUSAL = "an inherited run is removed only by the split that causes i
 Result = tuple[list[str], list[str], list[str], int, int, int]
 
 
-def _is_harness_name(name: str) -> bool:
-    """Whether a name, bound in a test module, changes how Python or unittest reads the module: load_tests, a setUp or
-    tearDown name, or any dunder name. unittest looks setUpModule, tearDownModule and load_tests up with getattr and
-    walks dir(module), so the module's own __getattr__ and __dir__ answer for them."""
-    return name == "load_tests" or name.startswith(("setUp", "tearDown")) or (name[:2] == name[-2:] == "__")
-
-
 def is_support_module(module: str) -> bool:
     return module.rpartition(".")[2].startswith("support")
 
@@ -664,8 +657,8 @@ def _added_imports(
     sides: _Sides, module: str, changed: Collection[str]
 ) -> tuple[dict[str, tuple[str, ...]], list[str]]:
     """The names a body change adds to a module's imports, by the after side's import element: each a name the module
-    did not bind before, no builtin and no harness or dunder name (_is_harness_name), bound at the after side by that
-    import alone, bringing no class (_brings_no_class), and only read, every read inside a changed body
+    did not bind before, no builtin and no harness or dunder name (rename_byname.is_harness_name), bound at the after
+    side by that import alone, bringing no class (_brings_no_class), and only read, every read inside a changed body
     (_changed_regions); and the printed line of each."""
     before_bound = set(_module_bindings(sides.index[0][module].tree))
     tree = sides.index[1][module].tree
@@ -701,7 +694,7 @@ def _added_imports(
             name
             for alias, name in zip(node.names, _import_names(node), strict=True)
             if name != "*"
-            and not _is_harness_name(name)
+            and not rename_byname.is_harness_name(name)
             and name not in before_bound
             and name not in BUILTIN_NAMES
             and after_bound.count(name) == 1

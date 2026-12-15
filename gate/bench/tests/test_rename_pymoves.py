@@ -433,6 +433,16 @@ class ReadByNameTest(unittest.TestCase):
                 code, lines = self._dropping_root(_b_reading(body, head=""))
                 self.assertEqual(code, 0, lines)
 
+    def test_repoint_dropping_an_import_that_binds_a_harness_name_is_unequal(self) -> None:
+        for name in ("setUpModule", "__getattr__"):
+            with self.subTest(name):
+                a, s = (
+                    text.replace("import os\n", f"import os as {name}\n").replace("os.sep", f"{name}.sep")
+                    for text in (RepointSourceImportTest.A_SEP, RepointSourceImportTest.S_SEP)
+                )
+                code, lines = _verdict({A: a, S: s}, {A: A_ROOT_AFTER, S: s}, _moves(_repoint("PATH")))
+                self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: ATest differs"]))
+
     def test_dropping_a_standard_import_another_module_patches_through_the_source_is_unequal(self) -> None:
         sources = RepointSourceImportTest
         b = _b_reading(f'with mock.patch("{MA}.os.sep", "/q"):\n            pass', head="")
@@ -592,6 +602,34 @@ class TestMoveTest(unittest.TestCase):
             f"renamecheck: harness {MA} -> {MA}: expression 1: before none; after unittest.addModuleCleanup(print)",
             lines,
         )
+
+    def test_test_move_bringing_an_import_that_binds_a_harness_name_is_named(self) -> None:
+        for statement, name in (
+            ("import os as __getattr__", "__getattr__"),
+            ("from os import getcwd as setUpModule", "setUpModule"),
+            ("from os import sep, getcwd as load_tests", "load_tests"),
+        ):
+            with self.subTest(statement):
+                uses = MOVED.replace("self.assertTrue(1)", f"self.assertTrue({name})")
+                text = "from os import getcwd as load_tests" if name == "load_tests" else statement
+                line = f"renamecheck: harness {MB} -> {MB}: {name}: before none; after {text}"
+                before = {A: f"{statement}\n{HEAD}{uses}\n\n{STAYS}", B: T_B_BEFORE}
+                after = {A: HEAD + STAYS, B: f"{statement}\n{T_B_BEFORE}\n\n{uses}"}
+                code, lines = _verdict(before, after, _moves(_test_move("MovedTest")))
+                self.assertEqual(code, 1, lines)
+                self.assertIn(line, lines)
+                self.assertIn(f"renamecheck: harness {MA} -> {MA}: {name}: before {text}; after none", lines)
+
+    def test_test_move_into_a_new_module_that_imports_setupmodule_is_named(self) -> None:
+        before, setup = {A: HEAD + MOVED}, "from os import getcwd as setUpModule"
+        code, lines = _verdict(before, {B: f"{setup}\n{HEAD}{MOVED}"}, _moves(_test_move("MovedTest")))
+        self.assertEqual(
+            (code, lines), (1, [f"renamecheck: harness {MA} -> {MB}: setUpModule: before none; after {setup}"])
+        )
+        # a module that takes its harness along keeps its tests' fixture
+        before = {A: f"{setup}\n{HEAD}{MOVED}"}
+        code, lines = _verdict(before, {B: f"{setup}\n{HEAD}{MOVED}"}, _moves(_test_move("MovedTest")))
+        self.assertEqual(code, 0, lines)
 
     def test_test_move_emptying_and_deleting_its_module_is_accounted(self) -> None:
         code, lines = _verdict({A: HEAD + MOVED, B: T_B_BEFORE}, {B: T_B_AFTER}, _moves(_test_move("MovedTest")))
