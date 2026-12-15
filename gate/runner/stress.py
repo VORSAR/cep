@@ -69,20 +69,39 @@ def hog_count(cpu_count: Callable[[], int | None] = os.process_cpu_count) -> int
     return 2 * (cpu_count() or 1)
 
 
+def _stop_hogs(procs: Sequence[subprocess.Popen[bytes]]) -> str:
+    """Kill and reap every hog; names those that had already died, "" when none had."""
+    dead: list[str] = []
+    for proc in procs:
+        if (code := proc.poll()) is not None:  # reaped by now, so its pid may be another process's: no signal
+            dead.append(f"pid {proc.pid} (exit {code})")
+            continue
+        # a hog that dies right here leaves nothing to stop, and the rest still to kill: ESRCH, or macOS's EPERM for a
+        # group with only a zombie
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(proc.pid, signal.SIGKILL)
+    for proc in procs:
+        proc.wait()
+    return f"{len(dead)} of {len(procs)} hogs died before the block ended: {', '.join(dead)}" if dead else ""
+
+
 @contextlib.contextmanager
 def hogs(count: int, python: str) -> Iterator[list[subprocess.Popen[bytes]]]:
-    """Busy processes for the length of the block, each its own group, all gone after it."""
+    """Busy processes for the length of the block, each its own group, all gone after it. A hog never ends on its own,
+    so one that died early left the block with less load than its result claims: that is a RuntimeError, or only a
+    printed line when the block raised an error of its own, which goes on."""
     procs: list[subprocess.Popen[bytes]] = []
     try:
         for _ in range(count):
             with term.critical():  # a stop waits until the hog is held, so the cleanup stops it
                 procs.append(term.popen([python, "-I", "-c", HOG], stdin=subprocess.DEVNULL))
         yield procs
-    finally:
-        for proc in procs:
-            os.killpg(proc.pid, signal.SIGKILL)
-        for proc in procs:
-            proc.wait()
+    except BaseException:
+        if died := _stop_hogs(procs):
+            print(f"error: {died}", flush=True)
+        raise
+    if died := _stop_hogs(procs):
+        raise RuntimeError(died)
 
 
 class _Outcomes(unittest.TestResult):
@@ -335,7 +354,7 @@ def stress_timing(listed: Sequence[timing.PyTest], *, parallel: int, out_dir: st
 def main(argv: list[str]) -> int:
     if argv[:1] == ["--child"]:
         return child(argv[1:])
-    term.install(stop_requested.set)  # a TERM ends the run through `hogs`'s finally, never leaving the hogs behind
+    term.install(stop_requested.set)  # a TERM ends the run through `hogs`'s cleanup, never leaving the hogs behind
     parser = argparse.ArgumentParser(prog="gate/runner/stress.py")
     parser.add_argument("--runs", type=int, default=RUNS)
     parser.add_argument("--parallel", type=int, default=1)
