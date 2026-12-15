@@ -4,15 +4,20 @@ No other check compares them, so a Go bump in tools.json could leave either line
 read with the manifest's own loader; the failure names the file and both versions. A scratch copy whose go.mod says
 another toolchain is the witness that the check reads the line it names.
 
-No test here names a Go version: each reads the pin from SOURCE's tools.json, so a Go bump edits tools.json and the two
-go.mod lines only, and under the weekly canary's candidate (tools.json's go moved, the go.mod lines not) every test
-here fails only by the stale-line rule, its exception line naming each stale line in full ("tools.json pins go…"), the
-text the canary's pin pattern for these tests finds (gate/canary/pin_tests.json).
+No ToolchainLines test names a Go version: each reads the pin from SOURCE's tools.json, so a Go bump edits tools.json
+and the two go.mod lines only, and under the weekly canary's candidate (tools.json's go moved, the go.mod lines not)
+every one of them fails only by the stale-line rule, its exception line naming each stale line in full ("tools.json
+pins go…"), the text the canary's pin pattern for these tests finds (gate/canary/pin_tests.json).
 """
 
+import json
 import os
 import shutil
+import tempfile
+import unittest
 
+from gate.canary import sort
+from gate.canary.tests.support import LINE_NAMES, LINES, pin_tests_text
 from gate.toolchain import manifest
 from gate.toolchain.tests import support
 
@@ -90,3 +95,43 @@ class ToolchainLines(support.ToolchainTest):
                 "update the toolchain line with the bump"
             ],
         )
+
+
+def exception_line(trace: str) -> str:
+    """A formatted failure's exception line, as the canary's reader takes it (main._failure_blocks): the first line
+    that is neither indented nor the traceback's header."""
+    said = [line for line in trace.splitlines() if line and not line[0].isspace()]
+    return next(line for line in said if line != "Traceback (most recent call last):")
+
+
+class ToolchainLinesUnderACandidate(unittest.TestCase):
+    def test_the_toolchain_line_tests_fail_under_a_go_move_only_by_their_pinned_pattern(self):
+        # ToolchainLines reads the tree SOURCE names and names no Go version, so a candidate's tools.json can be put
+        # under it; each of its tests fails by the pattern pin_tests.json holds for it.
+        patterns = sort.load_pin_tests(pin_tests_text())
+        with tempfile.TemporaryDirectory(prefix="fx-c-") as tmp:
+            source = os.path.join(tmp, "candidate")
+            for rel in ("tools.json", *GOMODS):
+                os.makedirs(os.path.dirname(os.path.join(source, rel)), exist_ok=True)
+                shutil.copyfile(os.path.join(REPO, rel), os.path.join(source, rel))
+            path = os.path.join(source, "tools.json")
+            with open(path, encoding="utf-8") as f:
+                doc = json.load(f)
+            go = next(tool for tool in doc["tools"] if tool["name"] == "go")
+            self.assertNotEqual(go["version"], "go1.99.0")
+            go["version"] = "go1.99.0"
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(doc, f)
+
+            class Candidate(ToolchainLines):
+                SOURCE = source
+
+            result = unittest.TestResult()
+            unittest.defaultTestLoader.loadTestsFromTestCase(Candidate).run(result)
+        self.assertEqual(result.errors, [])
+        failed = {test._testMethodName: exception_line(trace) for test, trace in result.failures}
+        self.assertEqual(sorted(failed), list(LINE_NAMES), "each test had its chance under the candidate and failed")
+        for name, said in sorted(failed.items()):
+            with self.subTest(test=name):
+                self.assertIn("tools.json pins go1.99.0", said)
+                self.assertRegex(said, patterns[LINES + name])
