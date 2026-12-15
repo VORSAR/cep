@@ -759,30 +759,39 @@ class PythonSubtestRun(unittest.TestCase):
                 f.write("    def test_h(self):\n        os.read(os.pipe()[0], 1)\n")
             with self.assertRaises(testlist.Failure) as caught:
                 testlist.py_run_elements(tmp, ["test_hang"], "rev", timeout_s=1.0)
-        self.assertEqual(str(caught.exception), "the Python subtest run at rev: exit -15: killed by the wall clock")
+        self.assertEqual(
+            str(caught.exception), "the Python subtest run of test_hang at rev: exit -15: killed by the wall clock"
+        )
+
+    def test_each_module_runs_alone_under_its_own_cap(self) -> None:
+        faulthandler.dump_traceback_later(CAP_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        modules = ["test_sub", "test_two", "gate.proofs.drivers.test_three"]
+        with tempfile.TemporaryDirectory() as tmp:
+            for module in modules:
+                path = os.path.join(tmp, *module.split(".")) + ".py"
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(SUB_MODULE)
+            with mock.patch.object(testlist.gorun, "run", wraps=testlist.gorun.run) as run:
+                elements, failed = testlist.py_run_elements(tmp, modules, "rev")
+        # argv is the interpreter, its flags, the program, the result file and the modules
+        ran = [(call.args[0][6:], call.kwargs["timeout_s"]) for call in run.call_args_list]
+        self.assertEqual(ran, [([modules[0]], 420.0), ([modules[1]], 420.0), ([modules[2]], 1200.0)])
+        self.assertEqual(len(elements), 3 * 5)
+        self.assertEqual(failed, [f"py:{module}.X.test_b/[bad]" for module in modules])
 
 
 class PythonRunCap(unittest.TestCase):
-    def test_the_cap_is_a_base_and_each_modules_budget(self) -> None:
-        cases = [
-            ([], 300.0),
-            (["gate.bench.tests.test_load"], 420.0),
-            (["gate.proofs.drivers.test_api_planted"], 1200.0),
-            (
-                [
-                    "gate.bench.tests.test_load",
-                    "gate.proofs.drivers.test_api_planted",
-                    "gate.proofs.drivers.test_vet_planted",
-                    "gate.runner.tests.test_main",
-                ],
-                2340.0,
-            ),
+    def test_a_modules_cap_is_the_base_and_its_kinds_budget(self) -> None:
+        for module, cap in (
+            ("gate.bench.tests.test_load", 420.0),
+            ("gate.proofs.drivers.test_api_planted", 1200.0),
             # Only gate/proofs/drivers holds proof drivers; a module elsewhere under gate/proofs is an ordinary one.
-            (["gate.proofs.tests.test_drivers"], 420.0),
-        ]
-        for modules, cap in cases:
-            with self.subTest(modules=modules):
-                self.assertEqual(testlist.py_run_timeout_s(modules), cap)
+            ("gate.proofs.tests.test_drivers", 420.0),
+        ):
+            with self.subTest(module=module):
+                self.assertEqual(testlist.py_module_timeout_s(module), cap)
 
 
 # Subtests whose parameters hold a path in a directory tempfile makes afresh on every run, as gate tests do.
