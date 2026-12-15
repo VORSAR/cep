@@ -12,8 +12,11 @@ import (
 // StartupWork names what the package pkgPath, of the module at the tree's root or of any library it links, does when a
 // binary starts beyond computing its variables, or is "" when it does nothing else: an init function, or a
 // variable whose initialiser has an effect, a flag's registration included. A package whose source is not read, whole
-// or in part, has work nobody can name.
+// or in part, has work nobody can name; so has every package of a nil tree.
 func (t *Tree) StartupWork(pkgPath string) string {
+	if t == nil {
+		return "is not read: no tree is loaded"
+	}
 	p := t.programs["."]
 	if p == nil {
 		return "is not read: the tree holds no module"
