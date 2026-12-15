@@ -371,3 +371,54 @@ class ImportAliasTest(unittest.TestCase):
         text = ALIAS_BEFORE[USER].replace("as rows_mod", "as row")
         verdict = _compare(ALIAS_BEFORE, {**ALIAS_BEFORE, USER: text}, _alias_map("rows_mod", "row"))
         self.assertEqual(verdict.differ, ("gate.zz.tests.test_r: t differs",))
+
+
+FROM, TO = "gate/zz/tests/test_from.py", "gate/zz/tests/test_to.py"
+M_FROM, M_TO = "gate.zz.tests.test_from", "gate.zz.tests.test_to"
+KEEPS = "class {}(unittest.TestCase):\n    def test_kept(self):\n        self.assertTrue(1)\n"
+IMPORTS = "import unittest\n"
+
+
+def _moved(
+    before: str, after: str, *names: str, from_head: str = IMPORTS, to_head: str = IMPORTS
+) -> tuple[int, list[str]]:
+    """The exit code and lines for the statements before, which bind names, moved from one test module to another as
+    after."""
+    from_rest, to_rest = KEEPS.format("FromTest"), KEEPS.format("ToTest")
+    module = "{}\n{}\n\n{}"
+    before_side = {FROM: module.format(from_head, before, from_rest), TO: module.format(to_head, "", to_rest)}
+    after_side = {FROM: module.format(from_head, "", from_rest), TO: module.format(to_head, after, to_rest)}
+    move = {"from": M_FROM, "to": M_TO, "decls": list(names), "qualifiers": {}, "copies": []}
+    data = {"schema": 2, "commit": "test: a move", "moves": [move]}
+    rmap = rename_map.load_map("test", json.dumps(data).encode())
+    return renamecheck.verdict_lines(renamecheck.compare_group(before_side, after_side, rmap, frozenset((FROM, TO))))
+
+
+def _not_a_copy(name: str) -> tuple[int, list[str]]:
+    return 1, [f"renamecheck: moves[0]: {M_TO}:{name} is not a copy of {M_FROM}:{name}: {name}"]
+
+
+class ImportedNamesOfAMove(unittest.TestCase):
+    """A moved statement reads a name an import of a module outside the repo binds: the same spelling is the same
+    object only when both modules import it from the same place."""
+
+    def test_a_moved_name_imported_from_elsewhere_in_its_new_module_is_unequal(self) -> None:
+        from_head, to_head = (IMPORTS + f"from {m} import dumps as f\nKEPT = f\n" for m in ("json", "pickle"))
+        text = "EDITS = [f]\n"
+        self.assertEqual(_moved(text, text, "EDITS", from_head=from_head, to_head=to_head), _not_a_copy("EDITS"))
+        self.assertEqual(_moved(text, text, "EDITS", from_head=from_head, to_head=from_head)[0], 0)
+        text = "def edit(x):\n    return f(x)\n"
+        code, lines = _moved(text, text, "edit", from_head=from_head, to_head=to_head)
+        self.assertEqual((code, lines), (1, [_not_a_copy("edit")[1][0].removesuffix("edit") + "statement 1"]))
+
+    def test_a_moved_name_two_imports_bind_is_unequal_when_one_differs(self) -> None:
+        shape = IMPORTS + "try:\n    from json import dumps as f\nexcept ImportError:\n    from {} import dumps as f\n"
+        from_head, to_head = shape.format("pickle"), shape.format("marshal")
+        text = "EDITS = [f]\n"
+        self.assertEqual(_moved(text, text, "EDITS", from_head=from_head, to_head=to_head), _not_a_copy("EDITS"))
+
+    def test_a_moved_name_imported_in_another_form_is_equal(self) -> None:
+        heads = {"from_head": "from unittest import mock\nKEPT = mock\n", "to_head": "import unittest.mock as mock\n"}
+        text = "EDITS = [mock.Mock]\n"
+        code, lines = _moved(text, text, "EDITS", **{side: IMPORTS + head for side, head in heads.items()})
+        self.assertEqual(code, 0, lines)
