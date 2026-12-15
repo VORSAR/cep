@@ -1,8 +1,9 @@
 package playback_test
 
 // The runtime's error semantics (SEMANTICS §10) and the invisible-character flag, live: the program's text through
-// the real runtime, its payloads through SendPayload. Runtime's tests may not read program text
-// (tools/importcheck/rules.json), so the error-semantics table lives here, over the same runtime.
+// the real runtime, its payloads through SendPayload. The tests run on the live harness (live_helpers_test.go), whose
+// sinks render each output through playback.AppendEvent, and runtime's tests may not import playback
+// (tools/importcheck/rules.json), so they stay here beside it.
 
 import (
 	"fmt"
