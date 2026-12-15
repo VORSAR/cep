@@ -1,0 +1,52 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the pytests and proofs wrappers' test module is named for the pytests rows",
+ "files": [
+  {
+   "from": "gate/runner/tests/test_rows_py.py",
+   "to": "gate/runner/tests/test_rows_pytests.py"
+  }
+ ],
+ "literals": [
+  {
+   "file": "gate/bench/testledger.py",
+   "line": 45,
+   "from": "gate/runner/tests/test_rows_py.py",
+   "to": "gate/runner/tests/test_rows_pytests.py"
+  }
+ ],
+ "kept": [
+  {
+   "file": "gate/nets.json",
+   "net": "G10-9",
+   "field": "py",
+   "index": 0,
+   "context": "gate.runner.tests.test_rows_py.TrackedListFailure.test_a_failed_git_ls_files_is_a_failed_line"
+  },
+  {
+   "file": "tools/astequal/testdata/renamemap/invalid/reshapes-python-name.json",
+   "line": 12,
+   "index": 0,
+   "text": "\"test_rows_py.py\""
+  }
+ ],
+ "checked": [
+  "docs/reviews/s1-1c-13-design-architecture.md",
+  "docs/reviews/s1-1c-13-plan-check-architecture.md",
+  "docs/reviews/s1-1c-13-table-architecture.md",
+  "docs/reviews/s1-1c-7-survey-findings.md",
+  "docs/sprints/s1-1c-12-renames.json",
+  "docs/sprints/s1-1c-13-design.md",
+  "docs/sprints/s1-1c-13-plan-check.md",
+  "docs/sprints/s1-1c-13-plants/P1-5.json",
+  "docs/sprints/s1-1c-13-renames/P1-1.json",
+  "docs/sprints/s1-1c-13-renames/P1-5.json",
+  "docs/sprints/s1-1c-13-renames/W3s-1.json",
+  "docs/sprints/s1-1c-13-renames/W3s-2.json",
+  "docs/sprints/s1-1c-13-renames/W3s-3.json",
+  "docs/sprints/s1-1c-13-renames/W3s-4.json",
+  "docs/sprints/s1-1c-7-design-a1a.md",
+  "docs/sprints/s1-1c-7-plants/A1-1.json",
+  "docs/sprints/s1-1c-7-plants/survey-index.json"
+ ]
+}
