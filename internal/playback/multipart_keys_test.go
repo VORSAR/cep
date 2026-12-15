@@ -215,7 +215,7 @@ func checkKeyCase(t *testing.T, p *plan.App, c keyCase, res *runOutputs, how str
 // shards — each against outputs derived by hand.
 func TestMultiPartKeysWorkedExamples(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-multipart.cep", multipartKeysProgram)
+	p := buildProgram(t, "multipart.cep", multipartKeysProgram)
 	for _, c := range keyCases() {
 		checkKeyCase(t, p, c, replayWithOutputs(t, p, c.log), "replay")
 		for _, n := range []int{1, 2, 4, 7} {
@@ -300,7 +300,7 @@ func (c *arrivalQueueClock) now() int64 {
 // all seeds the recordings must exercise a null part, a suppression and a stream-late event.
 func TestMultiPartKeysLiveEqualsReplay(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-multipart.cep", multipartKeysProgram)
+	p := buildProgram(t, "multipart.cep", multipartKeysProgram)
 	var keyErrs, suppressed, late int64
 	for seed := range uint64(50) {
 		log := generateKeysRecording(seed)

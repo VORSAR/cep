@@ -1,0 +1,295 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the tests build their programs under names without a review prefix; the lagging-stream and duration-overflow programs are named for what they hold",
+  "literals": [
+    {
+      "file": "internal/playback/driver_outputs_test.go",
+      "line": 159,
+      "from": "\"qa-err.cep\"",
+      "to": "\"err.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestDriverWithOutputsCountsAnExpressionErrorForItsRuleOnly"
+      ]
+    },
+    {
+      "file": "internal/playback/equivalence_test.go",
+      "line": 113,
+      "from": "\"qa-eq.cep\"",
+      "to": "\"eq.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestCorpusHighWaterMarksStayUnderTheirCeilings",
+        "go:github.com/vorsar/cep/internal/playback.TestDeterminismGolden",
+        "go:github.com/vorsar/cep/internal/playback.TestLiveEqualsReplay",
+        "go:github.com/vorsar/cep/internal/playback.TestLiveEqualsReplayCatchesAShardDependentBody"
+      ]
+    },
+    {
+      "file": "internal/playback/equivalence_test.go",
+      "line": 352,
+      "from": "\"qa-eq.cep\"",
+      "to": "\"eq.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestLiveEqualsReplay",
+        "go:github.com/vorsar/cep/internal/playback.TestLiveEqualsReplayCatchesAShardDependentBody"
+      ]
+    },
+    {
+      "file": "internal/playback/equivalence_test.go",
+      "line": 380,
+      "from": "\"qa-eq.cep\"",
+      "to": "\"eq.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestLiveEqualsReplay"
+      ]
+    },
+    {
+      "file": "internal/playback/expect_test.go",
+      "line": 90,
+      "from": "\"qa-expect.cep\"",
+      "to": "\"expect.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestAnotherOrderNamesTheDrops",
+        "go:github.com/vorsar/cep/internal/playback.TestBlockEndsAtPlaybackEnd",
+        "go:github.com/vorsar/cep/internal/playback.TestBlocksDoNotShareState",
+        "go:github.com/vorsar/cep/internal/playback.TestDivergencePrintsAnOutOfRangeTimestamp",
+        "go:github.com/vorsar/cep/internal/playback.TestEachDivergenceCaseGivesItsTextAndPosition",
+        "go:github.com/vorsar/cep/internal/playback.TestLargeBlockDivergenceIsNotQuadraticInMemory",
+        "go:github.com/vorsar/cep/internal/playback.TestListsInterleaveByTime",
+        "go:github.com/vorsar/cep/internal/playback.TestMissingOutputNamesTheDrop",
+        "go:github.com/vorsar/cep/internal/playback.TestNegativeZeroIsNotZero",
+        "go:github.com/vorsar/cep/internal/playback.TestOtherRulesDoNotRun",
+        "go:github.com/vorsar/cep/internal/playback.TestPanicFailsADefeatPath",
+        "go:github.com/vorsar/cep/internal/playback.TestRunExpectsCountsAStreamsLateEventsOnce",
+        "go:github.com/vorsar/cep/internal/playback.TestRunExpectsReportsAGivenTableRowTheTableRefuses",
+        "go:github.com/vorsar/cep/internal/playback.TestRunExpectsReportsAPanicOutsideTheRule",
+        "go:github.com/vorsar/cep/internal/playback.TestSandboxFaultIsAnError",
+        "go:github.com/vorsar/cep/internal/playback.TestTablesSeedFirst"
+      ]
+    },
+    {
+      "file": "internal/playback/live_error_semantics_test.go",
+      "line": 118,
+      "from": "\"qa-errors.cep\"",
+      "to": "\"errors.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestEachErrorClassMovesOnlyItsOwnCounters"
+      ]
+    },
+    {
+      "file": "internal/playback/live_error_semantics_test.go",
+      "line": 155,
+      "from": "\"qa-errors.cep\"",
+      "to": "\"errors.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestSendPayloadRefusesAWrongTarget"
+      ]
+    },
+    {
+      "file": "internal/playback/live_error_semantics_test.go",
+      "line": 230,
+      "from": "\"qa-flag.cep\"",
+      "to": "\"flag.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestInvisiblesFlagIsReadableOnEveryStream"
+      ]
+    },
+    {
+      "file": "internal/playback/multipart_keys_test.go",
+      "line": 218,
+      "from": "\"qa-multipart.cep\"",
+      "to": "\"multipart.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestMultiPartKeysWorkedExamples"
+      ]
+    },
+    {
+      "file": "internal/playback/multipart_keys_test.go",
+      "line": 303,
+      "from": "\"qa-multipart.cep\"",
+      "to": "\"multipart.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestMultiPartKeysLiveEqualsReplay"
+      ]
+    },
+    {
+      "file": "internal/playback/onarrival_purge_test.go",
+      "line": 20,
+      "from": "\"qa-d1.cep\"",
+      "to": "\"lagging.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestOnArrivalKeysPurgeAtDrainAndEnd"
+      ]
+    },
+    {
+      "file": "internal/playback/onarrival_purge_test.go",
+      "line": 89,
+      "from": "\"qa-d1.cep\"",
+      "to": "\"lagging.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestOnArrivalPurgesOnItsStreamsAdmission"
+      ]
+    },
+    {
+      "file": "internal/playback/recorder_test.go",
+      "line": 50,
+      "from": "\"qa-arrival.cep\"",
+      "to": "\"arrival.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestArrivalStampsLiveEventsInArrivalOrder"
+      ]
+    },
+    {
+      "file": "internal/playback/recorder_test.go",
+      "line": 124,
+      "from": "\"qa-arrival.cep\"",
+      "to": "\"arrival.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestArrivalRecordingReplaysByteForByte"
+      ]
+    },
+    {
+      "file": "internal/playback/recorder_test.go",
+      "line": 238,
+      "from": "\"qa-recorder.cep\"",
+      "to": "\"recorder.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestRecorderReplayGivesTheLiveRun"
+      ]
+    },
+    {
+      "file": "internal/playback/recorder_test.go",
+      "line": 273,
+      "from": "\"qa-recorder.cep\"",
+      "to": "\"recorder.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestRecorderFailureLeavesDetectionRunning"
+      ]
+    },
+    {
+      "file": "internal/playback/recorder_test.go",
+      "line": 360,
+      "from": "\"qa-recorder.cep\"",
+      "to": "\"recorder.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestRecorderCallOrder"
+      ]
+    },
+    {
+      "file": "internal/playback/recording_backpressure_test.go",
+      "line": 45,
+      "from": "\"qa-recorder.cep\"",
+      "to": "\"recorder.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestARecordingThatFallsBehindStops"
+      ]
+    },
+    {
+      "file": "internal/playback/recording_backpressure_test.go",
+      "line": 132,
+      "from": "\"qa-recorder.cep\"",
+      "to": "\"recorder.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestARecordingThatOverflowsStaysReadable"
+      ]
+    },
+    {
+      "file": "internal/playback/recording_limits_test.go",
+      "line": 43,
+      "from": "\"bk2-invis-key.cep\"",
+      "to": "\"invis-key.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestATextInvisiblesKeyPartReplaysAsLive"
+      ]
+    },
+    {
+      "file": "internal/playback/recording_limits_test.go",
+      "line": 88,
+      "from": "\"bk2-fwd.cep\"",
+      "to": "\"fwd.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestAPayloadWhoseCleanedTextOutgrowsTheLineIsRejectedOrReplays"
+      ]
+    },
+    {
+      "file": "internal/playback/recording_limits_test.go",
+      "line": 113,
+      "from": "\"bk2-fwd.cep\"",
+      "to": "\"fwd.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestTableWriteOfARowLongerThanARecordingLineIsRefusedOrRecorded"
+      ]
+    },
+    {
+      "file": "internal/playback/recording_limits_test.go",
+      "line": 131,
+      "from": "\"bk2-fwd.cep\"",
+      "to": "\"fwd.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestRecordingStatsCountOneRecordPerWrittenLine"
+      ]
+    },
+    {
+      "file": "internal/playback/recording_limits_test.go",
+      "line": 154,
+      "from": "\"bk2-fwd.cep\"",
+      "to": "\"fwd.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestSendOfABatchIDLongerThanARecordingLineIsRefusedOrRecorded"
+      ]
+    },
+    {
+      "file": "internal/playback/recording_limits_test.go",
+      "line": 308,
+      "from": "\"bk2-fwd.cep\"",
+      "to": "\"fwd.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestATickPastTheYear9999NeverLeavesAnUnreadableRecording"
+      ]
+    },
+    {
+      "file": "internal/playback/recording_limits_test.go",
+      "line": 185,
+      "from": "\"bk2-obj.cep\"",
+      "to": "\"obj.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestTheDeepestAcceptedPayloadAndObjectRecordAndReplay"
+      ]
+    },
+    {
+      "file": "internal/playback/recording_limits_test.go",
+      "line": 246,
+      "from": "\"bk2-keyed.cep\"",
+      "to": "\"keyed.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestConcurrentPayloadSendsReplayToTheLiveOutputs"
+      ]
+    },
+    {
+      "file": "internal/playback/recording_stamps_test.go",
+      "line": 31,
+      "from": "\"qa-arrival.cep\"",
+      "to": "\"arrival.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestRecordingStampsNeverFallBelowTheStart"
+      ]
+    },
+    {
+      "file": "internal/playback/rule_expression_overflow_test.go",
+      "line": 67,
+      "from": "\"qa-breakit-overflow.cep\"",
+      "to": "\"duration-overflow.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      ]
+    },
+    {
+      "file": "internal/playback/rule_expression_overflow_test.go",
+      "line": 140,
+      "from": "\"qa-overflow.cep\"",
+      "to": "\"overflow.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestOverflowDropsTheEventForThatRuleOnly"
+      ]
+    }
+  ]
+}

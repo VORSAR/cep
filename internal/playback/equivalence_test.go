@@ -110,7 +110,7 @@ func (b *eqDouble) OnPurge(*partition.Instance)             {}
 // bodies in call order: the runtime builds one per shard, shard by shard.
 func eqPlan(t testing.TB, plant bool) *plan.App {
 	t.Helper()
-	p := buildProgram(t, "qa-eq.cep", liveReplaySrc)
+	p := buildProgram(t, "eq.cep", liveReplaySrc)
 	var mu sync.Mutex
 	n := int64(0)
 	p.Rules[2] = plan.Rule{Name: "Double", Inputs: []int{eqA, eqB}, KeyAttrs: [][]int{{0}, {0}}, KeyTypes: []event.Type{event.TString}, TTL: 3 * ldMin,
@@ -349,7 +349,7 @@ func eqDiff(a, b *eqResult, counters bool) string {
 func eqCompare(t testing.TB, seed uint64, n int, plant bool) (diff, log string) {
 	t.Helper()
 	log = eqGenerate(seed)
-	recs := readAllRecords(t, buildProgram(t, "qa-eq.cep", liveReplaySrc), log)
+	recs := readAllRecords(t, buildProgram(t, "eq.cep", liveReplaySrc), log)
 	live, err := eqLive(t, eqPlan(t, plant), recs, n)
 	if err != nil {
 		t.Fatalf("seed %d, %d shards: live: %v\nrecording:\n%s", seed, n, err, log)
@@ -377,7 +377,7 @@ func TestLiveEqualsReplay(t *testing.T) {
 				t.Fatalf("seed %d, %d shards: %s\nrecording:\n%s", seed, n, d, log)
 			}
 		}
-		res := eqSync(t, eqPlan(t, false), readAllRecords(t, buildProgram(t, "qa-eq.cep", liveReplaySrc), eqGenerate(seed)))
+		res := eqSync(t, eqPlan(t, false), readAllRecords(t, buildProgram(t, "eq.cep", liveReplaySrc), eqGenerate(seed)))
 		for _, rs := range res.rules {
 			total.Suppressed += rs.Suppressed
 			total.Errored += rs.Errored

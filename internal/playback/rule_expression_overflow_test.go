@@ -64,7 +64,7 @@ var durationOverflowEvents = []struct {
 // agree byte for byte with the same counters.
 func TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-breakit-overflow.cep", durationOverflowProgram)
+	p := buildProgram(t, "duration-overflow.cep", durationOverflowProgram)
 	s := streamIndex(t, p, "S")
 	w := &rcRec{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
@@ -137,7 +137,7 @@ var intOverflowEvents = []struct {
 // d; Plain emits all four; live and replay give the same outputs byte for byte and the same counters.
 func TestOverflowDropsTheEventForThatRuleOnly(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-overflow.cep", intOverflowProgram)
+	p := buildProgram(t, "overflow.cep", intOverflowProgram)
 	s := streamIndex(t, p, "S")
 	w := &rcRec{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
