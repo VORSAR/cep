@@ -280,6 +280,9 @@ func (w *walker) literal(lit *ast.FuncLit) string {
 // body.
 func (w *walker) function(fn *types.Func, c *ast.CallExpr) string {
 	recv := w.receiver(c.Fun)
+	if w.isDescriptorElem(fn, c) {
+		return w.expr(recv)
+	}
 	if isInterfaceMethod(fn) {
 		return "calls the interface method " + fn.FullName()
 	}

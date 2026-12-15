@@ -28,6 +28,8 @@ const (
 //   - flag's pointer forms register a flag on flag.CommandLine, which parsing (run time, not start-up) reads; the *Var
 //     forms return nothing, so they can never be an initialiser.
 //   - participle's parser builders build from a constant definition (participle.go).
+//   - reflect.TypeOf gives the descriptor the compiler made of its argument's type, and calls none of its methods
+//     (isTypeDescriptor allows that descriptor's Elem).
 //   - sync.OnceValue and OnceValues keep their function for a later call.
 var allowed = map[string]argRule{
 	"errors.New":              pureArgs,
@@ -35,6 +37,7 @@ var allowed = map[string]argRule{
 	"fmt.Sprintf":             fmtArgs,
 	"math.Copysign":           pureArgs,
 	"path/filepath.Join":      pureArgs,
+	"reflect.TypeOf":          pureArgs,
 	"regexp.MustCompile":      constArgs,
 	"regexp.MustCompilePOSIX": constArgs,
 	"strings.Count":           pureArgs,
@@ -90,6 +93,23 @@ func (w *walker) allowedCall(rule argRule, fn *types.Func, c *ast.CallExpr) stri
 		return "calls " + name + " other than as a package-level variable's whole initialiser"
 	}
 	return ""
+}
+
+// isTypeDescriptor reports an expression whose value is reflect's own descriptor of a type: a call of reflect.TypeOf,
+// or of Elem on such a one. Elem then only reads the descriptor. Any other reflect.Type may be the module's: a struct
+// that embeds the interface implements it, with an Elem of its own.
+func (w *walker) isTypeDescriptor(e ast.Expr) bool {
+	c, ok := ast.Unparen(e).(*ast.CallExpr)
+	if !ok {
+		return false
+	}
+	fn, ok := w.callee(c.Fun).(*types.Func)
+	return ok && (fn.FullName() == "reflect.TypeOf" || w.isDescriptorElem(fn, c))
+}
+
+// isDescriptorElem reports the call c of fn as Elem on reflect's own descriptor of a type.
+func (w *walker) isDescriptorElem(fn *types.Func, c *ast.CallExpr) bool {
+	return fn.FullName() == "(reflect.Type).Elem" && w.isTypeDescriptor(w.receiver(c.Fun))
 }
 
 // zoneFault is why a call of time.Date or (time.Time).Format may load the process time zone, or "".

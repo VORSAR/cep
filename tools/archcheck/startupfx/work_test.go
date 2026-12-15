@@ -33,6 +33,17 @@ func TestStartupWorkFollowsCallIntoOtherPackage(t *testing.T) {
 	}
 }
 
+// participle reads type descriptors at start-up (reflect.TypeOf and Elem) and does nothing else.
+func TestStartupWorkOfParticipleIsNone(t *testing.T) {
+	t.Parallel()
+	tree := loadFixture(t, "cleanparticiple")
+	for _, pkg := range []string{"github.com/alecthomas/participle/v2", "github.com/alecthomas/participle/v2/lexer"} {
+		if got := tree.StartupWork(pkg); got != "" {
+			t.Errorf("StartupWork(%s) = %q, want none", pkg, got)
+		}
+	}
+}
+
 func TestStartupWorkUnreadableSourceIsWork(t *testing.T) {
 	t.Parallel()
 	tree := loadFixture(t, "startupwork")
