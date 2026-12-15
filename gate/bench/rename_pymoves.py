@@ -3,10 +3,9 @@ borrowers onto it, a test move between test modules, and a base split with the i
 
 import ast
 import dataclasses
-import re
 from collections.abc import Callable, Collection, Mapping
 
-from gate.bench import rename_map, rename_scopes
+from gate.bench import rename_byname, rename_map, rename_scopes
 
 # The canonical forms a move compares (renamecheck.object_forms): (index, modules, objects) → each module's top-level
 # statements as (label, dump), every reference to an object <module>:<name> of objects keyed as the object it maps to.
@@ -170,6 +169,7 @@ class _Side:
     nodes: dict[str, list[ast.stmt]]
     imports: dict[str, list[bool]]
     uses: dict[str, list[frozenset[str]]]  # the names each statement reads, before the rewrite
+    written: rename_byname.Written
 
 
 def _imports_moved(statement: ast.stmt, moved: frozenset[str]) -> bool:
@@ -186,6 +186,7 @@ def _side(
     forms: Forms,
     moved: frozenset[str],
     paths: Paths,
+    written: rename_byname.Written,
 ) -> _Side:
     """The canonical forms of modules (each present in texts), with each statement's bound names read before the
     rewrite: a statement the forms drop (the docstring) is the body's first."""
@@ -205,7 +206,7 @@ def _side(
         imports[m] = [i for _, i, _ in kept]
         uses[m] = [u for _, _, u in kept]
     nodes = {m: list(index[m].tree.body) for m in present}
-    return _Side(index, computed, names, nodes, imports, uses)
+    return _Side(index, computed, names, nodes, imports, uses, written)
 
 
 def _names_read(statement: ast.stmt) -> frozenset[str]:
@@ -230,57 +231,6 @@ def _only_read_by(side: _Side, module: str, k: int, name: str, objects: Collecti
         and not isinstance(side.nodes[module][j], (ast.Import, ast.ImportFrom))
         for j in readers
     )
-
-
-def _from_source(importer: rename_scopes.PyModule, node: ast.ImportFrom) -> str:
-    """The module a from-import reads, a relative one resolved against the importer's package."""
-    if not node.level:
-        return node.module or ""
-    package = importer.module if importer.path.endswith("/__init__.py") else importer.module.rpartition(".")[0]
-    for _ in range(node.level - 1):
-        package = package.rpartition(".")[0]
-    return f"{package}.{node.module}" if node.module else package
-
-
-def _read_unseen(side: _Side, module: str) -> Callable[[str], bool]:
-    """Whether a name a module binds may be read at a side in a way the module's own statements do not show: another
-    module imports it from the module (or imports * from it), or reads it as an attribute through an import of the
-    module, or the module names it in a string or reads its own namespace (globals(), vars(), sys.modules[__name__])."""
-    imported: set[str] = set()
-    every = False
-    for other in sorted(side.index):
-        tree = side.index[other].tree
-        through: set[str] = set()  # the spellings that name the module in other: an alias, or its dotted path
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom):
-                source = _from_source(side.index[other], node)
-                for alias in node.names:
-                    if source == module:
-                        every |= alias.name == "*"
-                        imported.add(alias.name)
-                    elif f"{source}.{alias.name}" == module:
-                        through.add(alias.asname or alias.name)
-            elif isinstance(node, ast.Import):
-                through.update(alias.asname or alias.name for alias in node.names if alias.name == module)
-        if through:
-            imported.update(
-                node.attr
-                for node in ast.walk(tree)
-                if isinstance(node, ast.Attribute) and ast.unparse(node.value) in through
-            )
-    tree = side.index[module].tree if module in side.index else ast.Module(body=[], type_ignores=[])
-    strings = [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
-    every |= any(
-        (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ("globals", "vars"))
-        or (isinstance(n, (ast.Subscript, ast.Attribute)) and ast.unparse(n).startswith("sys.modules"))
-        for n in ast.walk(tree)
-    )
-
-    def unseen(name: str) -> bool:
-        word = re.compile(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])")
-        return every or name in imported or any(word.search(text) for text in strings)
-
-    return unseen
 
 
 def _arriving_imports(module: str, before: _Side, after: _Side, plan: _Plan) -> dict[int, frozenset[str]]:
@@ -310,12 +260,12 @@ def _arriving_imports(module: str, before: _Side, after: _Side, plan: _Plan) -> 
 def _departing_imports(module: str, before: _Side, after: _Side, plan: _Plan) -> dict[int, frozenset[str]]:
     """The imported names a module drops with what leaves it, by the import statement's position at the before side:
     each a name only the leaving objects read, that the module neither binds nor reads after, and that nothing reads
-    after in a way its statements do not show (_read_unseen)."""
+    after in a way its statements do not show (rename_byname.read_unseen)."""
     leaving = {x for (m, x) in plan.leaves if m == module}
     if not leaving:
         return {}
     still = set().union(*after.names[module], *after.uses[module])
-    unseen = _read_unseen(after, module)
+    unseen = rename_byname.read_unseen(after.written, module)
     found: dict[int, frozenset[str]] = {}
     for k in range(len(before.nodes[module])):
         if before.imports[module][k]:
@@ -471,13 +421,13 @@ def _module_switches(
 def _leaving_reads(module: str, before: _Side, after: _Side, plan: _Plan, at: Mapping[int, set[str]]) -> set[str]:
     """The names a module's imports of the moves' modules bind (at: each import statement's position → its names) that
     it may drop with what leaves it: each read at the before side, and only by the leaving objects, neither bound nor
-    read at the after side, and read after in no way its statements do not show (_read_unseen; the rule
+    read at the after side, and read after in no way its statements do not show (rename_byname.read_unseen; the rule
     _departing_imports applies to every other import)."""
     leaving = {x for (m, x) in plan.leaves if m == module}
     if not leaving:
         return set()
     still = set().union(*after.names[module], *after.uses[module])
-    unseen = _read_unseen(after, module)
+    unseen = rename_byname.read_unseen(after.written, module)
     return {
         name
         for k, names in at.items()
@@ -597,20 +547,22 @@ def compare_moves(
     modules_of_moves = frozenset(m for move in rmap.moves for m in (move.from_, move.to))
     moved = modules_of_moves
     compared = sorted({rename_scopes.module_of_path(p) for p in changed if p.endswith(".py")} | modules_of_moves)
-    copies = _side(
-        before, sorted({m.from_ for m in rmap.moves}), plan.objects(with_copies=True), forms, moved, paths[0]
-    )
+    written = rename_byname.Written(before_index), rename_byname.Written(after_index)
+    sources, targets = sorted({m.from_ for m in rmap.moves}), sorted({m.to for m in rmap.moves})
+    copies = _side(before, sources, plan.objects(with_copies=True), forms, moved, paths[0], written[0])
     switches = _module_switches(before_index, after_index, compared, plan, moved)
     # the path rule rewrites a moved object's paths for its copy compare only: a module's own statements compare
     # with no path rewritten at either side
-    old = _side(before, compared, plan.objects(with_copies=False) | switches, forms, moved, {})
-    new = _side(after, compared, {}, forms, moved, {})
-    homes = _side(after, sorted({m.to for m in rmap.moves}), {}, forms, moved, paths[1])
+    old = _side(before, compared, plan.objects(with_copies=False) | switches, forms, moved, {}, written[0])
+    new = _side(after, compared, {}, forms, moved, {}, written[1])
+    homes = _side(after, targets, {}, forms, moved, paths[1], written[1])
     differ: list[str] = []
     still: set[tuple[str, str]] = set()
     for i, move in enumerate(rmap.moves):
         test_move = rename_map.is_test_module(move.to)
         at_a_after = _declared(after_index, move.from_)
+        unseen = rename_byname.read_unseen(written[1], move.from_)
+        bound_after = set().union(*new.names.get(move.from_, []))
         for name in move.decls:
             if name in at_a_after:
                 still.add((move.from_, name))
@@ -619,6 +571,10 @@ def compare_moves(
                     f"moves[{i}]: {move.from_}:{name} {text}"
                     if test_move
                     else f"moves[{i}]: a re-point leaves {move.from_}:{name} in place"
+                )
+            if name not in bound_after and (reader := unseen.reader(name, below=False)):
+                differ.append(
+                    f"moves[{i}]: {move.from_}:{name} is deleted but {reader} may still read it from {move.from_}"
                 )
         for name in (*move.decls, *(c.from_.partition(":")[2] for c in move.copies)):
             source = _statement_at(copies, move.from_, name)

@@ -8,7 +8,7 @@ import copy
 import dataclasses
 from collections.abc import Callable, Collection, Mapping
 
-from gate.bench import rename_map, rename_scopes
+from gate.bench import rename_byname, rename_map, rename_scopes
 
 DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
@@ -302,6 +302,7 @@ class _Sides:
             {m: _elements(index[m], m, blanked) for m in modules if m in index} for index in self.index
         )
         self.reach = (_Reach(self.index[0]), _Reach(self.index[1]))
+        self.written = rename_byname.Written(self.index[1])
         # every other module of a side: a test or a helper there may use a compared module's helper
         self.outside = tuple(
             {m: _elements(index[m], m, ()) for m in sorted(index) if m not in modules} for index in self.index
@@ -428,11 +429,11 @@ def _import_names(statement: ast.Import | ast.ImportFrom) -> list[str]:
 
 
 def _without_unused_imports(
-    elements: list[_Element], after: ast.Module, module: str
+    elements: list[_Element], after: ast.Module, module: str, unseen: Callable[[str], bool]
 ) -> tuple[list[tuple[str, str]], list[str]]:
     """A before side's elements as (label, text) with every imported name that the module neither imports nor uses at
-    the after side taken out of its import (the whole statement when it binds no other name), and the printed line of
-    each name taken out."""
+    the after side, and that no other code may read by its spelling then (unseen), taken out of its import (the whole
+    statement when it binds no other name), and the printed line of each name taken out."""
     imported_after = {
         name for s in after.body if isinstance(s, (ast.Import, ast.ImportFrom)) for name in _import_names(s)
     }
@@ -445,7 +446,7 @@ def _without_unused_imports(
             kept.append((element.label, element.dump))
             continue
         names = _import_names(node)
-        dropped = [n for n in names if n not in imported_after and n not in used_after]
+        dropped = [n for n in names if n not in imported_after and n not in used_after and not unseen(n)]
         if not dropped:
             kept.append((element.label, element.dump))
             continue
@@ -519,16 +520,6 @@ def _changed_regions(sides: _Sides, module: str, changed: Collection[str]) -> se
             continue
         regions.update(id(inner) for part in parts for inner in ast.walk(part))
     return regions
-
-
-def _source_module(importer: rename_scopes.PyModule, node: ast.ImportFrom) -> str:
-    """The module a from-import reads, a relative one resolved against the importer's package."""
-    if not node.level:
-        return node.module or ""
-    package = importer.module if importer.path.endswith("/__init__.py") else importer.module.rpartition(".")[0]
-    for _ in range(node.level - 1):
-        package = package.rpartition(".")[0]
-    return f"{package}.{node.module}" if node.module else package
 
 
 # The calls that make a plain value whatever their arguments are, never a class: a builtin's, and a function's of a
@@ -640,7 +631,7 @@ def _brings_no_class(
     if isinstance(node, ast.Import):
         source, _, name = alias.name.rpartition(".")
     else:
-        source, name = _source_module(index[importer], node), alias.name
+        source, name = rename_byname.from_source(index[importer], node), alias.name
     if isinstance(node, ast.Import) or f"{source}.{name}" in index:
         return source not in index or not {name, "__getattr__", "*"} & set(_module_bindings(index[source].tree))
     return source in index and _is_function_or_constant(index[source].tree, name)
@@ -733,7 +724,10 @@ def _order_differences(
         if module not in sides.elements[0] or module not in sides.elements[1]:
             continue
         old, dropped = _without_unused_imports(
-            [e for e in sides.elements[0][module] if e.key not in skip], sides.index[1][module].tree, module
+            [e for e in sides.elements[0][module] if e.key not in skip],
+            sides.index[1][module].tree,
+            module,
+            rename_byname.read_unseen(sides.written, module),
         )
         added, gained = _added_imports(sides, module, changed) if changed else ({}, [])
         new = _without_added_imports([e for e in sides.elements[1][module] if e.key not in skip], added)
