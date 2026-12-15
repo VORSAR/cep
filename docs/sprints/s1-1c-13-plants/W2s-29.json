@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W2s-29#0",
+      "assertion": "io/inmemory/sink_test.go:121",
+      "file": "io/inmemory/sink.go",
+      "find": "\treturn out\n}",
+      "replace": "\treturn out[:len(out)/2]\n}",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
