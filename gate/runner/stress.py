@@ -104,7 +104,8 @@ def hogs(count: int, python: str) -> Iterator[list[subprocess.Popen[bytes]]]:
             signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT, signal.SIGTERM})
     except BaseException:
         if died := _kill_hogs(procs, killed):
-            print(f"error: {died}", flush=True)
+            with contextlib.suppress(OSError, ValueError):  # a broken or closed stdout: the block's error still goes on
+                print(f"error: {died}", flush=True)
         raise
     else:
         if died := _kill_hogs(procs, killed):
