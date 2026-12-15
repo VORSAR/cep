@@ -1097,6 +1097,7 @@
         "./io/inmemory",
         "./tools/apipartition",
         "./tools/archcheck",
+        "./tools/archcheck/startupfx",
         "./tools/astequal",
         "./tools/shape"
       ]
