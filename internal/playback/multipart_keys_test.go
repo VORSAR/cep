@@ -86,7 +86,7 @@ func multipartEventLine(stream, attrs string, arrival int64) string {
 // (every event is inside its stream's 1 min bound, so none is stream-late live).
 func runRecordsLive(t *testing.T, p *plan.App, log string, shards int) *runOutputs {
 	t.Helper()
-	live := startLive(t, p, shards, newSteppingClock(ldT0, rtSec).now, nil)
+	live := startLive(t, p, shards, newSteppingClock(ldT0, ldSec).now, nil)
 	for _, rec := range readAllRecords(t, playbackAppOf(p), log) {
 		switch rec.Kind {
 		case playback.RecEvent:
@@ -144,10 +144,10 @@ func keyCases() []keyCase {
 			// merge it with (t1, alice) and suppress it). 10:06 (t1, alice): past 10:00 + 5 min → output.
 			// Worked example 2: 10:04 (t1, null) → PerPair's KeyErrors +1, no output, no instance.
 			name: "worked examples 1 and 2",
-			log: ldLog(grantLine(0, "t1", "alice", 0), grantLine(rtMin, "t1", "bob", 0), grantLine(2*rtMin, "t1", "alice", 0),
-				grantLine(3*rtMin, "t2", "alice", 0), grantLine(4*rtMin, "t1", "", 0), grantLine(6*rtMin, "t1", "alice", 0)),
-			want: map[string][]string{"OGrant": sortedStrings(expectedOutput(0, "t1", "alice"), expectedOutput(rtMin, "t1", "bob"),
-				expectedOutput(3*rtMin, "t2", "alice"), expectedOutput(6*rtMin, "t1", "alice"))},
+			log: ldLog(grantLine(0, "t1", "alice", 0), grantLine(ldMin, "t1", "bob", 0), grantLine(2*ldMin, "t1", "alice", 0),
+				grantLine(3*ldMin, "t2", "alice", 0), grantLine(4*ldMin, "t1", "", 0), grantLine(6*ldMin, "t1", "alice", 0)),
+			want: map[string][]string{"OGrant": sortedStrings(expectedOutput(0, "t1", "alice"), expectedOutput(ldMin, "t1", "bob"),
+				expectedOutput(3*ldMin, "t2", "alice"), expectedOutput(6*ldMin, "t1", "alice"))},
 			parts:    map[string]int{"OGrant": 2},
 			keyErrs:  map[string]int64{"PerPair": 1},
 			suppress: map[string]int64{"PerPair": 1},
@@ -155,8 +155,8 @@ func keyCases() []keyCase {
 		{
 			// No cross-part interaction: ("a", "bc") and ("ab", "c") are different keys → two outputs.
 			name:     "parts do not run together",
-			log:      ldLog(grantLine(0, "a", "bc", 0), grantLine(rtSec, "ab", "c", 0)),
-			want:     map[string][]string{"OGrant": sortedStrings(expectedOutput(0, "a", "bc"), expectedOutput(rtSec, "ab", "c"))},
+			log:      ldLog(grantLine(0, "a", "bc", 0), grantLine(ldSec, "ab", "c", 0)),
+			want:     map[string][]string{"OGrant": sortedStrings(expectedOutput(0, "a", "bc"), expectedOutput(ldSec, "ab", "c"))},
 			parts:    map[string]int{"OGrant": 2},
 			keyErrs:  map[string]int64{},
 			suppress: map[string]int64{},
@@ -166,10 +166,10 @@ func keyCases() []keyCase {
 			// (ag, 1, true) at 10:02 → suppressed; (ag, 2, true) at 10:03 differs in part 2 → output.
 			// PerScore on the same events: score absent on all four → a null part each → KeyErrors 4, no output.
 			name: "three parts, each its own type",
-			log: ldLog(attemptLine(0, "ag", 1, "", true, 0), attemptLine(rtMin, "ag", 1, "", false, 0),
-				attemptLine(2*rtMin, "ag", 1, "", true, 0), attemptLine(3*rtMin, "ag", 2, "", true, 0)),
-			want: map[string][]string{"OAttempt": sortedStrings(expectedOutput(0, "ag", "1", "true"), expectedOutput(rtMin, "ag", "1", "false"),
-				expectedOutput(3*rtMin, "ag", "2", "true")), "OScore": nil},
+			log: ldLog(attemptLine(0, "ag", 1, "", true, 0), attemptLine(ldMin, "ag", 1, "", false, 0),
+				attemptLine(2*ldMin, "ag", 1, "", true, 0), attemptLine(3*ldMin, "ag", 2, "", true, 0)),
+			want: map[string][]string{"OAttempt": sortedStrings(expectedOutput(0, "ag", "1", "true"), expectedOutput(ldMin, "ag", "1", "false"),
+				expectedOutput(3*ldMin, "ag", "2", "true")), "OScore": nil},
 			parts:    map[string]int{"OAttempt": 3, "OScore": 2},
 			keyErrs:  map[string]int64{"PerScore": 4, "PerTriple": 0},
 			suppress: map[string]int64{"PerTriple": 1},
@@ -179,9 +179,9 @@ func keyCases() []keyCase {
 			// same key → suppressed; (ag, 1.5) at 10:02 → output. PerTriple: (ag, 1, true) ×3 → one output, 2
 			// suppressed. The stored zero part is +0.0, so the first output's p2 renders as 0 (AppendValue's form).
 			name: "a float part, -0.0 equal to +0.0",
-			log: ldLog(attemptLine(0, "ag", 1, "-0.0", true, 0), attemptLine(rtMin, "ag", 1, "0.0", true, 0),
-				attemptLine(2*rtMin, "ag", 1, "1.5", true, 0)),
-			want: map[string][]string{"OScore": sortedStrings(expectedOutput(0, "ag", "-0"), expectedOutput(2*rtMin, "ag", "1.5")),
+			log: ldLog(attemptLine(0, "ag", 1, "-0.0", true, 0), attemptLine(ldMin, "ag", 1, "0.0", true, 0),
+				attemptLine(2*ldMin, "ag", 1, "1.5", true, 0)),
+			want: map[string][]string{"OScore": sortedStrings(expectedOutput(0, "ag", "-0"), expectedOutput(2*ldMin, "ag", "1.5")),
 				"OAttempt": sortedStrings(expectedOutput(0, "ag", "1", "true"))},
 			parts:    map[string]int{"OScore": 2, "OAttempt": 3},
 			keyErrs:  map[string]int64{},
@@ -234,8 +234,8 @@ func generateKeysRecording(seed uint64) string {
 	lines := []string{recordingHeaderLine(ldT0)}
 	wall := ldT0
 	for range 60 {
-		wall += rng.Int64N(40 * rtSec)
-		at := wall - ldT0 - rng.Int64N(90*rtSec)
+		wall += rng.Int64N(40 * ldSec)
+		at := wall - ldT0 - rng.Int64N(90*ldSec)
 		switch r := rng.IntN(100); {
 		case r < 50:
 			lines = append(lines, grantLine(at, tenants[rng.IntN(2)], users[rng.IntN(3)], wall))

@@ -30,9 +30,9 @@ func TestRecordingStampsNeverFallBelowTheStart(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "qa-arrival.cep", arrivalStreamProgram)
 	w := &rcRec{}
-	start := ldT0 + 10*rtSec
-	live := startLive(t, p, 1, nowFromStamps(start, start-rtSec, start-2*rtSec, start+rtSec), playback.NewRecorder(w, p))
-	if err := live.r.Tick(live.ctx, start-5*rtSec); err != nil {
+	start := ldT0 + 10*ldSec
+	live := startLive(t, p, 1, nowFromStamps(start, start-ldSec, start-2*ldSec, start+ldSec), playback.NewRecorder(w, p))
+	if err := live.r.Tick(live.ctx, start-5*ldSec); err != nil {
 		t.Fatalf("Tick: %v", err)
 	}
 	for _, k := range []string{"a", "b", "c"} {

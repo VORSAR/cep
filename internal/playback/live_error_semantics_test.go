@@ -85,16 +85,16 @@ func TestEachErrorClassMovesOnlyItsOwnCounters(t *testing.T) {
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Rejected: 1}},
 		{name: "the time attribute null", payloads: []string{streamSPayload(0, `"ts":null`)},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Rejected: 1}},
-		{name: "a rejected payload between two good ones", payloads: []string{streamSPayload(0), `{"k":`, streamSPayload(rtSec)},
+		{name: "a rejected payload between two good ones", payloads: []string{streamSPayload(0), `{"k":`, streamSPayload(ldSec)},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Rejected: 1}, outs: [3]int{2, 2, 2}},
 		// Line 2: an undeclared key — counted per occurrence, the event goes on.
-		{name: "keys the schema does not declare", payloads: []string{streamSPayload(0, `"extra":1`, `"more":"x"`), streamSPayload(rtSec, `"extra":true`)},
+		{name: "keys the schema does not declare", payloads: []string{streamSPayload(0, `"extra":1`, `"more":"x"`), streamSPayload(ldSec, `"extra":true`)},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Unknown: 3}, outs: [3]int{2, 2, 2}},
 		// Line 3: a payload's own text_invisibles — counted, whatever its value; the event goes on.
-		{name: "a payload's own text_invisibles", payloads: []string{streamSPayload(0, `"text_invisibles":false`), streamSPayload(rtSec, `"text_invisibles":true`)},
+		{name: "a payload's own text_invisibles", payloads: []string{streamSPayload(0, `"text_invisibles":false`), streamSPayload(ldSec, `"text_invisibles":true`)},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{FlagOverrides: 2}, outs: [3]int{2, 2, 2}},
 		// Line 4: stream-late — StreamStats.Late, dropped for every rule (10:10, then 10:00 behind the 1 min bound).
-		{name: "stream-late", payloads: []string{streamSPayload(10 * rtMin), streamSPayload(0)},
+		{name: "stream-late", payloads: []string{streamSPayload(10 * ldMin), streamSPayload(0)},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Late: 1}, outs: [3]int{1, 1, 1}},
 		// Line 5: a null key part — Divide's KeyErrors, dropped for Divide only.
 		{name: "a null key", payloads: []string{streamSPayload(0, `"k":null`)},
@@ -116,7 +116,7 @@ func TestEachErrorClassMovesOnlyItsOwnCounters(t *testing.T) {
 			t.Parallel()
 			p := buildProgram(t, "qa-errors.cep", errorClassesProgram)
 			s := streamIndex(t, p, "S")
-			live := startLive(t, p, 2, newSteppingClock(ldT0, rtSec).now, nil)
+			live := startLive(t, p, 2, newSteppingClock(ldT0, ldSec).now, nil)
 			for _, js := range row.payloads {
 				live.payload(s, js)
 			}
@@ -152,7 +152,7 @@ func TestEachErrorClassMovesOnlyItsOwnCounters(t *testing.T) {
 func TestSendPayloadRefusesAWrongTarget(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "qa-errors.cep", errorClassesProgram)
-	live := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, nil)
+	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, nil)
 	if err := live.r.SendPayload(live.ctx, 0, streamIndex(t, p, "S"), []byte(streamSPayload(0))); err != nil {
 		t.Fatalf("SendPayload on S: %v; want nil", err)
 	}
@@ -215,9 +215,9 @@ func flagCases(name string) []flagCase {
 	}
 	return []flagCase{
 		{"clean", pl(0, "clean", "plain text", ""), false},
-		{"computed", pl(rtSec, "computed", "a"+zeroWidthSpaceEscape+"b", ""), true},                                           // no text_invisibles: computed
-		{"overridden-false", pl(2*rtSec, "overridden-false", "a"+zeroWidthSpaceEscape+"b", `,"text_invisibles":false`), true}, // a payload's false over a ZWSP → true
-		{"overridden-true", pl(3*rtSec, "overridden-true", "plain", `,"text_invisibles":true`), false},                        // a payload's true over clean text → false
+		{"computed", pl(ldSec, "computed", "a"+zeroWidthSpaceEscape+"b", ""), true},                                           // no text_invisibles: computed
+		{"overridden-false", pl(2*ldSec, "overridden-false", "a"+zeroWidthSpaceEscape+"b", `,"text_invisibles":false`), true}, // a payload's false over a ZWSP → true
+		{"overridden-true", pl(3*ldSec, "overridden-true", "plain", `,"text_invisibles":true`), false},                        // a payload's true over clean text → false
 		{"typed", "", false}, // a typed Send with Invisibles: true over clean text → false
 	}
 }
@@ -228,7 +228,7 @@ func runFlagCases(t *testing.T, src, name, out string) (map[string]string, int64
 	t.Helper()
 	p := buildProgram(t, "qa-flag.cep", src)
 	s := streamIndex(t, p, name)
-	live := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, nil)
+	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, nil)
 	sch := p.Streams[s].Schema
 	for _, c := range flagCases(name) {
 		if c.payload != "" {
@@ -246,10 +246,10 @@ func runFlagCases(t *testing.T, src, name, out string) (map[string]string, int64
 			case a.Name == event.InvisiblesAttr:
 				vals[i] = event.Value{Kind: event.TBool, B: true} // a caller's value in the declared slot: overwritten
 			case a.Type == event.TTimestamp:
-				vals[i] = event.Value{Kind: event.TTimestamp, T: ldT0 + 4*rtSec}
+				vals[i] = event.Value{Kind: event.TTimestamp, T: ldT0 + 4*ldSec}
 			}
 		}
-		if err := live.r.Send(live.ctx, 0, event.Event{StreamID: s, Ts: ldT0 + 4*rtSec, Values: vals, Invisibles: true}); err != nil {
+		if err := live.r.Send(live.ctx, 0, event.Event{StreamID: s, Ts: ldT0 + 4*ldSec, Values: vals, Invisibles: true}); err != nil {
 			t.Fatalf("typed Send: %v", err)
 		}
 	}

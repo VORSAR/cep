@@ -45,7 +45,7 @@ type ingestStepView struct {
 // the step's Tables; at the end, Walk's "seq" holders and the registry's Walk equal the driver's.
 func TestIngestMatchesDriver(t *testing.T) {
 	app := &playback.App{
-		Streams: []playback.Stream{eventTimeStream(t, "S0", 1*rtMin, 30*rtSec), eventTimeStream(t, "S1", 10*rtSec, 0)},
+		Streams: []playback.Stream{eventTimeStream(t, "S0", 1*ldMin, 30*ldSec), eventTimeStream(t, "S1", 10*ldSec, 0)},
 		Tables:  []playback.Table{ldTableT()},
 	}
 	at := func(s float64) string { return fmt.Sprintf(`,"arrival":%q`, rfc3339Millis(ldAt(s))) }
@@ -216,13 +216,13 @@ func purgeEntry(due int64) string { return fmt.Sprintf("purge @%d", due-ldT0) }
 // Expected: for Shards 1 and 4, every "rule/key" sequence equals the replay's; stream_late counts 1 on A; the
 // replay shows at least one purge (the comparison covers resets too).
 func TestLiveOrderPerKeyEqualsReplay(t *testing.T) {
-	app := &playback.App{Streams: []playback.Stream{eventTimeStream(t, "A", 5*rtSec, 0), eventTimeStream(t, "B", 5*rtSec, 0)}}
+	app := &playback.App{Streams: []playback.Stream{eventTimeStream(t, "A", 5*ldSec, 0), eventTimeStream(t, "B", 5*ldSec, 0)}}
 	specs := []ldRuleSpec{
-		{Name: "R1", Inputs: []int{0, 1}, Key: "k", TTL: 20 * rtSec, Sched: func(e event.Event, n uint64) []clock.Timer {
-			return []clock.Timer{{Due: e.Ts + 3*rtSec, Kind: clock.Completion, Ref: n}}
+		{Name: "R1", Inputs: []int{0, 1}, Key: "k", TTL: 20 * ldSec, Sched: func(e event.Event, n uint64) []clock.Timer {
+			return []clock.Timer{{Due: e.Ts + 3*ldSec, Kind: clock.Completion, Ref: n}}
 		}},
-		{Name: "R2", Inputs: []int{0}, Key: "k", TTL: 30 * rtSec, Sched: func(e event.Event, n uint64) []clock.Timer {
-			return []clock.Timer{{Due: e.Ts + 7*rtSec, Kind: clock.DelayDue, Ref: 1}}
+		{Name: "R2", Inputs: []int{0}, Key: "k", TTL: 30 * ldSec, Sched: func(e event.Event, n uint64) []clock.Timer {
+			return []clock.Timer{{Due: e.Ts + 7*ldSec, Kind: clock.DelayDue, Ref: 1}}
 		}},
 	}
 	type ev struct {

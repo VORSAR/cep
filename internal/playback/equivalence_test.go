@@ -87,7 +87,7 @@ type eqDouble struct {
 
 func (b *eqDouble) NewState(*partition.Instance) partition.OpState { return &eqState{} }
 func (b *eqDouble) OnEvent(in *partition.Instance, e event.Event) {
-	tm := clock.Timer{Due: e.Ts + 20*rtSec, Kind: clock.Completion, Ref: e.Seq*10 + uint64(e.StreamID)}
+	tm := clock.Timer{Due: e.Ts + 20*ldSec, Kind: clock.Completion, Ref: e.Seq*10 + uint64(e.StreamID)}
 	in.Clock.Schedule(tm.Due, tm.Kind, tm.Ref)
 	st := in.Op.(*eqState)
 	st.timers = append(st.timers, tm)
@@ -113,7 +113,7 @@ func eqPlan(t testing.TB, plant bool) *plan.App {
 	p := buildProgram(t, "qa-eq.cep", liveReplaySrc)
 	var mu sync.Mutex
 	n := int64(0)
-	p.Rules[2] = plan.Rule{Name: "Double", Inputs: []int{eqA, eqB}, KeyAttrs: [][]int{{0}, {0}}, KeyTypes: []event.Type{event.TString}, TTL: 3 * rtMin,
+	p.Rules[2] = plan.Rule{Name: "Double", Inputs: []int{eqA, eqB}, KeyAttrs: [][]int{{0}, {0}}, KeyTypes: []event.Type{event.TString}, TTL: 3 * ldMin,
 		NewBody: func(emit func(event.Event)) partition.Body {
 			mu.Lock()
 			defer mu.Unlock()
@@ -133,17 +133,17 @@ func eqGenerate(seed uint64) string {
 	lines := []string{fmt.Sprintf(`{"recording":{"start":%q}}`, rfc3339Millis(ldT0))}
 	wall := ldT0
 	for range 40 {
-		wall += rng.Int64N(20 * rtSec)
+		wall += rng.Int64N(20 * ldSec)
 		switch r := rng.IntN(100); {
 		case r < 55:
-			attrs := fmt.Sprintf(`"v":%d,"d":%d,"ts":%q`, rng.IntN(10), rng.IntN(4), rfc3339Millis(wall-rng.Int64N(90*rtSec)))
+			attrs := fmt.Sprintf(`"v":%d,"d":%d,"ts":%q`, rng.IntN(10), rng.IntN(4), rfc3339Millis(wall-rng.Int64N(90*ldSec)))
 			if rng.IntN(10) > 0 {
 				attrs += fmt.Sprintf(`,"k":%q`, keys[rng.IntN(len(keys))])
 			}
 			lines = append(lines, fmt.Sprintf(`{"stream":"A","arrival":%q,"attrs":{%s}}`, rfc3339Millis(wall), attrs))
 		case r < 88:
 			lines = append(lines, fmt.Sprintf(`{"stream":"B","arrival":%q,"attrs":{"k":%q,"v":%d,"ts":%q}}`,
-				rfc3339Millis(wall), keys[rng.IntN(len(keys))], rng.IntN(10), rfc3339Millis(wall-rng.Int64N(60*rtSec))))
+				rfc3339Millis(wall), keys[rng.IntN(len(keys))], rng.IntN(10), rfc3339Millis(wall-rng.Int64N(60*ldSec))))
 		case r < 94:
 			op := "put"
 			if rng.IntN(2) == 0 {

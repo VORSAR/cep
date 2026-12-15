@@ -31,8 +31,8 @@ func TestDriverWithOutputsReplaysByteIdentically(t *testing.T) {
 	p := buildProgram(t, "07", exampleSource(t, "07-consent-gate.cep"))
 	put := `{"table":"RegisteredApps","op":"put","row":{"appId":"crm"}}`
 	log := ldLog(put,
-		consentGrantLine(0, "t1", "rogue", ""), consentGrantLine(rtMin, "t2", "", ""), consentGrantLine(2*rtMin, "t1", "crm", ""),
-		consentGrantLine(3*rtMin, "t1", "x", ""), consentGrantLine(6*rtMin, "t2", "y", ""), consentGrantLine(30*rtMin, "t1", "z", ""))
+		consentGrantLine(0, "t1", "rogue", ""), consentGrantLine(ldMin, "t2", "", ""), consentGrantLine(2*ldMin, "t1", "crm", ""),
+		consentGrantLine(3*ldMin, "t1", "x", ""), consentGrantLine(6*ldMin, "t2", "y", ""), consentGrantLine(30*ldMin, "t1", "z", ""))
 	encode := func() []byte {
 		outs, _ := replayWithLines(t, p, log)
 		var b []byte
@@ -90,7 +90,7 @@ func TestDriverWithOutputsEmitsALoneEventsOutputAtItsStep(t *testing.T) {
 	p := buildProgram(t, "07", exampleSource(t, "07-consent-gate.cep"))
 	for _, c := range []struct{ name, log string }{
 		{"fixture", ldLog(consentGrantLine(0, "t1", "rogue", ""))},
-		{"recording", ldLog(fmt.Sprintf(`{"recording":{"start":%q}}`, rfc3339Millis(ldT0)), consentGrantLine(0, "t1", "rogue", fmt.Sprintf(`,"arrival":%q`, rfc3339Millis(ldT0+rtSec))))},
+		{"recording", ldLog(fmt.Sprintf(`{"recording":{"start":%q}}`, rfc3339Millis(ldT0)), consentGrantLine(0, "t1", "rogue", fmt.Sprintf(`,"arrival":%q`, rfc3339Millis(ldT0+ldSec))))},
 	} {
 		outs, _ := replayWithLines(t, p, c.log)
 		evLine := strings.Count(c.log, "\n")
@@ -112,13 +112,13 @@ func TestDriverWithOutputsAppliesATableRecordFromTheNextEvent(t *testing.T) {
 	p := buildProgram(t, "07", exampleSource(t, "07-consent-gate.cep"))
 	put := `{"table":"RegisteredApps","op":"put","row":{"appId":"rogue"}}`
 	del := `{"table":"RegisteredApps","op":"delete","row":{"appId":"rogue"}}`
-	log := ldLog(consentGrantLine(0, "t1", "rogue", ""), put, consentGrantLine(10*rtMin, "t1", "rogue", ""), del, consentGrantLine(20*rtMin, "t1", "rogue", ""), put)
+	log := ldLog(consentGrantLine(0, "t1", "rogue", ""), put, consentGrantLine(10*ldMin, "t1", "rogue", ""), del, consentGrantLine(20*ldMin, "t1", "rogue", ""), put)
 	outs, _ := replayWithLines(t, p, log)
 	var got []string
 	for _, o := range outs {
 		got = append(got, fmt.Sprintf("L%d %s", o.Line, rfc3339Millis(o.Ev.Ts)))
 	}
-	want := []string{"L1 " + rfc3339Millis(ldT0), "L5 " + rfc3339Millis(ldT0+20*rtMin)}
+	want := []string{"L1 " + rfc3339Millis(ldT0), "L5 " + rfc3339Millis(ldT0+20*ldMin)}
 	if !slices.Equal(got, want) {
 		t.Errorf("alerts %v, want %v", got, want)
 	}
@@ -157,7 +157,7 @@ func divideEventLine(at int64, k string, n, d int64) string {
 func TestDriverWithOutputsCountsAnExpressionErrorForItsRuleOnly(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "qa-err.cep", perRuleErrorProgram)
-	log := ldLog(divideEventLine(0, "a", 6, 2), divideEventLine(rtSec, "a", 6, 0))
+	log := ldLog(divideEventLine(0, "a", 6, 2), divideEventLine(ldSec, "a", 6, 0))
 	outs, _ := replayWithLines(t, p, log)
 	var got []string
 	for _, o := range outs {
@@ -245,13 +245,13 @@ func TestRatePurgeStartsFreshAnchor(t *testing.T) {
 		return event.Event{StreamID: 0, Ts: ldT0 + at, Values: []event.Value{ldStr("a"), {Kind: event.TTimestamp, T: ldT0 + at}}}
 	}
 	pr.Offer(partition.Single(ldStr("a")), ev(0))
-	pr.Apply(clock.WMAdvance{StreamID: 0, Contribution: ldT0 + 10*rtMin + 1, Moved: true})
+	pr.Apply(clock.WMAdvance{StreamID: 0, Contribution: ldT0 + 10*ldMin + 1, Moved: true})
 	pr.Advance(nil)
 	if pr.Stats().Purged != 1 {
 		t.Fatalf("Purged %d, want 1", pr.Stats().Purged)
 	}
-	pr.Offer(partition.Single(ldStr("a")), ev(5*rtMin))
-	if len(out) != 2 || out[1].Ts != ldT0+5*rtMin {
+	pr.Offer(partition.Single(ldStr("a")), ev(5*ldMin))
+	if len(out) != 2 || out[1].Ts != ldT0+5*ldMin {
 		t.Errorf("outputs %v, want a@0 and a@5 min (a purge clears the anchor)", out)
 	}
 }

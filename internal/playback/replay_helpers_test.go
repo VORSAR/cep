@@ -33,8 +33,8 @@ import (
 )
 
 const (
-	rtSec    int64 = 1000
-	rtMin          = 60 * rtSec
+	ldSec    int64 = 1000
+	ldMin          = 60 * ldSec
 	ldNegInf int64 = math.MinInt64
 	ldPosInf int64 = math.MaxInt64
 )
