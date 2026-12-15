@@ -461,6 +461,116 @@ class AddedImportTest(unittest.TestCase):
         code, lines = _adding(f"from {MS} import KIND", "self.assertTrue(KIND)")
         self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 2 differs"]))
 
+    def _importing(self, binding: str) -> tuple[int, list[str]]:
+        """The verdict on a body change of test_two that imports X, which binding adds to the support module."""
+        support = S_NAMES + "\n\n" + binding + "\n"
+        after = _with_import(BODY, f"from {MS} import X").replace(TWO_READS, "self.assertTrue(X)")
+        sides = {A: BODY, S: support}, {A: after, S: support}
+        return _verdict(*sides, _changed(f"py:{MA}.OneTest.test_two"))
+
+    def _unequal(self, bindings: tuple[str, ...]) -> None:
+        for binding in bindings:
+            with self.subTest(binding):
+                self.assertEqual(self._importing(binding), (1, [f"renamecheck: {MA}: statement 2 differs"]))
+
+    def test_body_change_importing_a_name_a_call_may_bind_to_a_class_is_unequal(self) -> None:
+        self._unequal(
+            (
+                "def _make():\n    class Made(unittest.TestCase):\n        def test_made(self):\n            pass\n\n"
+                "    return Made\n\n\nX = _make()",
+                "X = unittest.skip('x')(ExtraTest)",
+                "import typing\n\nX = typing.cast(type, ExtraTest)",
+                "import builtins\n\nX = builtins.type('X', (unittest.TestCase,), {})",
+                "X = type('X', (unittest.TestCase,), {})",
+                "X = (lambda: ExtraTest)()",
+                "X = max([ExtraTest], key=str)",
+                "X = {'a': ExtraTest}.pop('a')",
+            )
+        )
+
+    def test_body_change_importing_a_decorated_function_or_a_decorated_class_is_unequal(self) -> None:
+        as_case = "def _as_case(f):\n    return ExtraTest\n\n\n"
+        self._unequal(
+            (
+                f"{as_case}@_as_case\ndef X():\n    pass",
+                f"{as_case}@_as_case\nasync def X():\n    pass",
+                f"{as_case}@_as_case\nclass X:\n    pass",
+            )
+        )
+
+    def test_body_change_importing_a_constructor_call_whose_name_is_bound_again_is_unequal(self) -> None:
+        self._unequal(
+            (
+                "def frozenset(x):\n    return ExtraTest\n\n\nX = frozenset(())",
+                "class re:\n    compile = staticmethod(lambda p: ExtraTest)\n\n\nX = re.compile('a')",
+                "import re\n\nre = LIMIT\nX = re.compile('a')",
+                f"import {MS} as os\n\nX = os.path.join('a', 'b')",
+                "X = os.path.join('a', 'b')",
+                "from json import *\n\nX = str(1)",
+            )
+        )
+
+    def test_body_change_importing_a_name_an_unpacking_binds_to_a_class_is_unequal(self) -> None:
+        self._unequal(
+            (
+                "X, Y = ExtraTest, 1",
+                "[Y, X] = 1, ExtraTest",
+                "Y, (X, Z) = 1, (ExtraTest, 2)",
+                "*Y, X = 1, 2, ExtraTest",
+                "Y, X = {'a': ExtraTest, 'b': 1}.items()",
+                "TABLE = {}\nif LIMIT:\n    X = ExtraTest\nTABLE[X] = 3",
+            )
+        )
+
+    def test_body_change_importing_an_operators_result_on_a_value_the_proof_does_not_know_is_unequal(self) -> None:
+        meta = "class _Meta(type):\n    def __or__(cls, other):\n        return ExtraTest\n\n\n"
+        self._unequal(
+            (
+                f"{meta}class _Plain(metaclass=_Meta):\n    pass\n\n\nX = _Plain | 1",
+                f"{meta}class _Plain(metaclass=_Meta):\n    pass\n\n\nX = 1 + (2 if LIMIT else _Plain)",
+                "X = -unittest.mock",
+                "X = LIMIT < KIND",
+                "X = X + 1",
+            )
+        )
+
+    def test_body_change_importing_a_constant_of_each_known_form_is_equal_and_printed(self) -> None:
+        for binding in (
+            "X = frozenset({'a', 'b'})",
+            "X = tuple(sorted(str(n) for n in range(LIMIT)))",
+            "import re\n\nX = re.compile(r'a+')",
+            "import os\n\nX = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'testdata')",
+            "import os.path\n\nX = os.path.dirname(__file__)",
+            "X = 'a' * 40 + f'{LIMIT}'",
+            "X: int = LIMIT + 1",
+            "X = -LIMIT < 2",
+            "X = {'a': KIND}",
+            "X, Y = 'a', ExtraTest",
+            "Y = X = 3",
+            "def X():\n    return ExtraTest",
+        ):
+            with self.subTest(binding):
+                code, lines = self._importing(binding)
+                self.assertEqual(code, 0, lines)
+                self.assertIn(f"renamecheck: {MA}: import X added; only changed bodies read it", lines)
+
+    def test_body_change_importing_a_submodule_its_package_binds_to_something_else_is_unequal(self) -> None:
+        package = "gate/zz/tests/__init__.py"
+        after = _with_import(BODY, "from gate.zz.tests import support_a").replace(
+            TWO_READS, "self.assertTrue(support_a)"
+        )
+        bound = (
+            "from gate.zz.tests.support_a import ExtraTest as support_a\n",
+            "def __getattr__(name):\n    return int\n",
+        )
+        for text in bound:
+            with self.subTest(text):
+                sides = [{A: side, S: S_NAMES, package: text} for side in (BODY, after)]
+                code, lines = _verdict(*sides, _changed(f"py:{MA}.OneTest.test_two"))
+                self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 2 differs"]))
+        sides = [{A: side, S: S_NAMES, package: '"""Tests of zz."""\n'} for side in (BODY, after)]
+        self.assertEqual(_verdict(*sides, _changed(f"py:{MA}.OneTest.test_two"))[0], 0)
+
     def test_body_change_importing_a_name_from_outside_the_repository_is_unequal(self) -> None:
         code, lines = _adding("from os import sep", "self.assertTrue(sep)")
         self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 2 differs"]))
