@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-42#0",
+      "assertion": "gate/toolchain/tests/test_install.py:589",
+      "file": "gate/toolchain/install.py",
+      "find": "[interpreter, \"-I\", \"-B\", \"-X\", \"utf8\", os.path.join(repo,",
+      "replace": "[interpreter, \"-I\", \"-X\", \"utf8\", os.path.join(repo,",
+      "before": {
+        "py": "gate.toolchain.tests.test_install.Exec.test_the_interpreter_is_started_by_its_absolute_path_with_the_pinned_flags"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_install.ExecGate.test_the_interpreter_is_started_by_its_absolute_path_with_the_pinned_flags"
+      }
+    },
+    {
+      "id": "W3s-42#1",
+      "assertion": "gate/toolchain/tests/test_install.py:597",
+      "patch": "diff --git a/gate/toolchain/install.py b/gate/toolchain/install.py\nindex 078719c..b58b849 100644\n--- a/gate/toolchain/install.py\n+++ b/gate/toolchain/install.py\n@@ -361,7 +361,7 @@ def exec_gate(\n     python = next((t for t in _load_tools(os.path.join(repo, \"tools.json\"), platform) if t.name == GATE_PYTHON), None)\n     if python is None:\n         raise InstallError(f\"tools.json has no tool named {GATE_PYTHON!r}: fix tools.json\")\n-    home = os.path.abspath(manifest.tool_home(cache, python))\n+    home = manifest.tool_home(cache, python)\n     rel = os.path.normpath(os.path.join(python.path_dir, python.command))\n     if rel not in python.exec_sha256:\n         raise InstallError(f\"{python.name}: {rel} is not listed in exec_sha256: fix tools.json\")\ndiff --git a/gate/toolchain/manifest.py b/gate/toolchain/manifest.py\nindex 947240a..78498b0 100644\n--- a/gate/toolchain/manifest.py\n+++ b/gate/toolchain/manifest.py\n@@ -78,7 +78,7 @@ def cache_root(environ: Mapping[str, str]) -> str:\n     \"\"\"VORSAR_CEP_TOOLS_CACHE if set, else ~/.cache/vorsar/cep/tools (XDG is not consulted).\"\"\"\n     override = environ.get(\"VORSAR_CEP_TOOLS_CACHE\")\n     if override:\n-        return os.path.abspath(override)\n+        return override\n     home = environ.get(\"HOME\") or os.path.expanduser(\"~\")\n     return os.path.join(home, \".cache\", \"vorsar\", \"cep\", \"tools\")\n \n",
+      "before": {
+        "py": "gate.toolchain.tests.test_install.Exec.test_a_relative_cache_still_gives_an_absolute_interpreter"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_install.ExecGate.test_a_relative_cache_still_gives_an_absolute_interpreter"
+      }
+    },
+    {
+      "id": "W3s-42#2",
+      "assertion": "gate/toolchain/tests/test_install.py:608",
+      "file": "gate/toolchain/install.py",
+      "find": "        if got != want:\n            raise InstallError(f\"{python.name}: sha256 of",
+      "replace": "        if False:\n            raise InstallError(f\"{python.name}: sha256 of",
+      "before": {
+        "py": "gate.toolchain.tests.test_install.Exec.test_one_flipped_byte_is_refused_and_the_runner_never_starts"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_install.ExecGate.test_one_flipped_byte_is_refused_and_the_runner_never_starts"
+      }
+    },
+    {
+      "id": "W3s-42#3",
+      "assertion": "gate/toolchain/tests/test_install.py:617",
+      "file": "gate/toolchain/install.py",
+      "find": "cannot read {path} in {home}: {e.strerror}: run make tools",
+      "replace": "cannot read {path} in {home}: {e.strerror}",
+      "before": {
+        "py": "gate.toolchain.tests.test_install.Exec.test_a_missing_interpreter_is_refused_naming_make_tools"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_install.ExecGate.test_a_missing_interpreter_is_refused_naming_make_tools"
+      }
+    },
+    {
+      "id": "W3s-42#4",
+      "assertion": "gate/toolchain/tests/test_install.py:626",
+      "file": "gate/toolchain/install.py",
+      "find": "        except OSError as e:\n            raise InstallError(f\"{python.name}: cannot read",
+      "replace": "        except NotADirectoryError as e:\n            raise InstallError(f\"{python.name}: cannot read",
+      "before": {
+        "py": "gate.toolchain.tests.test_install.Exec.test_an_empty_cache_is_refused_naming_make_tools"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_install.ExecGate.test_an_empty_cache_is_refused_naming_make_tools"
+      }
+    },
+    {
+      "id": "W3s-42#5",
+      "assertion": "gate/toolchain/tests/test_install.py:637",
+      "file": "gate/toolchain/install.py",
+      "find": "    for path, want in sorted(python.exec_sha256.items()):\n",
+      "replace": "    for path, want in sorted(python.exec_sha256.items())[:1]:\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_install.Exec.test_every_listed_executable_is_hashed_not_only_the_interpreter"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_install.ExecGate.test_every_listed_executable_is_hashed_not_only_the_interpreter"
+      }
+    },
+    {
+      "id": "W3s-42#6",
+      "assertion": "gate/toolchain/tests/test_install.py:649",
+      "file": "gate/toolchain/install.py",
+      "find": "    if not os.path.realpath(interpreter).startswith(os.path.realpath(home) + os.sep):\n",
+      "replace": "    if False:\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_install.Exec.test_an_interpreter_that_resolves_outside_the_cache_is_refused_though_its_bytes_match"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_install.ExecGate.test_an_interpreter_that_resolves_outside_the_cache_is_refused_though_its_bytes_match"
+      }
+    },
+    {
+      "id": "W3s-42#7",
+      "assertion": "gate/toolchain/tests/test_install.py:658",
+      "file": "gate/toolchain/install.py",
+      "find": "    if rel not in python.exec_sha256:\n",
+      "replace": "    if False:\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_install.Exec.test_an_interpreter_the_manifest_does_not_hash_is_refused"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_install.ExecGate.test_an_interpreter_the_manifest_does_not_hash_is_refused"
+      }
+    },
+    {
+      "id": "W3s-42#8",
+      "assertion": "gate/toolchain/tests/test_install.py:666",
+      "file": "gate/toolchain/install.py",
+      "find": "tools.json has no tool named {GATE_PYTHON!r}: fix tools.json",
+      "replace": "the manifest has no gate interpreter: fix it",
+      "before": {
+        "py": "gate.toolchain.tests.test_install.Exec.test_a_manifest_without_the_gate_python_is_refused"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_install.ExecGate.test_a_manifest_without_the_gate_python_is_refused"
+      }
+    },
+    {
+      "id": "W3s-42#9",
+      "assertion": "gate/toolchain/tests/test_install.py:676",
+      "file": "gate/toolchain/install.py",
+      "find": "cannot start {interpreter}: {e}: {REINSTALL}",
+      "replace": "cannot start {interpreter}: {REINSTALL}",
+      "before": {
+        "py": "gate.toolchain.tests.test_install.Exec.test_a_failing_execv_is_refused_naming_make_tools"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_install.ExecGate.test_a_failing_execv_is_refused_naming_make_tools"
+      }
+    }
+  ]
+}
