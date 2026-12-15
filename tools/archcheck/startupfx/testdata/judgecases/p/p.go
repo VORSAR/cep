@@ -211,3 +211,13 @@ func made() impl {
 }
 
 var e45 = made().as[int](1)
+
+var e46 = flag.Lookup("n") == nil
+
+var e47 = lookup()
+
+func lookup() int { return flag.CommandLine.NFlag() }
+
+var e48 = flag.CommandLine
+
+var e49 = fs.Lookup("n") == nil

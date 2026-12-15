@@ -163,18 +163,25 @@ func unsafeObject(obj types.Object) bool {
 	return obj != nil && obj.Pkg() != nil && obj.Pkg().Path() == "unsafe"
 }
 
-// ident is a name's read: pure, but for a name of package unsafe (a dot-import).
-func (w *walker) ident(id *ast.Ident) string {
-	if unsafeObject(w.k.info.Uses[id]) {
+// named is the effect of naming obj: none, but for an object of package unsafe and for flag.CommandLine. A flag's
+// registration is the one effect a start-up may have (allowed.go), so no start-up may read what is registered.
+func named(obj types.Object) string {
+	if unsafeObject(obj) {
 		return "uses unsafe"
+	}
+	if v, ok := obj.(*types.Var); ok && isPackageLevel(v) && varKey(v) == "flag.CommandLine" {
+		return "reads flag.CommandLine"
 	}
 	return ""
 }
 
-// selector is a qualified name (pure, but for package unsafe's), a field read or a method value.
+// ident is a name's read.
+func (w *walker) ident(id *ast.Ident) string { return named(w.k.info.Uses[id]) }
+
+// selector is a qualified name, a field read or a method value.
 func (w *walker) selector(sel *ast.SelectorExpr) string {
-	if unsafeObject(w.k.info.Uses[sel.Sel]) {
-		return "uses unsafe"
+	if r := named(w.k.info.Uses[sel.Sel]); r != "" {
+		return r
 	}
 	if id, ok := sel.X.(*ast.Ident); ok {
 		if _, ok := w.k.info.Uses[id].(*types.PkgName); ok {
@@ -281,6 +288,9 @@ func (w *walker) function(fn *types.Func, c *ast.CallExpr) string {
 	}
 	if rule, ok := allowed[fn.Origin().FullName()]; ok {
 		return w.allowedCall(rule, fn, c)
+	}
+	if fn.Pkg() != nil && fn.Pkg().Path() == "flag" && fn.Name() != "NewFlagSet" {
+		return "calls " + fn.FullName() + ": only a flag's registration and flag.NewFlagSet are allowed from package flag"
 	}
 	fn = fn.Origin()
 	if r := w.body(fn); r != "" {

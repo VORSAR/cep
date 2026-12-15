@@ -69,6 +69,12 @@ func TestStartupEffectsJudgeCases(t *testing.T) {
 		{pp, "e43", "writes through o.box"},
 		{pp, "e44", "calls example.com/m/p.bump: writes example.com/m/p.counter"},
 		{pp, "e45", "calls example.com/m/p.made: writes example.com/m/p.counter"},
+		// A registration is the one effect a start-up may have, so no start-up reads what is registered.
+		{pp, "e46", "calls flag.Lookup: only a flag's registration and flag.NewFlagSet are allowed from package flag"},
+		{pp, "e47", "calls example.com/m/p.lookup: reads flag.CommandLine"},
+		{pp, "e48", "reads flag.CommandLine"},
+		{pp, "e49", "calls (*flag.FlagSet).Lookup: only a flag's registration and flag.NewFlagSet are allowed from " +
+			"package flag"},
 		{u, "e31", "uses unsafe"},
 		{w, "e36", "calls os.Getpid, in a file this machine's build leaves out"},
 		{w, "e37", "receives from a channel"},
