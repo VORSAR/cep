@@ -1,0 +1,17 @@
+{
+  "schema": 2,
+  "commit": "test(parser): each fragment table joins the one test file that reads it; fragment_rules_test.go, which held no test, goes",
+  "reshapes": [
+    {
+      "dir": "internal/parser",
+      "from": [
+        "fragment_rules_test.go"
+      ],
+      "to": [
+        "fragment_markdown_test.go",
+        "fragment_parse_test.go",
+        "fragment_placeholders_test.go"
+      ]
+    }
+  ]
+}
