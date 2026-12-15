@@ -34,6 +34,7 @@ var errEmit = errors.New("emit refused")
 
 var t0 = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).UnixMilli()
 
+// testCtx is the test's deadline context (testing.md rule 4).
 func testCtx(t testing.TB) context.Context {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -83,14 +84,6 @@ func fcAt(s float64) int64 { return fcT0 + int64(s*1000) }
 
 // fcNow is the injected wall clock: a fixed instant.
 func fcNow() time.Time { return time.UnixMilli(fcT0).UTC() }
-
-// fcCeiling is the test's deadline context (testing.md rule 4).
-func fcCeiling(t testing.TB) context.Context {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), fcCeilingDur)
-	t.Cleanup(cancel)
-	return ctx
-}
 
 // fcNew starts a runtime (Now injected when nil) and closes it at the test's end.
 func fcNew(t testing.TB, cfg cep.Config) *cep.Runtime {
