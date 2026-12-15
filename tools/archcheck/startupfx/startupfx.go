@@ -45,8 +45,8 @@ const (
 
 // Check judges every Go file under root and gives its findings sorted by file, line and message. Files below a
 // directory holding a go.mod are type-checked with that module's packages, so calls are followed from source; a file
-// outside any module, or one this machine's build leaves out, is judged by its syntax alone, and any call in one of
-// its initialisers is refused.
+// outside any module, one this machine's build leaves out and one whose package does not type-check are judged by
+// their syntax alone, and any call in one of their initialisers is refused.
 func Check(root string) ([]Finding, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
@@ -123,13 +123,14 @@ func moduleOf(rel string, modules []string) string {
 	return best
 }
 
-// source is one judged file: its package in prog, or k nil when no package of prog holds it.
+// source is one judged file: its package in prog, or k nil and the reason when no package of prog holds it.
 type source struct {
-	rel  string
-	fset *token.FileSet
-	file *ast.File
-	prog *program
-	k    *pkg
+	untyped string
+	rel     string
+	fset    *token.FileSet
+	file    *ast.File
+	prog    *program
+	k       *pkg
 }
 
 // read finds rel's syntax in the package of prog holding it, or parses it when none does (prog is nil outside any
@@ -145,10 +146,16 @@ func read(root, rel string, prog *program) (source, error) {
 	if err != nil {
 		return source{}, fmt.Errorf("%s: %w", rel, err)
 	}
-	if prog != nil {
-		prog.markUntyped(f)
+	s := source{rel: rel, fset: fset, file: f, untyped: "in a file outside any module"}
+	if prog == nil {
+		return s, nil
 	}
-	return source{rel: rel, fset: fset, file: f}, nil
+	prog.markUntyped(f)
+	s.untyped = "in a file this machine's build leaves out"
+	if why, ok := prog.broken[abs]; ok {
+		s.untyped = "in a package that does not type-check (" + why + ")"
+	}
+	return s, nil
 }
 
 // findings judges the file: R1, R3 and R4 by its syntax, R2 with its type-checked package when it has one.
@@ -158,7 +165,7 @@ func (s source) findings() []Finding {
 	}
 	out := syntaxFindings(s.file, at)
 	for _, spec := range packageVars(s.file) {
-		for _, r := range judgeSpec(s.prog, s.k, spec) {
+		for _, r := range s.judgeSpec(spec) {
 			out = append(out, at(r.pos, r.name+" has a start-up effect: "+r.reason))
 		}
 	}

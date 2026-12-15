@@ -45,6 +45,7 @@ type program struct {
 	byFile  map[string]*pkg               // the package (the first in go list's order) holding each absolute file
 	decls   map[*types.Func]*ast.FuncDecl // every declared function and method
 	owner   map[*ast.FuncDecl]*pkg        // the package declaring each of decls
+	broken  map[string]string             // why the package holding each absolute file did not load
 	initial map[*types.Var]ast.Expr       // the single initialiser of each package-level variable that has one
 	initPkg map[*types.Var]*pkg           // the package declaring each of initial
 	memo    map[types.Object]string       // each judged function's (or function variable's) first effect, "" for none
@@ -84,15 +85,13 @@ func listModule(dir string) ([]listEntry, error) {
 			}
 			return nil, fmt.Errorf("go list in %s: %w", dir, err)
 		}
-		if e.Error != nil {
-			return nil, fmt.Errorf("go list in %s: %s: %s", dir, e.ImportPath, e.Error.Err)
-		}
 		entries = append(entries, e)
 	}
 }
 
 // loadModule type-checks every package go list names for the module at dir, the test variants included and the
-// synthesized test mains left out.
+// synthesized test mains left out. A package that does not load is left out with its reason, and so is each that
+// imports it: their files are judged by syntax alone.
 func loadModule(dir string) (*program, error) {
 	entries, err := listModule(dir)
 	if err != nil {
@@ -101,20 +100,27 @@ func loadModule(dir string) (*program, error) {
 	p := &program{fset: token.NewFileSet(), byPath: map[string]*pkg{}, byFile: map[string]*pkg{},
 		decls: map[*types.Func]*ast.FuncDecl{}, owner: map[*ast.FuncDecl]*pkg{}, initial: map[*types.Var]ast.Expr{},
 		initPkg: map[*types.Var]*pkg{}, memo: map[types.Object]string{},
-		onStack: map[types.Object]int{}, untyped: map[string]bool{}}
+		onStack: map[types.Object]int{}, untyped: map[string]bool{}, broken: map[string]string{}}
 	for _, e := range entries {
 		if e.Name == "main" && strings.HasSuffix(e.ImportPath, ".test") {
 			continue
 		}
-		if err := p.check(e); err != nil {
-			return nil, err
+		k, err := p.check(e)
+		if err != nil {
+			p.markBroken(e, err)
+			continue
 		}
+		p.byPath[e.ImportPath] = k
+		p.index(k)
 	}
 	return p, nil
 }
 
 // check parses and type-checks one entry, whose imports go list placed before it.
-func (p *program) check(e listEntry) error {
+func (p *program) check(e listEntry) (*pkg, error) {
+	if e.Error != nil {
+		return nil, errors.New(e.Error.Err)
+	}
 	k := &pkg{path: e.ImportPath, info: &types.Info{
 		Types: map[ast.Expr]types.TypeAndValue{}, Defs: map[*ast.Ident]types.Object{},
 		Uses: map[*ast.Ident]types.Object{}, Selections: map[*ast.SelectorExpr]*types.Selection{},
@@ -124,20 +130,29 @@ func (p *program) check(e listEntry) error {
 		abs := filepath.Join(e.Dir, name)
 		f, err := parser.ParseFile(p.fset, abs, nil, parser.ParseComments|parser.SkipObjectResolution)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		k.files, k.names = append(k.files, f), append(k.names, abs)
 	}
 	conf := types.Config{Importer: importerFor(p, e), Sizes: types.SizesFor("gc", runtime.GOARCH)}
 	path, _, _ := strings.Cut(e.ImportPath, " ")
-	tp, err := conf.Check(path, p.fset, k.files, k.info)
-	if err != nil {
-		return fmt.Errorf("type-checking %s: %w", e.ImportPath, err)
+	var err error
+	if k.types, err = conf.Check(path, p.fset, k.files, k.info); err != nil {
+		return nil, err
 	}
-	k.types = tp
-	p.byPath[e.ImportPath] = k
-	p.index(k)
-	return nil
+	return k, nil
+}
+
+// markBroken records why e did not load for each of its files: the type checker's message without its position, or
+// the first line of go list's or the parser's.
+func (p *program) markBroken(e listEntry, err error) {
+	why, _, _ := strings.Cut(err.Error(), "\n")
+	if te, ok := errors.AsType[types.Error](err); ok {
+		why = te.Msg
+	}
+	for _, name := range e.GoFiles {
+		p.broken[filepath.Join(e.Dir, name)] = why
+	}
 }
 
 // index records k's files, function declarations and package-level initialisers.

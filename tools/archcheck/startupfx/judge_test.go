@@ -96,12 +96,26 @@ func TestFindingString(t *testing.T) {
 	}
 }
 
+// A package that does not type-check, or imports one, is judged by its syntax alone, so any call in an initialiser is
+// refused; the module's other packages are judged as ever.
+func TestStartupEffectsBrokenPackage(t *testing.T) {
+	t.Parallel()
+	checkFixture(t, "plantedbroken",
+		want{file: "p/p.go", line: 5, msg: initMsg},
+		want{file: "p/p.go", line: 7, prefix: true,
+			msg: "x has a start-up effect: calls missing.F, in a package that does not type-check (could not import " +
+				"example.com/m/missing ("},
+		want{file: "q/q.go", line: 5, prefix: true,
+			msg: "y has a start-up effect: calls p.G, in a package that does not type-check (could not import " +
+				"example.com/m/p ("},
+		want{file: "r/r.go", line: 5, msg: "z has a start-up effect: writes example.com/m/r.counter"})
+}
+
 // A module go list cannot load, and a file outside any module that does not parse, are errors, never a pass.
 func TestStartupEffectsUnreadableIsAnError(t *testing.T) {
 	t.Parallel()
 	for name, files := range map[string]map[string]string{
-		"go list fails": {"go.mod": "module example.com/m\n\ngo 1.27\n",
-			"p/p.go": "package p\n\nimport _ \"example.com/m/missing\"\n"},
+		"go list fails":         {"go.mod": "modul example.com/m\n", "p/p.go": "package p\n"},
 		"a file does not parse": {"p/p.go": "package p\n\nvar (\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
