@@ -122,10 +122,15 @@ func TestMoveOfATestReadingACopiedFlagWithAnotherDefaultDiffers(t *testing.T) {
 
 func TestMoveRegisteringAFlagTwiceIsRefused(t *testing.T) {
 	t.Parallel()
-	bc, ac, b, a := harnessMoveSides(t, readsUpdate("p_test"), updateMoved("false"), updateBehind,
-		"p/flag_test.go", flagFile("p_test", "update", "false"), "q/flag_test.go", flagFile("q_test", "upd", "false"))
-	_, _, refused := harnessLinesOf(t, bc, ac, b, a, helperCopy, updateCopy)
-	if want := []string{"harness q: flag update is registered twice after the move"}; !slices.Equal(refused, want) {
-		t.Fatalf("refused %q, want %q", refused, want)
+	for _, register := range []string{`flag.Bool("update", false`, `flag.CommandLine.Bool("update", false`,
+		`flag.Uint64("update", 1`} {
+		with := func(src string) string { return strings.Replace(src, `flag.Bool("update", false`, register, 1) }
+		bc, ac, b, a := harnessMoveSides(t, readsUpdate("p_test"), with(updateMoved("false")), updateBehind,
+			"p/flag_test.go", with(flagFile("p_test", "update", "false")),
+			"q/flag_test.go", with(flagFile("q_test", "upd", "false")))
+		_, _, refused := harnessLinesOf(t, bc, ac, b, a, helperCopy, updateCopy)
+		if want := []string{"harness q: flag update is registered twice after the move"}; !slices.Equal(refused, want) {
+			t.Errorf("%s: refused %q, want %q", register, refused, want)
+		}
 	}
 }
