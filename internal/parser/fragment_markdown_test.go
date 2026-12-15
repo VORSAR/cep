@@ -4,6 +4,7 @@ package parser
 // and the faults it gives.
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -35,6 +36,155 @@ func anyFaultContains(faults []string, sub string) bool {
 		}
 	}
 	return false
+}
+
+// assertFaults holds a checked document's faults to want: no fault at all when want is empty, else each wanted fault
+// named at fragDoc:<line>: and holding its text.
+func assertFaults(t *testing.T, faults []string, want []fragFault) {
+	t.Helper()
+	if len(want) == 0 && len(faults) != 0 {
+		t.Errorf("want a clean document; got %q", faults)
+	}
+	for _, w := range want {
+		at := fragDoc + ":"
+		if w.line > 0 {
+			at += strconv.Itoa(w.line) + ":"
+		}
+		if !hasFault(faults, at, w.sub) {
+			t.Errorf("want a fault naming %s holding %q; got %q", at, w.sub, faults)
+		}
+	}
+}
+
+// fragCases: synthetic Markdown through checkMarkdown. The faults are asserted by the contract's words: "untagged
+// fence", "mark its kind", "unknown kind", "malformed marker", "unknown placeholder <name>", "not a listed invalid
+// example", "documented as invalid, but parses", "listed invalid example not found", "-> before and/not", "fails at
+// <stage>, listed at <stage>", "unknown fence tag <t>", "text marker on grammar tokens: mark its kind", "unknown stage
+// <s>"; a parse failure names the kind and participle's line:col. Each fault begins `file:line:`.
+var fragCases = []fragCase{
+	// (1) an untagged fence
+	{name: "untagged fence", md: "Intro.\n\n```\nfrom S\n```\n",
+		want: []fragFault{{3, "untagged fence"}}},
+	// (2) the template (placeholders in a whole program) tagged cep: it does not parse at program
+	{name: "template tagged cep", md: "```cep\nrule <Name>\n  intent '<one sentence>'\n  from <Stream>\n  select <attr>\n  insert into <Stream>;\n```\n",
+		want: []fragFault{{0, "program"}}},
+	{name: "a cep fence that parses", md: "```cep\nlanguage cep/0.1;\nstream S (a string, ts timestamp);\n```\n"},
+	{name: "a cep-chain fence that parses", md: "```cep-chain\nevery a = A -> b = B\n```\n"},
+	// (3) the incident marked cep-meta:chain: a fault at the and; corrected, no fault
+	{name: "incident cep-meta:chain", md: "The rule `every a = A[pred] -> and not B[pred] for D`<!--cep-meta:chain--> fires.\n",
+		want: []fragFault{{1, `"and"`}}},
+	{name: "incident corrected", md: "The rule `every a = A[pred] and not B[pred] for D`<!--cep-meta:chain--> fires.\n"},
+	// (4) the incident marked text: its tokens are all grammar
+	{name: "incident marked text", md: "The rule `every a = A[pred] -> and not B[pred] for D`<!--text--> fires.\n",
+		want: []fragFault{{1, "mark its kind | -> before and/not"}}},
+	// (5) the incident in angle form
+	{name: "angle incident marked text", md: "Write `<step> -> and not <Stream>[<pred>] for <duration>`<!--text--> never.\n",
+		want: []fragFault{{1, "mark its kind | -> before and/not"}}},
+	{name: "angle incident cep-meta:chain", md: "Write `every <step> -> and not <Stream>[<pred>] for <duration>`<!--cep-meta:chain--> never.\n",
+		want: []fragFault{{1, `"and"`}}},
+	// (6) the keyword-only `-> and not` unmarked in prose
+	{name: "-> and not unmarked", md: "A step joins an absence `-> and not` here.\n",
+		want: []fragFault{{1, ""}}},
+	{name: "the arrow alone is a mention", md: "Steps are joined by `->` in a chain.\n"},
+	{name: "a keyword-only mention without -> is exempt", md: "Each pattern ends `after match skip past last` always.\n"},
+	// (7) the incident marked cep-invalid, not in the register
+	{name: "incident cep-invalid unlisted", md: "Wrong: `every a = A[pred] -> and not B[pred] for D`<!--cep-invalid:chain-->.\n",
+		want: []fragFault{{1, "not a listed invalid example"}}},
+	// (8) the register: a listed span that parses; a listed span gone; a lowering entry failing at the grammar
+	{name: "listed invalid that parses", md: "Wrong: `within 5 min`<!--cep-invalid:within-->.\n",
+		invalid: []invalidExample{{fragDoc, "within 5 min", "grammar"}},
+		want:    []fragFault{{1, "documented as invalid, but parses"}}},
+	{name: "listed invalid not in the document", md: "Nothing here.\n\nRight: `within 5 min`<!--cep:within-->.\n",
+		invalid: []invalidExample{{fragDoc, "select *", "grammar"}},
+		want:    []fragFault{{0, "listed invalid example not found"}}},
+	{name: "lowering entry fails at the grammar", md: "Wrong: `select *`<!--cep-invalid:select-->.\n",
+		invalid: []invalidExample{{fragDoc, "select *", "lowering"}},
+		want:    []fragFault{{1, "fails at grammar, listed at lowering"}}},
+	{name: "grammar entry fails at the lowering", md: "Wrong: `1.5 min`<!--cep-invalid:duration-->.\n",
+		invalid: []invalidExample{{fragDoc, "1.5 min", "grammar"}},
+		want:    []fragFault{{1, "fails at lowering, listed at grammar"}}},
+	{name: "listed invalid examples at their stage", md: "Wrong: `select *`<!--cep-invalid:select-->, `1.5 min`<!--cep-invalid:duration-->.\n",
+		invalid: []invalidExample{{fragDoc, "select *", "grammar"}, {fragDoc, "1.5 min", "lowering"}}},
+	// a validator entry parses at its kind here; fragment_validator_test.go re-runs it through the validator
+	{name: "a validator entry that parses at its kind", md: "Wrong: `(k) of S`<!--cep-invalid:partkey-->.\n",
+		invalid: []invalidExample{{fragDoc, "(k) of S", "validator"}}},
+	{name: "a validator entry that fails at the grammar", md: "Wrong: `(k) of`<!--cep-invalid:partkey-->.\n",
+		invalid: []invalidExample{{fragDoc, "(k) of", "validator"}},
+		want:    []fragFault{{1, "fails at grammar, listed at validator"}}},
+	{name: "an unknown stage", md: "Wrong: `select *`<!--cep-invalid:select-->.\n",
+		invalid: []invalidExample{{fragDoc, "select *", "parse"}},
+		want:    []fragFault{{0, "unknown stage parse"}}},
+	// a marker on a span the detector would not select (no keyword) is honoured and judged at its kind
+	{name: "a marked span the detector skips, listed", md: "Wrong: `x <> 5`<!--cep-invalid:expr-->.\n",
+		invalid: []invalidExample{{fragDoc, "x <> 5", "grammar"}}},
+	{name: "a marked span the detector skips, unlisted", md: "Wrong: `x <> 5`<!--cep-invalid:expr-->.\n",
+		want: []fragFault{{1, "not a listed invalid example"}}},
+	// the register is the one way a span of the incident's shape stands, as in E-PAT-005's Rule line
+	{name: "the incident's shape listed", md: "Rule: an absence follows its step directly (`-> and not`<!--cep-invalid:chain--> is not a form).\n",
+		invalid: []invalidExample{{fragDoc, "-> and not", "grammar"}}},
+	{name: "another file's entry is not this file's", md: "Right: `within 5 min`<!--cep:within-->.\n",
+		invalid: []invalidExample{{"other.md", "select *", "grammar"}}},
+	// (9) an unknown angle placeholder
+	{name: "unknown placeholder", md: "Bound: `within <frob>`<!--cep-meta:within-->.\n",
+		want: []fragFault{{1, "unknown placeholder <frob>"}}},
+	{name: "known placeholders bind", md: "Bound: `for <duration>`<!--cep-meta:for-->, `<Stream>[<pred>]`<!--cep-meta:source-->.\n"},
+	// (11) a chain through PatternChain (restart, a step, the chain; within is not part of it)
+	{name: "a chain", md: "Chain: `every a = A -> b = B`<!--cep:chain-->.\n"},
+	// (12) markers: an unknown kind; a space before the comment; the comment before the span; an unknown form
+	{name: "unknown kind", md: "Kind: `within 5 min`<!--cep:frob-->.\n",
+		want: []fragFault{{1, "unknown kind"}}},
+	{name: "space before the marker", md: "Kind: `within 5 min` <!--cep:within-->.\n",
+		want: []fragFault{{1, "malformed marker"}}},
+	{name: "marker before the span", md: "Kind: <!--cep:within-->`within 5 min`.\n",
+		want: []fragFault{{1, "malformed marker"}}},
+	{name: "an unknown cep marker form", md: "Kind: `within 5 min`<!--cep-frob:within-->.\n",
+		want: []fragFault{{1, "malformed marker | unknown kind"}}},
+	{name: "an unknown cep- fence tag", md: "```cep-frob\nwithin 5 min\n```\n",
+		want: []fragFault{{1, "unknown kind"}}},
+	// (13) where spans hide
+	{name: "span in a table cell", md: "| clause | form |\n|---|---|\n| within | `within 5 min` |\n",
+		want: []fragFault{{3, "mark its kind"}}},
+	{name: "span in a table cell, marked", md: "| clause | form |\n|---|---|\n| within | `within 5 min`<!--cep:within--> |\n"},
+	{name: "span over a line break", md: "The clause `within\n5 min` closes it.\n",
+		want: []fragFault{{1, ""}}},
+	{name: "double-backtick span", md: "The clause `` within 5 min `` closes it.\n",
+		want: []fragFault{{1, ""}}},
+	{name: "indented code block", md: "Example:\n\n    from every a = A -> and not B for 5 min\n\nEnd.\n",
+		want: []fragFault{{3, ""}}},
+	{name: "span inside an HTML block", md: "<div>\n`within 5 min`\n</div>\n",
+		want: []fragFault{{2, ""}}},
+	// (15) an error at a fragment's first token carries participle's position, not E-PRAG-001
+	{name: "error at the first token", md: "Bad: `5 min within`<!--cep:within-->.\n",
+		want: []fragFault{{1, "within"}}, notWant: []string{"E-PRAG-001"}},
+	// (19) a Fix line with markers is clean
+	{name: "a Fix line with markers", md: "Fix: add `within <duration>`<!--cep-meta:within--> after the last pattern element (e.g. `within 5 min`<!--cep:within-->).\n"},
+	// (21) fences: a closed tag set; a go fence's rule text is not judged, but the incident's shape is checked
+	// in every fence; a text fence is judged line by line under the inline text rule
+	{name: "a go fence is not read", md: "```go\nfrom S select * insert into T\n```\n"},
+	{name: "a text fence line with a notation token", md: "```text\nselect 'unclosed\n```\n"},
+	{name: "a text fence line of grammar tokens only", md: "```text\nintro\nwithin 5 min\n```\n",
+		want: []fragFault{{3, "text marker on grammar tokens: mark its kind"}}},
+	{name: "the incident in a text fence", md: "```text\na -> and not B[x == 1] for 5 min\n```\n",
+		want: []fragFault{{2, "-> before and/not"}}},
+	{name: "the incident in a go fence", md: "```go\na -> and not B[x == 1] for 5 min\n```\n",
+		want: []fragFault{{2, "-> before and/not"}}},
+	{name: "an unknown fence tag", md: "```sql\nselect a from t\n```\n",
+		want: []fragFault{{1, "unknown fence tag sql"}}},
+	{name: "the incident in a plain prose line", md: "Intro.\nNever write a -> and not B[x == 1] for 5 min in a rule.\n",
+		want: []fragFault{{2, "-> before and/not"}}},
+	// path-like spans are not rule-like
+	{name: "a path-like span: a package", md: "See `internal/partition` for the keys.\n"},
+	{name: "a path-like span: a document", md: "See `docs/language/SPEC.md` for the language.\n"},
+	{name: "a path-like span: a module", md: "See `rows/aging.py` for the row.\n"},
+	// text is legal only for a character the grammar has no token for
+	{name: "text with a non-grammar character", md: "Types: `timestamp ± duration → timestamp`<!--text-->.\n"},
+	{name: "text on bindable tokens", md: "Bound: `for <duration>`<!--text-->.\n",
+		want: []fragFault{{1, "mark its kind"}}},
+	{name: "text with the widened incident shape", md: "Wrong: `→ not B for D`<!--text-->.\n",
+		want: []fragFault{{1, "-> before and/not"}}},
+	// a parse failure names the kind
+	{name: "a cep span that does not parse names its kind", md: "Bad: `within 5`<!--cep:within-->.\n",
+		want: []fragFault{{1, "within"}}},
 }
 
 // TestCheckMarkdownReportsEachRulesFault: synthetic Markdown through checkMarkdown; the case count is what the teeth pin.
