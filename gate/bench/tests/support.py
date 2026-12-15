@@ -167,9 +167,7 @@ def alive(pid: int) -> bool:
 
 
 # mutate.py's fixture: a Go module with one package under test, and Base, the committed repository of it that each
-# test owns. Base and its callers reach this module's helpers as `support.<name>`, the name the test modules import it
-# under.
-support = sys.modules[__name__]
+# test owns.
 
 MODULE = "module example.com/m\n\ngo 1.27\n"
 
@@ -503,8 +501,8 @@ class Base(unittest.TestCase):
         self.tmp = tmp.name
         self.repo = os.path.join(self.tmp, "repo")
         os.mkdir(self.repo)
-        self.env = support.git_env()
-        support.write(
+        self.env = git_env()
+        write(
             self.repo,
             {
                 "go.mod": MODULE,
@@ -529,15 +527,15 @@ class Base(unittest.TestCase):
         self.tracked = os.path.join(self.repo, "m", "m.go")
         self.before = self.snapshot()
         self.addCleanup(self.assertUntouched, self.before)
-        self.log, self.fake_env = support.logging_go(self.tmp, self.env)
+        self.log, self.fake_env = logging_go(self.tmp, self.env)
 
     def git(self, *argv: str) -> str:
-        return support.git(self.repo, self.env, *argv)
+        return git(self.repo, self.env, *argv)
 
     def snapshot(self) -> dict[str, tuple[bytes, int]]:
         """The bytes and mtime of each source file a mutation may name."""
         names = ("m/m.go", "m/n.go", "m/testdata/want.txt")
-        return {name: support.stamp(os.path.join(self.repo, name)) for name in names}
+        return {name: stamp(os.path.join(self.repo, name)) for name in names}
 
     def assertUntouched(self, before: dict[str, tuple[bytes, int]]) -> None:
         self.assertEqual(self.snapshot(), before, "a tracked file was written")
@@ -552,7 +550,7 @@ class Base(unittest.TestCase):
 
     def mutate(self, *argv: str, env: dict[str, str] | None = None) -> tuple[int, str]:
         out_path = os.path.join(self.tmp, "mutate.stdout")
-        return support.tool("mutate", list(argv), self.repo, self.env if env is None else env, out_path)
+        return tool("mutate", list(argv), self.repo, self.env if env is None else env, out_path)
 
     def single(self, test: str, replace: str = CAUGHT, *extra: str) -> tuple[int, str]:
         return self.mutate("--file", "m/m.go", "--find", FIND, "--replace", replace, "--test", test, *extra)
@@ -597,7 +595,7 @@ class Base(unittest.TestCase):
 
     def add_python(self) -> None:
         """The Python fixture beside the Go one, committed: pkg/ and a copy of the shim."""
-        support.write(
+        write(
             self.repo,
             {
                 "pkg/__init__.py": "",
@@ -608,7 +606,7 @@ class Base(unittest.TestCase):
         )
         os.makedirs(os.path.join(self.repo, "gate", "runner"))
         shutil.copyfile(
-            os.path.join(support.REPO, "gate", "runner", "pyshim.py"),
+            os.path.join(REPO, "gate", "runner", "pyshim.py"),
             os.path.join(self.repo, "gate", "runner", "pyshim.py"),
         )
         self.git("add", "-A")
@@ -617,9 +615,9 @@ class Base(unittest.TestCase):
     def dirty_go_tests(self) -> None:
         """An uncommitted edit failing TestAdd outright in m/m_test.go, put back at cleanup."""
         self.assertEqual(TESTS.count(ADD_HEAD), 1)
-        self.addCleanup(support.write, self.repo, {"m/m_test.go": TESTS})
+        self.addCleanup(write, self.repo, {"m/m_test.go": TESTS})
         dirty = TESTS.replace(ADD_HEAD, ADD_HEAD + '\tt.Fatal("an uncommitted edit")\n')
-        support.write(self.repo, {"m/m_test.go": dirty})
+        write(self.repo, {"m/m_test.go": dirty})
 
 
 PY_CALC = "def add(a, b):\n    return a + b\n"
