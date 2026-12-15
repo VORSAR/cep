@@ -100,7 +100,7 @@ func TestFindingString(t *testing.T) {
 func TestStartupEffectsUnreadableIsAnError(t *testing.T) {
 	t.Parallel()
 	for name, files := range map[string]map[string]string{
-		"go list fails": {"go.mod": fixtureGoMod,
+		"go list fails": {"go.mod": "module example.com/m\n\ngo 1.27\n",
 			"p/p.go": "package p\n\nimport _ \"example.com/m/missing\"\n"},
 		"a file does not parse": {"p/p.go": "package p\n\nvar (\n"},
 	} {

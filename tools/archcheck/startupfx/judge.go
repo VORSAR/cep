@@ -283,11 +283,19 @@ func (w *walker) function(fn *types.Func, c *ast.CallExpr) string {
 		return w.allowedCall(rule, fn, c)
 	}
 	fn = fn.Origin()
+	if r := w.body(fn); r != "" {
+		return "calls " + fn.FullName() + ": " + r
+	}
+	return ""
+}
+
+// body is the first effect of the function fn's body, followed from source.
+func (w *walker) body(fn *types.Func) string {
 	fd := w.p.decls[fn]
 	if fd == nil {
-		return "calls " + fn.FullName() + ": its source is not read"
+		return "its source is not read"
 	}
-	return w.followed(fn, fn.FullName(), code{k: w.p.owner[fd], typ: fd.Type, body: fd.Body})
+	return w.followed(fn, code{k: w.p.owner[fd], typ: fd.Type, body: fd.Body})
 }
 
 // code is the body a call runs, with the package whose syntax info describes it.
@@ -297,14 +305,11 @@ type code struct {
 	body *ast.BlockStmt
 }
 
-// followed judges a call of obj, a function or a function variable, by the body it runs.
-func (w *walker) followed(obj types.Object, name string, src code) string {
+// followed is the first effect of the body a call of obj, a function or a function variable, runs.
+func (w *walker) followed(obj types.Object, src code) string {
 	r, low := w.p.effectOf(obj, src)
 	w.low = min(w.low, low)
-	if r != "" {
-		return "calls " + name + ": " + r
-	}
-	return ""
+	return r
 }
 
 // effectOf is the first effect of obj's body. A function still being judged (recursion) is assumed effect-free; the
