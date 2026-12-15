@@ -88,5 +88,8 @@ func (w *walker) variable(v *types.Var, c *ast.CallExpr) string {
 	if r := w.exprs(c.Args...); r != "" {
 		return r
 	}
-	return w.followed(v, varKey(v), code{k: w.p.initPkg[v], typ: lit.Type, body: lit.Body})
+	if r := w.followed(v, code{k: w.p.initPkg[v], typ: lit.Type, body: lit.Body}); r != "" {
+		return "calls " + varKey(v) + ": " + r
+	}
+	return ""
 }

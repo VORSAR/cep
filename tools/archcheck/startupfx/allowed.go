@@ -9,12 +9,13 @@ import (
 type argRule int
 
 const (
-	pureArgs    argRule = iota // nothing more
-	constArgs                  // every argument a constant
-	fmtArgs                    // every argument one fmt calls no method of
-	utcDate                    // time.Date's location is time.UTC
-	utcFormat                  // (time.Time).Format's time is in UTC
-	flagCommand                // a flag registration: allowed only as a whole initialiser (judgeInit)
+	pureArgs       argRule = iota // nothing more
+	constArgs                     // every argument a constant
+	fmtArgs                       // every argument one fmt calls no method of
+	utcDate                       // time.Date's location is time.UTC
+	utcFormat                     // (time.Time).Format's time is in UTC
+	definitionArgs                // a parser definition built from constants (participle.go)
+	flagCommand                   // a flag registration: allowed only as a whole initialiser (judgeInit)
 )
 
 // allowed are the library functions a start-up may call whose bodies the judge does not follow, by
@@ -26,26 +27,31 @@ const (
 //     time.Local: allowed only for a time known to be in UTC.
 //   - flag's pointer forms register a flag on flag.CommandLine, which parsing (run time, not start-up) reads; the *Var
 //     forms return nothing, so they can never be an initialiser.
+//   - participle's parser builders build from a constant definition (participle.go).
 //   - sync.OnceValue and OnceValues keep their function for a later call.
 var allowed = map[string]argRule{
-	"errors.New":               pureArgs,
-	"fmt.Errorf":               fmtArgs,
-	"fmt.Sprintf":              fmtArgs,
-	"math.Copysign":            pureArgs,
-	"path/filepath.Join":       pureArgs,
-	"regexp.MustCompile":       constArgs,
-	"regexp.MustCompilePOSIX":  constArgs,
-	"strings.Count":            pureArgs,
-	"strings.NewReplacer":      constArgs,
-	"strings.Repeat":           pureArgs,
-	"strings.Replace":          pureArgs,
-	"sync.OnceValue":           pureArgs,
-	"sync.OnceValues":          pureArgs,
-	"time.Date":                utcDate,
-	"time.UnixMilli":           pureArgs,
-	"(time.Time).Format":       utcFormat,
-	"(time.Time).UTC":          pureArgs,
-	"(time.Time).UnixMilli":    pureArgs,
+	"errors.New":              pureArgs,
+	"fmt.Errorf":              fmtArgs,
+	"fmt.Sprintf":             fmtArgs,
+	"math.Copysign":           pureArgs,
+	"path/filepath.Join":      pureArgs,
+	"regexp.MustCompile":      constArgs,
+	"regexp.MustCompilePOSIX": constArgs,
+	"strings.Count":           pureArgs,
+	"strings.NewReplacer":     constArgs,
+	"strings.Repeat":          pureArgs,
+	"strings.Replace":         pureArgs,
+	"sync.OnceValue":          pureArgs,
+	"sync.OnceValues":         pureArgs,
+	"time.Date":               utcDate,
+	"time.UnixMilli":          pureArgs,
+	"(time.Time).Format":      utcFormat,
+	"(time.Time).UTC":         pureArgs,
+	"(time.Time).UnixMilli":   pureArgs,
+	"github.com/alecthomas/participle/v2.Lexer":            definitionArgs,
+	"github.com/alecthomas/participle/v2.MustBuild":        definitionArgs,
+	"github.com/alecthomas/participle/v2.UseLookahead":     definitionArgs,
+	"github.com/alecthomas/participle/v2/lexer.MustSimple": definitionArgs,
 	"flag.Bool":                flagCommand,
 	"flag.Duration":            flagCommand,
 	"flag.Float64":             flagCommand,
@@ -76,16 +82,23 @@ func (w *walker) allowedCall(rule argRule, fn *types.Func, c *ast.CallExpr) stri
 		if a := firstNot(c.Args, w.fmtSafe); a != nil {
 			return "calls " + name + " with an argument whose methods fmt may call (" + types.ExprString(a) + ")"
 		}
-	case utcDate:
-		if !w.isUTC(c.Args[len(c.Args)-1]) {
-			return "calls time.Date with a location other than time.UTC (it loads the process time zone)"
-		}
-	case utcFormat:
-		if !w.inUTC(w.receiver(c.Fun)) {
-			return "calls (time.Time).Format on a time not known to be in UTC (it loads the process time zone)"
-		}
+	case utcDate, utcFormat:
+		return w.zoneFault(rule, c)
+	case definitionArgs:
+		return w.constantDefinition(name, c.Args)
 	case flagCommand:
 		return "calls " + name + " other than as a package-level variable's whole initialiser"
+	}
+	return ""
+}
+
+// zoneFault is why a call of time.Date or (time.Time).Format may load the process time zone, or "".
+func (w *walker) zoneFault(rule argRule, c *ast.CallExpr) string {
+	switch {
+	case rule == utcDate && !w.isUTC(c.Args[len(c.Args)-1]):
+		return "calls time.Date with a location other than time.UTC (it loads the process time zone)"
+	case rule == utcFormat && !w.inUTC(w.receiver(c.Fun)):
+		return "calls (time.Time).Format on a time not known to be in UTC (it loads the process time zone)"
 	}
 	return ""
 }

@@ -1,6 +1,7 @@
 package startupfx
 
 import (
+	"bytes"
 	"cmp"
 	"os"
 	"path/filepath"
@@ -18,21 +19,32 @@ type want struct {
 	prefix bool
 }
 
-// fixtureGoMod makes a fixture a module of its own. The repository tracks no nested go.mod (the smells row lints one
-// module), so each test copies its fixture into a temporary directory and writes this beside it.
-const fixtureGoMod = "module example.com/m\n\ngo 1.27\n"
-
-// fixtureRoot copies testdata/<name> into a new temporary directory holding fixtureGoMod and gives that directory.
+// fixtureRoot copies testdata/<name> into a new temporary directory and makes it a module of its own, whose go.mod
+// is the repository's under another name, so a fixture may import the libraries the module builds with. The
+// repository tracks no nested go.mod: the smells row lints one module.
 func fixtureRoot(t *testing.T, name string) string {
 	t.Helper()
 	root := t.TempDir()
 	if err := os.CopyFS(root, os.DirFS(filepath.Join("testdata", name))); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte(fixtureGoMod), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	writeGoMod(t, root)
 	return root
+}
+
+// writeGoMod writes the repository's go.mod, its module named example.com/m, and go.sum into root.
+func writeGoMod(t *testing.T, root string) {
+	t.Helper()
+	for _, name := range []string{"go.mod", "go.sum"} {
+		text, err := os.ReadFile(filepath.Join("..", "..", "..", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		text = bytes.Replace(text, []byte("module github.com/vorsar/cep\n"), []byte("module example.com/m\n"), 1)
+		if err := os.WriteFile(filepath.Join(root, name), text, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // findingLines are the findings as text, one each.
@@ -195,6 +207,43 @@ func TestStartupEffectsPlantedFreshParam(t *testing.T) {
 	t.Parallel()
 	checkFixture(t, "plantedfreshparam", want{file: "p/p.go", line: 7,
 		msg: "data has a start-up effect: calls example.com/m/p.fill: writes through m"})
+}
+
+// participle's builders are allowed for a definition built from constants in place: a value read from a variable no
+// builder declares, a variable some code rebinds, an option off the list and a definition whose own method has an
+// effect are refused, and an effect in an argument is named.
+func TestStartupEffectsPlantedParticiple(t *testing.T) {
+	t.Parallel()
+	const root = "github.com/alecthomas/participle/v2"
+	notConstant := func(fn, arg string) string {
+		return "calls " + root + fn + " with an argument that is not a constant definition (" + arg + ")"
+	}
+	var wants []want
+	for _, c := range []struct{ name, msg string }{
+		{"ruleVariable", notConstant("/lexer.MustSimple", "simple")},
+		{"patternVariable", notConstant("/lexer.MustSimple", "pattern")},
+		{"effectfulMethod", "calls " + root + ".Lexer with a definition whose method (example.com/m/p.counting)." +
+			"Symbols has an effect: writes example.com/m/p.count"},
+		{"effectfulPointerMethod", "calls " + root + ".Lexer with a definition whose method " +
+			"(*example.com/m/p.pointerCounting).Symbols has an effect: writes example.com/m/p.count"},
+		{"definitionVariable", notConstant(".Lexer", "definition")},
+		{"reboundDefinition", notConstant(".Lexer", "rebound")},
+		{"mapped", "calls " + root + ".MustBuild with an argument that is not a constant definition (participle.Map("},
+		{"effectfulArgument", "calls example.com/m/p.bump: writes example.com/m/p.count"},
+		{"lookaheadVariable", notConstant(".UseLookahead", "ahead")},
+		{"optionVariables", notConstant(".MustBuild", "options")},
+		{"constantMethod", "calls " + root + ".Lexer with a definition whose method (example.com/m/p.named)." +
+			"Symbols has an effect: writes example.com/m/p.count"},
+	} {
+		wants = append(wants, want{file: "p/p.go", line: lineOf(t, "plantedparticiple", "p/p.go", c.name),
+			msg: c.name + " has a start-up effect: " + c.msg, prefix: c.name == "mapped"})
+	}
+	checkFixture(t, "plantedparticiple", wants...)
+}
+
+func TestStartupEffectsCleanParticiple(t *testing.T) {
+	t.Parallel()
+	checkFixture(t, "cleanparticiple")
 }
 
 func TestStartupEffectsCleanPure(t *testing.T) {
