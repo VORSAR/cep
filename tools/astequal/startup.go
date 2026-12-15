@@ -290,12 +290,6 @@ func isLocalVar(obj types.Object) bool {
 	return ok && !v.IsField() && !isPackageVar(v)
 }
 
-// isPackageVar reports a package-level variable of any package.
-func isPackageVar(obj types.Object) bool {
-	v, ok := obj.(*types.Var)
-	return ok && !v.IsField() && v.Pkg() != nil && v.Parent() == v.Pkg().Scope()
-}
-
 // varName is a variable's name in an effect: its package path and name when package-level, else its name.
 func varName(obj types.Object) string {
 	if isPackageVar(obj) {

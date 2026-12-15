@@ -4,7 +4,7 @@ import "testing"
 
 // The order-free cases split package p's a_test.go into a_test.go and z_test.go, moving one variable into z_test.go
 // so it initialises after the variables a_test.go keeps. A variable whose start-up has no effect and reads no
-// package-level variable (startup.orderFree) gives the same value at any place in the order; any other keeps its
+// package-level variable (initialiserReads.orderFree) gives the same value at any place in the order; any other keeps its
 // place.
 
 // orderSplitCase is the split with vars before in a_test.go (imports beside testing), kept left in a_test.go and moved
