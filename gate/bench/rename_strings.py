@@ -1,13 +1,18 @@
 """The Python rename proof's strings: the string constants that spell an old name, the literals entries the token rule
-(rename_pairing.py) judges, and the kept strings a non-literal lookup could reach."""
+(rename_pairing.py) judges or, in a map that holds nothing else, the labels they edit, and the kept strings a
+non-literal lookup could reach."""
 
 import ast
 import dataclasses
+import functools
+import inspect
 import io
 import re
 import tokenize
+import unittest
+import warnings
 
-from gate.bench import rename_map, rename_pairing, rename_scan, rename_scopes
+from gate.bench import rename_map, rename_pairing, rename_repo, rename_scan, rename_scopes
 from gate.bench.rename_lookups import GETTER_FACTORIES, LOOKUP_BUILTINS, argparse_cli_strings
 
 # The tokens that hold string text: a whole string or bytes token, or one constant part of an f-string or t-string.
@@ -71,7 +76,8 @@ def string_refusals(
 ) -> list[str]:
     """The string refusals, in order: each resolved py[] entry's old spelling left in an
     after-side string that is neither kept nor in a checked document, each .py literals entry not located, not inside
-    one string token or not a rename under the token rule, each source kept entry not unchanged or in a module that
+    one string token or not a rename under the token rule (in a literals-only map, not the edit of a label:
+    _label_refusals), each source kept entry not unchanged or in a module that
     performs a lookup its string could feed, and each one whose string spells no old name (scankept.go's
     unmatchedKeptRefusals: a stale entry must not pass silently). A moved file's pattern or fragment left in a string
     is refused after the old spellings, as the leftover scan of non-.py files prints it (_glob_refusals)."""
@@ -81,7 +87,7 @@ def string_refusals(
     kept_parts = {(rmap.kept[i].file, part.span.start, part.span.end) for i, part in held.items()}
     refused = _spelled_refusals(before, after, rmap, resolved, kept_parts)
     refused.extend(_glob_refusals(before, after, rmap, kept_parts))
-    refused.extend(_literal_refusals(before, rmap))
+    refused.extend(_label_refusals(before, after, rmap) if is_literals_only(rmap) else _literal_refusals(before, rmap))
     refused.extend(kept_refused)
     refused.extend(_unmatched_kept_refusals(rmap, resolved, held))
     return refused
@@ -488,6 +494,491 @@ def between_quotes(s: str) -> str:
     if len(s) >= 2 and s[0] in QUOTE_CHARACTERS and s[-1] == s[0]:
         return s[1:-1]
     return s
+
+
+# A literals-only map (a string-only commit): each listed edit is the whole change. The text is free, so what keeps the
+# tests as they were is that no code reads it: the string may only be shown to a reader. A string joined from several
+# tokens is one constant: its entry's from is the source text from the first token's opening quote to the last one's
+# closing quote, line breaks and indentation included, its line the first token's, and its to the same for the new
+# text; an edit inside one token may list that part alone.
+
+NOT_ONE_STRING = "is not an edit inside one string constant"
+MORE_THAN_A_LABEL = "may be more than a label"
+# The names and attributes through which code reads a namespace as data, where a name's readers do not show.
+NAMESPACE_READS = frozenset({"locals", "globals", "vars", "eval", "exec", "dir", "__dict__", "f_locals", "f_globals"})
+# The names that load a module from its path or its name held in a string.
+MODULE_LOADERS = frozenset({"spec_from_file_location", "SourceFileLoader", "run_path", "run_module", "import_module"})
+MODULE_LOADERS |= frozenset({"__import__", "exec"})
+# The names through which a module may read what it, or a script it runs, prints.
+OUTPUT_CAPTURES = frozenset({"redirect_stdout", "redirect_stderr", "StringIO", "dup2", "subprocess", "popen", "patch"})
+# The names through which Python code starts a process.
+PROCESS_STARTERS = frozenset({"subprocess", "popen", "system", "posix_spawn", "posix_spawnp", "execv", "execvp"})
+STANDARD_STREAMS = frozenset({"sys.stdout", "sys.stderr"})
+TEST_CASES = frozenset({"unittest.TestCase", "unittest.IsolatedAsyncioTestCase"})
+# Files that describe the code and are read by people only.
+PROSE = re.compile(r"\.md\Z|\Adocs/sprints/")
+
+# Where a value holds the string: () the value is the string itself, else the steps into it, a tuple's position or
+# EACH for any element of a list.
+type Place = tuple[int | str, ...]
+EACH = "each"
+
+
+def is_literals_only(rmap: rename_map.RenameMap) -> bool:
+    """Whether the map is a string-only commit's: literals entries, and no entry that renames, moves, merges, removes
+    or changes an object."""
+    objects = (rmap.go, rmap.py, rmap.files, rmap.packages, rmap.reshapes)
+    tests = (rmap.moves, rmap.merges, rmap.removed, rmap.changed)
+    return bool(rmap.literals) and not any(objects) and not any(tests)
+
+
+def _label_refusals(before: _SourceSide, after: _SourceSide, rmap: rename_map.RenameMap) -> list[str]:
+    """Each .py entry of a literals-only map that is not located, that overlaps another, or that is not the edit of one
+    label (_label_refusal), in map order, then each file whose edits are labels' one by one but not together: of two
+    joined strings, either may become a blank and leave a string, both leave none."""
+    refused: list[str] = []
+    taken: dict[str, list[tuple[int, int, int]]] = {}
+    modules = {module.path: module for module in before.index.values()}
+    reads: dict[str, _LabelReads] = {}
+    for i, literal in enumerate(rmap.literals):
+        if not literal.file.endswith(".py"):
+            continue
+        if literal.file in modules and literal.file not in reads:
+            reads[literal.file] = _LabelReads(before, after, modules[literal.file])
+        text = before.texts.get(literal.file, "")
+        start, message = locate_literal(i, literal, text)
+        if not message:
+            end = start + len(literal.from_)
+            other = next((k for first, last, k in taken.get(literal.file, []) if start < last and first < end), None)
+            taken.setdefault(literal.file, []).append((start, end, i))
+            if other is not None:
+                message = f'literals[{i}]: "{literal.from_}" overlaps literals[{other}]'
+            elif reason := _label_refusal(literal, start, reads[literal.file]):
+                message = f"literals[{i}]: {reason}"
+        if message:
+            refused.append(message)
+    if not refused:
+        for path, spans in sorted(taken.items()):
+            edited = before.texts[path]
+            for start, end, i in sorted(spans, reverse=True):
+                edited = edited[:start] + rmap.literals[i].to + edited[end:]
+            if _edited_strings(before.texts[path], edited) is None:
+                refused.append(f"literals: {path}: its edits together change more than the text of its strings")
+    return refused
+
+
+def _label_refusal(literal: rename_map.LiteralEdit, start: int, reads: _LabelReads) -> str:
+    """Why the entry, located at start, is not the edit of one label: "" when the commit makes it, it changes the text
+    of one string constant and nothing else of the module, and that string is only shown to a reader."""
+    text = reads.before
+    if not rename_map.is_test_module(reads.module.module):
+        return f"{literal.file} is no test module"
+    if reads.after == text:
+        return f"{literal.file} is unchanged; the listed edit was not made"
+    edited = text[:start] + literal.to + text[start + len(literal.from_) :]
+    at = f"{literal.file}:{text.count(chr(10), 0, start) + 1}"
+    shown = f'"{literal.from_}" at {at}'
+    edits = _edited_strings(text, edited)
+    if edits is None or len(edits) != 1:
+        return f'{shown} → "{literal.to}" {NOT_ONE_STRING}'
+    if _comments(text) != _comments(edited):
+        return f'{shown} → "{literal.to}" changes a comment'
+    ((node, new),) = edits
+    if (node.lineno, node.col_offset) in _docstring_starts(text):
+        return f"{shown} is a docstring; it needs no entry"
+    assert isinstance(node.value, str)
+    if any(not c.isprintable() and c not in node.value for c in new):
+        return f'{shown} → "{literal.to}" adds a character that is not printed'
+    if literal.test:
+        return f"{shown} has a test key, which names the tests of a subtest; a subtest's name is no label"
+    reason = reads.reason(node) or reads.searcher(node.value, new)
+    return f"{shown} {MORE_THAN_A_LABEL}: {reason}" if reason else ""
+
+
+def _edited_strings(before: str, after: str) -> list[tuple[ast.Constant, str]] | None:
+    """Each string constant that two texts of a module differ in, as the first one's tree holds it, with its new value;
+    None when they differ in anything else, or either is no Python. Docstrings count: they are strings of the trees."""
+    try:
+        pending: list[tuple[object, object]] = [(ast.parse(before), ast.parse(after))]
+    except SyntaxError, ValueError:
+        return None
+    edits: list[tuple[ast.Constant, str]] = []
+    while pending:
+        old, new = pending.pop()
+        if isinstance(old, list) and isinstance(new, list) and len(old) == len(new):
+            pending.extend(zip(old, new, strict=True))
+        elif isinstance(old, ast.Constant) and isinstance(new, ast.Constant) and old.kind == new.kind:
+            if isinstance(old.value, str) and isinstance(new.value, str):
+                edits += [(old, new.value)] if old.value != new.value else []
+            elif type(old.value) is not type(new.value) or old.value != new.value:
+                return None
+        elif isinstance(old, ast.AST) and type(old) is type(new):
+            pending.extend((getattr(old, field, None), getattr(new, field, None)) for field in old._fields)
+        elif type(old) is not type(new) or old != new:
+            return None
+    return edits
+
+
+def _comments(text: str) -> list[str]:
+    tokens = tokenize.generate_tokens(io.StringIO(text).readline)
+    return [token.string for token in tokens if token.type == tokenize.COMMENT]
+
+
+class _LabelReads:
+    """What a module's code does with one of its strings, followed from the constant through the tuples, lists, names
+    and parameters that hold it to each place that reads it. A read the proof knows to show the text only ends the
+    walk: an argument of print to a standard stream, or the message of a test's own assertion. Any other is a reason,
+    and so is a string of another file that may look for the text in what is printed."""
+
+    def __init__(self, before: _SourceSide, after: _SourceSide, module: rename_scopes.PyModule) -> None:
+        index = before.index
+        self.index = index
+        self.module = module
+        self.before, self.after = before.texts[module.path], after.texts.get(module.path)
+        self.runners = _runners(module, after)
+        self.hierarchy = rename_scopes.Hierarchy(index)
+        self.references = rename_scopes.references(index, module.module, self.hierarchy)
+        self.imports = rename_repo.external_imports(index, module.tree)
+        self.parents = {child: node for node in ast.walk(module.tree) for child in ast.iter_child_nodes(node)}
+        self.functions: dict[rename_scopes.Binding, list[ast.AST]] = {}
+        for node, scope in rename_repo.walk_scoped(module.tree):
+            if isinstance(node, DEFINITIONS):
+                own = rename_scopes.Binding(module.module, scope, node.name)
+                self.functions.setdefault(own, []).append(node)
+
+    def reason(self, edited: ast.Constant) -> str:
+        """Where the code reads the string at edited's place (of another tree of the module) in a way that may depend
+        on its text; "" when nothing does."""
+        place = (edited.lineno, edited.col_offset, edited.end_lineno, edited.end_col_offset)
+        node = next(
+            n
+            for n in ast.walk(self.module.tree)
+            if isinstance(n, ast.Constant) and (n.lineno, n.col_offset, n.end_lineno, n.end_col_offset) == place
+        )
+        for statement in ast.walk(self.module.tree):
+            if isinstance(statement, ast.ImportFrom) and any(alias.name == "*" for alias in statement.names):
+                return self.at(statement, "imports every name of a module, which may bind any name the string goes to")
+        pending: list[tuple[ast.expr, Place]] = [(node, ())]
+        seen: set[tuple[ast.expr, Place]] = set()
+        while pending:
+            held = pending.pop()
+            if held in seen:
+                continue
+            seen.add(held)
+            found = self.holders(*held)
+            if isinstance(found, str):
+                return found
+            pending += found
+        return ""
+
+    def at(self, node: ast.AST, what: str) -> str:
+        return f"{self.module.path}:{getattr(node, 'lineno', 0)} {what}"
+
+    def holders(self, node: ast.expr, place: Place) -> list[tuple[ast.expr, Place]] | str:
+        """Each expression the string reaches from node, which holds it at place, by what node stands in: none where
+        it is shown or dropped, else where, the reason."""
+        parent = self.parents[node]
+        match parent:
+            case ast.Expr():
+                return []
+            case ast.FormattedValue(value=value) if value is node:
+                return self.holders_of_text(self.parents[parent], place)
+            case ast.JoinedStr() | ast.BinOp(op=ast.Add()):
+                return self.holders_of_text(parent, place)
+            case ast.BinOp(op=ast.Mod(), left=ast.Constant(value=str()), right=right) if right is node:
+                return [(parent, ())]  # an argument of a % format, shown in the text it makes
+            case ast.Tuple(elts=elts) | ast.List(elts=elts) if not any(isinstance(e, ast.Starred) for e in elts):
+                step = EACH if isinstance(parent, ast.List) else elts.index(node)
+                return [(parent, (step, *place))]
+            case ast.Assign(targets=targets):
+                return self.bound_to(targets, place)
+            case ast.AnnAssign(target=target, value=value) if value is node:
+                return self.bound_to([target], place)
+            case ast.For(iter=iterable, target=target) | ast.comprehension(iter=iterable, target=target) if (
+                iterable is node and place
+            ):
+                return self.bound_to([target], place[1:])
+            case ast.Attribute(attr="append") if place[:1] == (EACH,) and self.appends_to(parent) is not None:
+                return []  # the list the string is in gains another element
+            case ast.Call():
+                return self.argument(parent, node, place)
+            case ast.keyword():
+                call = self.parents[parent]
+                return self.argument(call, node, place) if isinstance(call, ast.Call) else self.at(node, "passes it on")
+        return self.at(node, f"reads it in `{_first_line(parent)}`")
+
+    def holders_of_text(self, text: ast.AST, place: Place) -> list[tuple[ast.expr, Place]] | str:
+        """The text an f-string or a + makes of the string."""
+        if place or not isinstance(text, (ast.JoinedStr, ast.BinOp)):
+            return self.at(text, f"reads what holds it in `{_first_line(text)}`")
+        return [(text, ())]
+
+    def bound_to(self, targets: list[ast.expr], place: Place) -> list[tuple[ast.expr, Place]] | str:
+        """Each read of the names the targets bind to the string, or to what holds it."""
+        found: list[tuple[ast.expr, Place]] = []
+        for target in targets:
+            if isinstance(target, (ast.Tuple, ast.List)) and place:
+                if any(isinstance(e, ast.Starred) for e in target.elts):
+                    return self.at(target, "unpacks it with a starred name")
+                elements = target.elts if place[0] == EACH else target.elts[int(place[0]) :][:1]
+                reads = self.bound_to(elements, place[1:])
+            else:
+                reads = self.reads(self.references.get(target), target, place)
+            if isinstance(reads, str):
+                return reads
+            found += reads
+        return found
+
+    def reads(
+        self, name: rename_scopes.Reference | None, at: ast.AST, place: Place
+    ) -> list[tuple[ast.expr, Place]] | str:
+        """Each read of a module-level name, a local or a parameter bound at at; a name of a class, an attribute or an
+        item has readers the proof does not see."""
+        if not isinstance(name, rename_scopes.Binding) or (name.scope and name.holder < 0):
+            return self.at(at, "binds it to what is no plain name")
+        if self.namespace_read:
+            return self.namespace_read
+        if not name.scope and name.holder < 0 and self.importer:
+            return self.importer
+        return [
+            (node, place)
+            for node, found in self.references.items()
+            if found == name and isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)
+        ]
+
+    @functools.cached_property
+    def namespace_read(self) -> str:
+        """The first place where the module reads its names as data; "" when it has none."""
+        read = next((node for node in ast.walk(self.module.tree) if _spelling(node) in NAMESPACE_READS), None)
+        return self.at(read, f"reads names as data ({_spelling(read)})") if read else ""
+
+    @functools.cached_property
+    def capture(self) -> str:
+        """Why what the module prints may be read in a process of its own or another module's; "" when nothing does."""
+        found = next((node for node in ast.walk(self.module.tree) if _captures_output(node)), None)
+        return self.at(found, f"may read what is printed ({_spelling(found)})") if found else self.importer
+
+    @functools.cached_property
+    def importer(self) -> str:
+        """The first module that imports this one, under any package (a script's directory may be on sys.path), or that
+        names it and loads modules from strings: it may read the module's names."""
+        own = self.module.module.rpartition(".")[2]
+        spelled = re.compile(rf"(?<!\w){re.escape(own)}(?!\w)")
+        for _, other in sorted(self.index.items()):
+            if other.path == self.module.path:
+                continue
+            names, strings = [], []
+            for node in ast.walk(other.tree):
+                match node:
+                    case ast.Import(names=aliases):
+                        names += [a.name for a in aliases]
+                    case ast.ImportFrom(module=source, names=aliases):
+                        names += [source or "", *(a.name for a in aliases)]
+                    case ast.Constant(value=str(value)):
+                        strings.append(value)
+            if any(own in name.split(".") for name in names):
+                return f"{other.path} imports the module"
+            loads = any(_spelling(node) in MODULE_LOADERS for node in ast.walk(other.tree))
+            if loads and any(spelled.search(value) for value in strings):
+                return f"{other.path} names the module and loads modules from strings"
+        return ""
+
+    def argument(self, call: ast.Call, node: ast.expr, place: Place) -> list[tuple[ast.expr, Place]] | str:
+        """What the function called does with its argument node: shows it, or binds a parameter whose reads follow."""
+        function = self.references.get(call.func)
+        keyword = next((k.arg for k in call.keywords if k.value is node), "")
+        match call.func:
+            case ast.Name(id="print") if function == rename_scopes.Unresolved("print", "builtin") and not keyword:
+                streams = [rename_repo.qualified_name(k.value, self.imports) for k in call.keywords if k.arg == "file"]
+                if all(stream in STANDARD_STREAMS for stream in streams):
+                    return self.capture or []
+            case ast.Name(id="len") if function == rename_scopes.Unresolved("len", "builtin") and place[:1] == (EACH,):
+                return []  # how many elements the list has, not what they are
+            case ast.Attribute(attr="append") if (held := self.appends_to(call.func)) is not None:
+                return self.reads(held, node, (EACH, *place))
+            case ast.Attribute() if self.is_message(call, node, keyword):
+                return []
+        if isinstance(function, rename_scopes.Binding) and (name := self.parameter(function, call, node, keyword)):
+            return self.reads(name, node, place)
+        return self.at(node, f"passes it to {_first_line(call.func)}, which the proof does not follow")
+
+    def appends_to(self, function: ast.expr) -> rename_scopes.Binding | None:
+        """The name whose append function is, when every binding of the name is a list display; None otherwise."""
+        if not isinstance(function, ast.Attribute) or not isinstance(self.parents[function], ast.Call):
+            return None
+        name = self.references.get(function.value)
+        if not isinstance(name, rename_scopes.Binding) or not isinstance(function.value, ast.Name):
+            return None
+        stores = [n for n, r in self.references.items() if r == name and isinstance(n.ctx, (ast.Store, ast.Del))]
+        values = [getattr(self.parents[n], "value", None) for n in stores]
+        lists = all(
+            isinstance(self.parents[n], (ast.Assign, ast.AnnAssign)) and isinstance(value, ast.List)
+            for n, value in zip(stores, values, strict=True)
+        )
+        return name if stores and lists and name not in self.functions else None
+
+    def parameter(
+        self, function: rename_scopes.Binding, call: ast.Call, node: ast.expr, keyword: str | None
+    ) -> rename_scopes.Binding | None:
+        """The parameter of one of the module's own plain functions that the argument binds; None for a function bound
+        twice, decorated, a method or another module's, and for an argument its position or keyword does not place."""
+        defined = self.functions.get(function, [])
+        rebound = any(r == function and not isinstance(n.ctx, ast.Load) for n, r in self.references.items())
+        if len(defined) != 1 or rebound or function.scope or not isinstance(defined[0], ast.FunctionDef):
+            return None
+        arguments = defined[0].args
+        positional = [*arguments.posonlyargs, *arguments.args]
+        named = {a.arg for a in (*arguments.args, *arguments.kwonlyargs)}
+        if defined[0].decorator_list or defined[0].type_params:
+            return None
+        if keyword:
+            name = keyword if keyword in named else ""
+        else:
+            before = call.args[: call.args.index(node)] if node in call.args else [ast.Starred(node)]
+            placed = not any(isinstance(a, ast.Starred) for a in before) and len(before) < len(positional)
+            name = positional[len(before)].arg if placed else ""
+        return rename_scopes.Binding(function.module, (function.name,), name, 0) if name else None
+
+    def is_message(self, call: ast.Call, node: ast.expr, keyword: str | None) -> bool:
+        """Whether node is the message of a unittest assertion a test makes on itself, outside every with and try: one
+        raised there, or in a helper, may be caught and read. A subtest's name is none: it is part of a test's id."""
+        assert isinstance(call.func, ast.Attribute)
+        around: list[ast.AST] = [call]
+        while not isinstance(around[-1], (*DEFINITIONS, ast.Lambda, ast.Module)):
+            around.append(self.parents[around[-1]])
+        method, name = around[-1], call.func.attr
+        owner = self.parents.get(method)
+        self_name = self.references.get(call.func.value)
+        receiver = self.hierarchy.receiver_class(self_name)
+        if (
+            any(isinstance(n, (ast.With, ast.AsyncWith, ast.Try, ast.TryStar)) for n in around)
+            or not (isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)) and method.name.startswith("test"))
+            or method.decorator_list
+            or not (isinstance(owner, ast.ClassDef) and self.parents[owner] is self.module.tree)
+            or receiver is None
+            or not (name == "fail" or name.startswith("assert"))
+            or not hasattr(unittest.TestCase, name)
+            or self.hierarchy.lookup(receiver, name) is not None
+            or not self.is_test_case(receiver)
+            or any(r == self_name and isinstance(n.ctx, (ast.Store, ast.Del)) for n, r in self.references.items())
+            or any(isinstance(n, ast.Attribute) and n.attr == method.name for n in self.references)
+            or self.runs_itself(receiver)
+        ):
+            return False
+        parameters = list(inspect.signature(getattr(unittest.TestCase, name)).parameters)[1:]
+        if "msg" not in parameters or any(isinstance(a, ast.Starred) for a in call.args):
+            return False  # assertRaises hands every other argument to the function it calls, one named msg too
+        return keyword == "msg" if keyword else call.args.index(node) == parameters.index("msg")
+
+    def runs_itself(self, cls: rename_scopes.Binding) -> bool:
+        """Whether code may run the test class and read its failures: the module names it but as a base, reads names
+        as data, or is imported by another."""
+        reads = self.reads(cls, self.module.tree, ())
+        return isinstance(reads, str) or any(not isinstance(self.parents[node], ast.ClassDef) for node, _ in reads)
+
+    def searcher(self, old: str, new: str) -> str:
+        """A string of a file that runs the module that may look for the label: it finds one of the two texts but not
+        the other, as a part of it or as a regex, or it holds the words the edit takes out or puts in; "" when there
+        is none. A string of one character, or of none but punctuation and blanks, is no search for a label."""
+        words = [part for part in _changed_words(old, new) if len(part) > 1]
+        for path, strings in self.runners:
+            for string in strings:
+                searches = len(string) > 1 and any(c.isalnum() for c in string)
+                finds_one = searches and _finds(string, old) != _finds(string, new)
+                if finds_one or any(part in string for part in words):
+                    return f'{path} names the module and holds "{string}", which may look for the text'
+        return ""
+
+    def is_test_case(self, cls: rename_scopes.Binding) -> bool:
+        """Whether every class the test class derives from is a repo class or unittest's TestCase itself."""
+        for owner in self.hierarchy.mro(cls):
+            node = self.hierarchy.node(owner)
+            if node is None or node.keywords or node.decorator_list:
+                return False
+            imports = rename_repo.external_imports(self.index, self.index[owner.module].tree)
+            for base in node.bases:
+                is_repo = self.hierarchy.base_class(owner.module, base) is not None
+                if not is_repo and rename_repo.qualified_name(base, imports) not in TEST_CASES:
+                    return False
+        return True
+
+
+def _first_line(node: ast.AST) -> str:
+    """The start of a node's source, for a reason's text."""
+    return ast.unparse(node).partition("\n")[0][:60]
+
+
+def _spelling(node: ast.AST | None) -> str:
+    """The name a name or an attribute spells, "" for any other node."""
+    return node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else ""
+
+
+def _captures_output(node: ast.AST) -> bool:
+    """Whether a node names what may read the printed text, or puts another stream in a standard one's place."""
+    rebinds = isinstance(node, ast.Attribute) and node.attr in ("stdout", "stderr") and isinstance(node.ctx, ast.Store)
+    return rebinds or _spelling(node) in OUTPUT_CAPTURES
+
+
+def _runners(module: rename_scopes.PyModule, after: _SourceSide) -> list[tuple[str, list[str]]]:
+    """Each file that can run the module and read what it prints, with its strings: the module's path or dotted name
+    is one of them, or a word of one in a file that starts processes or holds no Python."""
+    name = module.module.rpartition(".")[2]
+    named = re.compile(rf"(?<!\S)[\w./-]*(?<!\w){re.escape(name)}(?:\.\w+)*(?!\S)")
+    trees = {other.path: other.tree for other in after.index.values()}
+    found: list[tuple[str, list[str]]] = []
+    for path, text in sorted(after.texts.items()):
+        if path == module.path or PROSE.search(path) or name not in text:
+            continue
+        strings = _strings_of(path, text, trees.get(path))
+        runs = path not in trees or any(_spelling(node) in PROCESS_STARTERS for node in ast.walk(trees[path]))
+        if any(named.search(string) if runs else named.fullmatch(string) for string in strings):
+            found.append((path, strings))
+    return found
+
+
+def _strings_of(path: str, text: str, tree: ast.Module | None) -> list[str]:
+    """The strings a file's code holds: a module's constants but its docstrings, any other file's quoted texts outside
+    its comments (rename_scan.file_segments)."""
+    if tree is None:
+        segments = rename_scan.file_segments(path, text)
+        return [segment.text[start:end].strip("\"'`") for segment in segments for start, end in segment.bare]
+    docstrings = _docstring_starts(text)
+    return [
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and (node.lineno, node.col_offset) not in docstrings
+    ]
+
+
+def _changed_words(old: str, new: str) -> tuple[str, str]:
+    """What each text holds between their common start and their common end, widened to whole words."""
+    first = _common_start(old, new)
+    last = _common_start(old[first:][::-1], new[first:][::-1])
+    while first and _is_word_character(old[first - 1]):
+        first -= 1
+    while last and _is_word_character(old[len(old) - last]):
+        last -= 1
+    return old[first : len(old) - last], new[first : len(new) - last]
+
+
+def _common_start(a: str, b: str) -> int:
+    """How many characters the two texts share from their start."""
+    return next((k for k, (x, y) in enumerate(zip(a, b, strict=False)) if x != y), min(len(a), len(b)))
+
+
+def _is_word_character(character: str) -> bool:
+    return character.isalnum() or character in "_-"
+
+
+def _finds(string: str, text: str) -> tuple[bool, bool]:
+    """Whether a string is a part of text, and whether it finds a match in it as a regex."""
+    with warnings.catch_warnings(action="ignore"):
+        try:
+            return string in text, re.search(string, text) is not None
+        except re.PatternError:
+            return string in text, False
 
 
 # kept entries in source files.
