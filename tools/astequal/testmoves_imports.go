@@ -4,9 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"go/types"
 	"maps"
 	"path"
@@ -65,7 +62,7 @@ func (mp *moveProof) movedBinaryRefusals(i int, mv testMove) []string {
 		if before[pkg] {
 			c, verb = mp.bc, "no longer links"
 		}
-		if work := startupWork(sideOf(c, mp), c, pkg); work != "" {
+		if work := startupWork(sideOf(c, mp), pkg); work != "" {
 			refused = append(refused, fmt.Sprintf("moves[%d]: the moved tests' test binary %s %s (%s's binary before, "+
 				"%s's after), whose start-up %s; a moved test's binary must link the same packages with start-up work "+
 				"before and after", i, verb, pkg, mv.from, mv.to, work))
@@ -97,7 +94,7 @@ func (mp *moveProof) initOrderRefusals(at, fromDir, toDir string, judged func(pk
 		if other == "" || !judged(pkg) {
 			continue
 		}
-		if work := cmp.Or(startupWork(mp.before, mp.bc, pkg), startupWork(mp.after, mp.ac, pkg)); work != "" {
+		if work := cmp.Or(startupWork(mp.before, pkg), startupWork(mp.after, pkg)); work != "" {
 			refused = append(refused, fmt.Sprintf("%s the test binary now initialises %s, whose start-up %s, %s %s, not "+
 				"%s it; a move may change the order a test binary initialises its packages in only when none it "+
 				"reorders has start-up work", at, pkg, work, now, other, was))
@@ -153,7 +150,7 @@ func (mp *moveProof) importChangeRefusals(dir string, before, after map[string]b
 		case before[pkg]:
 			c, verb = mp.bc, "no longer imports"
 		}
-		if work := startupWork(sideOf(c, mp), c, pkg); work != "" {
+		if work := startupWork(sideOf(c, mp), pkg); work != "" {
 			refused = append(refused, fmt.Sprintf("imports %s: the test binary %s %s, whose start-up %s; a move may "+
 				"change the packages a test binary imports only when none it adds or removes has start-up work", dir,
 				verb, pkg, work))
@@ -220,71 +217,14 @@ func sideOf(c *typeCheckedSide, mp *moveProof) side {
 	return mp.after
 }
 
-// startupWork names what the package pkgPath does when a binary starts beyond computing its variables
-// (packageWork), read from its source: a module package's from the side c, another's from the files go list names
-// (side.sources). A package whose source cannot be read or type-checked has start-up work the tool cannot read, as
-// has one with files only a build with cgo compiles, which the side does not hold.
-func startupWork(s side, c *typeCheckedSide, pkgPath string) string {
+// startupWork names what the package pkgPath does when a binary of the side s starts beyond computing its variables
+// (startupfx.Tree.StartupWork); "" for nothing. A package with files only a build with cgo compiles has work the tool
+// cannot read: the loaded tree, built without cgo, does not hold them.
+func startupWork(s side, pkgPath string) string {
 	if listed, ok := s.external.(*listedImporter); ok {
 		if files := listed.cgoFiles(pkgPath); len(files) > 0 {
 			return "is not read: cgo (" + strings.Join(files, ", ") + ")"
 		}
 	}
-	if units := c.unitsOf(pkgPath); len(units) > 0 {
-		return packageWork(c, units[0])
-	}
-	if pc := sourceSide(s, c.fset, pkgPath); pc != nil {
-		return packageWork(pc, pc.units[0])
-	}
-	return "is not read: the tool cannot read the package's source"
-}
-
-// packageWork names the start-up work of the unit cu of c: an init function, or a variable whose start-up has an
-// effect (startupJudge, following every function c declares); "" for none.
-func packageWork(c *typeCheckedSide, cu typeCheckedUnit) string {
-	for _, name := range cu.unit.files {
-		for _, decl := range c.files[name].Decls {
-			if fd, ok := decl.(*ast.FuncDecl); ok && fd.Recv == nil && fd.Name.Name == "init" {
-				return "runs an init function"
-			}
-		}
-	}
-	j := newStartupJudge(c)
-	j.sourced = true
-	for _, in := range cu.info.InitOrder {
-		if s := j.exprs(cu.info, in.Rhs); !s.effectFree() {
-			return fmt.Sprintf("sets %s with an effect (%s)", in.Lhs[0].Name(), s.effects[0])
-		}
-	}
-	return ""
-}
-
-// sourceSide type-checks the package pkgPath from the files go list names for it (side.sources) into fset, its
-// imports through s's export data, as a side of that one package; nil when it has none or a file does not parse or
-// type-check.
-func sourceSide(s side, fset *token.FileSet, pkgPath string) *typeCheckedSide {
-	names := s.sources[pkgPath]
-	if len(names) == 0 || s.external == nil {
-		return nil
-	}
-	pc := &typeCheckedSide{fset: fset, files: map[string]*ast.File{}, clauses: map[types.Object]token.Pos{}}
-	files := make([]*ast.File, 0, len(names))
-	for _, name := range names {
-		f, err := parser.ParseFile(fset, name, nil, parser.SkipObjectResolution)
-		if err != nil {
-			return nil
-		}
-		pc.files[name] = f
-		files = append(files, f)
-	}
-	info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}, Defs: map[*ast.Ident]types.Object{},
-		Uses: map[*ast.Ident]types.Object{}, Implicits: map[ast.Node]types.Object{},
-		Selections: map[*ast.SelectorExpr]*types.Selection{}, Scopes: map[ast.Node]*types.Scope{}}
-	pkg, err := (&types.Config{Importer: s.external}).Check(pkgPath, fset, files, info)
-	if err != nil {
-		return nil
-	}
-	pc.units = []typeCheckedUnit{{unit: unit{path: pkgPath, variant: pkgPath, files: names}, pkg: pkg, info: info}}
-	pc.recordClauses(info)
-	return pc
+	return s.startup.StartupWork(pkgPath)
 }
