@@ -373,6 +373,12 @@ class Lookups(Rule):
             {
                 "vars": (prod + method('vars(prod)["sys"]'), 3, lookup("sys as a value")),
                 "its namespace": (prod + method('prod.__dict__["sys"]'), 3, lookup("sys as a value")),
+                "get": (prod + method('vars(prod).get("sys").modules'), 3, lookup("sys as a value")),
+                "getattr handed on": (
+                    "import functools\n" + prod + method("functools.reduce(getattr, self.path, prod)"),
+                    4,
+                    lookup("getattr as a value"),
+                ),
                 "getattr": (prod + method('getattr(prod, "sys").modules'), 3, lookup("sys as a value")),
                 "sys's own": ("import sys\n" + method('sys.__dict__["argv"]'), 3, lookup("sys.__dict__")),
                 "a match": (prod + method("match prod:\n    case object(sys=s):\n        s.modules"), 4, lookup("sys")),
@@ -608,6 +614,7 @@ class Initialisers(Rule):
         for body, why in (
             ("open('x', 'w')", "open for writing"),
             ("open('x', mode=m)", "open for writing"),
+            ("open('x', opener=m)", "open for writing"),
             ("os.remove('x')", "os.remove"),
             ("os.environ.update(a=1)", "os.environ.update"),
             ("pathlib.Path('x').replace('y')", "pathlib.Path('x').replace()"),
@@ -885,6 +892,7 @@ class OwnName(Rule):
                 "__module__ by name": (method('getattr(self, "__module__")'), 2, own("__module__")),
                 "id()": (method("self.id()"), 2, own("id()")),
                 "id as a value": (method("f(self.id)"), 2, own("id()")),
+                "id() by name": (method("getattr(self, 'id')()"), 2, own("id()")),
                 "another's id()": (method("case.id()"), 2, own("id()")),
                 "__file__": (method('__file__.endswith("x")'), 2, own("__file__")),
                 "__file__ as a value": ("HERE = __file__\n", 1, own("__file__")),
@@ -942,6 +950,13 @@ class SharedValues(Rule):
                 "a part": (rows + method("r = ROWS[0]\nr['a'] = 1"), 4, shared("ROWS")),
                 "an item of a loop": (rows + method("for r in ROWS:\n    r['a'] = 1"), 4, shared("ROWS")),
                 "a value of a loop": (rows + method("for k, v in ROWS.items():\n    v.append(1)"), 4, shared("ROWS")),
+                "a parameter's default": (rows + "def f(r=ROWS):\n    r.append(1)\n", 3, shared("ROWS")),
+                "a keyword's default": (rows + "def f(*, r=ROWS):\n    r.append(1)\n", 3, shared("ROWS")),
+                "an item beside its number": (
+                    rows + method("for k, r in enumerate(ROWS):\n    r['a'] = k"),
+                    4,
+                    shared("ROWS"),
+                ),
                 "a default": (rows + "def f(r=None):\n    r = r or ROWS\n    r.append(1)\n", 4, shared("ROWS")),
                 "a walrus": (rows + method("(r := ROWS).append(1)"), 3, shared("ROWS")),
                 "a comprehension's item": (rows + method("[r.update(a=1) for r in ROWS]"), 3, shared("ROWS")),
@@ -1096,6 +1111,7 @@ class ProgramText(Rule):
                 "an invented module": 'TEXT = "from gate.zz.tests.test_a import ROOT"\n',
                 "a name as data": f'DATA = {{"from": "{PACKAGE}.test_a", "ROOT": "ROOT"}}\n',
                 "a product module": 'TEXT = "from gate.x.prod import ROOT"\n',
+                "a support module, which clause 8 leaves": f'TEXT = "from {PACKAGE} import support_b"\n',
                 "a computed product module": 'def f(x):\n    return f"import gate.x.{x}"\n',
                 "prose": method('self.assertTrue(1, "the import of test_a")'),
             }
