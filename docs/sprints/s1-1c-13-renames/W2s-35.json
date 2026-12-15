@@ -1,0 +1,11 @@
+{
+  "schema": 2,
+  "commit": "test(inmemory): the deadline of the Close at a test's end is closeDeadline, not named for a helper that is gone",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/io/inmemory_test",
+      "object": "fcCeilingDur",
+      "to": "closeDeadline"
+    }
+  ]
+}

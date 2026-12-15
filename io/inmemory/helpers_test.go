@@ -47,7 +47,8 @@ func deployForward(t testing.TB, ctx context.Context, src *inmemory.Source) (*ce
 	return h, sink
 }
 
-const fcCeilingDur = 60 * time.Second
+// closeDeadline bounds the Close that fcNew runs at the test's end.
+const closeDeadline = 60 * time.Second
 
 // fcT0 is 2026-01-01T00:00:00Z in ms.
 var fcT0 = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).UnixMilli()
@@ -68,7 +69,7 @@ func fcNew(t testing.TB, cfg cep.Config) *cep.Runtime {
 		t.Fatalf("cep.New: %v", err)
 	}
 	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), fcCeilingDur)
+		ctx, cancel := context.WithTimeout(context.Background(), closeDeadline)
 		defer cancel()
 		if err := r.Close(ctx); err != nil {
 			t.Errorf("Close at cleanup: %v (state: every app stopped and removed)", err)
