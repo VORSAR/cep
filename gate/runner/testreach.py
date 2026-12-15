@@ -316,6 +316,12 @@ class _File:
             if isinstance(node, (ast.Import, ast.ImportFrom)):
                 for name, dotted, _ in self.imported(node):
                     self.names[name].add(dotted)
+        self.assigned: dict[str, list[ast.expr]] = defaultdict(list)  # a name -> its values in any scope of the file
+        for node in self.nodes:
+            if isinstance(node, ast.Assign):
+                for target in node.targets:
+                    if isinstance(target, ast.Name):
+                        self.assigned[target.id].append(node.value)
         self.defs = {s.name: s for s in self.tree.body if isinstance(s, DEFINITIONS)}
         self.values: dict[str, list[ast.expr | None]] = defaultdict(list)  # a top-level name -> each value assigned
         self.top = self._top()
@@ -996,6 +1002,8 @@ class _Changers:
                 yield value, True
             case ast.Attribute(value=value, attr=attr) if attr in MUTATORS | STREAMS:
                 yield value, False  # called here, or handed to what calls it: `addCleanup(SEEN.clear)`
+            case ast.AugAssign(target=ast.Name() as target) if not _is_constant(reach.file, target):
+                yield target, False
             case ast.Call(func=func, args=[first, *_]):
                 names = reach.stands_for(func) or {_chain(func)}
                 if names & (SETTERS | CHANGERS):
@@ -1050,6 +1058,24 @@ def _given(call: ast.Call, function: ast.AST, first: int) -> Iterator[tuple[str,
             yield keyword.arg, keyword.value
         elif a.kwarg is not None:
             yield a.kwarg.arg, keyword.value
+
+
+def _is_constant(file: _File, node: ast.expr) -> bool:
+    """A name `+=` gives a new value, since every value it is given, in any scope of the file, is one that does not
+    change: a number, text, a tuple, a comparison, or one made of these."""
+    stack, seen = [node], set()
+    while stack:
+        match stack.pop():
+            case ast.Name(id=name):
+                stack += file.assigned.get(name, []) if name not in seen else []
+                seen.add(name)
+            case ast.BinOp(left=left, right=right):
+                stack += [left, right]
+            case ast.Constant() | ast.JoinedStr() | ast.Tuple() | ast.Compare():
+                pass
+            case _:
+                return False
+    return True
 
 
 def _given_out(reach: _Reach, function: ast.AST, _: int) -> str | None:
@@ -1249,6 +1275,16 @@ class _Scope:
             for part in target.elts:
                 self._assign(part.value if isinstance(part, ast.Starred) else part, value, True)
 
+    def same(self, name: str) -> set[str]:
+        """The names that may stand for the same object: `t = s` makes `s` and `t` one."""
+        pairs = [(n, v.id) for n, given in self.assigned.items() for v, _ in given if isinstance(v, ast.Name)]
+        found = {name}
+        while more := {b for a, b in pairs if a in found} | {a for a, b in pairs if b in found}:
+            if more <= found:
+                break
+            found |= more
+        return found
+
     def binds(self, name: str) -> bool:
         return name in self.parameters or name in self.assigned or name in self.nested or name in self.unknown
 
@@ -1280,8 +1316,9 @@ class _Effects:
             match s:
                 case ast.Assign(targets=[target, *_], value=value):
                     yield from self._judged(scope, s, ast.unparse(target), [value])
-                case ast.AnnAssign(target=target, value=value) if value is not None:
-                    yield from self._judged(scope, s, ast.unparse(target), [value])
+                case ast.AnnAssign(target=target, annotation=annotation, value=value):
+                    values = [annotation] if value is None else [annotation, value]
+                    yield from self._judged(scope, s, ast.unparse(target), values)
                 case ast.AugAssign(target=target, value=value):
                     yield from self._judged(scope, s, ast.unparse(target), [value])
                     if self.own(scope, target) == NOT_OWN:
@@ -1294,6 +1331,9 @@ class _Effects:
 
     def _definition(self, scope: _Scope, node: ast.AST) -> Iterator[Finding]:
         plain = [e for e in _evaluated_outside(node) if e not in node.decorator_list]
+        if isinstance(node, FUNCTIONS):  # evaluated by the floor Python, which runs the gate's entry points
+            plain += [a.annotation for a in ast.walk(node.args) if isinstance(a, ast.arg) and a.annotation is not None]
+            plain += [node.returns] if node.returns is not None else []
         yield from self._judged(scope, node, node.name, plain)
         for decorator in node.decorator_list:
             why = self.decorator(scope, decorator)
@@ -1365,12 +1405,13 @@ class _Effects:
     def definition(self, dotted: str) -> tuple[_File, ast.AST] | None:
         """The function, class or method of the repository a canonical name is."""
         file, rest = self.tree.module_of(dotted)
-        if file is None or not rest:
-            return None
+        if file is None or not rest or len(file.values.get(rest[0], [])) != 1:
+            return None  # bound twice, it may be either
         node = file.defs.get(rest[0])
         for name in rest[1:]:
             members = node.body if isinstance(node, ast.ClassDef) else []
-            node = next((s for s in members if isinstance(s, DEFINITIONS) and s.name == name), None)
+            named = [s for s in members if isinstance(s, DEFINITIONS) and s.name == name]
+            node = named[0] if len(named) == 1 else None
         return (file, node) if node is not None else None
 
     def effect(self, scope: _Scope, node: ast.AST) -> str:
@@ -1557,7 +1598,8 @@ class _Effects:
         for value, iterated in scope.assigned[name]:
             own = self.own(scope, value, seen | {name})
             least = min(least, own if not iterated or own == DEEP else NOT_OWN)
-        if any(self.own(scope, value, seen | {name}) != DEEP for value in scope.holds[name]):
+        held = [value for other in scope.same(name) for value in scope.holds.get(other, ())]
+        if any(self.own(scope, value, seen | {name}) != DEEP for value in held):
             return min(least, OWN)
         return least
 
@@ -1659,11 +1701,18 @@ class _Effects:
                 return why
         for s in node.body:
             for n in ast.walk(s):
-                if why := self._changes(scope, n):
+                if why := self._changes(scope, n) or self._makes(scope, n):
                     return why
             if why := self.effect(scope, s):
                 return why
         return ""
+
+    def _makes(self, scope: _Scope, node: ast.AST) -> str:
+        """Why a def or class inside a followed function runs code as it is made."""
+        if not isinstance(node, DEFINITIONS):
+            return ""
+        why = next((why for d in node.decorator_list if (why := self.decorator(scope, d))), "")
+        return why or (self.subclassing(scope, node) if isinstance(node, ast.ClassDef) else "")
 
     def _changes(self, scope: _Scope, node: ast.AST) -> str:
         """Why a statement or a target of a followed function reaches outside the function."""
@@ -1681,7 +1730,7 @@ class _Effects:
                 | ast.Subscript(value=value, ctx=ast.Store() | ast.Del())
             ):
                 return "" if self.own(scope, value) != NOT_OWN else f"stores {ast.unparse(node)[:40]}"
-            case ast.AugAssign(target=ast.Name(id=name), op=ast.Add() | ast.BitOr() | ast.Mult()):
+            case ast.AugAssign(target=ast.Name(id=name)):
                 return "" if self.own(scope, ast.Name(id=name)) != NOT_OWN else f"changes {name} in place"
             case ast.With(items=items) | ast.AsyncWith(items=items):
                 for item in items:
