@@ -278,6 +278,27 @@ def binding_key(index: dict[str, PyModule], binding: Binding, spellings: dict[Bi
     return f"{binding.module}:{'.'.join(path)}#{spelled}@{ordinal}"
 
 
+def statement_scope_key(module: PyModule, binding: Binding) -> str:
+    """The key of a name bound by a lambda or generator expression outside every def and class: #<name>@<k>, k counted
+    over the scopes binding the name in the top-level statement that holds it. Only that statement can read the name, so
+    the key needs neither the module nor the statements around it, and a moved statement keeps it. "" where another
+    statement shares a line with it: a scope is placed by its line alone, which then names no one statement."""
+    scopes = binding_scopes(module.table)
+    line = scopes[binding.holder].get_lineno()
+    spans = [
+        (min([s.lineno, *(d.lineno for d in getattr(s, "decorator_list", []))]), s.end_lineno or s.lineno)
+        for s in module.tree.body
+    ]
+    first, last = next((span for span in spans if span[0] <= line <= span[1]), (0, 0))
+    if sum(start <= last and first <= end for start, end in spans) != 1:
+        return ""
+    ordinal = sum(
+        first <= scopes[h].get_lineno() <= last and _binds(scopes[h], h, binding.name)
+        for h in range(1, binding.holder + 1)
+    )
+    return f"#{binding.name}@{ordinal}"
+
+
 # Every name a module refers to, resolved to its binding, and a module-qualified attribute resolved through its import.
 
 

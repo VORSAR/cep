@@ -603,6 +603,10 @@ class _Rewrites:
 
     def key(self, reference: rename_scopes.Reference) -> str:
         match reference:
+            case rename_scopes.Binding(scope=(), holder=holder) if holder > 0 and (
+                own := rename_scopes.statement_scope_key(self.index[reference.module], reference)
+            ):
+                return own
             case rename_scopes.Binding():
                 module, _, rest = rename_scopes.binding_key(self.index, reference, self.spellings).partition(":")
                 top = re.split(r"[.#]", rest, maxsplit=1)[0]  # the top-level object a member or a local lies in
