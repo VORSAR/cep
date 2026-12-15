@@ -1,6 +1,9 @@
 package startupfx
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // loadFixture loads the module fixtureRoot makes of testdata/<name>.
 func loadFixture(t *testing.T, name string) *Tree {
@@ -79,5 +82,38 @@ func TestStartupWorkCgoIsWork(t *testing.T) {
 	const want = `is not read: c.go imports "C"`
 	if got := loadFixture(t, "startupwork").StartupWork("example.com/m/withcgo"); got != want {
 		t.Errorf("StartupWork(withcgo) = %q, want %q", got, want)
+	}
+}
+
+// Trees one Loader loads share each library package whose source and imports are the same, and judge as they would
+// alone; a package of the module is never shared.
+func TestLoaderSharesTheLibrariesOfItsTrees(t *testing.T) {
+	t.Parallel()
+	l := NewLoader()
+	load := func(name string) *Tree {
+		tree, err := l.Load(fixtureRoot(t, name))
+		if err != nil {
+			t.Fatalf("Load(%s): %v", name, err)
+		}
+		return tree
+	}
+	first, second, third := load("plantedsetenv"), load("plantedsetenv"), load("plantedtimelocal")
+	for _, pkg := range []string{"os", "time", "syscall"} {
+		a, b, c := first.programs["."].byPath[pkg], second.programs["."].byPath[pkg], third.programs["."].byPath[pkg]
+		if a == nil || a != b || c != nil && c != a {
+			t.Errorf("%s is loaded as %p, %p and %p, want one package", pkg, a, b, c)
+		}
+	}
+	if p := "example.com/m/p"; first.programs["."].byPath[p] == second.programs["."].byPath[p] {
+		t.Errorf("%s of two trees is one package, want each tree's own", p)
+	}
+	for i, tree := range []*Tree{first, second} {
+		if got := findingLines(tree.Findings()); len(got) != 1 || !strings.HasPrefix(got[0],
+			"p/p.go:5: _ has a start-up effect: calls os.Setenv: calls syscall.Setenv: ") {
+			t.Errorf("tree %d: findings %q, want the planted os.Setenv alone", i, got)
+		}
+	}
+	if got := third.Findings(); len(got) != 2 {
+		t.Errorf("the third tree: %d findings %q, want its two", len(got), findingLines(got))
 	}
 }
