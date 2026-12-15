@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W2s-31#0",
+      "assertion": "io/inmemory/sink_test.go:110",
+      "file": "runtime.go",
+      "find": "\trt, err := runtime.New(cfg.engine())\n",
+      "replace": "\trt, err := runtime.New(cfg.engine())\n\tif err == nil {\n\t\t_ = rt.Close(context.Background())\n\t\treturn nil, ErrClosed\n\t}\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-31#1",
+      "assertion": "io/inmemory/sink_test.go:112",
+      "file": "deploy.go",
+      "find": "\to := newDeployOptions()\n",
+      "replace": "\tif name != \"\" {\n\t\treturn nil, ErrClosed\n\t}\n\to := newDeployOptions()\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-31#2",
+      "assertion": "io/inmemory/sink_test.go:113",
+      "file": "apphandle.go",
+      "find": "\tif err := a.rt.Activate(ctx, a.id); err != nil {\n",
+      "replace": "\tif a.id >= 0 {\n\t\treturn ErrClosed\n\t}\n\tif err := a.rt.Activate(ctx, a.id); err != nil {\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-31#3",
+      "assertion": "io/inmemory/sink_test.go:114",
+      "file": "apphandle.go",
+      "find": "\tsid, ok := a.streams[stream]\n",
+      "replace": "\tsid, ok := a.streams[stream]\n\tok = ok && stream == \"\"\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-31#4",
+      "assertion": "io/inmemory/sink_test.go:116",
+      "file": "input.go",
+      "find": "\tw := newStreamRow(h.attrs, h.names, h.timeAttr)\n",
+      "replace": "\tif batchID == \"\" {\n\t\treturn context.Canceled\n\t}\n\tw := newStreamRow(h.attrs, h.names, h.timeAttr)\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-31#5",
+      "assertion": "io/inmemory/sink_test.go:118",
+      "file": "apphandle.go",
+      "find": "\tres, err := a.rt.Drain(ctx, a.id)\n",
+      "replace": "\tres, err := a.rt.Drain(ctx, a.id)\n\tif err == nil {\n\t\terr = ErrClosed\n\t}\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-31#6",
+      "assertion": "io/inmemory/sink_test.go:121",
+      "file": "io/inmemory/sink.go",
+      "find": "\treturn out\n}",
+      "replace": "\treturn out[:len(out)/2]\n}",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-31#7",
+      "assertion": "io/inmemory/sink_test.go:126",
+      "file": "io/inmemory/sink.go",
+      "find": "Canonical: append([]byte(nil), r.Canonical...)",
+      "replace": "Canonical: append([]byte(\"x\"), r.Canonical...)",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-31#8",
+      "assertion": "io/inmemory/sink_test.go:130",
+      "file": "io/inmemory/sink.go",
+      "find": "\t\t\trec.Values[i], _ = e.Row.String(i)\n",
+      "replace": "\t\t\trec.Values[i], _ = \"x\", true\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

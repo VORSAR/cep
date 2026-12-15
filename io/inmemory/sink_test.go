@@ -106,7 +106,7 @@ func TestSinkCopiesEveryAttributeTypeAndLeavesNullsNil(t *testing.T) {
 // TestSinkKeepsEveryOutputsCanonicalAndValues: after 1000 outputs every record's Canonical still parses and matches its row.
 func TestSinkKeepsEveryOutputsCanonicalAndValues(t *testing.T) {
 	t.Parallel()
-	ctx := fcCeiling(t)
+	ctx := testCtx(t)
 	r := fcNew(t, cep.Config{})
 	sink, bind := fcSink("O")
 	h := fcDeploy(t, ctx, r, "fwd", fcFwdSrc, bind)
