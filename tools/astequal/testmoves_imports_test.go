@@ -1,6 +1,7 @@
 package main
 
 import (
+	"go/build"
 	"go/token"
 	"maps"
 	"os"
@@ -255,8 +256,9 @@ func tlsTest(pkg string) string {
 }
 
 // Every package the move brings into q's binary is read from its source, a vendored import resolved as go list's
-// ImportMap resolves it: net/http is refused for its init functions, httpguts, which imports a vendored package and
-// sets only tables of constants, is not refused, and no refusal says a source could not be read.
+// ImportMap resolves it: net/http is refused for its init functions, and httpguts, which imports a vendored package
+// and sets only tables of constants, is not refused. The one source not read is that of net on Linux, where a build
+// with cgo compiles files of it that go list leaves out; on macOS net has none.
 func TestMoveBringingStandardPackagesWithVendoredImportsReadsThem(t *testing.T) {
 	t.Parallel()
 	both := []string{"p/p.go", "package p\n", "p/b_test.go", "package p\n", "q/q.go", modeProd, "q/q_test.go", modeTest}
@@ -267,10 +269,16 @@ func TestMoveBringingStandardPackagesWithVendoredImportsReadsThem(t *testing.T) 
 	if !slices.Contains(o.refused, want) {
 		t.Errorf("differ %q, refused %q; want refused to hold %q", o.differ, o.refused, want)
 	}
+	netOfCgo := false
 	for _, r := range o.refused {
-		if strings.Contains(r, "is not read") || strings.Contains(r, "/httpguts,") {
-			t.Errorf("refused %q; want every package read, and httpguts judged to have no start-up work", r)
+		isNet := strings.Contains(r, " net, whose start-up is not read: cgo (cgo_linux.go, ")
+		netOfCgo = netOfCgo || isNet
+		if strings.Contains(r, "is not read") && !isNet || strings.Contains(r, "/httpguts,") {
+			t.Errorf("refused %q; want every package but net on Linux read, and httpguts with no start-up work", r)
 		}
+	}
+	if onLinux := build.Default.GOOS == "linux"; netOfCgo != onLinux {
+		t.Errorf("net refused for its cgo files: %v, on %s", netOfCgo, build.Default.GOOS)
 	}
 }
 
