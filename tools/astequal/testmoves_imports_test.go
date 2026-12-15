@@ -49,17 +49,26 @@ func listedMoveOutcome(t *testing.T, before, after []string) renameOutcome {
 	return o
 }
 
-// listedSide writes the path, source pairs as a module in a new directory (writeModule) and builds the side from go
-// list there (listRevisionSide), every pair tracked and every test file changed.
+// listedSide is builtSide with its tree loaded for the start-up judge (startupfx.Load), as the start-up precondition
+// loads it.
 func listedSide(t *testing.T, fset *token.FileSet, pairs []string) side {
+	t.Helper()
+	s, dir := builtSide(t, fset, pairs)
+	var err error
+	if s.startup, err = startupfx.Load(dir); err != nil {
+		t.Fatalf("startupfx.Load: %v", err)
+	}
+	return s
+}
+
+// builtSide writes the path, source pairs as a module in a new directory dir (writeModule) and builds the side from go
+// list there (listRevisionSide), every pair tracked and every test file changed.
+func builtSide(t *testing.T, fset *token.FileSet, pairs []string) (s side, dir string) {
 	t.Helper()
 	dir, files := writeModule(t, pairs)
 	s, err := listRevisionSide(dir, "the fixture", fset)
 	if err != nil {
 		t.Fatalf("listRevisionSide: %v", err)
-	}
-	if s.startup, err = startupfx.Load(dir); err != nil {
-		t.Fatalf("startupfx.Load: %v", err)
 	}
 	s.tracked = map[string]bool{}
 	for name := range maps.Keys(files) {
@@ -69,7 +78,7 @@ func listedSide(t *testing.T, fset *token.FileSet, pairs []string) side {
 		}
 	}
 	slices.Sort(s.changed)
-	return s
+	return s, dir
 }
 
 // writeModule writes the path, source pairs as a module in a new directory, with a go.mod of no requirement when the

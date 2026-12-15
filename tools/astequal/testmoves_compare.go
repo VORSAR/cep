@@ -423,7 +423,7 @@ func firstDifferingToken(bText, aText string) string {
 // refusals the whole compare reports with the order's are the arrivals' and the imports' (importRefusals).
 func (mp *moveProof) exemptions(moved closureMap) exemptions {
 	ex := exemptions{accounted: map[string]bool{}, beforeKey: moved.apply, orderSkip: map[string]bool{}}
-	ex.orderRefused = slices.Concat(mp.skipArrivals(ex.orderSkip), mp.importRefusals())
+	ex.orderRefused = slices.Concat(mp.skipArrivals(ex.orderSkip), mp.importRefusals(), mp.runWriteRefusals())
 	var beforeObjs, afterObjs []types.Object
 	for _, p := range mp.pairs {
 		if p.before != nil && !p.copied {
