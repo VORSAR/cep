@@ -805,6 +805,16 @@ class T(unittest.TestCase):
                     pass
 """
 
+# One test whose body a case of PythonTempPaths writes: it runs two subtests.
+LOOP_TEST = "py:test_tmp.T.test_a"
+LOOP_MODULE = """import os, tempfile, unittest
+
+
+class T(unittest.TestCase):
+    def test_a(self):
+        {body}
+"""
+
 
 class PythonTempPaths(unittest.TestCase):
     def test_the_same_subtest_in_two_runs_with_two_temporary_paths_is_equal(self) -> None:
@@ -815,94 +825,145 @@ class PythonTempPaths(unittest.TestCase):
                 f.write(TMP_MODULE)
             sides = [testlist.py_run_elements(tmp, ["test_tmp"], rev) for rev in ("before", "after")]
         a, b = "py:test_tmp.T.test_a", "py:test_tmp.T.test_b"
+        root = tempfile.gettempdir()
         expected = [
             (a, ""),
-            (a, "(argv='<tmp>/bad')"),
-            (a, "(argv=['--timing', '<tmp>/timing.json', '--', './...'])"),
+            (a, f"(argv='{root}/gate-toolchain-<rand>/bad')"),
+            (a, f"(argv=['--timing', '{root}/tmp<rand>/timing.json', '--', './...'])"),
             (b, ""),
-            (b, "(path='<tmp>/registry.json')"),
-            (b, "(path='<tmp>/registry.json')"),
+            (b, f"(path='{root}/gate-<rand>/registry.json')"),
+            (b, f"(path='{root}/gate-<rand>/registry.json')"),
         ]
         for elements, failed in sides:
             self.assertEqual((sorted(elements), failed), (expected, []))
         self.assertEqual(testlist.subtest_lines(sides[0][0], sides[1][0], testlist.IdMap()), ([], []))
 
+    def _differences(self, before: str, after: str) -> list[str]:
+        """The subtest lines of a commit that changes test_a's body from before to after, each side run for real in a
+        directory of its own."""
+        faulthandler.dump_traceback_later(CAP_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        sides = []
+        for body in (before, after):
+            with tempfile.TemporaryDirectory() as tmp:
+                with open(os.path.join(tmp, "test_tmp.py"), "w", encoding="utf-8") as f:
+                    f.write(LOOP_MODULE.format(body=body))
+                elements, failed = testlist.py_run_elements(tmp, ["test_tmp"], "a revision")
+            self.assertEqual((len(elements), failed), (3, []))  # the test and its two subtests ran
+            sides.append(elements)
+        differences, printed = testlist.subtest_lines(sides[0], sides[1], testlist.IdMap())
+        self.assertEqual(printed, [])
+        return differences
+
+    def test_a_lost_subtest_naming_its_case_by_a_fixed_temporary_path_differs(self) -> None:
+        # "expected" and "case_one" are eight of the characters tempfile draws: only a name it drew is random
+        for kept, lost in (
+            ("/tmp/case_a", "/tmp/case_b"),
+            ("/tmp/expected.json", "/tmp/actual.json"),
+            ("/tmp/case_one", "/tmp/case_two"),
+            ("/tmp/tmpcase_one/x", "/tmp/tmpcase_two/x"),
+        ):
+            with self.subTest(kept):
+                loop = "for path in ({!r}, {!r}):\n            with self.subTest(path=path): pass"
+                self.assertEqual(
+                    self._differences(loop.format(kept, lost), loop.format(kept, kept)),
+                    [f"testlist: - {LOOP_TEST}/(path='{lost}')", f"testlist: + {LOOP_TEST}/(path='{kept}')"],
+                )
+
+    def test_a_lost_subtest_naming_its_case_by_tempfiles_prefix_or_suffix_differs(self) -> None:
+        root = tempfile.gettempdir()
+        loop = (
+            "for {key} in ({first!r}, {second!r}):\n            with tempfile.NamedTemporaryFile({key}={key}) as f:\n"
+            "                with self.subTest(path=f.name): pass"
+        )
+        for key, kept, lost, left, right in (
+            ("prefix", "ok-", "bad-", "ok-<rand>", "bad-<rand>"),
+            ("suffix", ".json", ".txt", "tmp<rand>.json", "tmp<rand>.txt"),
+            ("suffix", "_expected", "_actuals", "tmp<rand>_expected", "tmp<rand>_actuals"),
+        ):
+            with self.subTest(kept):
+                before = loop.format(key=key, first=kept, second=lost)
+                after = loop.format(key=key, first=kept, second=kept)
+                self.assertEqual(
+                    self._differences(before, after),
+                    [
+                        f"testlist: - {LOOP_TEST}/(path='{root}/{right}')",
+                        f"testlist: + {LOOP_TEST}/(path='{root}/{left}')",
+                    ],
+                )
+                self.assertEqual(self._differences(before, before), [])
+
+    def test_the_same_subtest_naming_a_file_of_the_worktree_is_equal_in_two_worktrees(self) -> None:
+        loop = "for name in ('a.json', 'b.json'):\n            path = os.path.join(os.getcwd(), name)\n"
+        loop += "            with self.subTest(path=path): pass"
+        self.assertEqual(self._differences(loop, loop), [])
+        self.assertEqual(
+            self._differences(loop, loop.replace("b.json", "a.json")),
+            [
+                f"testlist: - {LOOP_TEST}/(path='<worktree>/b.json')",
+                f"testlist: + {LOOP_TEST}/(path='<worktree>/a.json')",
+            ],
+        )
+
     def test_two_subtests_differing_only_by_their_temporary_paths_stay_two(self) -> None:
         b = "py:test_tmp.T.test_b"
+        names = ("a1b2c3d4", "e5f6g7h8")
         one, two = (
-            (b, testlist.unify_temp_paths(f"(path='/tmp/gate-{name}/registry.json')", ["/tmp"]))
-            for name in ("a1b2c3d4", "e5f6g7h8")
+            (b, testlist.unify_run_paths(f"(path='/tmp/gate-{name}/registry.json')", names, "/w")) for name in names
         )
         self.assertEqual(one, two)
         self.assertEqual(
             testlist.subtest_lines([(b, ""), one, two], [(b, ""), one], testlist.IdMap()),
-            ([f"testlist: - {b}/(path='<tmp>/registry.json')"], []),
+            ([f"testlist: - {b}/(path='/tmp/gate-<rand>/registry.json')"], []),
         )
 
-    def test_each_temporary_root_takes_the_placeholder_and_keeps_the_rest_of_the_path(self) -> None:
-        roots = ["/tmp", "/tmp/gate-row-k2j4h5g6"]
+    def test_only_a_drawn_name_and_the_worktree_are_replaced(self) -> None:
+        drawn = frozenset({"yrhwlzfj", "ts9uxji2", "xcxn__fz", "q1w2e3r4", "k2j4h5g6"})
+        worktree = "/tmp/mutate-wt-m1n2b3v4/wt"
         cases = {
             "(argv=['--timing', '/tmp/tmpyrhwlzfj/timing.json', '--', './...'])": (
-                "(argv=['--timing', '<tmp>/timing.json', '--', './...'])"
+                "(argv=['--timing', '/tmp/tmp<rand>/timing.json', '--', './...'])"
             ),
             "[('--tier', 'T9', '--registry', '/tmp/gate-ts9uxji2/registry.json')]": (
-                "[('--tier', 'T9', '--registry', '<tmp>/registry.json')]"
+                "[('--tier', 'T9', '--registry', '/tmp/gate-<rand>/registry.json')]"
             ),
-            "(argv='/tmp/gate-toolchain-xcxn__fz/bad')": "(argv='<tmp>/bad')",
-            "(dir='/tmp/tmpyrhwlzfj')": "(dir='<tmp>')",
-            # $TMPDIR inside /tmp: the longest root holding the path is the one tempfile made its directory under.
-            "(p='/tmp/gate-row-k2j4h5g6/tmpq1w2e3r4/x.json')": "(p='<tmp>/x.json')",
-            # macOS's per-user temporary directory, with and without /private, a root of its own.
-            "(p='/var/folders/cc/96ryh1p90_l_49flfmssr5j00000gn/T/tmpa1b2c3d4/t.json')": "(p='<tmp>/t.json')",
-            "(p='/private/var/folders/cc/96ryh1p90_l_49flfmssr5j00000gn/T/gate-a1b2c3d4/t.json')": "(p='<tmp>/t.json')",
-            # Two paths in one subtest each take it.
-            "(a='/tmp/tmpaaaaaaaa/x', b='/tmp/tmpbbbbbbbb/y')": "(a='<tmp>/x', b='<tmp>/y')",
-            # Not a temporary root: a directory named tmp inside another path, a name that only starts with tmp.
-            "(p='/home/u/code/tmp/tmpa1b2c3d4/x')": "(p='/home/u/code/tmp/tmpa1b2c3d4/x')",
-            "(p='/tmpfiles/a1b2c3d4/x')": "(p='/tmpfiles/a1b2c3d4/x')",
-            "(p='/tmp')": "(p='/tmp')",
+            "(argv='/tmp/gate-toolchain-xcxn__fz/bad')": "(argv='/tmp/gate-toolchain-<rand>/bad')",
+            "(dir='/tmp/tmpyrhwlzfj')": "(dir='/tmp/tmp<rand>')",
+            "(p='/tmp/gate-row-k2j4h5g6/tmpq1w2e3r4.json')": "(p='/tmp/gate-row-<rand>/tmp<rand>.json')",
+            "(p='/var/folders/cc/96ryh1p90/T/tmpyrhwlzfj/t')": "(p='/var/folders/cc/96ryh1p90/T/tmp<rand>/t')",
+            "(a='yrhwlzfjts9uxji2')": "(a='<rand><rand>')",
+            "(p='/tmp/mutate-wt-m1n2b3v4/wt/gate/x.py')": "(p='<worktree>/gate/x.py')",
+            # Not drawn in the run: another name of the same shape, one character short, or in capitals.
+            "(p='/tmp/tmpa1b2c3d4/x')": "(p='/tmp/tmpa1b2c3d4/x')",
+            "(p='/tmp/yrhwlzf/x')": "(p='/tmp/yrhwlzf/x')",
+            "(p='/tmp/YRHWLZFJ/x')": "(p='/tmp/YRHWLZFJ/x')",
+            "": "",
         }
         for raw, unified in cases.items():
             with self.subTest(raw):
-                self.assertEqual(testlist.unify_temp_paths(raw, roots), unified)
+                self.assertEqual(testlist.unify_run_paths(raw, drawn, worktree), unified)
 
-    def test_a_parameter_changed_outside_the_temporary_path_still_differs(self) -> None:
-        roots = ["/tmp"]
+    def test_a_parameter_changed_outside_the_random_name_still_differs(self) -> None:
         t = "py:gate.runner.tests.test_main.Cli.test_usage_errors"
-        before = [
-            (t, testlist.unify_temp_paths("[('--tier', 'T9', '--registry', '/tmp/gate-ts9uxji2/r.json')]", roots))
-        ]
-        after = [(t, testlist.unify_temp_paths("[('--tier', 'T8', '--registry', '/tmp/gate-x1y2z3w4/r.json')]", roots))]
-        renamed = [
-            (t, testlist.unify_temp_paths("[('--tier', 'T9', '--registry', '/tmp/gate-x1y2z3w4/s.json')]", roots))
-        ]
-        self.assertEqual(
-            testlist.subtest_lines(before, after, testlist.IdMap()),
-            (
-                [
-                    f"testlist: - {t}/[('--tier', 'T9', '--registry', '<tmp>/r.json')]",
-                    f"testlist: + {t}/[('--tier', 'T8', '--registry', '<tmp>/r.json')]",
-                ],
-                [],
-            ),
-        )
-        self.assertEqual(
-            testlist.subtest_lines(before, renamed, testlist.IdMap()),
-            (
-                [
-                    f"testlist: - {t}/[('--tier', 'T9', '--registry', '<tmp>/r.json')]",
-                    f"testlist: + {t}/[('--tier', 'T9', '--registry', '<tmp>/s.json')]",
-                ],
-                [],
-            ),
-        )
+        shape = "[('--tier', '{}', '--registry', '/tmp/gate-{}/{}.json')]"
 
-    def test_the_roots_are_tmp_tmpdir_and_tempfiles_with_links_resolved_longest_first(self) -> None:
-        roots = testlist.temp_roots()
-        for root in ("/tmp", os.path.realpath("/tmp"), tempfile.gettempdir().rstrip("/") or "/"):
-            self.assertIn(root, roots)
-        self.assertNotIn("/", roots)
-        self.assertEqual(roots, sorted(roots, key=lambda r: (-len(r), r)))
+        def ran(tier: str, name: str, file: str) -> list[testlist.Element]:
+            return [(t, testlist.unify_run_paths(shape.format(tier, name, file), {name}, "/w"))]
+
+        before = ran("T9", "ts9uxji2", "r")
+        for tier, file in (("T8", "r"), ("T9", "s")):
+            with self.subTest(tier=tier, file=file):
+                self.assertEqual(
+                    testlist.subtest_lines(before, ran(tier, "x1y2z3w4", file), testlist.IdMap()),
+                    (
+                        [
+                            f"testlist: - {t}/{shape.format('T9', '<rand>', 'r')}",
+                            f"testlist: + {t}/{shape.format(tier, '<rand>', file)}",
+                        ],
+                        [],
+                    ),
+                )
+        self.assertEqual(testlist.subtest_lines(before, ran("T9", "x1y2z3w4", "r"), testlist.IdMap()), ([], []))
 
 
 INHERIT_MODULE = """import unittest
