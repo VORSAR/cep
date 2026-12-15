@@ -1,6 +1,8 @@
 package main
 
 import (
+	"cmp"
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -12,24 +14,26 @@ import (
 	"strings"
 )
 
-// importRefusals judge the packages the test binaries of each move's directories link: a package a move adds to a
-// binary or removes from it runs its start-up there or no longer does, which the binary's tests may observe. A binary
-// that exists at both sides is refused when a package it links at one side only has start-up work (startupWork); a
-// binary the move creates or empties has no staying test to observe it. A moved test leaves its source's binary for
-// its destination's, so each move is refused too when the two link different packages with start-up work
-// (movedBinaryRefusals), also when the destination's binary is new or the source's disappears.
+// importRefusals judge the packages the test binaries of each move's directories link. A package a move adds to a
+// binary or removes from it runs its start-up there or no longer does, and one it reorders runs it on the other side
+// of another package's, which the binary's tests may observe: a binary that exists at both sides is refused when a
+// package it links at one side only has start-up work (importChangeRefusals), or one of another order does
+// (initOrderRefusals). A binary the move creates or empties has no staying test to observe it. A moved test leaves
+// its source's binary for its destination's, so the same holds between those two (movedBinaryRefusals), also when the
+// destination's binary is new or the source's disappears.
 func (mp *moveProof) importRefusals() []string {
 	dirs := map[string]bool{}
 	for _, mv := range mp.m.moves {
-		if mv.from != mv.to {
-			dirs[mv.from], dirs[mv.to] = true, true
-		}
+		dirs[mv.from], dirs[mv.to] = true, true
 	}
 	var refused []string
 	for _, dir := range slices.Sorted(maps.Keys(dirs)) {
 		before, after := binaryImports(mp.before, mp.bc, dir), binaryImports(mp.after, mp.ac, dir)
 		if before != nil && after != nil {
 			refused = append(refused, mp.importChangeRefusals(dir, before, after)...)
+			refused = append(refused, mp.initOrderRefusals("order "+dir+":", dir, dir, func(pkg string) bool {
+				return before[pkg]
+			})...)
 		}
 	}
 	for i, mv := range mp.m.moves {
@@ -46,12 +50,15 @@ func (mp *moveProof) importRefusals() []string {
 // judging of module code. A side where the directory has no test binary links nothing.
 func (mp *moveProof) movedBinaryRefusals(i int, mv testMove) []string {
 	before, after := binaryImports(mp.before, mp.bc, mv.from), binaryImports(mp.after, mp.ac, mv.to)
+	library := func(pkg string) bool {
+		return !isInModule(pkg, mp.before.module) && !isInModule(pkg, mp.after.module)
+	}
 	linked := map[string]bool{}
 	maps.Copy(linked, before)
 	maps.Copy(linked, after)
 	var refused []string
 	for _, pkg := range slices.Sorted(maps.Keys(linked)) {
-		if before[pkg] == after[pkg] || isInModule(pkg, mp.before.module) || isInModule(pkg, mp.after.module) {
+		if before[pkg] == after[pkg] || !library(pkg) {
 			continue
 		}
 		c, verb := mp.ac, "now links"
@@ -64,7 +71,70 @@ func (mp *moveProof) movedBinaryRefusals(i int, mv testMove) []string {
 				"before and after", i, verb, pkg, mv.from, mv.to, work))
 		}
 	}
+	at := fmt.Sprintf("moves[%d]: the moved tests leave %s's binary for %s's:", i, mv.from, mv.to)
+	return append(refused, mp.initOrderRefusals(at, mv.from, mv.to, library)...)
+}
+
+// initOrderRefusals refuse each package judged names that has start-up work and that the test binary of fromDir at
+// the before side and the one of toDir at the after side initialise on different sides of a package both hold: that
+// package's start-up, or its own, then sees what the other's has or has not done yet. Two packages keep their order
+// unless what one of them imports changes, which a move does only to a package its in-package test files compile
+// into and to those that import it.
+func (mp *moveProof) initOrderRefusals(at, fromDir, toDir string, judged func(pkg string) bool) []string {
+	before, errBefore := binaryInitOrder(mp.before, fromDir)
+	after, errAfter := binaryInitOrder(mp.after, toDir)
+	if err := errors.Join(errBefore, errAfter); err != nil {
+		return []string{fmt.Sprintf("%s the order its packages initialise in is not read: %v", at, err)}
+	}
+	before = slices.DeleteFunc(before, func(pkg string) bool { return !slices.Contains(after, pkg) })
+	after = slices.DeleteFunc(after, func(pkg string) bool { return !slices.Contains(before, pkg) })
+	var refused []string
+	for _, pkg := range after {
+		other, now, was := crossed(before, after, pkg)
+		if other == "" || !judged(pkg) {
+			continue
+		}
+		if work := cmp.Or(startupWork(mp.before, mp.bc, pkg), startupWork(mp.after, mp.ac, pkg)); work != "" {
+			refused = append(refused, fmt.Sprintf("%s the test binary now initialises %s, whose start-up %s, %s %s, not "+
+				"%s it; a move may change the order a test binary initialises its packages in only when none it "+
+				"reorders has start-up work", at, pkg, work, now, other, was))
+		}
+	}
 	return refused
+}
+
+// crossed is the first package of after, a reordering of before, that pkg initialises on the other side of, with the
+// side pkg is now on and the one it was on; "" when pkg keeps its place beside every other.
+func crossed(before, after []string, pkg string) (other, now, was string) {
+	wasAt, nowAt := slices.Index(before, pkg), slices.Index(after, pkg)
+	for i, other := range after {
+		switch wasBefore := wasAt < slices.Index(before, other); {
+		case i > nowAt && !wasBefore:
+			return other, "before", "after"
+		case i < nowAt && wasBefore:
+			return other, "after", "before"
+		}
+	}
+	return "", "", ""
+}
+
+// binaryInitOrder is the order in which dir's test binary at the side s initialises its packages
+// (listedImporter.initOrder); nil for a side built without go list, which has no archives to read it from, and for a
+// directory with no test binary.
+func binaryInitOrder(s side, dir string) ([]string, error) {
+	listed, ok := s.external.(*listedImporter)
+	if !ok || s.binaryDeps[dir] == nil {
+		return nil, nil
+	}
+	return listed.initOrder(packagePath(s, dir))
+}
+
+// packagePath is the import path of the module directory dir's package.
+func packagePath(s side, dir string) string {
+	if dir == "." {
+		return s.module
+	}
+	return s.module + "/" + dir
 }
 
 // importChangeRefusals refuse each package dir's test binary imports at one side only, before or after, whose
@@ -101,10 +171,7 @@ func binaryImports(s side, c *typeCheckedSide, dir string) map[string]bool {
 	if !ok {
 		return nil
 	}
-	pkg := s.module
-	if dir != "." {
-		pkg += "/" + dir
-	}
+	pkg := packagePath(s, dir)
 	out := maps.Clone(deps)
 	delete(out, pkg)
 	delete(out, pkg+"_test")
