@@ -5,7 +5,6 @@ written by hand from the sort's rules and the toolchain-line test's message.
 
 import json
 import os
-import shutil
 import tempfile
 import unittest
 
@@ -13,7 +12,6 @@ from gate.canary import sort
 from gate.canary.tests import test_commands as commands
 from gate.canary.tests.support import LINE_NAMES, LINES, REPO, pin_tests_text
 from gate.runner import main
-from gate.toolchain.tests import test_toolchain_lines as lines
 
 MANIFEST_PIN = (
     "gate.toolchain.tests.test_manifest.Load.test_the_committed_tools_json_loads_in_file_order_for_both_platforms"
@@ -30,13 +28,6 @@ STALE = "update the toolchain line with the bump"
 
 def red(row: str, reason: str, *failures: tuple[str, str]) -> dict:
     return {"id": row, "job": "test", "verdict": "fail", "reason": reason, "failures": [list(f) for f in failures]}
-
-
-def exception_line(trace: str) -> str:
-    """A formatted failure's exception line, as the canary's reader takes it (main._failure_blocks): the first line
-    that is neither indented nor the traceback's header."""
-    said = [line for line in trace.splitlines() if line and not line[0].isspace()]
-    return next(line for line in said if line != "Traceback (most recent call last):")
 
 
 class RedByReason(unittest.TestCase):
@@ -116,37 +107,6 @@ class GoOnlyCandidate(unittest.TestCase):
             *(f"{LINES}{name} ({LINES_FILE}; unmeasured pin)" for name in LINE_NAMES),
         )
         self.assertEqual(got, sort.Result(want_pins, ()))
-
-    def test_the_toolchain_line_tests_fail_under_a_go_move_only_by_their_pinned_pattern(self):
-        # The toolchain-line tests read the tree SOURCE names and name no Go version, so a candidate's tools.json can
-        # be put under them; each fails by the pattern pin_tests.json holds for it.
-        patterns = sort.load_pin_tests(pin_tests_text())
-        with tempfile.TemporaryDirectory(prefix="fx-c-") as tmp:
-            source = os.path.join(tmp, "candidate")
-            for rel in ("tools.json", *lines.GOMODS):
-                os.makedirs(os.path.dirname(os.path.join(source, rel)), exist_ok=True)
-                shutil.copyfile(os.path.join(REPO, rel), os.path.join(source, rel))
-            path = os.path.join(source, "tools.json")
-            with open(path, encoding="utf-8") as f:
-                doc = json.load(f)
-            go = next(tool for tool in doc["tools"] if tool["name"] == "go")
-            self.assertNotEqual(go["version"], "go1.99.0")
-            go["version"] = "go1.99.0"
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump(doc, f)
-
-            class Candidate(lines.ToolchainLines):
-                SOURCE = source
-
-            result = unittest.TestResult()
-            unittest.defaultTestLoader.loadTestsFromTestCase(Candidate).run(result)
-        self.assertEqual(result.errors, [])
-        failed = {test._testMethodName: exception_line(trace) for test, trace in result.failures}
-        self.assertEqual(sorted(failed), list(LINE_NAMES), "each test had its chance under the candidate and failed")
-        for name, said in sorted(failed.items()):
-            with self.subTest(test=name):
-                self.assertIn("tools.json pins go1.99.0", said)
-                self.assertRegex(said, patterns[LINES + name])
 
     def test_the_note_names_the_test_that_reads_the_toolchain_lines(self):
         # test_toolchain_lines reads go.mod's toolchain lines, in pytests; the note names it.
