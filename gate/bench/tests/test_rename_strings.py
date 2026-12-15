@@ -1083,6 +1083,7 @@ class LiteralsOnlyMap(unittest.TestCase):
                 "a print the module captures",
                 'import contextlib\nwith contextlib.redirect_stdout(None):\n    print("RT-1")\n',
             ),
+            ("a replaced print", 'import builtins\nbuiltins.print = len\nprint("RT-1")\n'),
             ("a print to a replaced stream", 'import sys\nsys.stdout = None\nprint("RT-1")\n'),
             (
                 "a print of a script it runs",
@@ -1120,6 +1121,7 @@ class LiteralsOnlyMap(unittest.TestCase):
 
     def test_a_message_something_may_read_is_refused(self) -> None:
         test = CLASS + "    def test_a(self):\n"
+        fails = '    def test_a(self):\n        self.fail("RT-1")\n'
         for what, text in (
             ("an asserted value", test + '        self.assertEqual("RT-1", 1)\n'),
             ("a helper's", CLASS + '    def check(self):\n        self.assertTrue(1, "RT-1")\n'),
@@ -1133,6 +1135,19 @@ class LiteralsOnlyMap(unittest.TestCase):
             ("another fail's", test + '        self.fail("RT-1")\n\n    def fail(self, msg):\n        pass\n'),
             ("another self's", test + '        self = print\n        self.fail("RT-1")\n'),
             ("an argument of a function it calls", test + '        self.assertRaises(KeyError, dict, msg="RT-1")\n'),
+            ("another failure's", CLASS + "    failureException = KeyError\n\n" + fails),
+            (
+                "a failure's of one object",
+                test + '        self.failureException = KeyError\n        self.fail("RT-1")\n',
+            ),
+            (
+                "a subclass's fail's",
+                CLASS + fails + "\n\nclass U(T):\n    def fail(self, msg=None):\n        print(len(msg))\n",
+            ),
+            (
+                "a subclass's run's",
+                CLASS + fails + "\n\nclass U(T):\n    def run(self, result=None):\n        return 1\n",
+            ),
             (
                 "a test another test calls",
                 test + '        self.fail("RT-1")\n\n    def test_b(self):\n        self.test_a()\n',
@@ -1145,6 +1160,11 @@ class LiteralsOnlyMap(unittest.TestCase):
                 self.assert_refused(
                     text, {"line": line, "from": "RT-1", "to": "by one now"}, "may be more than a label"
                 )
+
+    def test_a_message_of_a_test_with_a_base_and_a_subclass_is_equal(self) -> None:
+        bases = "import unittest\n\n\nclass Base(unittest.TestCase):\n    def setUp(self):\n        self.n = 1\n\n\n"
+        text = bases + 'class T(Base):\n    def test_a(self):\n        self.fail("RT-1")\n\n\nclass U(T):\n    m = 1\n'
+        self.assertEqual(self.verdict(text, {"line": 11, "from": "RT-1", "to": "by one now"}), ((), ()))
 
     def test_a_message_of_a_test_another_module_imports_is_refused(self) -> None:
         text = CLASS + '    def test_a(self):\n        self.fail("RT-1")\n'

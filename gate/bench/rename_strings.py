@@ -515,6 +515,8 @@ OUTPUT_CAPTURES = frozenset({"redirect_stdout", "redirect_stderr", "StringIO", "
 PROCESS_STARTERS = frozenset({"subprocess", "popen", "system", "posix_spawn", "posix_spawnp", "execv", "execvp"})
 STANDARD_STREAMS = frozenset({"sys.stdout", "sys.stderr"})
 TEST_CASES = frozenset({"unittest.TestCase", "unittest.IsolatedAsyncioTestCase"})
+# What a test class may define to read or drop the message of its assertions, beside the assertion itself.
+FAILURE_HOOKS = ("failureException", "longMessage", "_formatMessage", "run", "__call__", "debug", "defaultTestResult")
 # Files that describe the code and are read by people only.
 PROSE = re.compile(r"\.md\Z|\Adocs/sprints/")
 
@@ -858,8 +860,7 @@ class _LabelReads:
             or receiver is None
             or not (name == "fail" or name.startswith("assert"))
             or not hasattr(unittest.TestCase, name)
-            or self.hierarchy.lookup(receiver, name) is not None
-            or not self.is_test_case(receiver)
+            or not all(self.is_test_case(cls) and self.keeps(cls, name) for cls in self.family(receiver))
             or any(r == self_name and isinstance(n.ctx, (ast.Store, ast.Del)) for n, r in self.references.items())
             or any(isinstance(n, ast.Attribute) and n.attr == method.name for n in self.references)
             or self.runs_itself(receiver)
@@ -869,6 +870,15 @@ class _LabelReads:
         if "msg" not in parameters or any(isinstance(a, ast.Starred) for a in call.args):
             return False  # assertRaises hands every other argument to the function it calls, one named msg too
         return keyword == "msg" if keyword else call.args.index(node) == parameters.index("msg")
+
+    def family(self, cls: rename_scopes.Binding) -> list[rename_scopes.Binding]:
+        """The test class and the module's classes that derive from it, which run its tests too."""
+        derived = [own for own in self.functions if self.hierarchy.is_class(own) and cls in self.hierarchy.mro(own)]
+        return [cls, *derived]
+
+    def keeps(self, cls: rename_scopes.Binding, assertion: str) -> bool:
+        """Whether the class leaves the assertion, and what unittest does with its failure, as unittest defines it."""
+        return not any(self.hierarchy.lookup(cls, hook) for hook in (assertion, *FAILURE_HOOKS))
 
     def runs_itself(self, cls: rename_scopes.Binding) -> bool:
         """Whether code may run the test class and read its failures: the module names it but as a base, reads names
@@ -914,9 +924,9 @@ def _spelling(node: ast.AST | None) -> str:
 
 
 def _captures_output(node: ast.AST) -> bool:
-    """Whether a node names what may read the printed text, or puts another stream in a standard one's place."""
-    rebinds = isinstance(node, ast.Attribute) and node.attr in ("stdout", "stderr") and isinstance(node.ctx, ast.Store)
-    return rebinds or _spelling(node) in OUTPUT_CAPTURES
+    """Whether a node names what may read the printed text, or puts another object in print's or a stream's place."""
+    is_stored = isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store)
+    return (is_stored and _spelling(node) in ("stdout", "stderr", "print")) or _spelling(node) in OUTPUT_CAPTURES
 
 
 def _runners(module: rename_scopes.PyModule, after: _SourceSide) -> list[tuple[str, list[str]]]:
