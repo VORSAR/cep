@@ -1,7 +1,8 @@
 package runtime_test
 
 // Helpers that build a program from rule text and drive it through the one-thread Sync path, copies of the playback
-// tests' helpers of the same names.
+// tests' helpers of the same names, and the keyed alert program and its event that the Sync allocation and rate-limit
+// tests share.
 
 import (
 	"os"
@@ -90,3 +91,28 @@ func rfc3339Millis(ms int64) string {
 
 // rtMin is one minute in ms.
 const rtMin = 60 * rtSec
+
+// keyedAlertProgram: one keyed plain rule that passes n > 100 and gives a key at most one output in 5 minutes; a second
+// stream, so a fixture's virtual floor moves too.
+const keyedAlertProgram = `language cep/0.1;
+
+stream S (k string, n int, ts timestamp)
+  time ts watermark bounded 1 min;
+
+stream T (k string, ts timestamp)
+  time ts watermark ascending;
+
+stream O (k string, n int, ts timestamp);
+
+rule Keyed
+  intent 'Alert per key when n is large.'
+  partition by k of S ttl 10 min
+  from S[n > 100]
+  select k, n
+  output first every 5 min
+  insert into O;
+`
+
+func keyedEvent(k string, n, ts int64) event.Event {
+	return event.Event{StreamID: 0, Ts: ts, Values: []event.Value{rtStr(k), {Kind: event.TInt, I: n}, {Kind: event.TTimestamp, T: ts}}}
+}
