@@ -1,4 +1,5 @@
-"""The installer tests' shared base: a world with an archive path and a cache, main run on it, and a one-tool pin."""
+"""The installer tests' shared bases: a world with an archive path and a cache, main run on it, and a one-tool pin; and
+what a test of exec_gate needs besides."""
 
 import io
 import os
@@ -6,6 +7,8 @@ import os
 from gate.toolchain import install, manifest
 from gate.toolchain.tests import support
 from gate.toolchain.tests.support import Member
+
+UNREACHABLE = "file:///no/such/archive.tar.gz"
 
 
 class InstallTest(support.ToolchainTest):
@@ -33,3 +36,33 @@ class InstallTest(support.ToolchainTest):
         text = "\n".join(lines[:-2])
         for needle in needles:
             self.assertIn(needle, text)
+
+
+# What a test of exec_gate needs: the pinned interpreter in the cache and an execv that records its calls.
+class Exec(InstallTest):
+    INTERPRETER = b"#!the pinned interpreter, never really run in this test class\n"
+
+    def pin_python(self, *, exec_sha256: dict[str, str] | None = None) -> str:
+        """A cache holding only the gate's interpreter; returns the absolute path of the interpreter."""
+        files = exec_sha256 or {"bin/python3.15": support.sha256(self.INTERPRETER)}
+        entry = support.tool_entry(
+            "unused",
+            name="python",
+            version="3.15.2",
+            command="python3.15",
+            exec_sha256=files,
+            pinned="ab" * 32,
+            url=UNREACHABLE,
+        )
+        support.write_tools(self.repo, [entry])
+        home = os.path.join(self.cache, f"python-3.15.2-{'ab' * 6}")
+        os.makedirs(os.path.join(home, "bin"))
+        path = os.path.join(home, "bin", "python3.15")
+        with open(path, "wb") as f:
+            f.write(self.INTERPRETER)
+        os.chmod(path, 0o555)
+        return path
+
+    def recorder(self) -> tuple[list, object]:
+        calls: list[tuple[str, list[str]]] = []
+        return calls, lambda path, argv: calls.append((path, argv))
