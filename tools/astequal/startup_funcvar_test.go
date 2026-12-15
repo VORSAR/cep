@@ -9,21 +9,20 @@ const hookVar = "var hook = func() int { return 0 }\n\n"
 // the builder left behind sets through the closure installed stores in hook.
 func TestMoveLeavingABuilderThatCallsAChangedFunctionVariableBehindIsRefused(t *testing.T) {
 	t.Parallel()
+	called := builderEffect("calls the function value example.com/m/p_test.hook")
+	var cases []startupCase
 	for _, c := range []struct {
 		name, imports, body string
-		others              [][2]string
+		effects             [][2]string
 	}{
 		{"reassigned by another initialiser", "import \"os\"\n", "var installed = setHook()\n\nfunc setHook() int {\n" +
 			"\thook = func() int { _ = os.Setenv(\"CEP_X\", \"1\"); return 1 }\n\treturn 0\n}\n\n",
-			[][2]string{{"installed", "calls example.com/m/p_test.setHook: writes example.com/m/p_test.hook"}}},
-		{"its address taken", "", "var hookAt = &hook\n\n", nil},
+			[][2]string{{"installed", "calls example.com/m/p_test.setHook: writes example.com/m/p_test.hook"}, called}},
+		{"its address taken", "", "var hookAt = &hook\n\n", [][2]string{called}},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			wantBuilderEffects(t, c.imports, hookVar+c.body+"var builder = hook()\n", append(c.others,
-				[2]string{"builder", "calls the function value example.com/m/p_test.hook"})...)
-		})
+		cases = append(cases, builderCase(c.name, c.imports, hookVar+c.body+"var builder = hook()\n", c.effects...))
 	}
+	wantStartupRefused(t, cases...)
 }
 
 func TestMoveLeavingABuilderThatCallsAnUnchangedFunctionVariableBehindIsEqual(t *testing.T) {

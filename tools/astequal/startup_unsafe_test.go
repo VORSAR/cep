@@ -6,6 +6,7 @@ import "testing"
 // builder left behind had made it [99 2 3] through a pointer the judge cannot follow.
 func TestMoveLeavingABuilderThatUsesUnsafeBehindIsRefused(t *testing.T) {
 	t.Parallel()
+	var cases []startupCase
 	const unsafeImport = "import \"unsafe\"\n"
 	for _, c := range []struct{ name, imports, body, effect string }{
 		{"through uintptr", unsafeImport, "var builder = func() int {\n\ts := shared\n\tu := uintptr(unsafe.Pointer(&s[0]))\n" +
@@ -18,11 +19,9 @@ func TestMoveLeavingABuilderThatUsesUnsafeBehindIsRefused(t *testing.T) {
 			"\t*p = 99\n}\n\nvar builder = func() int { poke(); return 0 }()\n",
 			"calls example.com/m/p_test.poke: uses unsafe"},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			wantBuilderEffect(t, c.imports, sharedSlice+c.body, c.effect)
-		})
+		cases = append(cases, builderCase(c.name, c.imports, sharedSlice+c.body, builderEffect(c.effect)))
 	}
+	wantStartupRefused(t, cases...)
 }
 
 func TestMoveLeavingABuilderThatConvertsToUintptrWithoutUnsafeBehindIsEqual(t *testing.T) {

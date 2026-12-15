@@ -45,9 +45,9 @@ func TestReshapeReorderingVariablesThatReadAVariableIsRefused(t *testing.T) {
 // effect at both sides.
 func wantSplitRefused(t *testing.T, r reshapeCase, effect string) {
 	t.Helper()
-	wantStartupRefused(t, src(r.before...), src(r.after...),
+	wantStartupRefused(t, startupCase{"the split", src(r.before...), src(r.after...), []string{
 		effectOf("before", "p/a_test.go", "first", effect), effectOf("before", "p/a_test.go", "second", effect),
-		effectOf("after", "p/a_test.go", "second", effect), effectOf("after", "p/z_test.go", "first", effect))
+		effectOf("after", "p/a_test.go", "second", effect), effectOf("after", "p/z_test.go", "first", effect)}})
 }
 
 func TestReshapeReorderingAVariableWithAnEffectIsRefused(t *testing.T) {

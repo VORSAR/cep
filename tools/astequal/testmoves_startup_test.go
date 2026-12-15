@@ -32,6 +32,7 @@ func TestMoveLeavingAnEffectFreeBuilderBehindIsEqual(t *testing.T) {
 
 func TestMoveLeavingAnEffectBehindIsRefused(t *testing.T) {
 	t.Parallel()
+	var cases []startupCase
 	for _, c := range []struct{ imports, body, name, effect string }{
 		{"", "var skip bool\n\nfunc configure() bool { skip = true; return true }\n\nvar configured = configure()\n",
 			"configured", "calls example.com/m/p_test.configure: writes example.com/m/p_test.skip"},
@@ -39,28 +40,31 @@ func TestMoveLeavingAnEffectBehindIsRefused(t *testing.T) {
 		{"import \"os\"\n", "func setenv() error { return os.Setenv(\"X\", \"1\") }\n\nvar setErr = setenv()\n",
 			"setErr", "calls example.com/m/p_test.setenv: calls os.Setenv: …"},
 	} {
-		wantBuilderEffects(t, c.imports, c.body, [2]string{c.name, c.effect})
+		cases = append(cases, builderCase(c.body, c.imports, c.body, [2]string{c.name, c.effect}))
 	}
+	wantStartupRefused(t, cases...)
 }
 
 // A library function that fills memory through a method of its own local has an effect by the rule, which counts every
 // write through a receiver: stricter than needed, and the refusal names the chain of calls.
 func TestMoveLeavingALibraryCallThatWritesThroughAReceiverBehindIsRefused(t *testing.T) {
 	t.Parallel()
-	wantBuilderEffects(t, "import \"strings\"\n", "var data = strings.ToUpper(\"x\")\n",
-		[2]string{"data", "calls strings.ToUpper: …"})
+	wantStartupRefused(t, builderCase("strings.ToUpper", "import \"strings\"\n", "var data = strings.ToUpper(\"x\")\n",
+		[2]string{"data", "calls strings.ToUpper: …"}))
 }
 
 // A call of a production function or of a library function is followed from its source, so a variable only its value
 // depends on stays behind.
 func TestMoveLeavingACallWithNoEffectBehindIsNotRefused(t *testing.T) {
 	t.Parallel()
+	var cases []startupCase
 	for _, c := range []struct{ imports, body string }{
 		{"import \"strings\"\n", "var data = strings.TrimPrefix(\"xy\", \"x\")\n"},
 		{"import \"example.com/m/p\"\n", "var data = p.Exported()\n"},
 	} {
-		wantBuilderEffects(t, c.imports, c.body)
+		cases = append(cases, builderCase(c.body, c.imports, c.body))
 	}
+	wantStartupRefused(t, cases...)
 }
 
 func TestMoveKeepsComparingABuilderTheMovedCodeReaches(t *testing.T) {

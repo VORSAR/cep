@@ -6,8 +6,8 @@ const flagAndOs = "import (\n\t\"flag\"\n\t\"os\"\n)\n"
 
 func TestMoveLeavingAFlagSpecWithAnEffectfulValueBehindIsRefused(t *testing.T) {
 	t.Parallel()
-	wantBuilderEffects(t, flagAndOs, "var n, setErr = flag.Int(\"n\", 1, \"usage\"), os.Setenv(\"X\", \"1\")\n",
-		[2]string{"setErr", "calls os.Setenv: …"})
+	wantStartupRefused(t, builderCase("a mixed flag spec", flagAndOs, "var n, setErr = flag.Int(\"n\", 1, \"usage\"), os.Setenv(\"X\", \"1\")\n",
+		[2]string{"setErr", "calls os.Setenv: …"}))
 }
 
 func TestMoveLeavingAFlagSpecWithAnEffectFreeValueBehindIsEqual(t *testing.T) {

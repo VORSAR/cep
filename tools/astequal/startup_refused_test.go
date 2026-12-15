@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bytes"
+	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -16,15 +19,73 @@ const startupRule = "; the proof assumes a start-up with no effects (archcheck's
 // refusalPlace is a refusal's side, file and line.
 var refusalPlace = regexp.MustCompile(`^(before|after): ([^:]+):[0-9]+: `)
 
-// startupLines are the precondition's refusals of a move between the two sides, each written as a module of its own,
-// as "<side> <file>: <what it does>".
+// startupCase is one pair of sides the precondition judges and the refusals it must give there, in order, each
+// "<side> <file>: <what it does>"; a want ending in "…" is the start of a line whose end is a chain of calls into the
+// standard library.
+type startupCase struct {
+	name          string
+	before, after map[string][]byte
+	want          []string
+}
+
+// wantStartupRefused fails t unless the precondition refuses exactly what each case wants. Loading a module
+// type-checks every package it links, so all the cases share one pair of modules, each in a directory of its own.
+func wantStartupRefused(t *testing.T, cases ...startupCase) {
+	t.Helper()
+	before, after := src("go.mod", tinyModule), src("go.mod", tinyModule)
+	for i, c := range cases {
+		nest(before, i, c.before)
+		nest(after, i, c.after)
+	}
+	got := make([][]string, len(cases))
+	for _, line := range startupLines(t, before, after) {
+		i, unnested := unnest(t, line)
+		got[i] = append(got[i], unnested)
+	}
+	matches := func(line, want string) bool {
+		start, isStart := strings.CutSuffix(want, "…")
+		return line == want || isStart && strings.HasPrefix(line, start)
+	}
+	for i, c := range cases {
+		if !slices.EqualFunc(got[i], c.want, matches) {
+			t.Errorf("%s: the start-up precondition refused\n%s\nwant\n%s", c.name, strings.Join(got[i], "\n"),
+				strings.Join(c.want, "\n"))
+		}
+	}
+}
+
+// nest adds case i's files to a module under the directory c<i>, its packages' import paths with them.
+func nest(module map[string][]byte, i int, files map[string][]byte) {
+	for name, source := range files {
+		module[fmt.Sprintf("c%d/%s", i, name)] = bytes.ReplaceAll(source, []byte(modulePath+"/"),
+			fmt.Appendf(nil, "%s/c%d/", modulePath, i))
+	}
+}
+
+// nestedPlace is the side and the case's directory of a precondition's line.
+var nestedPlace = regexp.MustCompile(`^(before|after) c([0-9]+)/`)
+
+// unnest is the index of the case a line is about, and the line as the case's files alone would give it.
+func unnest(t *testing.T, line string) (int, string) {
+	t.Helper()
+	m := nestedPlace.FindStringSubmatch(line)
+	if m == nil {
+		t.Fatalf("refusal %q names no case's file", line)
+	}
+	i, err := strconv.Atoi(m[2])
+	if err != nil {
+		t.Fatal(err)
+	}
+	line = nestedPlace.ReplaceAllString(line, "$1 ")
+	return i, strings.ReplaceAll(line, fmt.Sprintf("%s/c%d/", modulePath, i), modulePath+"/")
+}
+
+// startupLines are the precondition's refusals of a move between two modules, as "<side> <file>: <what it does>".
 func startupLines(t *testing.T, before, after map[string][]byte) []string {
 	t.Helper()
 	dirs := [2]string{t.TempDir(), t.TempDir()}
-	for i, files := range []map[string][]byte{before, after} {
-		writeFiles(t, dirs[i], files)
-		writeFiles(t, dirs[i], src("go.mod", tinyModule))
-	}
+	writeFiles(t, dirs[0], before)
+	writeFiles(t, dirs[1], after)
 	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q"}}}
 	refused, err := m.startupRefusals(&side{}, &side{}, dirs[0], dirs[1])
 	if err != nil {
@@ -40,19 +101,21 @@ func startupLines(t *testing.T, before, after map[string][]byte) []string {
 	return refused
 }
 
-// wantStartupRefused fails t unless the precondition refuses exactly want, in order; a want ending in "…" is the start
-// of a line whose end is a chain of calls into the standard library.
-func wantStartupRefused(t *testing.T, before, after map[string][]byte, want ...string) {
-	t.Helper()
-	got := startupLines(t, before, after)
-	matches := func(line, want string) bool {
-		start, isStart := strings.CutSuffix(want, "…")
-		return line == want || isStart && strings.HasPrefix(line, start)
+// builderCase is a test file p/data_test.go of package p_test, holding body after imports at both sides, and the
+// effect, name and reason, of each of its variables that has one, in source order.
+func builderCase(name, imports, body string, effects ...[2]string) startupCase {
+	c := startupCase{name: name, before: src("p/p.go", moveProd, "p/data_test.go", stayingVar("p_test", imports, body))}
+	c.after = c.before
+	for _, sideName := range []string{"before", "after"} {
+		for _, e := range effects {
+			c.want = append(c.want, effectOf(sideName, "p/data_test.go", e[0], e[1]))
+		}
 	}
-	if !slices.EqualFunc(got, want, matches) {
-		t.Errorf("the start-up precondition refused\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
+	return c
 }
+
+// builderEffect is the effect of a builderCase's one variable builder.
+func builderEffect(effect string) [2]string { return [2]string{"builder", effect} }
 
 // effectOf is the precondition's line for the variable name of a side's file.
 func effectOf(sideName, file, name, effect string) string {
@@ -68,6 +131,7 @@ func initOf(sideName, file string) string {
 // it writes through; with go test, a move beside it passes before and fails after. The step stays at both sides.
 func TestAStartupWriterInAnyPackageIsRefusedAtBothSides(t *testing.T) {
 	t.Parallel()
+	var cases []startupCase
 	for _, c := range []struct{ name, file, body, message string }{
 		{"a local alias", "p/s_test.go", "package p\n\nvar s = 1\n\nvar w = setS()\n\nfunc setS() int {\n\tp := &s\n\t*p = 2\n" +
 			"\treturn 0\n}\n", "w has a start-up effect: calls example.com/m/p.setS: writes through p"},
@@ -88,11 +152,10 @@ func TestAStartupWriterInAnyPackageIsRefusedAtBothSides(t *testing.T) {
 		{"an init function that observes", "p/init_test.go", "package p\n\nimport \"os\"\n\nvar mode string\n\n" +
 			"func init() { mode = os.Getenv(\"CEP_Y\") }\n", "init function; cep's Go code has no init functions"},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			files := src("p/p.go", "package p\n", "q/q.go", "package q\n", "r/r.go", "package r\n\n// X is read by tests.\nvar X = 1\n",
-				c.file, c.body)
-			wantStartupRefused(t, files, files, "before "+c.file+": "+c.message, "after "+c.file+": "+c.message)
-		})
+		files := src("p/p.go", "package p\n", "q/q.go", "package q\n",
+			"r/r.go", "package r\n\n// X is read by tests.\nvar X = 1\n", c.file, c.body)
+		cases = append(cases, startupCase{c.name, files, files,
+			[]string{"before " + c.file + ": " + c.message, "after " + c.file + ": " + c.message}})
 	}
+	wantStartupRefused(t, cases...)
 }

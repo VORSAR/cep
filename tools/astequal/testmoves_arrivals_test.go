@@ -21,25 +21,24 @@ func mFile(pkg, want string) string {
 // case's same writers before it included.
 func TestArrivalThatReadsAVariableAStartUpWritesIsRefused(t *testing.T) {
 	t.Parallel()
+	var cases []startupCase
 	for _, c := range []struct{ name, want, mAt, swAt, mTo, swTo string }{
 		{"the writer lands after it", "20", "z_test.go", "s_test.go", "z_test.go", "zz_test.go"},
 		{"the writer lands before it", "10", "a_test.go", "s_test.go", "a_test.go", "0_test.go"},
 		{"the same writers before it", "20", "z_test.go", "s_test.go", "z_test.go", "s_test.go"},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			both := []string{"p/" + c.swAt, sw("p"), "q/" + c.swTo, sw("q"), "p/b_test.go", emptyTest("p", "TestB"),
-				"q/q_test.go", emptyTest("q", "TestQ")}
-			var want []string
-			for _, sideName := range []string{"before", "after"} {
-				want = append(want,
-					effectOf(sideName, "p/"+c.swAt, "w", "calls example.com/m/p.setS: writes example.com/m/p.s"),
-					effectOf(sideName, "q/"+c.swTo, "w", "calls example.com/m/q.setS: writes example.com/m/q.s"))
-			}
-			wantStartupRefused(t, src(append([]string{"p/" + c.mAt, mFile("p", c.want)}, both...)...),
-				src(append([]string{"q/" + c.mTo, mFile("q", c.want)}, both...)...), want...)
-		})
+		both := []string{"p/" + c.swAt, sw("p"), "q/" + c.swTo, sw("q"), "p/b_test.go", emptyTest("p", "TestB"),
+			"q/q_test.go", emptyTest("q", "TestQ")}
+		var want []string
+		for _, sideName := range []string{"before", "after"} {
+			want = append(want,
+				effectOf(sideName, "p/"+c.swAt, "w", "calls example.com/m/p.setS: writes example.com/m/p.s"),
+				effectOf(sideName, "q/"+c.swTo, "w", "calls example.com/m/q.setS: writes example.com/m/q.s"))
+		}
+		cases = append(cases, startupCase{c.name, src(append([]string{"p/" + c.mAt, mFile("p", c.want)}, both...)...),
+			src(append([]string{"q/" + c.mTo, mFile("q", c.want)}, both...)...), want})
 	}
+	wantStartupRefused(t, cases...)
 }
 
 func TestArrivalThatReadsOnlyAVariableNoStartUpWritesMayLandAnywhere(t *testing.T) {
