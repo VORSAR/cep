@@ -1,0 +1,11 @@
+{
+  "schema": 2,
+  "commit": "test(inmemory): the every-output Canonical and Values test is TestSinkKeepsEveryOutputsCanonicalAndValues, named like its Sink siblings",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/io/inmemory_test",
+      "object": "TestInmemorySinkKeepsEveryOutputsCanonicalAndValues",
+      "to": "TestSinkKeepsEveryOutputsCanonicalAndValues"
+    }
+  ]
+}

@@ -103,8 +103,8 @@ func TestSinkCopiesEveryAttributeTypeAndLeavesNullsNil(t *testing.T) {
 	}
 }
 
-// TestInmemorySinkKeepsEveryOutputsCanonicalAndValues: after 1000 outputs every record's Canonical still parses and matches its row.
-func TestInmemorySinkKeepsEveryOutputsCanonicalAndValues(t *testing.T) {
+// TestSinkKeepsEveryOutputsCanonicalAndValues: after 1000 outputs every record's Canonical still parses and matches its row.
+func TestSinkKeepsEveryOutputsCanonicalAndValues(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
 	r := fcNew(t, cep.Config{})
