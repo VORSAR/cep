@@ -13,7 +13,7 @@ import (
 	cepio "github.com/vorsar/cep/io"
 )
 
-const fcSnapshotSrc = `language cep/0.1;
+const snapshotProgram = `language cep/0.1;
 
 stream S (a string, b string, ts timestamp)
   time ts watermark bounded 1 min;
@@ -71,7 +71,7 @@ func TestTwoInPredicatesAgreeUnderUpserts(t *testing.T) {
 	m2, bindM2 := fcSink("M2")
 	w1, bindW1 := fcSink("W1")
 	w2, bindW2 := fcSink("W2")
-	h := fcDeploy(t, ctx, r, "snap", fcSnapshotSrc, bindM1, bindM2, bindW1, bindW2)
+	h := fcDeploy(t, ctx, r, "snap", snapshotProgram, bindM1, bindM2, bindW1, bindW2)
 	fcStart(t, ctx, h)
 	tb, err := h.Table("T")
 	if err != nil {
