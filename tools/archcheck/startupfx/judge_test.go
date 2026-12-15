@@ -75,6 +75,9 @@ func TestStartupEffectsJudgeCases(t *testing.T) {
 		{pp, "e48", "reads flag.CommandLine"},
 		{pp, "e49", "calls (*flag.FlagSet).Lookup: only a flag's registration and flag.NewFlagSet are allowed from " +
 			"package flag"},
+		{pp, "e50", "calls example.com/m/p.parenthesised: writes through m"},
+		{pp, "e51", "writes through m"},
+		{pp, "e52", "calls (example.com/m/p.impl).counted: writes example.com/m/p.counter"},
 		{u, "e31", "uses unsafe"},
 		{w, "e36", "calls os.Getpid, in a file this machine's build leaves out"},
 		{w, "e37", "receives from a channel"},
@@ -87,6 +90,31 @@ func TestStartupEffectsJudgeCases(t *testing.T) {
 	}
 	sortWants(wants)
 	checkFixture(t, "judgecases", wants...)
+}
+
+// A line directive does not move a finding: it names the line of the file itself. The gate allows no such directive
+// in a tracked file, fixtures included, so the test writes this one.
+func TestStartupEffectsLineDirectiveMovesNoFinding(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	writeGoMod(t, root)
+	const directive = "//" + "line elsewhere.go:1\n"
+	body := "package p\n\nvar state int\n\n" + directive + "var e = bump()\n\n" +
+		"func bump() int {\n\tstate++\n\treturn state\n}\n"
+	if err := os.Mkdir(filepath.Join(root, "p"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "p", "p.go"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Check(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const wantLine = "p/p.go:6: e has a start-up effect: calls example.com/m/p.bump: writes example.com/m/p.state"
+	if lines := findingLines(got); len(lines) != 1 || lines[0] != wantLine {
+		t.Errorf("findings %q; want %q alone", lines, wantLine)
+	}
 }
 
 // The pure forms of judgeclean (statements, fresh memory, builtins, generics, a pure recursion) give no finding.

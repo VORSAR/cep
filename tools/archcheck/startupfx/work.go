@@ -47,14 +47,14 @@ func (t *Tree) StartupWork(pkgPath string) string {
 // effectfulVariable names k's first variable whose initialiser has an effect.
 func (p *program) effectfulVariable(k *pkg) string {
 	for _, f := range k.files {
-		s := source{prog: p, k: k}
+		s := source{prog: p}
 		for _, spec := range packageVars(f) {
 			for i, v := range spec.Values {
 				if call, ok := ast.Unparen(v).(*ast.CallExpr); ok && p.walker(k, nil).flagRegistration(call) {
 					return "sets " + spec.Names[i].Name + " with an effect (registers a flag)"
 				}
 			}
-			for _, r := range s.judgeSpec(spec) {
+			for _, r := range s.judgeSpec(k, spec) {
 				return "sets " + r.name + " with an effect (" + r.reason + ")"
 			}
 		}

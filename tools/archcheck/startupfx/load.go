@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 )
 
@@ -53,12 +54,15 @@ type pkg struct {
 	fault  string // why the bodies do not type-check, or ""
 }
 
+// fileAt is the syntax of k's file at the absolute path abs.
+func (k *pkg) fileAt(abs string) *ast.File { return k.files[slices.Index(k.names, abs)] }
+
 // program is every package one module's packages and tests link, each type-checked from source in one universe, so
 // a call is followed into any of them, the standard library's included.
 type program struct {
 	fset    *token.FileSet
 	byPath  map[string]*pkg               // by go list's import path, test variants' suffixes kept
-	byFile  map[string]*pkg               // the package (the first in go list's order) holding each absolute file
+	byFile  map[string][]*pkg             // the package and test variants holding each absolute file
 	decls   map[*types.Func]*ast.FuncDecl // every declared function and method
 	owner   map[*ast.FuncDecl]*pkg        // the package declaring each of decls
 	broken  map[string]string             // why a package did not load, by import path and by each absolute file
@@ -66,10 +70,11 @@ type program struct {
 	initPkg map[*types.Var]*pkg           // the package declaring each of initial
 	memo    map[ast.Node]string           // each judged function declaration's or literal's first effect, "" for none
 	onStack map[ast.Node]int              // those being judged, by depth
-	main    map[string]bool               // the import paths of the module's own packages
+	main    map[string]string             // the directory of each of the module's own packages, by import path
+	other   elsewhere                     // what the module's files that no loaded package holds declare
 	rebound map[string]bool               // the variables the module's code rebinds (rebound.go), once gathered
 	library map[string]bool               // the names the libraries' code rebinds, once gathered
-	untyped map[string]bool               // the names the module's files that no loaded package holds rebind
+	untyped map[string]bool               // the names the module's files that no loaded package holds rebind or declare
 }
 
 // listCommand is `go list` over the module at dir under the gate's Go environment: cgo off, so every package is read
@@ -115,10 +120,11 @@ func loadModule(dir string) (*program, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := &program{fset: token.NewFileSet(), byPath: map[string]*pkg{}, byFile: map[string]*pkg{},
+	p := &program{fset: token.NewFileSet(), byPath: map[string]*pkg{}, byFile: map[string][]*pkg{},
 		decls: map[*types.Func]*ast.FuncDecl{}, owner: map[*ast.FuncDecl]*pkg{}, initial: map[*types.Var]ast.Expr{},
 		initPkg: map[*types.Var]*pkg{}, memo: map[ast.Node]string{}, onStack: map[ast.Node]int{},
-		main: map[string]bool{}, untyped: map[string]bool{}, broken: map[string]string{}}
+		main: map[string]string{}, other: elsewhere{map[[2]string]bool{}, map[string]bool{}},
+		untyped: map[string]bool{}, broken: map[string]string{}}
 	for _, e := range entries {
 		if e.Name == "main" && strings.HasSuffix(e.ImportPath, ".test") {
 			continue
@@ -129,7 +135,9 @@ func loadModule(dir string) (*program, error) {
 			continue
 		}
 		p.byPath[e.ImportPath] = k
-		p.main[e.path()] = p.main[e.path()] || e.isMain()
+		if e.isMain() {
+			p.main[e.path()] = e.Dir
+		}
 		p.index(k)
 	}
 	return p, nil
@@ -207,8 +215,8 @@ func (p *program) markBroken(e listEntry, err error) {
 // index records k's files, function declarations and package-level initialisers.
 func (p *program) index(k *pkg) {
 	for i, f := range k.files {
-		if p.byFile[k.names[i]] == nil {
-			p.byFile[k.names[i]] = k
+		if !slices.Contains(p.byFile[k.names[i]], k) { // a library is indexed again with its bodies
+			p.byFile[k.names[i]] = append(p.byFile[k.names[i]], k)
 		}
 		for _, d := range f.Decls {
 			p.indexDecl(k, d)

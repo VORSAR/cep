@@ -170,6 +170,9 @@ func TestStartupEffectsPlantedFuncVarCall(t *testing.T) {
 		{"viaUnset", "calls the function value example.com/m/p.unset"},
 		{"viaMade", "calls the function value example.com/m/p.made"},
 		{"viaEffect", "calls example.com/m/p.effect: writes example.com/m/p.state"},
+		// A method with a pointer receiver takes the variable's address with no & in sight.
+		{"viaMethod", "calls the function value example.com/m/p.method"},
+		{"viaValued", "calls the function value example.com/m/p.valued"},
 	} {
 		wants = append(wants, want{file: "p/p.go", line: lineOf(t, "plantedfuncvarcall", "p/p.go", c.name),
 			msg: c.name + " has a start-up effect: " + c.msg})
@@ -237,6 +240,8 @@ func TestStartupEffectsPlantedParticiple(t *testing.T) {
 		{"optionVariables", notConstant(".MustBuild", "options")},
 		{"constantMethod", "calls " + root + ".Lexer with a definition whose method (example.com/m/p.named)." +
 			"Symbols has an effect: writes example.com/m/p.count"},
+		{"testMethod", "calls " + root + ".Lexer with a definition whose method (example.com/m/p.late)." +
+			"Symbols has an effect: writes example.com/m/p.count"},
 	} {
 		wants = append(wants, want{file: "p/p.go", line: lineOf(t, "plantedparticiple", "p/p.go", c.name),
 			msg: c.name + " has a start-up effect: " + c.msg, prefix: c.name == "mapped"})
@@ -247,6 +252,44 @@ func TestStartupEffectsPlantedParticiple(t *testing.T) {
 func TestStartupEffectsCleanParticiple(t *testing.T) {
 	t.Parallel()
 	checkFixture(t, "cleanparticiple")
+}
+
+// A package's test files may give its types methods, which then shadow the promoted ones its own files call: the same
+// initialiser runs another method in the test binary, in this package and in one that imports it.
+func TestStartupEffectsPlantedTestVariant(t *testing.T) {
+	t.Parallel()
+	const effect = " has a start-up effect: calls (example.com/m/p.T).M: writes example.com/m/p.count"
+	checkFixture(t, "plantedvariant", want{file: "p/p.go", line: 12, msg: "v" + effect},
+		want{file: "q/q.go", line: 5, msg: "w" + effect})
+}
+
+// Another build may compile another function, method or variable under a name this machine's build follows: one that a
+// file left out here declares too is refused, whatever this build's does.
+func TestStartupEffectsPlantedElsewhere(t *testing.T) {
+	t.Parallel()
+	const root = "github.com/alecthomas/participle/v2"
+	wants := []want{{file: "p/def.go", line: lineOf(t, "plantedelsewhere", "p/def.go", "platformMethod"),
+		msg: "platformMethod has a start-up effect: calls " + root + ".Lexer with a definition whose method (" + root +
+			"/lexer.Definition).Lex another build declares"}}
+	for _, c := range []struct{ name, msg string }{
+		{"promoted", "calls (example.com/m/p.Base).M, which another build declares"},
+		{"direct", "calls (example.com/m/p.Base).M, which another build declares"},
+		{"helped", "calls example.com/m/p.helper, which another build declares"},
+		{"hooked", "calls the function value example.com/m/p.hook"},
+		{"wrapped", "calls fmt.Errorf with an argument whose methods fmt may call (errPlatform)"},
+	} {
+		wants = append(wants, want{file: "p/p.go", line: lineOf(t, "plantedelsewhere", "p/p.go", c.name),
+			msg: c.name + " has a start-up effect: " + c.msg})
+	}
+	checkFixture(t, "plantedelsewhere", wants...)
+}
+
+// The go command's ./... leaves testdata and names starting with "_" out, but an import may still link them.
+func TestStartupEffectsPlantedLinkedTestdata(t *testing.T) {
+	t.Parallel()
+	checkFixture(t, "plantedlinkedtestdata",
+		want{file: "p/_hidden/h.go", line: 5, msg: "m has a start-up effect: writes example.com/m/p/_hidden.n"},
+		want{file: "p/testdata/setup/s.go", line: 3, msg: initMsg})
 }
 
 func TestStartupEffectsCleanPure(t *testing.T) {

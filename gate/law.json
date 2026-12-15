@@ -326,6 +326,7 @@
         "tools/archcheck/main.go",
         "tools/archcheck/startupfx/allowed.go",
         "tools/archcheck/startupfx/body.go",
+        "tools/archcheck/startupfx/elsewhere.go",
         "tools/archcheck/startupfx/judge.go",
         "tools/archcheck/startupfx/load.go",
         "tools/archcheck/startupfx/participle.go",

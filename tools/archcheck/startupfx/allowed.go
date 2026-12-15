@@ -166,7 +166,7 @@ func (w *walker) fmtSafe(a ast.Expr) bool {
 		return true
 	}
 	v, ok := w.callee(a).(*types.Var)
-	if !ok {
+	if !ok || w.p.untyped[v.Name()] {
 		return false
 	}
 	init, ok := ast.Unparen(w.p.initial[v]).(*ast.CallExpr)

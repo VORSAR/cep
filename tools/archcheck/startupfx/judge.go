@@ -38,12 +38,12 @@ func (p *program) walker(k *pkg, fresh map[*types.Var]bool) *walker {
 	return &walker{p: p, k: k, fresh: fresh, low: noLow}
 }
 
-// judgeSpec judges one package-level var spec of the file.
-func (s source) judgeSpec(spec *ast.ValueSpec) []refusal {
+// judgeSpec judges one package-level var spec of the file in its package k, nil for none.
+func (s source) judgeSpec(k *pkg, spec *ast.ValueSpec) []refusal {
 	if len(spec.Values) == len(spec.Names) {
 		var out []refusal
 		for i, v := range spec.Values {
-			if r := s.judgeInit(v); r != "" {
+			if r := s.judgeInit(k, v); r != "" {
 				out = append(out, refusal{spec.Names[i].Pos(), spec.Names[i].Name, r})
 			}
 		}
@@ -56,18 +56,18 @@ func (s source) judgeSpec(spec *ast.ValueSpec) []refusal {
 	for i, n := range spec.Names {
 		names[i] = n.Name
 	}
-	if r := s.judgeInit(spec.Values[0]); r != "" {
+	if r := s.judgeInit(k, spec.Values[0]); r != "" {
 		return []refusal{{spec.Names[0].Pos(), strings.Join(names, ", "), r}}
 	}
 	return nil
 }
 
 // judgeInit judges one initialiser: a flag registration as the whole initialiser is judged by its arguments.
-func (s source) judgeInit(v ast.Expr) string {
-	if s.k == nil {
+func (s source) judgeInit(k *pkg, v ast.Expr) string {
+	if k == nil {
 		return syntaxOnly(v, s.untyped)
 	}
-	w := s.prog.walker(s.k, nil)
+	w := s.prog.walker(k, nil)
 	if call, ok := ast.Unparen(v).(*ast.CallExpr); ok && w.flagRegistration(call) {
 		return w.exprs(call.Args...)
 	}
@@ -279,20 +279,38 @@ func (w *walker) literal(lit *ast.FuncLit) string {
 // function judges a call of a declared function or method: its receiver and arguments, then the allowed list or its
 // body.
 func (w *walker) function(fn *types.Func, c *ast.CallExpr) string {
-	sig := fn.Type().(*types.Signature)
-	if recv := sig.Recv(); recv != nil && types.IsInterface(recv.Type()) {
+	recv := w.receiver(c.Fun)
+	if isInterfaceMethod(fn) {
 		return "calls the interface method " + fn.FullName()
 	}
-	if r := w.exprs(append([]ast.Expr{w.receiver(c.Fun)}, c.Args...)...); r != "" {
+	if r := w.exprs(append([]ast.Expr{recv}, c.Args...)...); r != "" {
 		return r
+	}
+	if w.p.builtElsewhere(fn, w.k.info.Types[recv].Type) {
+		return "calls " + fn.Origin().FullName() + ", which another build declares"
 	}
 	if rule, ok := allowed[fn.Origin().FullName()]; ok {
 		return w.allowedCall(rule, fn, c)
 	}
-	if fn.Pkg() != nil && fn.Pkg().Path() == "flag" && fn.Name() != "NewFlagSet" {
-		return "calls " + fn.FullName() + ": only a flag's registration and flag.NewFlagSet are allowed from package flag"
+	return cmp.Or(flagFault(fn), w.declared(fn.Origin()))
+}
+
+// isInterfaceMethod reports a method some interface declares: which body a call of it runs is not known.
+func isInterfaceMethod(fn *types.Func) bool {
+	recv := fn.Signature().Recv()
+	return recv != nil && types.IsInterface(recv.Type())
+}
+
+// flagFault refuses a function of package flag off the allowed list: it may read or change the registered flags.
+func flagFault(fn *types.Func) string {
+	if fn.Pkg() == nil || fn.Pkg().Path() != "flag" || fn.Name() == "NewFlagSet" {
+		return ""
 	}
-	fn = fn.Origin()
+	return "calls " + fn.FullName() + ": only a flag's registration and flag.NewFlagSet are allowed from package flag"
+}
+
+// declared judges a call by the body of fn's declaration.
+func (w *walker) declared(fn *types.Func) string {
 	if r := w.body(fn); r != "" {
 		return "calls " + fn.FullName() + ": " + r
 	}
