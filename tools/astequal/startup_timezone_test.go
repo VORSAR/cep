@@ -5,13 +5,13 @@ import "testing"
 // Run with go test and TZ=UTC, the Format case passes before the move and, moved, TestA (which sets TZ to Asia/Tokyo
 // and formats the hour of the epoch) reads "09" where it read "00": the builder had loaded the process time zone
 // first.
-func TestMoveLeavingABuilderThatLoadsTheProcessTimeZoneBehindDiffers(t *testing.T) {
+func TestMoveLeavingABuilderThatLoadsTheProcessTimeZoneBehindIsRefused(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ body, effect string }{
 		{"var builder = time.UnixMilli(0).Format(\"15\")\n",
-			"loads the process time zone through (time.Time).Format"},
+			"calls (time.Time).Format on a time not known to be in UTC (it loads the process time zone)"},
 		{"var builder = time.Date(2020, 1, 1, 0, 0, 0, 0, time.Local)\n",
-			"loads the process time zone through time.Date"},
+			"calls time.Date with a location other than time.UTC (it loads the process time zone)"},
 	} {
 		wantBuilderEffect(t, "import \"time\"\n", c.body, c.effect)
 	}

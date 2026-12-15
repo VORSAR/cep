@@ -1,19 +1,13 @@
 package main
 
-import (
-	"slices"
-	"strings"
-	"testing"
-)
+import "testing"
 
 const flagAndOs = "import (\n\t\"flag\"\n\t\"os\"\n)\n"
 
-func TestMoveLeavingAFlagSpecWithAnEffectfulValueBehindDiffers(t *testing.T) {
+func TestMoveLeavingAFlagSpecWithAnEffectfulValueBehindIsRefused(t *testing.T) {
 	t.Parallel()
-	lines := stayingBuilderLines(t, flagAndOs, "var n, setErr = flag.Int(\"n\", 1, \"usage\"), os.Setenv(\"X\", \"1\")\n")
-	if !slices.ContainsFunc(lines, func(l string) bool { return strings.HasSuffix(l, "; its start-up calls os.Setenv") }) {
-		t.Errorf("lines %q, want one naming the start-up's os.Setenv", lines)
-	}
+	wantBuilderEffects(t, flagAndOs, "var n, setErr = flag.Int(\"n\", 1, \"usage\"), os.Setenv(\"X\", \"1\")\n",
+		[2]string{"setErr", "calls os.Setenv: …"})
 }
 
 func TestMoveLeavingAFlagSpecWithAnEffectFreeValueBehindIsEqual(t *testing.T) {

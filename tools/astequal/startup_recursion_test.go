@@ -7,10 +7,11 @@ import "testing"
 const mutualRecursion = "\nvar count int\n\nfunc f(n int) int {\n\tif n == 0 {\n\t\tcount++\n\t\treturn count\n\t}\n" +
 	"\treturn g(n - 1)\n}\n\nfunc g(n int) int { return f(n) }\n"
 
-func TestMoveLeavingABuilderThatCallsIntoMutualRecursionBehindDiffers(t *testing.T) {
+func TestMoveLeavingABuilderThatCallsIntoMutualRecursionBehindIsRefused(t *testing.T) {
 	t.Parallel()
-	wantBuilderEffect(t, "", mutualRecursion+"\nvar first = f(1)\n\nvar builder = g(1)\n",
-		"writes example.com/m/p_test.count")
+	const f = "calls example.com/m/p_test.f: writes example.com/m/p_test.count"
+	wantBuilderEffects(t, "", mutualRecursion+"\nvar first = f(1)\n\nvar builder = g(1)\n", [2]string{"first", f},
+		[2]string{"builder", "calls example.com/m/p_test.g: " + f})
 }
 
 // Run with go test, the reshape passes before and, after it, c and d read 3 and 2 where they read 2 and 3.

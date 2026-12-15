@@ -192,20 +192,33 @@ func counterFile(pkg string, vars []string, funcs string) string {
 // keepB is p_test's staying test, which reads none of the moved variables.
 const keepB = "\nfunc TestB(t *testing.T) {}\n"
 
+// orderedArrivals proves m over the sides sidesOf builds with an initialiser that has no effect, where only the
+// arrivals' order is judged, and returns it; with c.Next() in its place, whose counter makes the order show, the
+// start-up precondition refuses effects.
+func orderedArrivals(t *testing.T, m *renameMap, sidesOf func(init string) (before, after []string),
+	effects ...string) renameOutcome {
+	t.Helper()
+	before, after := sidesOf("c.Next()")
+	wantStartupRefused(t, src(before...), src(after...), effects...)
+	before, after = sidesOf("int(7)")
+	return varMoveOutcome(t, m, before, after)
+}
+
 func TestArrivalsSplitAcrossTheDestinationsTwoTestPackagesKeepTheirOrder(t *testing.T) {
 	t.Parallel()
 	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q", decls: []string{"p/p_test.TestA",
 		"p/p_test.t0", "p/p_test.t1"}}}}
 	testA := "\nfunc TestA(t *testing.T) { _ = t0 }\n"
-	o := varMoveOutcome(t, m,
-		[]string{"c/c.go", counterProd, "p/a_test.go", counterFile("p_test", []string{"t0 = c.Next()", "t1 = c.Next()"},
-			testA), "p/b_test.go", counterFile("p_test", nil, keepB)},
-		[]string{"c/c.go", counterProd, "p/b_test.go", counterFile("p_test", nil, keepB),
-			"q/i_test.go", counterFile("q", []string{"t1 = c.Next()"}, ""),
-			"q/x_test.go", counterFile("q_test", []string{"t0 = c.Next()"}, testA)})
+	o := orderedArrivals(t, m, func(init string) (before, after []string) {
+		t0, t1 := "t0 = "+init, "t1 = "+init
+		return []string{"c/c.go", counterProd, "p/a_test.go", counterFile("p_test", []string{t0, t1}, testA),
+				"p/b_test.go", counterFile("p_test", nil, keepB)},
+			[]string{"c/c.go", counterProd, "p/b_test.go", counterFile("p_test", nil, keepB),
+				"q/i_test.go", counterFile("q", []string{t1}, ""), "q/x_test.go", counterFile("q_test", []string{t0}, testA)}
+	}, effectOf("before", "p/a_test.go", "t0", next), effectOf("before", "p/a_test.go", "t1", next),
+		effectOf("after", "q/i_test.go", "t1", next), effectOf("after", "q/x_test.go", "t0", next))
 	refusedOnly(t, o, "order p -> q: the arriving variables initialise in another order: "+
-		"before [p_test.t0 p_test.t1]; after [q.t1 q_test.t0]", departingEffect("p_test.t0", next, "TestB"),
-		departingEffect("p_test.t1", next, "TestB"))
+		"before [p_test.t0 p_test.t1]; after [q.t1 q_test.t0]")
 }
 
 func TestArrivalsFromTheSourcesTwoTestPackagesKeepTheirOrder(t *testing.T) {
@@ -213,32 +226,36 @@ func TestArrivalsFromTheSourcesTwoTestPackagesKeepTheirOrder(t *testing.T) {
 	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q", decls: []string{"p/p_test.TestA",
 		"p/p_test.t0", "p/p.u0"}}}}
 	testA := "\nfunc TestA(t *testing.T) { _ = t0 }\n"
-	o := varMoveOutcome(t, m,
-		[]string{"c/c.go", counterProd, "p/i_test.go", counterFile("p", []string{"u0 = c.Next()"}, ""),
-			"p/a_test.go", counterFile("p_test", []string{"t0 = c.Next()"}, testA),
-			"p/b_test.go", counterFile("p_test", nil, keepB)},
-		[]string{"c/c.go", counterProd, "p/b_test.go", counterFile("p_test", nil, keepB),
-			"q/x_test.go", counterFile("q_test", []string{"t0 = c.Next()", "u0 = c.Next()"}, testA)})
+	o := orderedArrivals(t, m, func(init string) (before, after []string) {
+		t0, u0 := "t0 = "+init, "u0 = "+init
+		return []string{"c/c.go", counterProd, "p/i_test.go", counterFile("p", []string{u0}, ""),
+				"p/a_test.go", counterFile("p_test", []string{t0}, testA), "p/b_test.go", counterFile("p_test", nil, keepB)},
+			[]string{"c/c.go", counterProd, "p/b_test.go", counterFile("p_test", nil, keepB),
+				"q/x_test.go", counterFile("q_test", []string{t0, u0}, testA)}
+	}, effectOf("before", "p/a_test.go", "t0", next), effectOf("before", "p/i_test.go", "u0", next),
+		effectOf("after", "q/x_test.go", "t0", next), effectOf("after", "q/x_test.go", "u0", next))
 	refusedOnly(t, o, "order p -> q: the arriving variables initialise in another order: "+
-		"before [p.u0 p_test.t0]; after [q_test.t0 q_test.u0]", departingEffect("p.u0", next, "TestB"),
-		departingEffect("p_test.t0", next, "TestB"))
+		"before [p.u0 p_test.t0]; after [q_test.t0 q_test.u0]")
 }
 
-// The two-name spec keeps its order; its start-up effect is refused while TestB stays in p's binary.
 func TestTwoNameVarSpecMovedWholeKeepsItsOrder(t *testing.T) {
 	t.Parallel()
 	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q", decls: []string{"p/p_test.TestA",
 		"p/p_test.t0", "p/p_test.t1"}, copies: []pathMove{{from: "p/p_test.two", to: "q/q_test.two"}}}}}
-	head := func(pkg string) string {
-		return "package " + pkg + "\n\nimport (\n\t\"testing\"\n\n\t\"example.com/m/c\"\n)\n\n" +
-			"func two() (int, int) { return c.Next(), c.Next() }\n"
-	}
-	spec := "\nvar t0, t1 = two()\n\nfunc TestA(t *testing.T) { _, _ = t0, t1 }\n"
-	testB := "\nfunc TestB(t *testing.T) { _, _ = two() }\n"
-	refusedOnly(t, varMoveOutcome(t, m,
-		[]string{"c/c.go", counterProd, "p/a_test.go", head("p_test") + spec + testB},
-		[]string{"c/c.go", counterProd, "p/a_test.go", head("p_test") + testB, "q/a_test.go", head("q_test") + spec}),
-		departingEffect("p_test.t0", next, "TestB"), departingEffect("p_test.t1", next, "TestB"))
+	noOutcome(t, orderedArrivals(t, m, func(init string) (before, after []string) {
+		head := func(pkg string) string {
+			imports := "\nimport \"testing\"\n"
+			if strings.HasPrefix(init, "c.") {
+				imports += "\nimport \"example.com/m/c\"\n"
+			}
+			return "package " + pkg + "\n" + imports + "\nfunc two() (int, int) { return " + init + ", " + init + " }\n"
+		}
+		spec := "\nvar t0, t1 = two()\n\nfunc TestA(t *testing.T) { _, _ = t0, t1 }\n"
+		testB := "\nfunc TestB(t *testing.T) { _, _ = two() }\n"
+		return []string{"c/c.go", counterProd, "p/a_test.go", head("p_test") + spec + testB},
+			[]string{"c/c.go", counterProd, "p/a_test.go", head("p_test") + testB, "q/a_test.go", head("q_test") + spec}
+	}, effectOf("before", "p/a_test.go", "t0, t1", "calls example.com/m/p_test.two: "+next),
+		effectOf("after", "q/a_test.go", "t0, t1", "calls example.com/m/q_test.two: "+next)))
 }
 
 // moveT0 moves TestA and t0 from p to q.
@@ -253,57 +270,62 @@ const (
 	testQ  = "\nfunc TestQ(t *testing.T) { _ = s0 }\n"
 )
 
-// moveT0Beside proves moveT0 with t0's initialiser init: p_test declares pVars (holding t0 and the staying s0) and
+// t0Beside are moveT0's sides with t0's initialiser init: p_test declares pVars (holding t0 and the staying s0) and
 // keeps s0; t0 lands in q/<file> beside q_test's staying s0 in q/b_test.go.
-func moveT0Beside(t *testing.T, init string, pVars []string, file string) renameOutcome {
-	t.Helper()
+func t0Beside(init string, pVars []string, file string) (before, after []string) {
 	q := counterFile("q_test", []string{stay}, testQ)
-	return varMoveOutcome(t, moveT0,
-		[]string{"c/c.go", counterProd, "p/a_test.go", counterFile("p_test", pVars, testA0+testS), "q/b_test.go", q},
+	return []string{"c/c.go", counterProd, "p/a_test.go", counterFile("p_test", pVars, testA0+testS), "q/b_test.go", q},
 		[]string{"c/c.go", counterProd, "p/a_test.go", counterFile("p_test", []string{stay}, testS), "q/b_test.go", q,
-			"q/" + file, counterFile("q_test", []string{"t0 = " + init}, testA0)})
+			"q/" + file, counterFile("q_test", []string{"t0 = " + init}, testA0)}
 }
 
-func TestEffectfulArrivalBeforeAStayingVarIsRefused(t *testing.T) {
+// Each case moves t0 = c.Next(), or c's counter under a staying s0 = c.Next(), to another place in some binary's
+// start-up, so a staying test or TestA reads another count; the rule refuses the counter's every user.
+func TestEffectfulMoveBesideAStayingVarIsRefused(t *testing.T) {
 	t.Parallel()
-	refusedOnly(t, moveT0Beside(t, "c.Next()", []string{stay, "t0 = c.Next()"}, "a_test.go"),
-		"order p -> q: the arriving q_test.t0 has a start-up effect (calls example.com/m/c.Next) and initialises "+
-			"before q_test.s0, which stays; an arriving variable with an effect must initialise after every variable "+
-			"that stays", arrivingEffect("q_test.t0", next, "TestQ"), departingEffect("p_test.t0", next, "TestB"))
+	const t0 = "t0 = c.Next()"
+	for _, c := range []struct {
+		name, file string
+		pVars      []string
+	}{
+		{"arriving before it", "a_test.go", []string{stay, t0}},
+		{"arriving after it", "z_test.go", []string{stay, t0}},
+		{"departing from before it", "z_test.go", []string{t0, stay}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			before, after := t0Beside("c.Next()", c.pVars, c.file)
+			arrived := effectOf("after", "q/"+c.file, "t0", next)
+			want := []string{effectOf("before", "p/a_test.go", c.pVars[0][:2], next),
+				effectOf("before", "p/a_test.go", c.pVars[1][:2], next), effectOf("before", "q/b_test.go", "s0", next),
+				effectOf("after", "p/a_test.go", "s0", next)}
+			if c.file == "a_test.go" {
+				want = append(want, arrived, effectOf("after", "q/b_test.go", "s0", next))
+			} else {
+				want = append(want, effectOf("after", "q/b_test.go", "s0", next), arrived)
+			}
+			wantStartupRefused(t, src(before...), src(after...), want...)
+		})
+	}
 }
 
-// The arrival placed last keeps the staying variables' order; its start-up effect is refused while TestB stays in p's
-// binary and TestQ runs in q's.
-func TestEffectfulArrivalPlacedLastKeepsTheOrder(t *testing.T) {
-	t.Parallel()
-	refusedOnly(t, moveT0Beside(t, "c.Next()", []string{stay, "t0 = c.Next()"}, "z_test.go"),
-		arrivingEffect("q_test.t0", next, "TestQ"), departingEffect("p_test.t0", next, "TestB"))
-}
-
+// The staying s0 = c.Next() is one the precondition refuses; the arriving t0 has no effect, so its own order is free.
 func TestEffectFreeArrivalBeforeAStayingVarIsEqual(t *testing.T) {
 	t.Parallel()
-	noOutcome(t, moveT0Beside(t, "int64(7)", []string{stay, "t0 = int64(7)"}, "a_test.go"))
+	before, after := t0Beside("int64(7)", []string{stay, "t0 = int64(7)"}, "a_test.go")
+	noOutcome(t, varMoveOutcome(t, moveT0, before, after))
 }
 
-func TestEffectfulDepartureBeforeAStayingVarIsRefused(t *testing.T) {
+func TestEffectfulDepartureFromThePackageUnderTestIsRefused(t *testing.T) {
 	t.Parallel()
-	refusedOnly(t, moveT0Beside(t, "c.Next()", []string{"t0 = c.Next()", stay}, "z_test.go"),
-		"order p -> q: the departing p_test.t0 had a start-up effect (calls example.com/m/c.Next) and initialised "+
-			"before p_test.s0, which stays; a departing variable with an effect must have initialised after every "+
-			"variable that stays", arrivingEffect("q_test.t0", next, "TestQ"), departingEffect("p_test.t0", next, "TestB"))
-}
-
-func TestEffectfulDepartureFromThePackageUnderTestBeforeAnExternalStayingVarIsRefused(t *testing.T) {
-	t.Parallel()
-	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q", decls: []string{"p/p.TestU", "p/p.u0"}}}}
 	testU := "\nfunc TestU(t *testing.T) { _ = u0 }\n"
 	p, q := counterFile("p_test", []string{stay}, testS), counterFile("q_test", []string{stay}, testQ)
-	o := varMoveOutcome(t, m,
-		[]string{"c/c.go", counterProd, "p/i_test.go", counterFile("p", []string{"u0 = c.Next()"}, testU),
-			"p/z_test.go", p, "q/b_test.go", q},
-		[]string{"c/c.go", counterProd, "p/z_test.go", p, "q/b_test.go", q,
-			"q/z_test.go", counterFile("q_test", []string{"u0 = c.Next()"}, testU)})
-	refusedOnly(t, o, "order p -> q: the departing p.u0 had a start-up effect (calls example.com/m/c.Next) and "+
-		"initialised before p_test.s0, which stays; a departing variable with an effect must have initialised after "+
-		"every variable that stays", arrivingEffect("q_test.u0", next, "TestQ"), departingEffect("p.u0", next, "TestB"))
+	wantStartupRefused(t,
+		src("c/c.go", counterProd, "p/i_test.go", counterFile("p", []string{"u0 = c.Next()"}, testU),
+			"p/z_test.go", p, "q/b_test.go", q),
+		src("c/c.go", counterProd, "p/z_test.go", p, "q/b_test.go", q,
+			"q/z_test.go", counterFile("q_test", []string{"u0 = c.Next()"}, testU)),
+		effectOf("before", "p/i_test.go", "u0", next), effectOf("before", "p/z_test.go", "s0", next),
+		effectOf("before", "q/b_test.go", "s0", next), effectOf("after", "p/z_test.go", "s0", next),
+		effectOf("after", "q/b_test.go", "s0", next), effectOf("after", "q/z_test.go", "u0", next))
 }
