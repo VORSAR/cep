@@ -42,7 +42,7 @@ PLANTS = "docs/sprints/s1-1c-13-plants/"
 REGISTRY = "gate/registry.json"
 LAW = "gate/law.json"
 TEST_ROWS_GO = "gate/runner/tests/test_rows_go.py"
-TEST_ROWS_PY = "gate/runner/tests/test_rows_py.py"
+TEST_ROWS_PY = "gate/runner/tests/test_rows_pytests.py"
 LEDGER_TESTS = "gate/bench/tests/test_testledger.py"
 # The history set: git pathspecs of the files that record the past; a leftover there is never a finding.
 HISTORY = (
