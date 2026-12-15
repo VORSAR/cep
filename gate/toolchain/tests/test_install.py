@@ -552,6 +552,7 @@ class CleanTools(InstallTest):
         self.assertEqual(stat.S_IMODE(os.stat(target).st_mode), 0o555)
 
 
+# What a test of exec_gate needs: the pinned interpreter in the cache and an execv that records its calls.
 class Exec(InstallTest):
     INTERPRETER = b"#!the pinned interpreter, never really run in this test class\n"
 
@@ -580,6 +581,8 @@ class Exec(InstallTest):
         calls: list[tuple[str, list[str]]] = []
         return calls, lambda path, argv: calls.append((path, argv))
 
+
+class ExecGate(Exec):
     def test_the_interpreter_is_started_by_its_absolute_path_with_the_pinned_flags(self):
         python = self.pin_python()
         calls, execv = self.recorder()
