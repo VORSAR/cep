@@ -27,16 +27,30 @@ type listEntry struct {
 	// the files the build leaves out, those importing "C" among them since cgo is off
 	IgnoredGoFiles []string
 	ImportMap      map[string]string
+	Module         *struct{ Main bool }
 	Error          *struct{ Err string }
 }
 
-// pkg is one package (or test variant) the go command builds, parsed and type-checked from its source.
+// isMain reports a package of the module being loaded.
+func (e listEntry) isMain() bool { return e.Module != nil && e.Module.Main }
+
+// path is the import path without a test variant's suffix.
+func (e listEntry) path() string {
+	path, _, _ := strings.Cut(e.ImportPath, " ")
+	return path
+}
+
+// pkg is one package (or test variant) the go command builds, parsed and type-checked from its source. A library's
+// function bodies are type-checked only when the judge first reads one (withBodies): few of them ever are, and they are
+// most of what a module links.
 type pkg struct {
-	entry listEntry
-	files []*ast.File
-	names []string // the absolute path of each of files
-	info  *types.Info
-	types *types.Package
+	entry  listEntry
+	files  []*ast.File
+	names  []string // the absolute path of each of files
+	types  *types.Package
+	info   *types.Info // the bodies' too, once bodies is set
+	bodies bool
+	fault  string // why the bodies do not type-check, or ""
 }
 
 // program is every package one module's packages and tests link, each type-checked from source in one universe, so
@@ -50,17 +64,19 @@ type program struct {
 	broken  map[string]string             // why a package did not load, by import path and by each absolute file
 	initial map[*types.Var]ast.Expr       // the single initialiser of each package-level variable that has one
 	initPkg map[*types.Var]*pkg           // the package declaring each of initial
-	memo    map[types.Object]string       // each judged function's (or function variable's) first effect, "" for none
-	onStack map[types.Object]int          // those being judged, by depth
-	rebound map[string]bool               // the package-level variables some code rebinds (rebound.go), once gathered
-	untyped map[string]bool               // the names the files no loaded package holds rebind
+	memo    map[ast.Node]string           // each judged function declaration's or literal's first effect, "" for none
+	onStack map[ast.Node]int              // those being judged, by depth
+	main    map[string]bool               // the import paths of the module's own packages
+	rebound map[string]bool               // the variables the module's code rebinds (rebound.go), once gathered
+	library map[string]bool               // the names the libraries' code rebinds, once gathered
+	untyped map[string]bool               // the names the module's files that no loaded package holds rebind
 }
 
 // listCommand is `go list` over the module at dir under the gate's Go environment: cgo off, so every package is read
 // from its Go files alone.
 func listCommand(dir string) *exec.Cmd {
 	cmd := exec.Command("go", "list", "-e", "-deps", "-test",
-		"-json=ImportPath,Name,Dir,GoFiles,IgnoredGoFiles,ImportMap,Error", "./...")
+		"-json=ImportPath,Name,Dir,GoFiles,IgnoredGoFiles,ImportMap,Module,Error", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(cmd.Environ(), "PWD="+dir,
 		"GOTOOLCHAIN=local", "GOENV=off", "GOFLAGS=", "GOWORK=off", "CGO_ENABLED=0")
@@ -101,8 +117,8 @@ func loadModule(dir string) (*program, error) {
 	}
 	p := &program{fset: token.NewFileSet(), byPath: map[string]*pkg{}, byFile: map[string]*pkg{},
 		decls: map[*types.Func]*ast.FuncDecl{}, owner: map[*ast.FuncDecl]*pkg{}, initial: map[*types.Var]ast.Expr{},
-		initPkg: map[*types.Var]*pkg{}, memo: map[types.Object]string{},
-		onStack: map[types.Object]int{}, untyped: map[string]bool{}, broken: map[string]string{}}
+		initPkg: map[*types.Var]*pkg{}, memo: map[ast.Node]string{}, onStack: map[ast.Node]int{},
+		main: map[string]bool{}, untyped: map[string]bool{}, broken: map[string]string{}}
 	for _, e := range entries {
 		if e.Name == "main" && strings.HasSuffix(e.ImportPath, ".test") {
 			continue
@@ -113,6 +129,7 @@ func loadModule(dir string) (*program, error) {
 			continue
 		}
 		p.byPath[e.ImportPath] = k
+		p.main[e.path()] = p.main[e.path()] || e.isMain()
 		p.index(k)
 	}
 	return p, nil
@@ -123,26 +140,55 @@ func (p *program) check(e listEntry) (*pkg, error) {
 	if e.Error != nil {
 		return nil, errors.New(e.Error.Err)
 	}
-	k := &pkg{entry: e, info: &types.Info{
-		Types: map[ast.Expr]types.TypeAndValue{}, Defs: map[*ast.Ident]types.Object{},
-		Uses: map[*ast.Ident]types.Object{}, Selections: map[*ast.SelectorExpr]*types.Selection{},
-		Instances: map[*ast.Ident]types.Instance{},
-	}}
+	k := &pkg{entry: e, info: &types.Info{Defs: map[*ast.Ident]types.Object{}}, bodies: e.isMain()}
+	mode := parser.SkipObjectResolution
+	if k.bodies {
+		k.info, mode = fullInfo(), mode|parser.ParseComments // R4 reads the module's comments
+	}
 	for _, name := range e.GoFiles {
 		abs := filepath.Join(e.Dir, name)
-		f, err := parser.ParseFile(p.fset, abs, nil, parser.ParseComments|parser.SkipObjectResolution)
+		f, err := parser.ParseFile(p.fset, abs, nil, mode)
 		if err != nil {
 			return nil, err
 		}
 		k.files, k.names = append(k.files, f), append(k.names, abs)
 	}
-	conf := types.Config{Importer: importerFor(p, e), Sizes: types.SizesFor("gc", runtime.GOARCH)}
-	path, _, _ := strings.Cut(e.ImportPath, " ")
 	var err error
-	if k.types, err = conf.Check(path, p.fset, k.files, k.info); err != nil {
+	if k.types, err = p.typeCheck(k, k.info); err != nil {
 		return nil, err
 	}
 	return k, nil
+}
+
+// fullInfo holds what the judge reads of a body.
+func fullInfo() *types.Info {
+	return &types.Info{Types: map[ast.Expr]types.TypeAndValue{}, Defs: map[*ast.Ident]types.Object{},
+		Uses: map[*ast.Ident]types.Object{}, Selections: map[*ast.SelectorExpr]*types.Selection{}}
+}
+
+// typeCheck type-checks k's files into info, its function bodies only when k.bodies.
+func (p *program) typeCheck(k *pkg, info *types.Info) (*types.Package, error) {
+	conf := types.Config{Importer: importerFor(p, k.entry), Sizes: types.SizesFor("gc", runtime.GOARCH),
+		IgnoreFuncBodies: !k.bodies}
+	return conf.Check(k.entry.path(), p.fset, k.files, info)
+}
+
+// withBodies is k with its function bodies type-checked, the first time by checking it again: its declarations get
+// new objects beside those its importers hold, and both lead to the same syntax. A body that does not type-check, which
+// a library that builds never has, is k's fault.
+func (p *program) withBodies(k *pkg) *pkg {
+	if k.bodies {
+		return k
+	}
+	k.bodies = true
+	info := fullInfo()
+	if _, err := p.typeCheck(k, info); err != nil {
+		k.fault = err.Error()
+		return k
+	}
+	k.info = info
+	p.index(k)
+	return k
 }
 
 // markBroken records why e did not load for each of its files: the type checker's message without its position, or
@@ -216,5 +262,5 @@ func importerFor(p *program, e listEntry) types.Importer {
 
 // objectIn is the object fun names in the package declaring the package-level variable v.
 func (p *program) objectIn(v *types.Var, fun ast.Expr) types.Object {
-	return p.walker(p.initPkg[v], nil).callee(fun)
+	return p.walker(p.withBodies(p.initPkg[v]), nil).callee(fun)
 }

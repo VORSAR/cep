@@ -35,6 +35,9 @@ func (t *Tree) StartupWork(pkgPath string) string {
 			}
 		}
 	}
+	if p.withBodies(k); k.fault != "" {
+		return "is not read: it does not type-check (" + k.fault + ")"
+	}
 	return p.effectfulVariable(k)
 }
 

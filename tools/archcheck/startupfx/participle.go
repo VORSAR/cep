@@ -105,5 +105,5 @@ func (w *walker) isBuilt(e ast.Expr) bool {
 	if !ok || !isPackageLevel(v) || w.p.initial[v] == nil || w.p.isRebound(v) {
 		return false
 	}
-	return w.p.walker(w.p.initPkg[v], nil).isBuilderCall(ast.Unparen(w.p.initial[v]))
+	return w.p.walker(w.p.withBodies(w.p.initPkg[v]), nil).isBuilderCall(ast.Unparen(w.p.initial[v]))
 }

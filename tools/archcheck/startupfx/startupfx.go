@@ -169,7 +169,7 @@ func read(root, rel string, prog *program) (source, error) {
 	if prog == nil {
 		return s, nil
 	}
-	prog.markUntyped(f)
+	markNames(f, prog.untyped)
 	s.untyped = "in a file this machine's build leaves out"
 	if why, ok := prog.broken[abs]; ok {
 		s.untyped = "in a package that does not type-check (" + why + ")"
