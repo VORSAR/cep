@@ -43,11 +43,26 @@ const (
 	linknameText = "//go:linkname directive; cep's Go code has no linkname"
 )
 
-// Check judges every Go file under root and gives its findings sorted by file, line and message. Files below a
-// directory holding a go.mod are type-checked with that module's packages, so calls are followed from source; a file
-// outside any module, one this machine's build leaves out and one whose package does not type-check are judged by
-// their syntax alone, and any call in one of their initialisers is refused.
+// Tree is every judged file under a root, with the packages each module there links.
+type Tree struct {
+	sources  []source
+	programs map[string]*program // by module directory
+}
+
+// Check judges every Go file under root and gives its findings sorted by file, line and message.
 func Check(root string) ([]Finding, error) {
+	t, err := Load(root)
+	if err != nil {
+		return nil, err
+	}
+	return t.Findings(), nil
+}
+
+// Load reads every Go file under root. Files below a directory holding a go.mod are type-checked with that module's
+// packages, so calls are followed from source; a file outside any module, one this machine's build leaves out and one
+// whose package does not type-check are judged by their syntax alone, and any call in one of their initialisers is
+// refused.
+func Load(root string) (*Tree, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
@@ -56,26 +71,30 @@ func Check(root string) ([]Finding, error) {
 	if err != nil {
 		return nil, err
 	}
-	programs := map[string]*program{}
+	t := &Tree{sources: make([]source, len(files)), programs: map[string]*program{}}
 	for _, m := range modules {
-		if programs[m], err = loadModule(filepath.Join(abs, filepath.FromSlash(m))); err != nil {
+		if t.programs[m], err = loadModule(filepath.Join(abs, filepath.FromSlash(m))); err != nil {
 			return nil, err
 		}
 	}
-	sources := make([]source, len(files))
 	for i, rel := range files {
-		if sources[i], err = read(abs, rel, programs[moduleOf(rel, modules)]); err != nil {
+		if t.sources[i], err = read(abs, rel, t.programs[moduleOf(rel, modules)]); err != nil {
 			return nil, err
 		}
 	}
+	return t, nil
+}
+
+// Findings are the rule's breaches in the tree, sorted by file, line and message.
+func (t *Tree) Findings() []Finding {
 	var out []Finding
-	for _, s := range sources {
+	for _, s := range t.sources {
 		out = append(out, s.findings()...)
 	}
 	slices.SortFunc(out, func(a, b Finding) int {
 		return cmp.Or(strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), strings.Compare(a.Message, b.Message))
 	})
-	return out, nil
+	return out
 }
 
 // skipped reports a name the walk leaves out: testdata and vendor directories, and what the go command ignores.
@@ -176,14 +195,12 @@ func (s source) findings() []Finding {
 func syntaxFindings(f *ast.File, at func(token.Pos, string) Finding) []Finding {
 	var out []Finding
 	for _, d := range f.Decls {
-		if fd, ok := d.(*ast.FuncDecl); ok && fd.Recv == nil && fd.Name.Name == "init" {
-			out = append(out, at(fd.Pos(), initText))
+		if isInit(d) {
+			out = append(out, at(d.Pos(), initText))
 		}
 	}
-	for _, spec := range f.Imports {
-		if spec.Path.Value == `"C"` {
-			out = append(out, at(spec.Pos(), cgoText))
-		}
+	if spec := importsC(f); spec != nil {
+		out = append(out, at(spec.Pos(), cgoText))
 	}
 	for _, group := range f.Comments {
 		for _, c := range group.List {
@@ -193,6 +210,22 @@ func syntaxFindings(f *ast.File, at func(token.Pos, string) Finding) []Finding {
 		}
 	}
 	return out
+}
+
+// isInit reports an init function.
+func isInit(d ast.Decl) bool {
+	fd, ok := d.(*ast.FuncDecl)
+	return ok && fd.Recv == nil && fd.Name.Name == "init"
+}
+
+// importsC is f's first import of "C", or nil.
+func importsC(f *ast.File) *ast.ImportSpec {
+	for _, spec := range f.Imports {
+		if spec.Path.Value == `"C"` || spec.Path.Value == "`C`" {
+			return spec
+		}
+	}
+	return nil
 }
 
 // packageVars are f's package-level var specs.

@@ -1,0 +1,3 @@
+package initfn
+
+func init() {}
