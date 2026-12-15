@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/vorsar/cep/tools/archcheck/startupfx"
 )
 
 // The import cases move TestA, which calls a.F, from p_test to q_test; q's binary did not import package a before.
@@ -55,6 +57,9 @@ func listedSide(t *testing.T, fset *token.FileSet, pairs []string) side {
 	s, err := listRevisionSide(dir, "the fixture", fset)
 	if err != nil {
 		t.Fatalf("listRevisionSide: %v", err)
+	}
+	if s.startup, err = startupfx.Load(dir); err != nil {
+		t.Fatalf("startupfx.Load: %v", err)
 	}
 	s.tracked = map[string]bool{}
 	for name := range maps.Keys(files) {
@@ -126,8 +131,8 @@ func TestMoveBringingAPackageWithAnEffectfulVariableIntoABinaryIsRefused(t *test
 	refusedOnly(t, importMove(t, "package a\n\nimport \"os\"\n\nvar setErr = os.Setenv(\"CEP_MODE\", \"x\")\n\n"+
 		"func F() int { return 1 }\n"),
 		"imports q: the test binary now imports example.com/m/a, whose start-up sets setErr with an effect (calls "+
-			"os.Setenv); a move may change the packages a test binary imports only when none it adds or removes has "+
-			"start-up work")
+			"os.Setenv: calls syscall.Setenv: calls the function value syscall.copyenv); a move may change the packages "+
+			"a test binary imports only when none it adds or removes has start-up work")
 }
 
 func TestMoveBringingAPackageWithNoStartUpWorkIntoABinaryIsEqual(t *testing.T) {

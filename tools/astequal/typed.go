@@ -101,7 +101,7 @@ func listRevisionSide(tree, revName string, fset *token.FileSet) (side, error) {
 	}
 	s := side{files: map[string][]byte{}, module: mainModulePath(entries), sources: map[string][]string{}}
 	exports := map[string]string{}
-	listed := &listedImporter{importMaps: map[string]map[string]string{}, imports: map[string][]string{},
+	listed := &listedImporter{imports: map[string][]string{},
 		ignored:   map[string][]string{},
 		initTasks: sync.OnceValues(func() (map[string]string, error) { return initTasks(tree, entries) })}
 	for _, e := range entries {
@@ -110,7 +110,6 @@ func listRevisionSide(tree, revName string, fset *token.FileSet) (side, error) {
 		listed.ignored[path] = inDir(e.Dir, e.IgnoredGoFiles)
 		if !isInModule(path, s.module) {
 			exports[e.ImportPath] = e.Export
-			listed.importMaps[e.Dir] = e.ImportMap
 			s.sources[e.ImportPath] = inDir(e.Dir, e.GoFiles)
 			continue
 		}
@@ -151,12 +150,8 @@ func inDir(dir string, names []string) []string {
 // listedImporter imports packages from the export data go list built for one revision, and reads from the same archives
 // the order in which each test binary initialises its packages.
 type listedImporter struct {
-	gc types.Importer
-	// importMaps are the ImportMaps of the packages outside the module, by directory. A standard package writes
-	// golang.org/x/net/... for the copy under GOROOT/src/vendor, which go list and the export data name
-	// vendor/golang.org/x/net/...; only the map says so.
-	importMaps map[string]map[string]string
-	imports    map[string][]string // the packages each listed package imports, both by go list's ImportPath
+	gc      types.Importer
+	imports map[string][]string // the packages each listed package imports, both by go list's ImportPath
 	// initTasks are the listed packages' init tasks (the function of that name), read once, when first asked for
 	initTasks func() (map[string]string, error)
 	ignored   map[string][]string // the Go files each package's listed build leaves out, by import path
@@ -164,14 +159,6 @@ type listedImporter struct {
 
 // Import is the package at an import path already resolved, as a module unit's importer asks for it.
 func (l *listedImporter) Import(path string) (*types.Package, error) { return l.gc.Import(path) }
-
-// ImportFrom is the package the import path names where a source file in dir writes it.
-func (l *listedImporter) ImportFrom(path, dir string, _ types.ImportMode) (*types.Package, error) {
-	if to, ok := l.importMaps[dir][path]; ok {
-		path = to
-	}
-	return l.gc.Import(path)
-}
 
 // cgoFiles are the names of the files of package pkg, its test files left out, that only a build with cgo compiles. go
 // list runs without cgo, so it names them among the files it ignores, beside those no build here compiles. A file
