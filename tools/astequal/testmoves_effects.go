@@ -9,14 +9,13 @@ import (
 	"strings"
 )
 
-// observedEffectRefusals judge each variable a move brings into another directory whose start-up has an effect
-// (startupJudge): the move changes which test binary runs the effect, so it is refused unless nothing can observe the
-// change, that is unless no test ran in the destination's binary before the move and, for a moved variable (not a
-// copy, whose from stays), no test stays in the source's binary after it. Each refusal names the effect and the first
-// such test.
+// observedEffectRefusals judge each variable a move brings into another directory that registers a flag, the one
+// start-up effect the precondition allows: the move changes which test binary knows the flag, so it is refused unless
+// nothing can observe the change, that is unless no test ran in the destination's binary before the move and, for a
+// moved variable (not a copy, whose from stays), no test stays in the source's binary after it. Each refusal names the
+// registering call and the first such test.
 func (mp *moveProof) observedEffectRefusals(arrivals []arrival) []string {
 	before, after := initPlaces(mp.bc), initPlaces(mp.ac)
-	jb, ja := newStartupJudge(mp.bc), newStartupJudge(mp.ac)
 	const rule = "; a variable with a start-up effect moves only when no test stays in its source's binary and none " +
 		"runs in its destination's before the move"
 	var refused []string
@@ -26,13 +25,13 @@ func (mp *moveProof) observedEffectRefusals(arrivals []arrival) []string {
 			continue
 		}
 		at := fmt.Sprintf("start-up %s -> %s: ", from, to)
-		if effect := firstEffect(ja, after, a.after); effect != "" {
+		if effect := registeredFlag(after[a.after]); effect != "" {
 			if test := firstTestIn(mp.bc, to); test != "" {
 				refused = append(refused, fmt.Sprintf("%sthe arriving %s has a start-up effect (%s) and %s's test "+
 					"binary already runs %s%s", at, qualifiedName(a.after), effect, to, test, rule))
 			}
 		}
-		if effect := firstEffect(jb, before, a.before); effect != "" && !a.copied {
+		if effect := registeredFlag(before[a.before]); effect != "" && !a.copied {
 			if test := firstTestIn(mp.ac, from); test != "" {
 				refused = append(refused, fmt.Sprintf("%sthe departing %s had a start-up effect (%s) and %s's test "+
 					"binary still runs %s%s", at, qualifiedName(a.before), effect, from, test, rule))
@@ -47,16 +46,19 @@ func varDir(c *typeCheckedSide, v *types.Var) string {
 	return path.Dir(c.fset.Position(v.Pos()).Filename)
 }
 
-// firstEffect is the first effect of v's start-up; "" when v has no initialiser or its start-up has no effect.
-func firstEffect(j *startupJudge, vars map[*types.Var]binaryVar, v *types.Var) string {
-	bv, held := vars[v]
-	if !held {
+// registeredFlag is the call with which a variable's initialiser registers a flag ("calls flag.Bool"); "" for another
+// initialiser or none. The precondition allows a registration only as a whole initialiser, and of package flag's other
+// functions only NewFlagSet, which registers nothing.
+func registeredFlag(bv binaryVar) string {
+	call, ok := ast.Unparen(bv.value).(*ast.CallExpr)
+	if !ok {
 		return ""
 	}
-	if start := j.exprs(bv.info, bv.value); !start.effectFree() {
-		return start.effects[0]
+	fn := calledFunc(bv.info, &ast.CallExpr{Fun: ast.Unparen(call.Fun)})
+	if fn == nil || fn.Pkg() == nil || fn.Pkg().Path() != "flag" || fn.Name() == "NewFlagSet" {
+		return ""
 	}
-	return ""
+	return "calls " + fn.FullName()
 }
 
 // firstTestIn is the first, by name, of the tests, benchmarks, fuzz targets and examples go test finds in dir's test
