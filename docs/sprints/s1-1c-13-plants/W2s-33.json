@@ -1,0 +1,462 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W2s-33#0",
+      "assertion": "internal/playback/live_error_semantics_test.go:120",
+      "successor": "internal/playback/live_error_semantics_test.go:204",
+      "file": "internal/runtime/runtime.go",
+      "find": "\tr, err := New(cfg)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tfor i := range apps {\n",
+      "replace": "\tr, err := New(cfg)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tif len(apps) > 0 {\n\t\t_ = r.Close(context.Background())\n\t\treturn nil, ErrClosed\n\t}\n\tfor i := range apps {\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#1",
+      "assertion": "internal/playback/live_error_semantics_test.go:120",
+      "successor": "internal/playback/live_error_semantics_test.go:45",
+      "file": "internal/runtime/runtime.go",
+      "find": "\tr, err := New(cfg)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tfor i := range apps {\n",
+      "replace": "\tr, err := New(cfg)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tif len(apps) > 0 {\n\t\t_ = r.Close(context.Background())\n\t\treturn nil, ErrInactive\n\t}\n\tfor i := range apps {\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#2",
+      "assertion": "internal/playback/live_error_semantics_test.go:120",
+      "successor": "internal/playback/live_error_semantics_test.go:53",
+      "file": "internal/runtime/shutdown.go",
+      "find": "func (r *Runtime) Close(ctx context.Context) error {\n",
+      "replace": "func (r *Runtime) Close(ctx context.Context) error {\n\tif err := r.closeEach(ctx); err != nil {\n\t\treturn err\n\t}\n\treturn ErrClosed\n}\n\nfunc (r *Runtime) closeEach(ctx context.Context) error {\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#3",
+      "assertion": "internal/playback/live_error_semantics_test.go:120",
+      "successor": "internal/playback/live_error_semantics_test.go:33",
+      "file": "internal/plan/body.go",
+      "find": "\t\tvals[p.idx] = v\n",
+      "replace": "\t\tif v.Kind == event.TInt {\n\t\t\tv = event.Value{Kind: event.TFloat, F: float64(v.I)}\n\t\t}\n\t\tvals[p.idx] = v\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#4",
+      "assertion": "internal/playback/live_error_semantics_test.go:118",
+      "file": "internal/plan/plan.go",
+      "find": "\tp := &App{}\n\tids := make(map[string]int, len(app.Streams))\n",
+      "replace": "\tif app != nil {\n\t\treturn nil, errors.New(\"planted: Build fails\")\n\t}\n\tp := &App{}\n\tids := make(map[string]int, len(app.Streams))\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#5",
+      "assertion": "internal/playback/live_error_semantics_test.go:119",
+      "file": "internal/event/event.go",
+      "find": "func (s Schema) Stream() string { return s.stream }",
+      "replace": "func (s Schema) Stream() string {\n\treturn s.stream + \"?\"\n}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#6",
+      "assertion": "internal/playback/live_error_semantics_test.go:127",
+      "file": "internal/runtime/boundary.go",
+      "find": "\tif err := checkEvent(app, &a.app, e); err != nil {\n\t\treturn err\n",
+      "replace": "\tif err := checkEvent(app, &a.app, e); err != nil {\n\t\treturn nil\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#7",
+      "assertion": "internal/playback/live_error_semantics_test.go:131",
+      "file": "internal/runtime/stats.go",
+      "find": "\trep, err := r.request(ctx, item{kind: iStats})\n",
+      "replace": "\trep, err := r.request(ctx, item{kind: iStats})\n\trep.stats.Streams = nil\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#8",
+      "assertion": "internal/playback/live_error_semantics_test.go:134",
+      "file": "internal/runtime/ingest.go",
+      "find": "\tig.counts[stream].rejected++\n",
+      "replace": "\tig.counts[stream].rejected += 2\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#9",
+      "assertion": "internal/playback/live_error_semantics_test.go:137",
+      "file": "internal/runtime/stats.go",
+      "find": "\trep, err := r.request(ctx, item{kind: iStats})\n",
+      "replace": "\trep, err := r.request(ctx, item{kind: iStats})\n\trep.stats.Rules = nil\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#10",
+      "assertion": "internal/playback/live_error_semantics_test.go:139",
+      "file": "internal/runtime/stats.go",
+      "find": "\t\t\trs.Errored += int64(it.stats.emits[ai][ri].Errored)\n",
+      "replace": "\t\t\trs.Errored += 2 * int64(it.stats.emits[ai][ri].Errored)\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#11",
+      "assertion": "internal/playback/live_error_semantics_test.go:144",
+      "file": "internal/plan/body.go",
+      "find": "func (b *body) emitOrSuppress(a *Anchor, e event.Event) {\n",
+      "replace": "func (b *body) emitOrSuppress(a *Anchor, e event.Event) {\n\tif e.StreamID >= 0 {\n\t\treturn\n\t}\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#12",
+      "assertion": "internal/playback/live_error_semantics_test.go:156",
+      "successor": "internal/playback/live_error_semantics_test.go:240",
+      "file": "internal/runtime/runtime.go",
+      "find": "\tr, err := New(cfg)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tfor i := range apps {\n",
+      "replace": "\tr, err := New(cfg)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tif len(apps) > 0 {\n\t\t_ = r.Close(context.Background())\n\t\treturn nil, errors.New(\"planted: Start fails\")\n\t}\n\tfor i := range apps {\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestSendPayloadRefusesAWrongTarget"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestSendPayloadRefusesAWrongTarget"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#13",
+      "assertion": "internal/playback/live_error_semantics_test.go:158",
+      "file": "internal/runtime/boundary.go",
+      "find": "func (r *Runtime) SendPayload(ctx context.Context, app AppID, stream int, payload []byte) error {\n",
+      "replace": "func (r *Runtime) SendPayload(ctx context.Context, app AppID, stream int, payload []byte) error {\n\tif stream == 0 && app == 0 {\n\t\treturn ErrInactive\n\t}\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestSendPayloadRefusesAWrongTarget"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestSendPayloadRefusesAWrongTarget"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#14",
+      "assertion": "internal/playback/live_error_semantics_test.go:171",
+      "file": "internal/runtime/boundary.go",
+      "find": "\tif stream < 0 || stream >= len(a.app.Streams) || a.app.Streams[stream].Derived {\n",
+      "replace": "\tif stream >= 0 && stream < len(a.app.Streams) && a.app.Streams[stream].Derived {\n\t\treturn nil\n\t}\n\tif stream < 0 || stream >= len(a.app.Streams) || a.app.Streams[stream].Derived {\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestSendPayloadRefusesAWrongTarget"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestSendPayloadRefusesAWrongTarget"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#15",
+      "assertion": "internal/playback/live_error_semantics_test.go:176",
+      "file": "internal/plan/body.go",
+      "find": "func (b *body) emitOrSuppress(a *Anchor, e event.Event) {\n",
+      "replace": "func (b *body) emitOrSuppress(a *Anchor, e event.Event) {\n\tif b.stats.Suppressed == 0 {\n\t\treturn\n\t}\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestSendPayloadRefusesAWrongTarget"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestSendPayloadRefusesAWrongTarget"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#16",
+      "assertion": "internal/playback/live_error_semantics_test.go:232",
+      "successor": "internal/playback/live_error_semantics_test.go:316",
+      "file": "internal/runtime/runtime.go",
+      "find": "\tr, err := New(cfg)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tfor i := range apps {\n",
+      "replace": "\tr, err := New(cfg)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tif len(apps) > 0 {\n\t\t_ = r.Close(context.Background())\n\t\treturn nil, ErrDrained\n\t}\n\tfor i := range apps {\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#17",
+      "assertion": "internal/playback/live_error_semantics_test.go:230",
+      "file": "internal/plan/plan.go",
+      "find": "\tp := &App{}\n\tids := make(map[string]int, len(app.Streams))\n",
+      "replace": "\tif len(app.Rules) == 2 {\n\t\treturn nil, errors.New(\"planted: a two-rule program fails\")\n\t}\n\tp := &App{}\n\tids := make(map[string]int, len(app.Streams))\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#18",
+      "assertion": "internal/playback/live_error_semantics_test.go:231",
+      "file": "internal/event/event.go",
+      "find": "func (s Schema) Stream() string { return s.stream }",
+      "replace": "func (s Schema) Stream() string {\n\tif s.stream == \"S\" {\n\t\treturn \"S?\"\n\t}\n\treturn s.stream\n}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#19",
+      "assertion": "internal/playback/live_error_semantics_test.go:254",
+      "file": "internal/runtime/boundary.go",
+      "find": "func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {\n",
+      "replace": "func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {\n\tif e.StreamID >= 0 {\n\t\treturn ErrInactive\n\t}\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#20",
+      "assertion": "internal/playback/live_error_semantics_test.go:262",
+      "file": "internal/runtime/stats.go",
+      "find": "\trep, err := r.request(ctx, item{kind: iStats})\n",
+      "replace": "\trep, err := r.request(ctx, item{kind: iStats})\n\trep.stats.Streams = rep.stats.Streams[:0]\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#21",
+      "assertion": "internal/playback/live_error_semantics_test.go:285",
+      "file": "internal/runtime/boundary.go",
+      "find": "func (r *Runtime) SendPayload(ctx context.Context, app AppID, stream int, payload []byte) error {\n",
+      "replace": "func (r *Runtime) SendPayload(ctx context.Context, app AppID, stream int, payload []byte) error {\n\tif app >= 0 {\n\t\treturn ErrDrained\n\t}\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#22",
+      "assertion": "internal/playback/live_error_semantics_test.go:286",
+      "file": "internal/runtime/ingest.go",
+      "find": "\te.Invisibles = text.IngestFlags(e.Values)\n",
+      "replace": "\te.Invisibles = text.IngestFlags(e.Values) && e.StreamID < 0\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#23",
+      "assertion": "internal/playback/live_error_semantics_test.go:287",
+      "file": "internal/runtime/boundary.go",
+      "find": "\tsch := a.Schemas[e.StreamID]\n",
+      "replace": "\tsch := a.Schemas[e.StreamID]\n\tfor i := range sch.NumAttrs() {\n\t\tif sch.Attr(i).Name == event.InvisiblesAttr {\n\t\t\treturn ErrInactive\n\t\t}\n\t}\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#24",
+      "assertion": "internal/playback/live_error_semantics_test.go:288",
+      "file": "internal/runtime/ingest.go",
+      "find": "\te.Invisibles = text.IngestFlags(e.Values)\n",
+      "replace": "\te.Invisibles = text.IngestFlags(e.Values) && (ig.flags == nil || ig.flags[e.StreamID] < 0)\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#25",
+      "assertion": "internal/playback/live_error_semantics_test.go:120",
+      "successor": "internal/playback/live_error_semantics_test.go:33",
+      "file": "internal/plan/body.go",
+      "find": "\t\tvals[b.tsIdx] = event.Value{Kind: event.TTimestamp, T: e.Ts}\n",
+      "replace": "\t\tvals[b.tsIdx] = event.Value{Kind: event.TTimestamp, T: 1<<63 - 1}\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#26",
+      "assertion": "internal/playback/live_error_semantics_test.go:120",
+      "successor": "internal/playback/live_error_semantics_test.go:33",
+      "file": "internal/plan/body.go",
+      "find": "\tb.emitOrSuppress(&in.Op.(*state).anchor, event.Event{StreamID: b.target, Ts: e.Ts, Values: vals})\n",
+      "replace": "\tb.emitOrSuppress(&in.Op.(*state).anchor, event.Event{StreamID: b.target, Ts: 1<<63 - 1, Values: vals})\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestEachErrorClassMovesOnlyItsOwnCounters"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-33#27",
+      "assertion": "internal/playback/live_error_semantics_test.go:232",
+      "successor": "internal/playback/live_error_semantics_test.go:33",
+      "file": "internal/plan/body.go",
+      "find": "\tb.emitOrSuppress(&in.Op.(*state).anchor, event.Event{StreamID: b.target, Ts: e.Ts, Values: vals})\n",
+      "replace": "\tb.emitOrSuppress(&in.Op.(*state).anchor, event.Event{StreamID: b.target, Ts: e.Ts, Values: append(vals[:len(vals):len(vals)], event.Value{Kind: event.TInt})})\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestInvisiblesFlagIsReadableOnEveryStream"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

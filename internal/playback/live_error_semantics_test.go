@@ -1,17 +1,101 @@
 package playback_test
 
 // The runtime's error semantics (SEMANTICS §10) and the invisible-character flag, live: the program's text through
-// the real runtime, its payloads through SendPayload. The tests run on the live harness (live_helpers_test.go), whose
-// sinks render each output through playback.AppendEvent, and runtime's tests may not import playback
-// (tools/importcheck/rules.json), so they stay here beside it.
+// the real runtime, its payloads through SendPayload. startCounting runs them: the live harness (live_helpers_test.go)
+// without its canonical rendering, which is playback's.
 
 import (
+	"context"
 	"fmt"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/vorsar/cep/internal/event"
+	"github.com/vorsar/cep/internal/plan"
 	"github.com/vorsar/cep/internal/runtime"
 )
+
+// startCounting is startLive for tests that count outputs or read two values of each: no recorder, and every output
+// kept as keep writes it instead of as its canonical line, so it needs nothing of playback. Each output must still
+// carry its stream's attributes, each of its declared type, and no timestamp outside the years 0000 to 9999.
+func startCounting(t testing.TB, p *plan.App, shards int, now func() int64, keep func(event.Schema, event.Event) string) *liveRun {
+	t.Helper()
+	l := &liveRun{t: t, p: p, res: runOutputs{outs: map[int][]string{}}}
+	var sinks []runtime.SinkBinding
+	for i, st := range p.Streams {
+		if !st.Derived {
+			continue
+		}
+		sinks = append(sinks, runtime.SinkBinding{Stream: i, Sink: func(e event.Event) error {
+			line := "" // an output that does not conform counts, unread: keep may index past its values
+			if err := conforms(st.Schema, e); err != nil {
+				t.Errorf("output %v: %v", e, err)
+			} else {
+				line = keep(st.Schema, e)
+			}
+			l.mu.Lock()
+			l.res.outs[e.StreamID] = append(l.res.outs[e.StreamID], line)
+			l.mu.Unlock()
+			return nil
+		}})
+	}
+	r, err := runtime.Start(runtime.Config{Shards: shards, Now: now, TickEvery: 0}, []runtime.App{runtime.FromPlan(p, nil, sinks)})
+	if err != nil {
+		t.Fatalf("runtime.Start (shards %d): %v", shards, err)
+	}
+	l.r = r
+	l.ctx, l.cancel = context.WithTimeout(context.Background(), 60*time.Second) // only breaks a hang
+	t.Cleanup(func() {
+		cctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if err := r.Close(cctx); err != nil {
+			t.Errorf("Close: %v", err)
+		}
+		l.cancel()
+	})
+	return l
+}
+
+// conforms is nil when e carries one value per attribute of s, each of its declared type (a null keeps its type), and
+// every timestamp in it, e's own included, is an instant RFC 3339 can write: the years 0000 to 9999.
+func conforms(s event.Schema, e event.Event) error {
+	if len(e.Values) != s.NumAttrs() {
+		return fmt.Errorf("stream %q: %d values for %d attributes", s.Stream(), len(e.Values), s.NumAttrs())
+	}
+	for i, v := range e.Values {
+		a := s.Attr(i)
+		if v.Kind != a.Type {
+			return fmt.Errorf("stream %q: attribute %q holds a %v value; it is declared %v", s.Stream(), a.Name, v.Kind, a.Type)
+		}
+		if v.Kind == event.TTimestamp && !v.Null && !event.TimestampInRange(v.T) {
+			return fmt.Errorf("stream %q: attribute %q holds %d ms, outside the years 0000 to 9999", s.Stream(), a.Name, v.T)
+		}
+	}
+	if !event.TimestampInRange(e.Ts) {
+		return fmt.Errorf("stream %q: Ts %d ms, outside the years 0000 to 9999", s.Stream(), e.Ts)
+	}
+	return nil
+}
+
+// outputValues is e's values, for the tests that count outputs and print them only on a failure.
+func outputValues(_ event.Schema, e event.Event) string { return fmt.Sprint(e.Values) }
+
+// keyAndFlag is "<k> <flag>" of an output of invisiblesFlagProgram; a null flag is "null", as JSON writes it.
+func keyAndFlag(s event.Schema, e event.Event) string {
+	var k, flag string
+	for i, v := range e.Values {
+		switch {
+		case s.Attr(i).Name == "k":
+			k = v.Str
+		case s.Attr(i).Name == "flag" && v.Null:
+			flag = "null"
+		case s.Attr(i).Name == "flag":
+			flag = fmt.Sprint(v.B)
+		}
+	}
+	return k + " " + flag
+}
 
 // errorClassesProgram: one source stream S read by three rules. Divide is keyed by the optional k and divides by d; Cast
 // casts the text tag to an int; Plain is key-less and fires on every accepted event — the witness that an event a
@@ -117,7 +201,7 @@ func TestEachErrorClassMovesOnlyItsOwnCounters(t *testing.T) {
 			t.Parallel()
 			p := buildProgram(t, "errors.cep", errorClassesProgram)
 			s := streamIndex(t, p, "S")
-			live := startLive(t, p, 2, newSteppingClock(ldT0, ldSec).now, nil)
+			live := startCounting(t, p, 2, newSteppingClock(ldT0, ldSec).now, outputValues)
 			for _, js := range row.payloads {
 				live.payload(s, js)
 			}
@@ -153,7 +237,7 @@ func TestEachErrorClassMovesOnlyItsOwnCounters(t *testing.T) {
 func TestSendPayloadRefusesAWrongTarget(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "errors.cep", errorClassesProgram)
-	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, nil)
+	live := startCounting(t, p, 1, newSteppingClock(ldT0, ldSec).now, outputValues)
 	if err := live.r.SendPayload(live.ctx, 0, streamIndex(t, p, "S"), []byte(streamSPayload(0))); err != nil {
 		t.Fatalf("SendPayload on S: %v; want nil", err)
 	}
@@ -229,7 +313,7 @@ func runFlagCases(t *testing.T, src, name, out string) (map[string]string, int64
 	t.Helper()
 	p := buildProgram(t, "flag.cep", src)
 	s := streamIndex(t, p, name)
-	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, nil)
+	live := startCounting(t, p, 1, newSteppingClock(ldT0, ldSec).now, keyAndFlag)
 	sch := p.Streams[s].Schema
 	for _, c := range flagCases(name) {
 		if c.payload != "" {
@@ -257,7 +341,8 @@ func runFlagCases(t *testing.T, src, name, out string) (map[string]string, int64
 	res := live.finish()
 	flags := map[string]string{}
 	for _, line := range res.outs[streamIndex(t, p, out)] {
-		flags[attrOf(line, "k")] = attrOf(line, "flag")
+		k, flag, _ := strings.Cut(line, " ")
+		flags[k] = flag
 	}
 	return flags, streamStatsOf(t, res.stats, s).FlagOverrides
 }
