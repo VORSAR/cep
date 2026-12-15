@@ -616,6 +616,7 @@ class Initialisers(Rule):
             ("m['a'] = 1", "stores m['a']"),
             ("m.append(1)", "m.append changes a value made elsewhere"),
             ("m += [1]", "changes m in place"),
+            ("m -= {1}", "changes m in place"),
             ("s = SEEN\n    s.append(1)", "s.append changes a value made elsewhere"),
             ("for s in SEEN:\n        s['a'] = 1", "stores s['a']"),
             ("s = [SEEN]\n    s[0].append(1)", "s[0].append changes a value made elsewhere"),
@@ -669,6 +670,47 @@ class Initialisers(Rule):
             }
         )
 
+    def test_what_a_name_stood_for_first_is_not_guessed(self):
+        mine = "gate.x.tests.test_t.go"
+        self.assertEach(
+            {
+                "a name bound again": ("def go():\n    pass\ngo = print\nX = go()\n", 4, effect("X", mine)),
+                "a function defined again": (
+                    "def go():\n    print(1)\nX = go()\ndef go():\n    pass\n",
+                    3,
+                    effect("X", mine),
+                ),
+            }
+        )
+
+    def test_what_a_followed_function_defines_is_judged_as_it_is_made(self):
+        where = " in gate.x.tests.test_t.go"
+        meta = "class M(type):\n    pass\n"
+        self.assertEach(
+            {
+                "a bare decorator": (
+                    "def go():\n    @print\n    def g():\n        pass\nX = go()\n",
+                    5,
+                    effect("X", "print" + where),
+                ),
+                "a metaclass": (
+                    meta + "def go():\n    class L(metaclass=M):\n        pass\nX = go()\n",
+                    6,
+                    effect("X", "a metaclass" + where),
+                ),
+            }
+        )
+
+    def test_an_annotation_is_judged_because_the_floor_python_evaluates_it(self):
+        self.assertEach(
+            {
+                "a parameter's": ("def f(x: print('a')):\n    pass\n", 1, effect("f", "print")),
+                "a return's": ("def f() -> print('a'):\n    pass\n", 1, effect("f", "print")),
+                "a name's": ("X: print('a') = 1\n", 1, effect("X", "print")),
+                "a class's": ("class K:\n    X: print('a')\n", 2, effect("X", "print")),
+            }
+        )
+
     def test_a_shared_value_put_in_an_own_one_stays_shared(self):
         where = " changes a value made elsewhere in gate.x.tests.test_t.go"
         for body, why in (
@@ -676,6 +718,7 @@ class Initialisers(Rule):
             ("s = []\n    s.append(SEEN)\n    s[0].append(1)", "s[0].append"),
             ("s = {}\n    s.setdefault('a', SEEN).append(1)", "s.setdefault('a', SEEN).append"),
             ("s = list(SEEN)\n    s[0].append(1)", "s[0].append"),
+            ("s = []\n    t = s\n    t.append(SEEN)\n    s[0].append(1)", "s[0].append"),
         ):
             with self.subTest(body):
                 text = f"SEEN = [[]]\ndef go():\n    {body}\nX = go()\n"
@@ -893,6 +936,7 @@ class SharedValues(Rule):
         self.assertEach(
             {
                 "a local": (rows + method("r = ROWS\nr.append(1)"), 4, shared("ROWS")),
+                "added to in place": (rows + method("r = ROWS\nr += [1]"), 4, shared("ROWS")),
                 "a part": (rows + method("r = ROWS[0]\nr['a'] = 1"), 4, shared("ROWS")),
                 "an item of a loop": (rows + method("for r in ROWS:\n    r['a'] = 1"), 4, shared("ROWS")),
                 "a value of a loop": (rows + method("for k, v in ROWS.items():\n    v.append(1)"), 4, shared("ROWS")),
@@ -965,6 +1009,10 @@ class SharedValues(Rule):
                 ),
                 "a module's function named as a mutator": f"from {PACKAGE} import support_b\n"
                 + method("support_b.use()"),
+                "a number, text and a tuple": (
+                    "N = 1\nS = 'a' + 'b'\nT = (1,)\n"
+                    + method("n, = (1,)\nm = N\nm += 1\ns = S\ns += 'c'\nt = T\nt += (2,)")
+                ),
                 "a product module's own state": "import sys\n" + method("sys.path.insert(0, 'x')"),
             }
         )
