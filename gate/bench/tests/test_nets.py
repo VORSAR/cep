@@ -5,6 +5,7 @@ import dataclasses
 import faulthandler
 import json
 import os
+import re
 import resource
 import shutil
 import signal
@@ -1432,9 +1433,10 @@ class RealAnchorsCheck(unittest.TestCase):
     it finds. Whether a net is stale is the nets-anchors row's to say."""
 
     def test_it_reaches_a_verdict_on_the_committed_list_within_10_s_of_cpu_time(self):
-        """A green verdict (exit 0) and a red one (exit 1) both pass, once the summary line is printed: a commit that
-        renames a test a net names is red in the row until the commit that re-anchors the net. A check that could not
-        judge the list (exit 2) fails. The 10 s are CPU time, its git children's included, not wall, since pytests
+        """A green verdict (exit 0) and a red one (exit 1, with a `failed:` line) both pass, once the summary line is
+        printed: a commit that renames a test a net names is red in the row until the commit that re-anchors the net.
+        A check that could not judge the list (exit 2) fails, and so does one that crashed after its summary, which
+        exits 1 and names no failure. The 10 s are CPU time, its git children's included, not wall, since pytests
         runs modules in parallel and T2 measured 6.3 s of wall for a run of 0.8 s alone; a check that ran a git
         process per file, as changes_of does (18.9 s measured), fails it."""
         faulthandler.dump_traceback_later(120, exit=True)
@@ -1459,7 +1461,7 @@ class RealAnchorsCheck(unittest.TestCase):
             cpu_s = (ended.ru_utime - begun.ru_utime) + (ended.ru_stime - begun.ru_stime)
             with open(out, "rb") as f:
                 said = f.read().decode("utf-8", errors="replace")
-        self.assertIn(done.returncode, (0, 1), said)
+        self.assertEqual(done.returncode, 1 if re.search(r"(?m)^failed: ", said) else 0, said)
         self.assertRegex(said, r"(?m)^nets-anchors: \d+ nets, \d+ retired, \d+ plants, \d+ stale; ", said)
         self.assertLess(cpu_s, 10.0, said)
 
