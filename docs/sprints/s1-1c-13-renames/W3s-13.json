@@ -1,0 +1,15 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the smells row's go-files coverage tests join the golangci config tests",
+ "moves": [
+  {
+   "from": "gate.runner.tests.test_rows_smells_findings",
+   "to": "gate.runner.tests.test_golangci",
+   "decls": [
+    "GoFilesCovered"
+   ],
+   "qualifiers": {},
+   "copies": []
+  }
+ ]
+}
