@@ -1427,13 +1427,16 @@ class Sigterm(unittest.TestCase):
             self.fail(f"left running: {self.live_in_groups()}\n{text}")
 
 
-class RealAnchors(unittest.TestCase):
-    """The real --anchors over the committed gate/nets.json exits 0 within 10 s."""
+class RealAnchorsCheck(unittest.TestCase):
+    """The real `nets.py --anchors` over the committed gate/nets.json: how fast it judges and that it can, never what
+    it finds. Whether a net is stale is the nets-anchors row's to say."""
 
-    def test_the_committed_nets_anchor_within_10_s(self):
-        """The real check over the committed list exits 0 within 10 s of CPU time, its git children's included: CPU,
-        not wall, since pytests runs modules in parallel and T2 measured 6.3 s of wall for a run of 0.8 s alone; a check
-        that ran a git process per file, as changes_of does (18.9 s measured), still fails it."""
+    def test_it_reaches_a_verdict_on_the_committed_list_within_10_s_of_cpu_time(self):
+        """A green verdict (exit 0) and a red one (exit 1) both pass, once the summary line is printed: a commit that
+        renames a test a net names is red in the row until the commit that re-anchors the net. A check that could not
+        judge the list (exit 2) fails. The 10 s are CPU time, its git children's included, not wall, since pytests
+        runs modules in parallel and T2 measured 6.3 s of wall for a run of 0.8 s alone; a check that ran a git
+        process per file, as changes_of does (18.9 s measured), fails it."""
         faulthandler.dump_traceback_later(120, exit=True)
         self.addCleanup(faulthandler.cancel_dump_traceback_later)
         with tempfile.TemporaryDirectory() as tmp:
@@ -1456,7 +1459,8 @@ class RealAnchors(unittest.TestCase):
             cpu_s = (ended.ru_utime - begun.ru_utime) + (ended.ru_stime - begun.ru_stime)
             with open(out, "rb") as f:
                 said = f.read().decode("utf-8", errors="replace")
-        self.assertEqual(done.returncode, 0, said)
+        self.assertIn(done.returncode, (0, 1), said)
+        self.assertRegex(said, r"(?m)^nets-anchors: \d+ nets, \d+ retired, \d+ plants, \d+ stale; ", said)
         self.assertLess(cpu_s, 10.0, said)
 
 
