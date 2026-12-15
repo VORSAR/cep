@@ -24,7 +24,7 @@ func TestSinkCollectsCopies(t *testing.T) {
 	src := inmemory.NewSource(0)
 	h, sink := deployForward(t, ctx, src)
 	for i := 1; i <= 3; i++ {
-		if err := src.Push(ctx, "", keyRow("a", i)); err != nil {
+		if err := src.Push(ctx, "", fcRow("a", int64(i), fcAt(float64(i)))); err != nil {
 			t.Fatalf("Push: %v", err)
 		}
 	}

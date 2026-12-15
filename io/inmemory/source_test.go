@@ -111,7 +111,7 @@ func TestSourcePumpsUntilClosed(t *testing.T) {
 	src := inmemory.NewSource(0)
 	h, sink := deployForward(t, ctx, src)
 	for i := 1; i <= 3; i++ {
-		if err := src.Push(ctx, "", keyRow("a", i)); err != nil {
+		if err := src.Push(ctx, "", fcRow("a", int64(i), fcAt(float64(i)))); err != nil {
 			t.Fatalf("Push %d: %v", i, err)
 		}
 	}
@@ -138,7 +138,7 @@ func TestCloseThenStopDeliversEverything(t *testing.T) {
 	src := inmemory.NewSource(16)
 	h, sink := deployForward(t, ctx, src)
 	for i := 0; i < 1000; i++ {
-		if err := src.Push(ctx, "", keyRow("a", i)); err != nil {
+		if err := src.Push(ctx, "", fcRow("a", int64(i), fcAt(float64(i)))); err != nil {
 			t.Fatalf("Push %d: %v", i, err)
 		}
 	}
@@ -158,7 +158,7 @@ func TestStopWithoutCloseAccountsForEveryRow(t *testing.T) {
 	src := inmemory.NewSource(1000)
 	h, sink := deployForward(t, ctx, src)
 	for i := 0; i < 1000; i++ {
-		if err := src.Push(ctx, "", keyRow("a", i)); err != nil {
+		if err := src.Push(ctx, "", fcRow("a", int64(i), fcAt(float64(i)))); err != nil {
 			t.Fatalf("Push %d: %v", i, err)
 		}
 	}
@@ -191,7 +191,7 @@ func TestEndBatchIsCountedByTheStream(t *testing.T) {
 	ctx := testCtx(t)
 	src := inmemory.NewSource(0)
 	h, sink := deployForward(t, ctx, src)
-	if err := src.Push(ctx, "b1", keyRow("a", 1)); err != nil {
+	if err := src.Push(ctx, "b1", fcRow("a", 1, fcAt(1))); err != nil {
 		t.Fatalf("Push: %v", err)
 	}
 	if err := src.EndBatch(ctx, "b1"); err != nil {
