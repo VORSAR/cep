@@ -33,21 +33,15 @@ import unittest
 from datetime import UTC, datetime
 
 from gate.runner import vulndb
-from gate.runner.tests.support_vulndb import entry
+from gate.runner.tests.support_vulndb import ROOT, SHA, entry, member_db, semver, stamp
+from gate.runner.tests.support_vulns import NOW
 
 TESTDATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "testdata", "vulndb")
-NOW = datetime(2026, 11, 13, 12, 0, 0, tzinfo=UTC)
-SHA = "ab" * 32
-ROOT = "/home/dev/.cache/vorsar/cep/vulndb"  # the copy's directory, as the fault texts name it
 
 
 def real(entry_id: str) -> dict:
     with open(os.path.join(TESTDATA, f"{entry_id}.json"), "rb") as f:
         return json.loads(f.read())
-
-
-def semver(*events: dict) -> list[dict]:
-    return [{"type": "SEMVER", "events": list(events)}]
 
 
 PLANTED_XEXP = entry("GO-2099-0001", ("golang.org/x/exp", semver({"introduced": "0"})))
@@ -529,28 +523,6 @@ class Agreement(unittest.TestCase):
         e = real("GO-2024-2730")
         self.assertTrue(e["withdrawn"])
         self.assertTrue(vulndb.affected("v1.2.2", e["affected"][0]["ranges"]))
-
-
-def member_db(**over: object) -> dict[str, bytes]:
-    """A small clean database: one x/net entry, its index lines, db.json modified two days before NOW."""
-    e = entry("GO-2099-0100", ("golang.org/x/net", semver({"introduced": "0"}, {"fixed": "0.62.0"})))
-    members: dict[str, object] = {
-        "index/db.json": {"modified": "2026-11-11T02:51:11Z"},
-        "index/modules.json": [
-            {
-                "path": "golang.org/x/net",
-                "vulns": [{"id": "GO-2099-0100", "modified": "2026-11-01T00:00:00Z", "fixed": "0.62.0"}],
-            }
-        ],
-        "index/vulns.json": [{"id": "GO-2099-0100", "modified": "2026-11-01T00:00:00Z", "aliases": []}],
-        "ID/GO-2099-0100.json": e,
-    }
-    members.update(over)
-    return {k: v if isinstance(v, bytes) else json.dumps(v).encode() for k, v in members.items() if v is not None}
-
-
-def stamp(**over: object) -> dict:
-    return {"fetched": "2026-11-12T08:00:00Z", "sha256": SHA, "url": vulndb.CANONICAL_URL, **over}
 
 
 class CheckDb(unittest.TestCase):
