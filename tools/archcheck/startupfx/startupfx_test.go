@@ -292,6 +292,25 @@ func TestStartupEffectsPlantedLinkedTestdata(t *testing.T) {
 		want{file: "p/testdata/setup/s.go", line: 3, msg: initMsg})
 }
 
+// reflect.TypeOf and the Elem of what it gives are allowed; an effect in an argument or beside the call, any other
+// method of a reflect.Type, and an Elem that may be the module's own are not.
+func TestStartupEffectsPlantedReflect(t *testing.T) {
+	t.Parallel()
+	const bump, elem = "calls example.com/m/p.bump: writes example.com/m/p.count", "calls the interface method (reflect.Type).Elem"
+	const fake = "calls (example.com/m/p.fake).Elem: writes example.com/m/p.count"
+	var wants []want
+	for _, c := range []struct{ name, msg string }{
+		{"argument", bump}, {"beside", bump},
+		{"throughInterface", elem}, {"throughConversion", elem}, {"throughMethod", fake}, {"throughElem", elem},
+		{"otherMethod", "calls the interface method (reflect.Type).Kind"}, {"expression", elem},
+	} {
+		wants = append(wants, want{file: "p/p.go", line: lineOf(t, "plantedreflect", "p/p.go", c.name),
+			msg: c.name + " has a start-up effect: " + c.msg})
+	}
+	checkFixture(t, "plantedreflect", wants...)
+	checkFixture(t, "cleanreflect")
+}
+
 func TestStartupEffectsCleanPure(t *testing.T) {
 	t.Parallel()
 	checkFixture(t, "cleanpure")
