@@ -58,11 +58,14 @@ func Check(root string) ([]Finding, error) {
 	return t.Findings(), nil
 }
 
+// Load is a new Loader's Load.
+func Load(root string) (*Tree, error) { return NewLoader().Load(root) }
+
 // Load reads every Go file under root. Files below a directory holding a go.mod are type-checked with that module's
 // packages, so calls are followed from source; a file outside any module, one this machine's build leaves out and one
 // whose package does not type-check are judged by their syntax alone, and any call in one of their initialisers is
 // refused.
-func Load(root string) (*Tree, error) {
+func (l *Loader) Load(root string) (*Tree, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
@@ -73,7 +76,7 @@ func Load(root string) (*Tree, error) {
 	}
 	t := &Tree{programs: map[string]*program{}}
 	for _, m := range modules {
-		if t.programs[m], err = loadModule(filepath.Join(abs, filepath.FromSlash(m))); err != nil {
+		if t.programs[m], err = l.loadModule(filepath.Join(abs, filepath.FromSlash(m))); err != nil {
 			return nil, err
 		}
 	}
