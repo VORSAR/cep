@@ -403,3 +403,45 @@ func TestMoveKeepingALibraryBeforeThePackageUnderTestIsEqual(t *testing.T) {
 		modeProd, "q/z_test.go", callsZ("q", "TestZ"))
 	noOutcome(t, orderMove(t, "p", "q", "p/p.TestA", callsZ("p", "TestA"), callsZ("q", "TestA"), both))
 }
+
+// cgoSetsMode is package pkg's cgo file, whose init function sets CEP_MODE. go list, run without cgo, ignores it; a
+// build with cgo, as go test -race needs on Linux, compiles it.
+func cgoSetsMode(pkg string) string {
+	return "package " + pkg + "\n\n// int one(void) { return 1; }\nimport \"C\"\n\nimport \"os\"\n\n" +
+		"func init() { _ = os.Setenv(\"CEP_MODE\", \"x\"); _ = C.one() }\n"
+}
+
+// plainF is the Go file of package pkg beside its cgo file: read alone, it has no start-up work.
+func plainF(pkg string) string { return "package " + pkg + "\n\nfunc F() int { return 1 }\n" }
+
+// Run with go test and cgo, TestQ passes before the move and fails after it with Mode x: a's cgo file holds an init
+// function, which now runs in q's binary.
+func TestMoveBringingAPackageWithACgoFileIsRefused(t *testing.T) {
+	t.Parallel()
+	both := []string{"a/a.go", plainF("a"), "a/c.go", cgoSetsMode("a"), "p/p.go", "package p\n", "q/q.go", modeProd,
+		"q/q_test.go", modeTest}
+	refusedOnly(t, listedMoveOutcome(t, append([]string{"p/a_test.go", callsA("p_test")}, both...),
+		append([]string{"q/a_test.go", callsA("q_test")}, both...)),
+		"imports q: the test binary now imports example.com/m/a, whose start-up is not read: cgo (c.go); a move may "+
+			"change the packages a test binary imports only when none it adds or removes has start-up work")
+}
+
+// The same with the cgo file in a package outside the module.
+func TestMoveBringingALibraryWithACgoFileIsRefused(t *testing.T) {
+	t.Parallel()
+	both := append(libModule(plainF("z")), "z/c.go", cgoSetsMode("z"), "p/p.go", "package p\n", "q/q.go", modeProd,
+		"q/q_test.go", modeTest)
+	refusedOnly(t, listedMoveOutcome(t, append([]string{"p/a_test.go", callsZ("p_test", "TestA")}, both...),
+		append([]string{"q/a_test.go", callsZ("q_test", "TestA")}, both...)),
+		"imports q: the test binary now imports z.example/z, whose start-up is not read: cgo (c.go); a move may "+
+			"change the packages a test binary imports only when none it adds or removes has start-up work")
+}
+
+// No build here compiles z's cgo file for another system, and no binary that imports z its test file for cgo builds.
+func TestMoveBringingALibraryWhoseCgoFilesAreNotBuiltIsEqual(t *testing.T) {
+	t.Parallel()
+	both := append(libModule(plainF("z")), "z/c.go", "//go:build plan9\n\n"+cgoSetsMode("z"), "z/c_test.go",
+		"//go:build cgo\n\npackage z\n\nvar one = F()\n", "p/p.go", "package p\n", "q/q.go", modeProd, "q/q_test.go", modeTest)
+	noOutcome(t, listedMoveOutcome(t, append([]string{"p/a_test.go", callsZ("p_test", "TestA")}, both...),
+		append([]string{"q/a_test.go", callsZ("q_test", "TestA")}, both...)))
+}

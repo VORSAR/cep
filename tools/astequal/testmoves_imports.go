@@ -219,8 +219,14 @@ func sideOf(c *typeCheckedSide, mp *moveProof) side {
 
 // startupWork names what the package pkgPath does when a binary starts beyond computing its variables
 // (packageWork), read from its source: a module package's from the side c, another's from the files go list names
-// (side.sources). A package whose source cannot be read or type-checked has start-up work the tool cannot read.
+// (side.sources). A package whose source cannot be read or type-checked has start-up work the tool cannot read, as
+// has one with files only a build with cgo compiles, which the side does not hold.
 func startupWork(s side, c *typeCheckedSide, pkgPath string) string {
+	if listed, ok := s.external.(*listedImporter); ok {
+		if files := listed.cgoFiles(pkgPath); len(files) > 0 {
+			return "is not read: cgo (" + strings.Join(files, ", ") + ")"
+		}
+	}
 	if units := c.unitsOf(pkgPath); len(units) > 0 {
 		return packageWork(c, units[0])
 	}
