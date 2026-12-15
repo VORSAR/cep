@@ -1,0 +1,13 @@
+{
+ "schema": 2,
+ "commit": "chore(nets): re-anchor the net of the failed tracked-list test, its module named for the pytests rows",
+ "edits": [
+  {
+   "file": "gate/nets.json",
+   "net": "G10-9",
+   "field": "py",
+   "from": "gate.runner.tests.test_rows_py.TrackedListFailure.test_a_failed_git_ls_files_is_a_failed_line",
+   "to": "gate.runner.tests.test_rows_pytests.TrackedListFailure.test_a_failed_git_ls_files_is_a_failed_line"
+  }
+ ]
+}
