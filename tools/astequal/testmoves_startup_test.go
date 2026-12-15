@@ -9,8 +9,8 @@ import (
 )
 
 // The start-up cases move TestA from p to q (harnessMoveSides) beside a package-level variable of p or q that TestA
-// never reaches. Check 1 leaves such a variable out when its start-up is effect-free (startup.go's pureFuncs), and
-// compares it, naming the first effect, when not.
+// never reaches. Check 1 leaves such a variable out, since the start-up precondition refuses it when its start-up has an
+// effect.
 
 // stayingVar is a test file of package pkg holding body after its imports.
 func stayingVar(pkg, imports, body string) string {
@@ -20,6 +20,7 @@ func stayingVar(pkg, imports, body string) string {
 func TestMoveLeavingAnEffectFreeBuilderBehindIsEqual(t *testing.T) {
 	t.Parallel()
 	const builder = "func mk(n int) string { return fmt.Sprintf(\"%d\", n) }\n\nvar data = mk(1)\n"
+	var cases []startupCase
 	for _, file := range []string{"p/data_test.go", "q/data_test.go"} {
 		pkg := file[:1] + "_test"
 		bc, ac, b, a := harnessMoveSides(t, moveTestFile("p_test", "1"), moveTestFile("q_test", "1"),
@@ -27,7 +28,9 @@ func TestMoveLeavingAnEffectFreeBuilderBehindIsEqual(t *testing.T) {
 		if _, differ, refused := harnessLinesOf(t, bc, ac, b, a, helperCopy); len(differ)+len(refused) > 0 {
 			t.Errorf("%s: differ %q, refused %q; want neither", file, differ, refused)
 		}
+		cases = append(cases, startupCase{name: file, before: b.files, after: a.files})
 	}
+	wantStartupRefused(t, cases...)
 }
 
 func TestMoveLeavingAnEffectBehindIsRefused(t *testing.T) {

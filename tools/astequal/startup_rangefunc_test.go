@@ -21,10 +21,12 @@ func TestMoveLeavingABuilderThatRangesOverAnEffectBehindIsRefused(t *testing.T) 
 	wantStartupRefused(t, cases...)
 }
 
-func TestMoveLeavingABuilderThatRangesOverAFunctionWithNoEffectBehindIsEqual(t *testing.T) {
+// A range over a function calls it back and forth with the loop's body, which the rule does not follow, whatever the
+// function does.
+func TestMoveLeavingABuilderThatRangesOverAFunctionWithNoEffectBehindIsRefused(t *testing.T) {
 	t.Parallel()
-	wantNoHarnessLine(t, "", "func seq(yield func(int) bool) {}\n\nvar builder = func() int {\n\tfor range seq {\n"+
-		"\t}\n\treturn 1\n}()\n")
+	wantStartupRefused(t, builderCase("an empty iterator", "", "func seq(yield func(int) bool) {}\n\n"+
+		"var builder = func() int {\n\tfor range seq {\n\t}\n\treturn 1\n}()\n", builderEffect("ranges over a function")))
 }
 
 // replaceIter is loop with its ITER placeholder replaced by operand.

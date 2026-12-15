@@ -24,8 +24,9 @@ func TestMoveLeavingABuilderThatUsesUnsafeBehindIsRefused(t *testing.T) {
 	wantStartupRefused(t, cases...)
 }
 
-func TestMoveLeavingABuilderThatConvertsToUintptrWithoutUnsafeBehindIsEqual(t *testing.T) {
+// A conversion to uintptr is refused even of a number: it is how a pointer's sharing is lost.
+func TestMoveLeavingABuilderThatConvertsToUintptrWithoutUnsafeBehindIsRefused(t *testing.T) {
 	t.Parallel()
-	wantNoHarnessLine(t, "", sharedSlice+"var builder = func() int {\n\tu := uintptr(len(shared))\n"+
-		"\treturn int(u)\n}()\n")
+	wantStartupRefused(t, builderCase("a length", "", sharedSlice+"var builder = func() int {\n\tu := uintptr(len(shared))\n"+
+		"\treturn int(u)\n}()\n", builderEffect("converts to uintptr")))
 }

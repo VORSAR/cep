@@ -7,7 +7,7 @@ import (
 
 // The alias cases leave p/data_test.go behind in the TestA move (harnessMoveSides): a builder that writes memory a
 // package-level variable holds, reached through a call's result, a field, an element, a range or another local, is
-// refused at both sides; one that writes only memory it made leaves the move's harness lines empty.
+// refused at both sides; one that only fills memory it made is accepted.
 
 // stayingBuilderLines proves the plain TestA move from p to q beside p/data_test.go, which holds body after imports at
 // both sides, and returns the move's harness lines that differ or are refused.
@@ -19,9 +19,11 @@ func stayingBuilderLines(t *testing.T, imports, body string) []string {
 	return slices.Concat(differ, refused)
 }
 
-// wantNoHarnessLine fails t when the move reports any harness line for the staying file.
+// wantNoHarnessLine fails t unless the start-up precondition accepts the staying file at both sides, which is what lets
+// a builder no moved code reaches stay behind, and the move reports no harness line for it.
 func wantNoHarnessLine(t *testing.T, imports, body string) {
 	t.Helper()
+	wantStartupRefused(t, builderCase(body, imports, body))
 	if lines := stayingBuilderLines(t, imports, body); len(lines) > 0 {
 		t.Errorf("lines %q, want none", lines)
 	}
@@ -71,24 +73,36 @@ func TestMoveLeavingABuilderThatWritesOnlyMemoryItMadeBehindIsEqual(t *testing.T
 	t.Parallel()
 	for _, c := range []struct{ name, body string }{
 		{"make", "var builder = func() int { s := make([]int, 3); s[0] = 99; return len(s) }()\n"},
-		{"a field set from a literal", "var builder = func() int {\n\tvar h struct{ s []int }\n\th.s = []int{1}\n" +
-			"\th.s[0] = 99\n\treturn 1\n}()\n"},
-		{"an element set from make", "var builder = func() int {\n\tvar a [1][]int\n\ta[0] = make([]int, 1)\n" +
-			"\ta[0][0] = 9\n\treturn 1\n}()\n"},
 		{"a copy", "var builder = func() int {\n\tbuf := make([]int, 3)\n\tcopy(buf, shared)\n\tbuf[0] = 99\n" +
 			"\treturn len(buf)\n}()\n"},
-		{"an append to nil", "var builder = func() int {\n\tout := append([]int(nil), shared...)\n\tout[0] = 99\n" +
-			"\treturn len(out)\n}()\n"},
 		{"a field of a pointer set from shared", "var builder = func() int {\n\tp := &struct{ s []int }{}\n" +
 			"\tp.s = shared\n\treturn len(p.s)\n}()\n"},
-		{"an append to a local holding shared", "var builder = func() int {\n\tout := make([][]int, 1)\n" +
-			"\tout[0] = shared\n\tout = append(out, nil)\n\treturn len(out)\n}()\n"},
-		{"a range over a literal", "var builder = func() int {\n\tfor _, r := range [][]int{{1}} {\n" +
-			"\t\tr[0] = 99\n\t}\n\treturn 1\n}()\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			wantNoHarnessLine(t, "", sharedSlice+c.body)
 		})
 	}
+}
+
+// Each builder writes only memory it made, but reaches it through a field, an element, an append's result or a loop
+// variable, which the rule does not follow back to where it was made: stricter than needed, never a false pass.
+func TestMoveLeavingABuilderThatReachesItsOwnMemoryIndirectlyBehindIsRefused(t *testing.T) {
+	t.Parallel()
+	var cases []startupCase
+	for _, c := range []struct{ name, body, effect string }{
+		{"a field set from a literal", "var builder = func() int {\n\tvar h struct{ s []int }\n\th.s = []int{1}\n" +
+			"\th.s[0] = 99\n\treturn 1\n}()\n", "writes through h.s"},
+		{"an element set from make", "var builder = func() int {\n\tvar a [1][]int\n\ta[0] = make([]int, 1)\n" +
+			"\ta[0][0] = 9\n\treturn 1\n}()\n", "writes through a[0]"},
+		{"an append to nil", "var builder = func() int {\n\tout := append([]int(nil), shared...)\n\tout[0] = 99\n" +
+			"\treturn len(out)\n}()\n", "calls append on []int(nil)"},
+		{"an append to a local holding shared", "var builder = func() int {\n\tout := make([][]int, 1)\n" +
+			"\tout[0] = shared\n\tout = append(out, nil)\n\treturn len(out)\n}()\n", "writes through out"},
+		{"a range over a literal", "var builder = func() int {\n\tfor _, r := range [][]int{{1}} {\n" +
+			"\t\tr[0] = 99\n\t}\n\treturn 1\n}()\n", "writes through r"},
+	} {
+		cases = append(cases, builderCase(c.name, "", sharedSlice+c.body, builderEffect(c.effect)))
+	}
+	wantStartupRefused(t, cases...)
 }

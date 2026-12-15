@@ -20,27 +20,33 @@ func (m *renameMap) restsOnPureStartup() bool {
 	return false
 }
 
-// startupRefusals loads the packages of the before and after trees into their sides and refuses each start-up effect
-// either holds, for a map whose proof rests on there being none: "<side>: <file>:<line>: <what it does>; the proof
-// assumes …".
+// startupRefusals refuses each start-up effect the before or after tree holds, for a map whose proof rests on there
+// being none, and loads each tree into its side.
 func (m *renameMap) startupRefusals(before, after *side, beforeTree, afterTree string) ([]string, error) {
 	if !m.restsOnPureStartup() {
 		return nil, nil
 	}
+	loader := startupfx.NewLoader() // both sides link the same libraries
+	refusedBefore, err := sideStartupRefusals(loader, "before", before, beforeTree)
+	if err != nil {
+		return nil, err
+	}
+	refusedAfter, err := sideStartupRefusals(loader, "after", after, afterTree)
+	return append(refusedBefore, refusedAfter...), err
+}
+
+// sideStartupRefusals loads the packages of the tree at dir into s, the side name, and refuses each start-up effect it
+// holds: "<side>: <file>:<line>: <what it does>; the proof assumes …".
+func sideStartupRefusals(loader *startupfx.Loader, name string, s *side, dir string) ([]string, error) {
+	tree, err := loader.Load(dir)
+	if err != nil {
+		return nil, err
+	}
+	s.startup = tree
 	var refused []string
-	for _, t := range []struct {
-		name, dir string
-		s         *side
-	}{{"before", beforeTree, before}, {"after", afterTree, after}} {
-		tree, err := startupfx.Load(t.dir)
-		if err != nil {
-			return nil, err
-		}
-		t.s.startup = tree
-		for _, f := range tree.Findings() {
-			refused = append(refused, t.name+": "+f.String()+
-				"; the proof assumes a start-up with no effects (archcheck's startup-effects check)")
-		}
+	for _, f := range tree.Findings() {
+		refused = append(refused, name+": "+f.String()+
+			"; the proof assumes a start-up with no effects (archcheck's startup-effects check)")
 	}
 	return refused, nil
 }
