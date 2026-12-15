@@ -191,8 +191,11 @@ func TestStartupEffectsPlantedTimeLocal(t *testing.T) {
 
 func TestStartupEffectsPlantedCrossPackage(t *testing.T) {
 	t.Parallel()
-	checkFixture(t, "plantedcrosspkg", want{file: "p/p.go", line: 5,
-		msg: "x has a start-up effect: calls example.com/m/q.Set: writes example.com/m/q.counter"})
+	checkFixture(t, "plantedcrosspkg",
+		want{file: "p/p.go", line: 5,
+			msg: "x has a start-up effect: calls example.com/m/q.Set: writes example.com/m/q.counter"},
+		want{file: "p/p.go", line: 7, msg: "y has a start-up effect: writes example.com/m/q.Exported"},
+		want{file: "p/p.go", line: 12, msg: "z has a start-up effect: writes through example.com/m/q.Table"})
 }
 
 func TestStartupEffectsPlantedLinkname(t *testing.T) {
