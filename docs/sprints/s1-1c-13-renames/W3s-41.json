@@ -1,0 +1,21 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the tree-child digest, the canary archive members and the canary summary break tests are named apart from their destination modules' DIGEST, MEMBERS and Summary",
+  "py": [
+    {
+      "module": "gate.toolchain.tests.test_breakit_s11c3",
+      "object": "DIGEST",
+      "to": "TOOL_DIGEST"
+    },
+    {
+      "module": "gate.canary.tests.test_archive_pins",
+      "object": "MEMBERS",
+      "to": "SMALL_TOOL_MEMBERS"
+    },
+    {
+      "module": "gate.canary.tests.test_breakit2_s11c4",
+      "object": "Summary",
+      "to": "SummaryBreaks"
+    }
+  ]
+}

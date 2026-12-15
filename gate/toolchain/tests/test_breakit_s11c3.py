@@ -10,7 +10,7 @@ from unittest import mock
 from gate.runner import proc
 from gate.toolchain import manifest, parity
 
-DIGEST = "ab" * 32
+TOOL_DIGEST = "ab" * 32
 
 
 def a_tool() -> manifest.Tool:
@@ -25,7 +25,7 @@ def a_tool() -> manifest.Tool:
         archive_sha256="00" * 32,
         strip="go/",
         exec_sha256={"bin/go": "00" * 32},
-        tree_sha256=DIGEST,
+        tree_sha256=TOOL_DIGEST,
     )
 
 
@@ -81,11 +81,17 @@ class FinishedTreeHashLeavesNoLiveGroup(unittest.TestCase):
             got = parity.tree_digest(
                 home,
                 spawn=group.spawn,
-                argv=(sys.executable, "-I", "-B", "-c", f"print({home!r}); print({DIGEST!r}); print({DIGEST!r})"),
+                argv=(
+                    sys.executable,
+                    "-I",
+                    "-B",
+                    "-c",
+                    f"print({home!r}); print({TOOL_DIGEST!r}); print({TOOL_DIGEST!r})",
+                ),
                 env={"PATH": os.defpath},
                 scratch=d,
             )
-            self.assertEqual(got.digest, DIGEST)
+            self.assertEqual(got.digest, TOOL_DIGEST)
             self.assertIsNone(
                 group._pgid, "BK-L2: the parity group still names the reaped tree child's pid as its live group"
             )
