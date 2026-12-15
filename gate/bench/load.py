@@ -10,8 +10,8 @@ actions and its runs that never ended (a run action with no result: the test bin
 panic or a crash), each of those a failed run. Before the verdict of a red run, or of one where no test ran, come
 the `panic:` and FAIL lines of go test's output events (under -json the binary's output, a panic's included, is on
 stdout), then the tail of go test's stderr. Exit 0 when every test is N/N with N >= 1 and go test exited 0; 1 when
-a test failed or go test exited non-zero; 2 when no test ran, the wall clock killed the run, or an internal error.
-The last line says which.
+a test failed or go test exited non-zero; 2 when no test ran, the wall clock killed the run, or an internal error,
+a hog that died early included: the counts and those lines are printed all the same. The last line says which.
 
 With --timing (instead of `-- <go test args>`, and without --coverprofile) it loads the
 timing list (gate/runner/timing.py; a refused list is exit 2, `error: timing.json: ...`, before any hog starts) and,
@@ -154,19 +154,22 @@ def load(args: argparse.Namespace) -> tuple[int, list[str]]:
     with stress.hogs(count, sys.executable) as procs:
         _print([f"hogs: {count}, pids {' '.join(str(p) for p in sorted(p.pid for p in procs))}"])
         result = gorun.run(argv, cwd=os.getcwd(), timeout_s=args.wall)
-    counts = pass_fail_counts(result.stdout)
-    lines = [f"{test}: {k}/{k + f} under load (hogs {count})" for test, (k, f) in counts.items()]
-    if args.coverprofile:
-        lines.append(f"coverprofile: {args.coverprofile}")
+        counts = pass_fail_counts(result.stdout)
+        lines = [f"{test}: {k}/{k + f} under load (hogs {count})" for test, (k, f) in counts.items()]
+        if args.coverprofile:
+            lines.append(f"coverprofile: {args.coverprofile}")
+        below = sorted(test for test, (k, f) in counts.items() if f or not k)
+        any_ran = any(k + f for k, f in counts.values())
+        if not result.timed_out and (below or not any_ran or result.exit != 0):
+            lines += _output_tail(result)
+        _print(lines)  # before the block ends: a hog that died early is raised there, in the verdict's place
     if result.timed_out:
-        return 2, [*lines, f"error: go test killed by the wall clock after {args.wall:g}s"]
-    if not any(k + f for k, f in counts.values()):
-        return 2, [*lines, *_output_tail(result), f"error: no test ran (go test exit {result.exit})"]
-    below = sorted(test for test, (k, f) in counts.items() if f or not k)
+        return 2, [f"error: go test killed by the wall clock after {args.wall:g}s"]
+    if not any_ran:
+        return 2, [f"error: no test ran (go test exit {result.exit})"]
     if below or result.exit != 0:
-        verdict = f"verdict: below N/N: {', '.join(below) or 'none'}; go test exit {result.exit}"
-        return 1, [*lines, *_output_tail(result), verdict]
-    return 0, [*lines, f"verdict: every test N/N under load ({len(counts)} tests)"]
+        return 1, [f"verdict: below N/N: {', '.join(below) or 'none'}; go test exit {result.exit}"]
+    return 0, [f"verdict: every test N/N under load ({len(counts)} tests)"]
 
 
 def _entry(entry: timing.GoTest, left: float, count: int) -> tuple[int, list[str], str | None, bool]:
