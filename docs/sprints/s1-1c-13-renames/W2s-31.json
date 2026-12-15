@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(inmemory): the Sink's every-output test takes its deadline from testCtx, the package's one deadline helper; fcCeiling, the same deadline again, is gone",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/io/inmemory.TestSinkKeepsEveryOutputsCanonicalAndValues",
+      "finding": "ARCH-L-6",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W2s-31.json"
+        ]
+      }
+    }
+  ]
+}
