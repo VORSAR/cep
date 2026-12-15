@@ -391,9 +391,12 @@ class Terminated(Base):
 
     @staticmethod
     def group_alive(pgid: int) -> bool:
+        """Whether the group has a member left to signal. One live member, this user's own, is enough for the signal
+        to go through, beside a zombie too; EPERM is macOS's answer for a group with only a zombie, or one ps still
+        holds."""
         try:
             os.killpg(pgid, 0)
-        except ProcessLookupError:
+        except ProcessLookupError, PermissionError:
             return False
         return True
 
