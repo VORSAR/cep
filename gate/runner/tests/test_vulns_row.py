@@ -18,8 +18,8 @@ from unittest import mock
 from gate.runner import vulndb
 from gate.runner.rows import gomods, vulns
 from gate.runner.tests import support
+from gate.runner.tests.support_deps import entry, listing
 from gate.runner.tests.support_vulns import NOW, loaded, stamp_time
-from gate.runner.tests.test_deps import entry, listing
 from gate.toolchain import manifest
 
 ENTRY_ID = "GO-2099-0100"

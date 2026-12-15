@@ -11,8 +11,8 @@ from gate.runner import vulndb
 from gate.runner.rows import gomods, vulns
 from gate.runner.tests import support
 from gate.runner.tests import test_vulns_row as base
+from gate.runner.tests.support_deps import entry, listing
 from gate.runner.tests.support_vulns import NOW, db_members, loaded, osv, stamp_time, zip_of
-from gate.runner.tests.test_deps import entry, listing
 
 
 class VulnsRowOnHostileCopies(support.GateTest):
