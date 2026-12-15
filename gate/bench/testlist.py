@@ -347,11 +347,19 @@ def go_run_elements(output: str) -> tuple[list[Element], list[str]]:
 
 # Run in the worktree as `python3.15 -I -B -c PY_SUBTEST_PROGRAM <result-file> <dotted>...`: each module's tests run
 # with a result that records every test at its start and every subtest, a passing one included (unittest calls
-# addSubTest with outcome None), and the tests or subtests that failed; the result is a file, as for the listing.
+# addSubTest with outcome None), and the tests or subtests that failed; the result is a file, as for the listing. It
+# also holds every random name tempfile drew in the run: tempfile's one generator is wrapped, so a name the tests spell
+# themselves is never taken for a random one.
 PY_SUBTEST_PROGRAM = """\
-import json, os, sys, unittest
+import json, os, sys, tempfile, unittest
 sys.path.insert(0, os.getcwd())
-ran, failed = [], []
+ran, failed, drawn = [], [], set()
+draw = tempfile._RandomNameSequence.__next__
+def recorded(sequence):
+    name = draw(sequence)
+    drawn.add(name)
+    return name
+tempfile._RandomNameSequence.__next__ = recorded
 class Result(unittest.TestResult):
     def startTest(self, test):
         super().startTest(test)
@@ -373,40 +381,29 @@ class Result(unittest.TestResult):
 suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromName(name) for name in sys.argv[2:])
 suite.run(Result())
 with open(sys.argv[1] + ".tmp", "w", encoding="utf-8") as f:
-    json.dump({"ran": ran, "failed": failed}, f)
+    json.dump({"ran": ran, "failed": failed, "drawn": sorted(drawn)}, f)
 os.rename(sys.argv[1] + ".tmp", sys.argv[1])
 """
 
 
-TEMP_PLACEHOLDER = "<tmp>"
-# macOS's per-user temporary directory, its $TMPDIR: /var/folders/<a>/<b>/T, or under /private, where /var points.
-_MACOS_TEMP_ROOT = r"(?:/private)?/var/folders/[^/\s]+/[^/\s]+/T"
-# The characters of a name tempfile makes: its prefix, eight of [a-z0-9_], its suffix.
-_TEMP_NAME = r"[\w.~@%+=-]+"
+RANDOM_NAME_CHARS = 8  # the length of every name tempfile draws; it puts a prefix before it and a suffix after it
 
 
-def temp_roots() -> list[str]:
-    """The directories a test run by this process makes its temporary files under: /tmp, $TMPDIR and
-    tempfile.gettempdir() (the child inherits this environment), each as written and with its links resolved (macOS's
-    /tmp is /private/tmp), normalised, longest first; "/" and a relative path are left out."""
-    found: set[str] = set()
-    for root in ("/tmp", os.environ.get("TMPDIR", ""), tempfile.gettempdir()):
-        for spelled in (root, os.path.realpath(root)) if root else ():
-            normal = os.path.normpath(spelled)
-            if os.path.isabs(normal) and normal != "/":
-                found.add(normal)
-    return sorted(found, key=lambda r: (-len(r), r))
-
-
-def unify_temp_paths(text: str, roots: Collection[str]) -> str:
-    """text with each path under a temporary root (one of roots, or macOS's per-user one) starting with
-    TEMP_PLACEHOLDER: the root and the one name under it, the directory or file tempfile made with a fresh random
-    name each run, become the placeholder, and the rest of the path stays. The longest root holding the path is the
-    one taken, so a $TMPDIR inside /tmp takes its own child's name. A root counts only where a path starts: not after
-    a word character, ".", "~" or "-"."""
-    ordered = sorted({r for r in roots if r and r != "/"}, key=lambda r: (-len(r), r))
-    alternatives = "|".join([*map(re.escape, ordered), _MACOS_TEMP_ROOT])
-    return re.sub(rf"(?<![\w.~-])(?:{alternatives})/{_TEMP_NAME}", TEMP_PLACEHOLDER, text)
+def unify_run_paths(text: str, drawn: Collection[str], worktree: str) -> str:
+    """text with what differs between two runs of the same test replaced: each random name tempfile drew in the run
+    (drawn) by <rand>, the prefix, suffix and path around it kept, and the path of the worktree the tests ran in, as
+    written or with its links resolved, by <worktree>. A name the run did not draw stays, whatever it looks like."""
+    for spelled in sorted({worktree, os.path.realpath(worktree)}, key=len, reverse=True):
+        text = text.replace(spelled, "<worktree>")
+    parts: list[str] = []
+    start = k = 0
+    while k <= len(text) - RANDOM_NAME_CHARS:
+        if text[k : k + RANDOM_NAME_CHARS] not in drawn:
+            k += 1
+            continue
+        parts += [text[start:k], "<rand>"]
+        start = k = k + RANDOM_NAME_CHARS
+    return "".join([*parts, text[start:]])
 
 
 def py_run_timeout_s(modules: Collection[str]) -> float:
@@ -420,8 +417,8 @@ def py_run_elements(
     wt: str, modules: Sequence[str], rev: str, timeout_s: float | None = None
 ) -> tuple[list[Element], list[str]]:
     """The elements of a run of the Python test modules in wt (PY_SUBTEST_PROGRAM), and each test or subtest that
-    failed, errored or was skipped. A subtest path's temporary paths are unified (unify_temp_paths): a test that
-    puts a fresh tempfile path into its subTest parameters names the same subtest at both sides. The run is bounded
+    failed, errored or was skipped. A subtest path's random names and worktree are unified (unify_run_paths): a test
+    that puts a fresh tempfile path into its subTest parameters names the same subtest at both sides. The run is bounded
     by timeout_s, py_run_timeout_s(modules) when None; a run it kills is a Failure."""
     cap = py_run_timeout_s(modules) if timeout_s is None else timeout_s
     with tempfile.TemporaryDirectory(prefix="testlist-") as tmp:  # never in the worktree: git status would see it
@@ -432,10 +429,10 @@ def py_run_elements(
             raise Failure(f"the Python subtest run at {rev}: exit {result.exit}: {_first_output_line(result)}")
         with open(out, "rb") as f:
             data = json.loads(f.read().decode("utf-8", errors="replace"))
-    roots = temp_roots()
+    drawn = frozenset(data["drawn"])
 
     def element(test: str, sub: str) -> Element:
-        return f"py:{test}", unify_temp_paths(py_sub_path(test, sub), roots) if sub else ""
+        return f"py:{test}", unify_run_paths(py_sub_path(test, sub), drawn, wt) if sub else ""
 
     failed = [element(t, sub) for t, sub in data["failed"]]
     return [element(t, sub) for t, sub in data["ran"]], [f"{t}/{sub}" if sub else t for t, sub in failed]
