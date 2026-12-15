@@ -222,7 +222,15 @@
       "kind": "code"
     },
     {
-      "path": "internal/parser/fragment_rules_test.go",
+      "path": "internal/parser/fragment_markdown_test.go",
+      "kind": "code"
+    },
+    {
+      "path": "internal/parser/fragment_parse_test.go",
+      "kind": "code"
+    },
+    {
+      "path": "internal/parser/fragment_placeholders_test.go",
       "kind": "code"
     },
     {
@@ -2094,7 +2102,9 @@
         "internal/parser/fragment_parse_helpers_test.go",
         "internal/parser/fragment_placeholders_helpers_test.go",
         "internal/parser/fragment_register_helpers_test.go",
-        "internal/parser/fragment_rules_test.go",
+        "internal/parser/fragment_markdown_test.go",
+        "internal/parser/fragment_parse_test.go",
+        "internal/parser/fragment_placeholders_test.go",
         "internal/parser/fragment_research_test.go",
         "internal/parser/fragment_validator_test.go",
         "internal/parser/parseerror_contract_test.go",
