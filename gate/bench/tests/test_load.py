@@ -113,11 +113,14 @@ class Base(unittest.TestCase):
         self.tmp = tmp.name
         self.log = os.path.join(self.tmp, "go.log")
 
-    def fake(self, stdout: str, exit_code: int = 0, *, hang: bool = False, log: bool = True) -> dict[str, str]:
-        """A fake go that logs its pid and argv, prints `stdout`, then exits or blocks until stopped. With log=False it
-        blocks before logging: a go the wall clock stops before its first line, as on a loaded machine."""
+    def fake(
+        self, stdout: str, exit_code: int = 0, *, hang: bool = False, log: bool = True, first: str = ""
+    ) -> dict[str, str]:
+        """A fake go that runs the code `first`, logs its pid and argv, prints `stdout`, then exits or blocks until
+        stopped. With log=False it blocks before logging: a go the wall clock stops before its first line, as on a
+        loaded machine."""
         body = (
-            "import os, signal, sys\n"
+            f"import os, signal, sys\n{first}"
             f"while not {log!r}:\n"
             "    signal.pause()\n"
             f"with open({self.log!r}, 'a', encoding='utf-8') as f:\n"
@@ -212,6 +215,44 @@ class Fake(Base):
         code, out = self.load(["--hogs", "2", "--", "./..."], self.fake(event("pass")))
         self.assertEqual(code, 2, out)
         self.assertHogsGone(out)
+
+    def with_a_hog_dead(self, stdout: str, exit_code: int, stderr: str = "") -> list[str]:
+        """The lines load.py prints after its hogs line when go kills one of its two hogs and then ends so; load.py
+        exits 2 naming that hog, its last line."""
+        kill_one = (
+            "import subprocess\n"
+            f"with open({os.path.join(self.tmp, 'load.stdout')!r}, encoding='utf-8') as f:\n"
+            "    hog = f.read().split()[-1]  # the last pid of the hogs line\n"
+            "os.kill(int(hog), signal.SIGKILL)\n"
+            "while not subprocess.run(['ps', '-o', 'stat=', '-p', hog], capture_output=True).stdout.startswith(b'Z'):\n"
+            "    pass  # until it has exited; --wall bounds this\n"
+            f"sys.stderr.write({stderr!r})\n"
+        )
+        env = self.fake(stdout, exit_code, first=kill_one)
+        code, out = self.load(["--hogs", "2", "--wall", "60", "--", "-race", "./..."], env)
+        self.assertEqual(code, 2, out)
+        self.assertHogsGone(out)
+        hogs, *lines, error = out.splitlines()
+        said = f"1 of 2 hogs died before the block ended: pid {hogs.split()[-1]} (exit -9)"
+        self.assertEqual(error, f"error: internal error: RuntimeError: {said}")
+        return lines
+
+    def test_a_red_run_that_lost_a_hog_still_says_why_it_is_red(self):
+        failed = event("run", "TestRace") + event("output", "TestRace", "--- FAIL: TestRace (0.01s)\n")
+        self.assertEqual(
+            self.with_a_hog_dead(
+                event("pass", "TestOK") + failed + event("fail", "TestRace"), 1, "WARNING: DATA RACE\n"
+            ),
+            [
+                "TestOK: 1/1 under load (hogs 2)",
+                "TestRace: 0/1 under load (hogs 2)",
+                "  --- FAIL: TestRace (0.01s)",
+                "  WARNING: DATA RACE",
+            ],
+        )
+
+    def test_a_green_run_that_lost_a_hog_shows_its_counts_and_claims_no_verdict(self):
+        self.assertEqual(self.with_a_hog_dead(event("pass", "TestOK"), 0), ["TestOK: 1/1 under load (hogs 2)"])
 
     def test_a_sigterm_leaves_no_hog_and_no_go(self):
         env = self.fake("", hang=True)
