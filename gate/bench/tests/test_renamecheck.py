@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from gate.bench import rename_map, rename_scopes
+from gate.bench import rename_map, rename_nets, rename_pybodies, rename_pymoves, rename_scopes
 from gate.bench.rename_map import (
     GoRename,
     KeptString,
@@ -865,11 +865,11 @@ GROUP_MAPS = {
 }
 # The table of the design note's §3.1: the group → (the rule module, the compare it calls).
 GROUP_COMPARES = {
-    "move": ("rename_pymoves", "compare_moves"),
-    "split": ("rename_pymoves", "compare_split"),
-    "removal": ("rename_pybodies", "compare_removed"),
-    "body change": ("rename_pybodies", "compare_changed"),
-    "re-anchor": ("rename_nets", "compare_reanchor"),
+    "move": (rename_pymoves, "compare_moves"),
+    "split": (rename_pymoves, "compare_split"),
+    "removal": (rename_pybodies, "compare_removed"),
+    "body change": (rename_pybodies, "compare_changed"),
+    "re-anchor": (rename_nets, "compare_reanchor"),
 }
 
 
@@ -878,7 +878,6 @@ class GroupDispatchTest(unittest.TestCase):
     compare unchanged, and a Go kind is refused."""
 
     def test_each_group_selects_its_compare(self) -> None:
-        import importlib
         from unittest import mock
 
         from gate.bench import renamecheck
@@ -887,8 +886,7 @@ class GroupDispatchTest(unittest.TestCase):
             with self.subTest(group=group):
                 rmap = _v2(**keys)
                 self.assertEqual(rename_map.map_group(rmap), group)
-                module_name, function = GROUP_COMPARES[group]
-                module = importlib.import_module(f"gate.bench.{module_name}")
+                module, function = GROUP_COMPARES[group]
                 # every rule module's compare returns (refused, differ, printed, modules, statements, objects); the
                 # re-anchor's is rename_nets' (differ, refused)
                 result = ([], []) if group == "re-anchor" else ([], [], ["printed"], 3, 7, 1)
