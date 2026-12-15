@@ -765,6 +765,39 @@
       ]
     },
     {
+      "id": "testreach",
+      "row": "testreach",
+      "lands_in": "S1.1c-13",
+      "code": [
+        "gate/runner/allowlists.py",
+        "gate/runner/anchors.py",
+        "gate/runner/rows/__init__.py",
+        "gate/runner/rows/testreach.py",
+        "gate/runner/sprintid.py",
+        "gate/runner/testreach.py",
+        "gate/runner/workers.py",
+        "gate/term.py"
+      ],
+      "proofs": [
+        {
+          "path": "gate/proofs/drivers/test_testreach_planted.py",
+          "cases": 20
+        }
+      ],
+      "tiers": [
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "min_wants": 1,
+      "expected_scope": [
+        "git",
+        ":(glob)gate/**/*.py",
+        ":(glob,exclude)gate/**/testdata/**"
+      ]
+    },
+    {
       "id": "docsync",
       "row": "docsync",
       "lands_in": "S1.1c-2",
@@ -1001,7 +1034,7 @@
         "T4",
         "nightly"
       ],
-      "min_wants": 91,
+      "min_wants": 93,
       "expected_scope": [
         "git",
         ":(glob)gate/runner/**/test_*.py"
