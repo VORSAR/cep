@@ -1,0 +1,494 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W2s-32#0",
+      "assertion": "io/inmemory/helpers_test.go:58",
+      "successor": "io/inmemory/helpers_test.go:43",
+      "file": "runtime.go",
+      "find": "\trt, err := runtime.New(cfg.engine())\n",
+      "replace": "\trt, err := runtime.New(cfg.engine())\n\tif err == nil {\n\t\t_ = rt.Close(context.Background())\n\t\treturn nil, ErrClosed\n\t}\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#1",
+      "assertion": "io/inmemory/helpers_test.go:64",
+      "successor": "io/inmemory/helpers_test.go:43",
+      "file": "runtime.go",
+      "find": "func (r *Runtime) Close(ctx context.Context) error { return mapErr(r.rt.Close(ctx)) }",
+      "replace": "func (r *Runtime) Close(ctx context.Context) error {\n\t_ = r.rt.Close(ctx)\n\treturn ErrClosed\n}",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#2",
+      "assertion": "io/inmemory/helpers_test.go:70",
+      "successor": "io/inmemory/helpers_test.go:45",
+      "file": "deploy.go",
+      "find": "\to := newDeployOptions()\n",
+      "replace": "\tif name != \"\" {\n\t\treturn nil, ErrClosed\n\t}\n\to := newDeployOptions()\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#3",
+      "assertion": "io/inmemory/helpers_test.go:73",
+      "successor": "io/inmemory/helpers_test.go:46",
+      "file": "apphandle.go",
+      "find": "\tif err := a.rt.Activate(ctx, a.id); err != nil {\n",
+      "replace": "\tif a.id >= 0 {\n\t\treturn ErrClosed\n\t}\n\tif err := a.rt.Activate(ctx, a.id); err != nil {\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#4",
+      "assertion": "io/inmemory/sink_test.go:25",
+      "file": "runtime.go",
+      "find": "\trt, err := runtime.New(cfg.engine())\n",
+      "replace": "\trt, err := runtime.New(cfg.engine())\n\tif err == nil {\n\t\t_ = rt.Close(context.Background())\n\t\treturn nil, context.Canceled\n\t}\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#5",
+      "assertion": "io/inmemory/sink_test.go:28",
+      "successor": "io/inmemory/sink_test.go:28",
+      "file": "io/inmemory/source.go",
+      "find": "\treturn s.push(ctx, queuedEntry{batch: batchID, fill: fill})",
+      "replace": "\treturn ErrClosed",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#6",
+      "assertion": "io/inmemory/sink_test.go:33",
+      "file": "apphandle.go",
+      "find": "\treturn rep, mapErr(err)\n",
+      "replace": "\tif err == nil {\n\t\terr = ErrClosed\n\t}\n\treturn rep, mapErr(err)\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#7",
+      "assertion": "io/inmemory/sink_test.go:37",
+      "file": "io/inmemory/sink.go",
+      "find": "\treturn out\n}",
+      "replace": "\treturn out[:len(out)/2]\n}",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#8",
+      "assertion": "io/inmemory/sink_test.go:50",
+      "file": "io/inmemory/sink.go",
+      "find": "Values: append([]any(nil), r.Values...)",
+      "replace": "Values: r.Values",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#9",
+      "assertion": "io/inmemory/sink_test.go:54",
+      "file": "io/inmemory/sink.go",
+      "find": "\ts.recs = nil\n",
+      "replace": "\ts.recs = s.recs[:len(s.recs)/2]\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSinkCollectsCopies"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#10",
+      "assertion": "io/inmemory/source_test.go:112",
+      "file": "deploy.go",
+      "find": "\to := newDeployOptions()\n",
+      "replace": "\tif name != \"\" {\n\t\treturn nil, ErrUnknownStream\n\t}\n\to := newDeployOptions()\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSourcePumpsUntilClosed"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSourcePumpsUntilClosed"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#11",
+      "assertion": "io/inmemory/source_test.go:115",
+      "successor": "io/inmemory/source_test.go:115",
+      "file": "io/inmemory/source.go",
+      "find": "\treturn s.push(ctx, queuedEntry{batch: batchID, fill: fill})",
+      "replace": "\treturn ErrReopened",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSourcePumpsUntilClosed"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSourcePumpsUntilClosed"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#12",
+      "assertion": "io/inmemory/source_test.go:121",
+      "file": "apphandle.go",
+      "find": "\treturn rep, mapErr(err)\n",
+      "replace": "\tif err == nil {\n\t\terr = errors.New(\"planted: Stop fails\")\n\t}\n\treturn rep, mapErr(err)\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSourcePumpsUntilClosed"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSourcePumpsUntilClosed"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#13",
+      "assertion": "io/inmemory/source_test.go:124",
+      "file": "io/inmemory/source.go",
+      "find": "\t\tdefault:\n\t\t\treturn nil\n\t\t}",
+      "replace": "\t\tdefault:\n\t\t\treturn ErrReopened\n\t\t}",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSourcePumpsUntilClosed"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSourcePumpsUntilClosed"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#14",
+      "assertion": "io/inmemory/source_test.go:127",
+      "file": "io/inmemory/sink.go",
+      "find": "\treturn out\n}",
+      "replace": "\treturn out[:len(out)-1]\n}",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSourcePumpsUntilClosed"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSourcePumpsUntilClosed"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#15",
+      "assertion": "io/inmemory/source_test.go:130",
+      "file": "io/inmemory/source.go",
+      "find": "return s.dropped.Load()",
+      "replace": "return s.dropped.Load() + 1",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestSourcePumpsUntilClosed"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestSourcePumpsUntilClosed"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#16",
+      "assertion": "io/inmemory/source_test.go:139",
+      "file": "apphandle.go",
+      "find": "\tif err := a.rt.Activate(ctx, a.id); err != nil {\n",
+      "replace": "\tif a.id >= 0 {\n\t\treturn ErrUnknownStream\n\t}\n\tif err := a.rt.Activate(ctx, a.id); err != nil {\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestCloseThenStopDeliversEverything"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestCloseThenStopDeliversEverything"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#17",
+      "assertion": "io/inmemory/source_test.go:142",
+      "successor": "io/inmemory/source_test.go:142",
+      "file": "io/inmemory/source.go",
+      "find": "\treturn s.push(ctx, queuedEntry{batch: batchID, fill: fill})",
+      "replace": "\treturn context.Canceled",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestCloseThenStopDeliversEverything"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestCloseThenStopDeliversEverything"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#18",
+      "assertion": "io/inmemory/source_test.go:147",
+      "file": "apphandle.go",
+      "find": "\treturn rep, mapErr(err)\n",
+      "replace": "\tif err == nil {\n\t\terr = ErrUnknownStream\n\t}\n\treturn rep, mapErr(err)\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestCloseThenStopDeliversEverything"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestCloseThenStopDeliversEverything"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#19",
+      "assertion": "io/inmemory/source_test.go:150",
+      "file": "io/inmemory/sink.go",
+      "find": "\treturn out\n}",
+      "replace": "\treturn out[1:]\n}",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestCloseThenStopDeliversEverything"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestCloseThenStopDeliversEverything"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#20",
+      "assertion": "io/inmemory/source_test.go:159",
+      "file": "runtime.go",
+      "find": "\trt, err := runtime.New(cfg.engine())\n",
+      "replace": "\trt, err := runtime.New(cfg.engine())\n\tif err == nil {\n\t\t_ = rt.Close(context.Background())\n\t\treturn nil, ErrUnknownStream\n\t}\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestStopWithoutCloseAccountsForEveryRow"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestStopWithoutCloseAccountsForEveryRow"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#21",
+      "assertion": "io/inmemory/source_test.go:162",
+      "successor": "io/inmemory/source_test.go:162",
+      "file": "io/inmemory/source.go",
+      "find": "\treturn s.push(ctx, queuedEntry{batch: batchID, fill: fill})",
+      "replace": "\treturn errors.New(\"planted: Push fails\")",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestStopWithoutCloseAccountsForEveryRow"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestStopWithoutCloseAccountsForEveryRow"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#22",
+      "assertion": "io/inmemory/source_test.go:166",
+      "file": "apphandle.go",
+      "find": "\treturn rep, mapErr(err)\n",
+      "replace": "\tif err == nil {\n\t\terr = context.Canceled\n\t}\n\treturn rep, mapErr(err)\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestStopWithoutCloseAccountsForEveryRow"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestStopWithoutCloseAccountsForEveryRow"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#23",
+      "assertion": "io/inmemory/source_test.go:169",
+      "file": "io/inmemory/source.go",
+      "find": "return s.dropped.Load()",
+      "replace": "return s.dropped.Load() - 1",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestStopWithoutCloseAccountsForEveryRow"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestStopWithoutCloseAccountsForEveryRow"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#24",
+      "assertion": "io/inmemory/source_test.go:193",
+      "file": "deploy.go",
+      "find": "\to := newDeployOptions()\n",
+      "replace": "\tif name != \"\" {\n\t\treturn nil, context.Canceled\n\t}\n\to := newDeployOptions()\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestEndBatchIsCountedByTheStream"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestEndBatchIsCountedByTheStream"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#25",
+      "assertion": "io/inmemory/source_test.go:195",
+      "successor": "io/inmemory/source_test.go:195",
+      "file": "io/inmemory/source.go",
+      "find": "\treturn s.push(ctx, queuedEntry{batch: batchID, fill: fill})",
+      "replace": "\treturn context.DeadlineExceeded",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestEndBatchIsCountedByTheStream"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestEndBatchIsCountedByTheStream"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#26",
+      "assertion": "io/inmemory/source_test.go:198",
+      "file": "io/inmemory/source.go",
+      "find": "\treturn s.push(ctx, queuedEntry{batch: batchID})",
+      "replace": "\treturn ErrClosed",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestEndBatchIsCountedByTheStream"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestEndBatchIsCountedByTheStream"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#27",
+      "assertion": "io/inmemory/source_test.go:202",
+      "file": "apphandle.go",
+      "find": "\treturn rep, mapErr(err)\n",
+      "replace": "\tif err == nil {\n\t\terr = context.DeadlineExceeded\n\t}\n\treturn rep, mapErr(err)\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestEndBatchIsCountedByTheStream"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestEndBatchIsCountedByTheStream"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#28",
+      "assertion": "io/inmemory/source_test.go:206",
+      "file": "apphandle.go",
+      "find": "\tst, err := a.rt.Stats(ctx)\n",
+      "replace": "\tst, err := a.rt.Stats(ctx)\n\tif err == nil {\n\t\terr = ErrClosed\n\t}\n",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestEndBatchIsCountedByTheStream"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestEndBatchIsCountedByTheStream"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-32#29",
+      "assertion": "io/inmemory/source_test.go:209",
+      "file": "io/inmemory/sink.go",
+      "find": "\treturn out\n}",
+      "replace": "\treturn out[:0]\n}",
+      "before": {
+        "pkg": "io/inmemory",
+        "test": "TestEndBatchIsCountedByTheStream"
+      },
+      "after": {
+        "pkg": "io/inmemory",
+        "test": "TestEndBatchIsCountedByTheStream"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
