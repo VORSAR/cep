@@ -1,0 +1,33 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the error-semantics and invisibles-flag tests run on a live harness of their own that counts outputs and reads the key and flag, with nothing of playback in it",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestEachErrorClassMovesOnlyItsOwnCounters",
+      "finding": "ARCH-L-1",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W2s-33.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestInvisiblesFlagIsReadableOnEveryStream",
+      "finding": "ARCH-L-1",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W2s-33.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestSendPayloadRefusesAWrongTarget",
+      "finding": "ARCH-L-1",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W2s-33.json"
+        ]
+      }
+    }
+  ]
+}
