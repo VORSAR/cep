@@ -41,12 +41,13 @@ from gate.runner import env
 
 GO_TIMEOUT_S = 900.0  # a cold build of every test binary of a module
 PY_TIMEOUT_S = 300.0  # the Python listing: every test module imported, none run
-# The Python subtest run takes its modules one after another in one process, so its wall-clock cap is a base plus a
-# budget per module (py_run_timeout_s). The base is the cap one run had before it scaled. A gate test module runs in
-# seconds; the slowest that import testlist take 72 s (test_testlist) on a laptop, so 120 s each leaves the base as
-# a slower CI runner's headroom. A proof driver runs whole nested gate runs: test_smells_planted takes 251 s,
-# test_api_planted 40 s on a laptop, and on CI each driver ends within its proofs row's 600 s while sharing the
-# runner with the row's other drivers. 900 s is a driver test's own ceiling (gate/proofs/drivers/support.py).
+# The Python subtest run takes its modules one after another, each in a process of its own under a wall-clock cap of
+# its own: a base, the headroom of a slower CI runner, plus the budget of its kind (py_module_timeout_s). So a module
+# that hangs is named when its cap ends, whatever the number of modules. A gate test module runs in seconds; the
+# slowest that import testlist take 72 s (test_testlist) on a laptop. A proof driver runs whole nested gate runs:
+# test_smells_planted takes 251 s, test_api_planted 40 s on a laptop, and on CI each driver ends within its proofs
+# row's 600 s while sharing the runner with the row's other drivers. 900 s is a driver test's own ceiling
+# (gate/proofs/drivers/support.py).
 PY_RUN_BASE_S = 300.0
 PY_MODULE_S = 120.0
 PY_DRIVER_MODULE_S = 900.0
@@ -406,36 +407,43 @@ def unify_run_paths(text: str, drawn: Collection[str], worktree: str) -> str:
     return "".join([*parts, text[start:]])
 
 
-def py_run_timeout_s(modules: Collection[str]) -> float:
-    """The Python subtest run's wall-clock cap: PY_RUN_BASE_S, and for each module PY_DRIVER_MODULE_S when it is a
-    proof driver (under gate/proofs/drivers), else PY_MODULE_S."""
-    drivers = sum(1 for m in modules if m.startswith(PROOF_DRIVERS))
-    return PY_RUN_BASE_S + PY_DRIVER_MODULE_S * drivers + PY_MODULE_S * (len(modules) - drivers)
+def py_module_timeout_s(module: str) -> float:
+    """The wall-clock cap of one Python test module's run: PY_RUN_BASE_S, and PY_DRIVER_MODULE_S when it is a proof
+    driver (under gate/proofs/drivers), else PY_MODULE_S."""
+    return PY_RUN_BASE_S + (PY_DRIVER_MODULE_S if module.startswith(PROOF_DRIVERS) else PY_MODULE_S)
 
 
 def py_run_elements(
     wt: str, modules: Sequence[str], rev: str, timeout_s: float | None = None
 ) -> tuple[list[Element], list[str]]:
-    """The elements of a run of the Python test modules in wt (PY_SUBTEST_PROGRAM), and each test or subtest that
-    failed, errored or was skipped. A subtest path's random names and worktree are unified (unify_run_paths): a test
-    that puts a fresh tempfile path into its subTest parameters names the same subtest at both sides. The run is bounded
-    by timeout_s, py_run_timeout_s(modules) when None; a run it kills is a Failure."""
-    cap = py_run_timeout_s(modules) if timeout_s is None else timeout_s
+    """The elements of a run of the Python test modules in wt, each module in a process of its own (PY_SUBTEST_PROGRAM),
+    and each test or subtest that failed, errored or was skipped. A subtest path's random names and worktree are unified
+    (unify_run_paths): a test that puts a fresh tempfile path into its subTest parameters names the same subtest at both
+    sides. Each module's run is bounded by timeout_s, py_module_timeout_s of it when None; a run it kills is a Failure
+    naming the module."""
+    ran: list[Element] = []
+    failed: list[Element] = []
     with tempfile.TemporaryDirectory(prefix="testlist-") as tmp:  # never in the worktree: git status would see it
-        out = os.path.join(tmp, "ran.json")
-        argv = [mutate.PYTHON, "-I", "-B", "-c", PY_SUBTEST_PROGRAM, out, *modules]
-        result = gorun.run(argv, cwd=wt, env={**os.environ, "PWD": wt}, timeout_s=cap)
-        if result.timed_out or not os.path.exists(out):
-            raise Failure(f"the Python subtest run at {rev}: exit {result.exit}: {_first_output_line(result)}")
-        with open(out, "rb") as f:
-            data = json.loads(f.read().decode("utf-8", errors="replace"))
-    drawn = frozenset(data["drawn"])
+        for k, module in enumerate(modules):
+            data = _py_module_run(wt, module, rev, os.path.join(tmp, f"ran-{k}.json"), timeout_s)
+            drawn = frozenset(data["drawn"])
+            for found, tests in ((ran, data["ran"]), (failed, data["failed"])):
+                found += [
+                    (f"py:{test}", unify_run_paths(py_sub_path(test, sub), drawn, wt) if sub else "")
+                    for test, sub in tests
+                ]
+    return ran, [f"{test}/{sub}" if sub else test for test, sub in failed]
 
-    def element(test: str, sub: str) -> Element:
-        return f"py:{test}", unify_run_paths(py_sub_path(test, sub), drawn, wt) if sub else ""
 
-    failed = [element(t, sub) for t, sub in data["failed"]]
-    return [element(t, sub) for t, sub in data["ran"]], [f"{t}/{sub}" if sub else t for t, sub in failed]
+def _py_module_run(wt: str, module: str, rev: str, out: str, timeout_s: float | None) -> dict[str, list]:
+    """The result PY_SUBTEST_PROGRAM writes to out for one test module."""
+    argv = [mutate.PYTHON, "-I", "-B", "-c", PY_SUBTEST_PROGRAM, out, module]
+    cap = py_module_timeout_s(module) if timeout_s is None else timeout_s
+    result = gorun.run(argv, cwd=wt, env={**os.environ, "PWD": wt}, timeout_s=cap)
+    if result.timed_out or not os.path.exists(out):
+        raise Failure(f"the Python subtest run of {module} at {rev}: exit {result.exit}: {_first_output_line(result)}")
+    with open(out, "rb") as f:
+        return json.loads(f.read().decode("utf-8", errors="replace"))
 
 
 def py_sub_path(test_id: str, subtest_id: str) -> str:
