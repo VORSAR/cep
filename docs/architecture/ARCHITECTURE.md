@@ -135,6 +135,7 @@ gate/                                     registry.json, run.sh, summary logic, 
 gate/proofs/                              planted-defect proof fixtures — a SEPARATE Go module, never imported (ADR-0015 §3.4) — annotated 2026-11-03 (S1.1a-1 as built): also holds Python outside that module, the drivers (proofs/drivers/) and the proofs row (proofs/row.py); its packages under gate/proofs/internal/ belong to the nested module, not to this table. Beside them: gate/wait.py and gate/term.py (shared helpers), ruff.toml beside tools.json at the root, and .gate/ (run output, git-ignored)
 tools/analyzers/                          the gate's go/analysis analyzers + testdata fixtures + teeth_test.go (ADR-0015 §2) *(annotated 2026-11-12: not built — the analyzer is `tools/archcheck/`, below)*
 tools/archcheck/                          the architecture analyzer: imports, clock, purity, globals; -tests (the sleep fence); its named exceptions in tools/allowlists/ (ADR-0015 §2 as built)
+tools/archcheck/startupfx/                archcheck's rule that no Go code has a start-up side effect; tools/astequal's move proof runs it too (ADR-0015 §2)
 tools/apipartition/                       the public-API partition and export golden (ADR-0015 §2 apipartition)
 tools/shape/                              the grammar differential's engine side (tools/grammar-diff.md)
 tools/astequal/                           proves a commit's moves and reflows changed no Go syntax tree (S1.1c-5 design §7.4; the coordinator re-runs it at G5)
