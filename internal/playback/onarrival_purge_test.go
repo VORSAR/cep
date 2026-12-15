@@ -23,7 +23,7 @@ func TestOnArrivalKeysPurgeAtDrainAndEnd(t *testing.T) {
 		{"recording stop", ldLog(
 			fmt.Sprintf(`{"recording":{"start":%q}}`, rfc3339Millis(ldT0)),
 			fmt.Sprintf(`{"stream":"S","attrs":{"k":"a","ts":%q},"arrival":%q}`, rfc3339Millis(ldT0), rfc3339Millis(ldT0)),
-			fmt.Sprintf(`{"stream":"T","attrs":{"k":"x","ts":%q},"arrival":%q}`, rfc3339Millis(ldT0+20*rtMin), rfc3339Millis(ldT0+rtSec)),
+			fmt.Sprintf(`{"stream":"T","attrs":{"k":"x","ts":%q},"arrival":%q}`, rfc3339Millis(ldT0+20*ldMin), rfc3339Millis(ldT0+ldSec)),
 			`{"stop":true}`)},
 	} {
 		d := newSilentDriver(t, p)
@@ -89,10 +89,10 @@ func TestOnArrivalPurgesOnItsStreamsAdmission(t *testing.T) {
 	p := buildProgram(t, "qa-d1.cep", laggingStreamSrc)
 	log := ldLog(
 		laggingStreamLine("T", 0, "x"),
-		laggingStreamLine("S", -90*rtMin, "a"),
-		laggingStreamLine("S", -88*rtMin, "a"),
-		laggingStreamLine("T", 20*rtMin, "x"),
-		laggingStreamLine("S", -87*rtMin, "a"),
+		laggingStreamLine("S", -90*ldMin, "a"),
+		laggingStreamLine("S", -88*ldMin, "a"),
+		laggingStreamLine("T", 20*ldMin, "x"),
+		laggingStreamLine("S", -87*ldMin, "a"),
 		laggingStreamLine("S", 0, "a"),
 	)
 	outs, _ := replayWithLines(t, p, log)
@@ -100,7 +100,7 @@ func TestOnArrivalPurgesOnItsStreamsAdmission(t *testing.T) {
 	for _, o := range outs {
 		got = append(got, rfc3339Millis(o.Ev.Ts))
 	}
-	want := []string{rfc3339Millis(ldT0 - 90*rtMin), rfc3339Millis(ldT0)}
+	want := []string{rfc3339Millis(ldT0 - 90*ldMin), rfc3339Millis(ldT0)}
 	if !slices.Equal(got, want) {
 		t.Errorf("alerts %v, want %v (one per 5 min per key, by the written rule)", got, want)
 	}

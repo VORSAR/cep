@@ -67,9 +67,9 @@ func TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly(t *testing.T) 
 	p := buildProgram(t, "qa-breakit-overflow.cep", durationOverflowProgram)
 	s := streamIndex(t, p, "S")
 	w := &rcRec{}
-	live := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
+	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	for i, ev := range durationOverflowEvents {
-		live.payload(s, fmt.Sprintf(`{"k":%q,"n":%d,"d":%d,"ts":%q}`, ev.k, ev.n, ev.d, rfc3339Millis(ldT0+int64(i)*rtSec)))
+		live.payload(s, fmt.Sprintf(`{"k":%q,"n":%d,"d":%d,"ts":%q}`, ev.k, ev.n, ev.d, rfc3339Millis(ldT0+int64(i)*ldSec)))
 	}
 	res := live.finish()
 	log := w.text()
@@ -140,9 +140,9 @@ func TestOverflowDropsTheEventForThatRuleOnly(t *testing.T) {
 	p := buildProgram(t, "qa-overflow.cep", intOverflowProgram)
 	s := streamIndex(t, p, "S")
 	w := &rcRec{}
-	live := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
+	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	for i, ev := range intOverflowEvents {
-		live.payload(s, fmt.Sprintf(`{"k":%q,"n":%d,"ts":%q}`, ev.k, ev.n, rfc3339Millis(ldT0+int64(i)*rtSec)))
+		live.payload(s, fmt.Sprintf(`{"k":%q,"n":%d,"ts":%q}`, ev.k, ev.n, rfc3339Millis(ldT0+int64(i)*ldSec)))
 	}
 	res := live.finish()
 	log := w.text()

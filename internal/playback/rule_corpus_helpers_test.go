@@ -63,7 +63,7 @@ func generateRecording(p *plan.App, seed uint64) string {
 	lines := []string{fmt.Sprintf(`{"recording":{"start":%q}}`, rfc3339Millis(ldT0))}
 	wall := ldT0
 	for range 40 {
-		wall += rng.Int64N(10 * rtSec)
+		wall += rng.Int64N(10 * ldSec)
 		switch r := rng.IntN(100); {
 		case r < 80 || len(p.Tables) == 0 && r < 95:
 			sid := sources[rng.IntN(len(sources))]
@@ -87,7 +87,7 @@ func generateRecording(p *plan.App, seed uint64) string {
 				case event.TTimestamp:
 					at := wall
 					if i == s.TimeAttr() {
-						at -= rng.Int64N(30 * rtSec)
+						at -= rng.Int64N(30 * ldSec)
 					}
 					v = fmt.Sprintf("%q", rfc3339Millis(at))
 				default:

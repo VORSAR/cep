@@ -1,0 +1,16 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the second and minute constants are ldSec and ldMin, the prefix of the ld time helpers they sit beside, not the runtime package's",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "rtSec",
+      "to": "ldSec"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "rtMin",
+      "to": "ldMin"
+    }
+  ]
+}

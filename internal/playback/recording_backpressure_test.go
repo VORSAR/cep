@@ -66,7 +66,7 @@ func TestARecordingThatFallsBehindStops(t *testing.T) {
 	}
 	app := runtime.FromPlan(p, freshTables(t, p), sinks)
 	app.Recorder = playback.NewRecorder(w, p)
-	r, err := runtime.Start(runtime.Config{Shards: 1, Now: newSteppingClock(ldT0, rtSec).now, RecordQueue: 4}, []runtime.App{app})
+	r, err := runtime.Start(runtime.Config{Shards: 1, Now: newSteppingClock(ldT0, ldSec).now, RecordQueue: 4}, []runtime.App{app})
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -79,7 +79,7 @@ func TestARecordingThatFallsBehindStops(t *testing.T) {
 		}
 	}()
 	for i := range 20 {
-		if err := r.SendPayload(ctx, 0, 0, []byte(keyedPayload(int64(i)*2*rtMin, "a", 4, 2, ""))); err != nil {
+		if err := r.SendPayload(ctx, 0, 0, []byte(keyedPayload(int64(i)*2*ldMin, "a", 4, 2, ""))); err != nil {
 			t.Fatalf("SendPayload %d: %v", i, err)
 		}
 	}
@@ -134,7 +134,7 @@ func TestARecordingThatOverflowsStaysReadable(t *testing.T) {
 	bw := bufio.NewWriterSize(w, 4096)
 	app := runtime.FromPlan(p, freshTables(t, p), nil)
 	app.Recorder = playback.NewRecorder(bw, p)
-	r, err := runtime.Start(runtime.Config{Shards: 1, Now: newSteppingClock(ldT0, rtSec).now, RecordQueue: 64}, []runtime.App{app})
+	r, err := runtime.Start(runtime.Config{Shards: 1, Now: newSteppingClock(ldT0, ldSec).now, RecordQueue: 64}, []runtime.App{app})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,7 @@ func TestARecordingThatOverflowsStaysReadable(t *testing.T) {
 		}
 	}()
 	for i := range 2000 {
-		if err := r.SendPayload(ctx, 0, 0, []byte(keyedPayload(int64(i)*rtSec, fmt.Sprintf("k%04d-%s", i, strings.Repeat("x", 40)), 4, 2, ""))); err != nil {
+		if err := r.SendPayload(ctx, 0, 0, []byte(keyedPayload(int64(i)*ldSec, fmt.Sprintf("k%04d-%s", i, strings.Repeat("x", 40)), 4, 2, ""))); err != nil {
 			t.Fatal(err)
 		}
 	}
