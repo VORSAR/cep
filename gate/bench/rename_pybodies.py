@@ -6,6 +6,7 @@ import builtins
 import collections
 import copy
 import dataclasses
+import unittest
 from collections.abc import Callable, Collection, Mapping
 
 from gate.bench import rename_byname, rename_map, rename_scopes
@@ -130,10 +131,10 @@ Result = tuple[list[str], list[str], list[str], int, int, int]
 
 
 def _is_harness_name(name: str) -> bool:
-    """Whether a name, bound in a test module, changes how Python or unittest reads the module: a harness function's
-    name, or any dunder name. unittest looks setUpModule, tearDownModule and load_tests up with getattr and walks
-    dir(module), so the module's own __getattr__ and __dir__ answer for them."""
-    return name in HARNESS_FUNCTIONS or (name.startswith("__") and name.endswith("__"))
+    """Whether a name, bound in a test module, changes how Python or unittest reads the module: load_tests, a setUp or
+    tearDown name, or any dunder name. unittest looks setUpModule, tearDownModule and load_tests up with getattr and
+    walks dir(module), so the module's own __getattr__ and __dir__ answer for them."""
+    return name == "load_tests" or name.startswith(("setUp", "tearDown")) or (name[:2] == name[-2:] == "__")
 
 
 def is_support_module(module: str) -> bool:
@@ -618,14 +619,34 @@ def _is_function_or_constant(tree: ast.Module, name: str) -> bool:
     )
 
 
+def _is_outside_and_no_test_class(index: Mapping[str, rename_scopes.PyModule], source: str, name: str) -> bool:
+    """Whether a from-import of name from source, a module outside the repository, brings no TestCase class: the object
+    it binds is looked up in the pinned interpreter's standard library, the module's attribute before its submodule, as
+    the import does. A name of any other module, or one the lookup does not find, may be a class. __future__ is refused:
+    its import changes how the whole module compiles."""
+    if source == "__future__" or rename_scopes.is_repo_module(index, source.partition(".")[0]):
+        return False
+    for module, attribute in ((source, name), (f"{source}.{name}", "")):
+        if not rename_scopes.importable_stdlib(module):
+            return False
+        try:
+            found: object = rename_scopes.import_isolated(module)
+            found = getattr(found, attribute) if attribute else found
+        except ImportError, AttributeError, Warning:
+            continue
+        return not (isinstance(found, type) and issubclass(found, unittest.TestCase))
+    return False
+
+
 def _brings_no_class(
     index: Mapping[str, rename_scopes.PyModule], importer: str, node: ast.Import | ast.ImportFrom, alias: ast.alias
 ) -> bool:
-    """Whether an import's alias brings a module, or a function or constant of a repository module
-    (_is_function_or_constant). unittest's loader runs every TestCase class a test module holds, so an imported class,
-    or a name the proof cannot resolve to one of these (a name of a module outside the repository, a re-export), is
-    never such a name. A submodule is one only when its package leaves the name alone: an import reads the package's
-    own attribute, or asks its __getattr__, before it takes the submodule."""
+    """Whether an import's alias brings a module, a function or constant of a repository module
+    (_is_function_or_constant), or a standard library name that is no test class (_is_outside_and_no_test_class).
+    unittest's loader runs every TestCase class a test module holds, so an imported repository class, or a name the
+    proof cannot resolve to one of these (a re-export), is never such a name. A submodule is one only when its package
+    leaves the name alone: an import reads the package's own attribute, or asks its __getattr__, before it takes the
+    submodule."""
     if isinstance(node, ast.Import) and not alias.asname:
         return True  # the name of a top-level package, always a module
     if isinstance(node, ast.Import):
@@ -634,7 +655,9 @@ def _brings_no_class(
         source, name = rename_byname.from_source(index[importer], node), alias.name
     if isinstance(node, ast.Import) or f"{source}.{name}" in index:
         return source not in index or not {name, "__getattr__", "*"} & set(_module_bindings(index[source].tree))
-    return source in index and _is_function_or_constant(index[source].tree, name)
+    if source in index:
+        return _is_function_or_constant(index[source].tree, name)
+    return _is_outside_and_no_test_class(index, source, name)
 
 
 def _added_imports(
