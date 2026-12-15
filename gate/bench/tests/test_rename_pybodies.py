@@ -418,11 +418,11 @@ def _adding(statement: str, read: str, before: str = BODY) -> tuple[int, list[st
 
 class AddedImportTest(unittest.TestCase):
     """A body change may add an import, or a name to one, when every occurrence of each name it binds at the after side
-    lies inside a listed test or a function the proof accepts as changed with them, and it brings a module, or a
-    function or constant of a repository module; the proof prints it. A name read anywhere else, a name the module bound
-    before, a builtin, a unittest harness name, a dunder name, a class or a name bound to one, a name from outside the
-    repository, a name bound twice or bound again inside a changed body, a * import or a name nothing reads differs at
-    the import."""
+    lies inside a listed test or a function the proof accepts as changed with them, and it brings a module, a function
+    or constant of a repository module, or a standard library name that is no test class; the proof prints it. A name
+    read anywhere else, a name the module bound before, a builtin, a unittest harness name, a dunder name, a repository
+    class or a name bound to one, a standard library test class, a name the proof cannot look up, a name bound twice or
+    bound again inside a changed body, a * import or a name nothing reads differs at the import."""
 
     def test_body_change_adding_an_import_only_the_changed_test_reads_is_equal_and_printed(self) -> None:
         after = ADD_OS.replace(TWO_READS, "self.assertTrue(os.sep)")
@@ -604,9 +604,55 @@ class AddedImportTest(unittest.TestCase):
         sides = [{A: side, S: S_NAMES, package: '"""Tests of zz."""\n'} for side in (BODY, after)]
         self.assertEqual(_verdict(*sides, _changed(f"py:{MA}.OneTest.test_two"))[0], 0)
 
-    def test_body_change_importing_a_name_from_outside_the_repository_is_unequal(self) -> None:
-        code, lines = _adding("from os import sep", "self.assertTrue(sep)")
+    def test_body_change_importing_a_standard_library_name_is_equal_and_printed(self) -> None:
+        for statement, name in (
+            ("from unittest import mock", "mock"),
+            ("from os.path import join", "join"),
+            ("from pathlib import Path", "Path"),
+            ("from os import sep", "sep"),
+            ("from os import path as p", "p"),
+            ("from concurrent import futures", "futures"),
+        ):
+            with self.subTest(statement):
+                code, lines = _adding(statement, f"self.assertTrue({name})")
+                self.assertEqual(code, 0, lines)
+                self.assertIn(f"renamecheck: {MA}: import {name} added; only changed bodies read it", lines)
+
+    def test_body_change_importing_a_standard_library_test_class_is_unequal(self) -> None:
+        for name in ("TestCase", "IsolatedAsyncioTestCase", "FunctionTestCase", "TestCase as Base"):
+            with self.subTest(name):
+                code, lines = _adding(f"from unittest import {name}", f"self.assertTrue({name.split()[-1]})")
+                self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 2 differs"]))
+
+    def test_body_change_importing_a_standard_library_name_as_a_harness_name_is_unequal(self) -> None:
+        for name in ("setUpModule", "tearDownModule", "load_tests", "setUpClass", "tearDown", "__getattr__", "__dir__"):
+            with self.subTest(name):
+                code, lines = _adding(f"from os import getcwd as {name}", f"self.assertTrue({name})")
+                self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 2 differs"]))
+
+    def test_body_change_importing_a_standard_library_name_an_unchanged_test_reads_too_is_unequal(self) -> None:
+        before = BODY.replace("self.assertEqual(Fake().write(3), 3)", "self.assertTrue(Path)")
+        code, lines = _adding("from pathlib import Path", "self.assertTrue(Path)", before)
         self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 2 differs"]))
+
+    def test_body_change_importing_a_name_the_proof_cannot_look_up_is_unequal(self) -> None:
+        for statement in (
+            "from os import no_such_name",
+            "from no_such_package import thing",
+            "from gate.zz.tests.no_such_module import thing",
+            "from this import thing",
+        ):
+            with self.subTest(statement):
+                code, lines = _adding(statement, f"self.assertTrue({statement.split()[-1]})")
+                self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 2 differs"]))
+
+    def test_body_change_importing_from_future_is_unequal(self) -> None:
+        # it changes how the whole module compiles, whatever reads the name
+        after = BODY.replace("import unittest\n", "from __future__ import annotations\n\nimport unittest\n").replace(
+            TWO_READS, "self.assertTrue(annotations)"
+        )
+        code, lines = _verdict({A: BODY}, {A: after}, _changed(f"py:{MA}.OneTest.test_two"))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 1 differs"]))
 
     def test_body_change_adding_an_import_a_helper_only_the_changed_test_uses_reads_is_equal(self) -> None:
         after = BODY_TWO.replace("import unittest\n", "import os\nimport unittest\n").replace(
