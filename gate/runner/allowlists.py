@@ -18,8 +18,11 @@ from datetime import date
 from gate.runner import anchors, sprintid
 
 # "fragments" is the fragment test's register; "vulns" the vulns row's dated exemptions (named for the row, not for
-# govulncheck); "smells" the smells row's size exclusions, "<package dir> <rule>".
-RULES = frozenset({"purity", "clock", "teeth", "ruff", "testhygiene", "generated", "fragments", "vulns", "smells"})
+# govulncheck); "smells" the smells row's size exclusions, "<package dir> <rule>"; "testreach" the lookups the testreach
+# row allows, "<file>::<function> <lookup>".
+RULES = frozenset(
+    {"purity", "clock", "teeth", "ruff", "testhygiene", "generated", "fragments", "vulns", "smells", "testreach"}
+)
 KINDS = ("PERMANENT", "TEMP")
 TOP_KEYS = ("schema", "note", "rule", "entries")
 REQUIRED = ("target", "kind", "reason", "sprint")

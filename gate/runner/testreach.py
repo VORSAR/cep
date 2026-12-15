@@ -124,7 +124,7 @@ MUTATORS = _words(
     "extendleft insert intersection_update pop popitem popleft remove reverse rotate setdefault sort "
     "symmetric_difference_update update"
 )
-# The same of a stream, a queue and an event, for a value of the module's own.
+# The same of a stream, a queue and an event: of a value the module itself made by a call.
 STREAMS = frozenset({"put", "seek", "set", "truncate", "write", "writelines"})
 # Calls that set an attribute of their first argument, and calls that change it.
 SETTERS = frozenset({"delattr", "object.__delattr__", "object.__setattr__", "setattr"})
@@ -879,7 +879,8 @@ class _Setup:
         for value, setter in self.changers.changed(self.reach, node):
             for one in _alternatives(value):
                 root = _root(one)
-                if stream and (root is None or root.id not in self.file.values):
+                made = self.file.values.get(root.id, ()) if root is not None else ()
+                if stream and not any(isinstance(value, ast.Call) for value in made):
                     continue
                 if setter or self._holds_values(one):
                     yield one

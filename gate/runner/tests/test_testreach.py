@@ -7,9 +7,11 @@ witness is a refused twin in the same file, so silence is the rule's judgement.
 """
 
 import ast
+import os
 import unittest
 
 from gate.runner import testreach
+from gate.runner.tests import support
 
 PACKAGE = "gate.x.tests"
 T = "gate/x/tests/test_t.py"
@@ -1009,6 +1011,7 @@ class SharedValues(Rule):
                 ),
                 "a module's function named as a mutator": f"from {PACKAGE} import support_b\n"
                 + method("support_b.use()"),
+                "a method named as a stream's": "CASES = [1]\n" + method("CASES.put(1)"),
                 "a number, text and a tuple": (
                     "N = 1\nS = 'a' + 'b'\nT = (1,)\n"
                     + method("n, = (1,)\nm = N\nm += 1\ns = S\ns += 'c'\nt = T\nt += (2,)")
@@ -1230,6 +1233,28 @@ class VisibleReads(Rule):
                 refused = {(f.path, f.line) for f in testreach.findings(world) if f.clause in ("1a", "1c", "2")}
                 self.assertEqual(read | refused, occurrences(T, HEAD + text))
                 self.assertEqual(read & refused, set())
+
+
+class RealTree(unittest.TestCase):
+    """The committed tree against the committed list."""
+
+    def texts(self) -> dict[str, str]:
+        texts = {}
+        for directory, _, names in os.walk(os.path.join(support.REPO, "gate")):
+            for name in names:
+                path = os.path.relpath(os.path.join(directory, name), support.REPO)
+                if testreach.in_scope(path):
+                    with open(os.path.join(support.REPO, path), encoding="utf-8") as f:
+                        texts[path] = f.read()
+        return texts
+
+    def test_the_tree_has_only_the_listed_sites(self):
+        with open(os.path.join(support.REPO, testreach.LIST), encoding="utf-8") as f:
+            listed = testreach.sites(f.read())
+        found = testreach.findings(self.texts())
+        live, unused = testreach.waived(found, listed)
+        self.assertEqual(([str(f) for f in live], unused), ([], []))
+        self.assertEqual(len(listed), 8)
 
 
 if __name__ == "__main__":

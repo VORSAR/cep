@@ -92,10 +92,13 @@ class Load(unittest.TestCase):
         self.assertEqual(str(caught.exception), want)
 
     def test_rules(self):
-        # "smells" is the rule of tools/allowlists/smells.json.
+        # "smells" is the rule of tools/allowlists/smells.json, "testreach" of tools/allowlists/testreach.json.
         self.assertEqual(
             allowlists.RULES,
-            frozenset({"purity", "clock", "teeth", "ruff", "testhygiene", "generated", "fragments", "vulns", "smells"}),
+            frozenset(
+                {"purity", "clock", "teeth", "ruff", "testhygiene", "generated", "fragments", "vulns", "smells"}
+                | {"testreach"}
+            ),
         )
 
     def test_a_good_list_loads(self):
