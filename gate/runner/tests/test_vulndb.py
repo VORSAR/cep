@@ -33,6 +33,7 @@ import unittest
 from datetime import UTC, datetime
 
 from gate.runner import vulndb
+from gate.runner.tests.support_vulndb import entry
 
 TESTDATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "testdata", "vulndb")
 NOW = datetime(2026, 11, 13, 12, 0, 0, tzinfo=UTC)
@@ -43,20 +44,6 @@ ROOT = "/home/dev/.cache/vorsar/cep/vulndb"  # the copy's directory, as the faul
 def real(entry_id: str) -> dict:
     with open(os.path.join(TESTDATA, f"{entry_id}.json"), "rb") as f:
         return json.loads(f.read())
-
-
-def entry(entry_id: str, *blocks: tuple[str, list | None], withdrawn: str | None = None) -> dict:
-    """A synthetic OSV entry: each block (package name, ranges or None for no `ranges` key)."""
-    affected = []
-    for name, ranges in blocks:
-        block: dict = {"package": {"name": name, "ecosystem": "Go"}}
-        if ranges is not None:
-            block["ranges"] = ranges
-        affected.append(block)
-    out = {"schema_version": "1.3.1", "id": entry_id, "modified": "2026-11-01T00:00:00Z", "affected": affected}
-    if withdrawn:
-        out["withdrawn"] = withdrawn
-    return out
 
 
 def semver(*events: dict) -> list[dict]:
