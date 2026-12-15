@@ -36,6 +36,14 @@ What a test's assertions check decides its level and its home; the harness it us
 
 There is no separate integration home: a test that wires internal packages is the wiring package's unit test, or a scenario. The gate's Python follows the same split: a unit test lives in its package's `tests/` directory, shared fixtures live in support modules, and no test module imports another. Worked examples: the root's two replay tests check what the recording facade wrote (unit, root); `io/inmemory`'s app-driven tests check the source's and sink's contract (unit, `io/inmemory`); the upsert race across two `in` predicates tells a multi-rule story (scenario).
 
+**The gate's Python reads test code in plain sight** (the `testreach` row, T1–T4; its rule is `gate/runner/testreach.py`), so that a test can move and every reader of what it leaves behind is known:
+
+- A test or support module is imported by its full name and read as `module.name`, or by a from-import of the name. No relative or `*` import, no module used as a value, no lookup at run time (`sys.modules`, `globals()`, a computed import, a patch target naming a test module), and no string holding a program that imports a test module.
+- A test module only imports, defines and assigns plain values. Set-up belongs to the test's class, never to the module.
+- A test changes no value its module's tests share, and reads neither its own module's name nor a docstring.
+
+The few lookups allowed are listed by function in `tools/allowlists/testreach.json`.
+
 ## How to write a waiting test
 
 1. Name the state in words, then wait for it: "the kill-switch event to be emitted", not "100 ms".
@@ -58,4 +66,4 @@ Fixtures are synthetic: generated agent traffic, scripted event streams, stub en
 
 ---
 
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-16

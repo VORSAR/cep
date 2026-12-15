@@ -27,7 +27,7 @@ Rules 1–10 hold for tests too; these four say what a test's name must carry ([
 
 11. **A test's name states the behaviour it asserts, read in its file.** Go: `Test<Subject><Behaviour>`, the subject being the production thing under test. Python: `test_<behaviour>` in a class named for the subject. A subtest's literal names its case, never a review or finding id. ✗ `TestRuleClock_D1_…` (a decision id), `TestVSCF1…` (a review id) → the behaviour each asserts.
 12. **A file is named for what it tests.** Go: `<file>_test.go` beside the production file `<file>.go` it tests, or `<topic>_test.go` for a topic in the table's word index; Python: `test_<module>.py` for the module it tests, or `test_<topic>.py`. ✗ `breakit_s3_3_1_test.go`, `test_fix_s11c4.py`.
-13. **Shared helpers live in helper files.** A Go package's helpers used by more than one test file live in `helpers_test.go` or `<topic>_helpers_test.go`; a Python test package's in `support.py` or `support_<topic>.py`. A test module never imports another test module. Helper names follow rules 1–10: no review-role prefixes (`bk…`, `qa…`, `pq…`).
+13. **Shared helpers live in helper files.** A Go package's helpers used by more than one test file live in `helpers_test.go` or `<topic>_helpers_test.go`; a Python test package's in `support.py` or `support_<topic>.py`. A test module never imports another test module; [testing.md](testing.md#where-a-test-lives) says how it reads a support module. Helper names follow rules 1–10: no review-role prefixes (`bk…`, `qa…`, `pq…`).
 14. **Ids are data, never names.** A sprint, review or decision id that a test uses as input stays in its body. ✗ `test_a_forward_past_s1_1c_7_is_red` → ✓ `test_a_forward_past_the_last_part_is_red`.
 
 ## What the guide does not do
