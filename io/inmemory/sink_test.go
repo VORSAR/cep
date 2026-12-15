@@ -130,5 +130,4 @@ func TestSinkKeepsEveryOutputsCanonicalAndValues(t *testing.T) {
 			t.Fatalf("record %d: Canonical s %v, Values[0] %v; want %d", i, attrs["s"], rec.Values[0], i)
 		}
 	}
-	_ = inmemory.Record{}
 }
