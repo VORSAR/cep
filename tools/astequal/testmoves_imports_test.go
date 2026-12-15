@@ -223,3 +223,30 @@ func TestMoveBetweenBinariesLinkingTheSamePackagesWithStartUpWorkIsEqual(t *test
 	noOutcome(t, listedMoveOutcome(t, append([]string{"p/a_test.go", decodesPNG("p_test")}, both...),
 		append([]string{"q/a_test.go", decodesPNG("q_test")}, both...)))
 }
+
+// tlsTest is TestA of package pkg using crypto/tls and net/http, standard packages that import vendored
+// golang.org/x packages through their ImportMap.
+func tlsTest(pkg string) string {
+	return "package " + pkg + "\n\nimport (\n\t\"crypto/tls\"\n\t\"net/http\"\n\t\"testing\"\n)\n\n" +
+		"func TestA(t *testing.T) {\n\tif tls.VersionTLS12 == 0 || http.MethodGet == \"\" {\n\t\tt.Fatal(\"const\")\n\t}\n}\n"
+}
+
+// Every package the move brings into q's binary is read from its source, a vendored import resolved as go list's
+// ImportMap resolves it: net/http is refused for its init functions, httpguts, which imports a vendored package and
+// sets only tables of constants, is not refused, and no refusal says a source could not be read.
+func TestMoveBringingStandardPackagesWithVendoredImportsReadsThem(t *testing.T) {
+	t.Parallel()
+	both := []string{"p/p.go", "package p\n", "p/b_test.go", "package p\n", "q/q.go", modeProd, "q/q_test.go", modeTest}
+	o := listedMoveOutcome(t, append([]string{"p/a_test.go", tlsTest("p_test")}, both...),
+		append([]string{"q/a_test.go", tlsTest("q_test")}, both...))
+	want := "imports q: the test binary now imports net/http, whose start-up runs an init function; a move may " +
+		"change the packages a test binary imports only when none it adds or removes has start-up work"
+	if !slices.Contains(o.refused, want) {
+		t.Errorf("differ %q, refused %q; want refused to hold %q", o.differ, o.refused, want)
+	}
+	for _, r := range o.refused {
+		if strings.Contains(r, "is not read") || strings.Contains(r, "/httpguts,") {
+			t.Errorf("refused %q; want every package read, and httpguts judged to have no start-up work", r)
+		}
+	}
+}
