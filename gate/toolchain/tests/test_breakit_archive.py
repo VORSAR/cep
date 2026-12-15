@@ -17,7 +17,7 @@ from gate.toolchain import manifest
 from gate.toolchain.tests import support
 from gate.toolchain.tests.support_install import InstallTest
 
-BLOCK = 512
+BLOCK = tarfile.BLOCKSIZE
 
 
 def tar_bytes(*members: tuple[str, bytes]) -> bytes:
@@ -38,10 +38,9 @@ class TruncatedArchive(InstallTest):
         """Pin exactly these archive bytes; return the tool's final directory."""
         with open(self.archive, "wb") as f:
             f.write(data)
-        entry = support.tool_entry(self.archive)
-        support.write_tools(self.repo, [entry])
-        digest = entry["platforms"][manifest.platform_key()]["archive_sha256"]
-        return os.path.join(self.cache, f"{entry['name']}-{entry['version']}-{digest[:12]}")
+        tools_json = support.write_tools(self.repo, [support.tool_entry(self.archive)])
+        (tool,) = manifest.load(tools_json, manifest.platform_key())
+        return manifest.tool_home(self.cache, tool)
 
     def test_the_whole_archive_installs_both_members(self):
         home = self.pin_bytes(gzip.compress(tar_bytes(*self.MEMBERS)))
