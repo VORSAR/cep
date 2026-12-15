@@ -11,11 +11,12 @@ import (
 func (w *walker) write(target ast.Expr) string {
 	e := ast.Unparen(target)
 	for {
+		if id := w.variableName(e); id != nil {
+			return w.writeVar(id)
+		}
 		switch t := e.(type) {
 		case nil:
 			return ""
-		case *ast.Ident:
-			return w.writeVar(t)
 		case *ast.SelectorExpr:
 			if f := w.embeddedPointer(t); f != "" {
 				return "writes through " + types.ExprString(t.X) + "." + f
@@ -35,6 +36,21 @@ func (w *walker) write(target ast.Expr) string {
 			return "writes through " + types.ExprString(t)
 		}
 	}
+}
+
+// variableName is the name of the variable e is: x, or a package's pkg.X; nil for any other expression.
+func (w *walker) variableName(e ast.Expr) *ast.Ident {
+	switch e := e.(type) {
+	case *ast.Ident:
+		return e
+	case *ast.SelectorExpr:
+		if id, ok := e.X.(*ast.Ident); ok {
+			if _, isPkg := w.k.info.Uses[id].(*types.PkgName); isPkg {
+				return e.Sel
+			}
+		}
+	}
+	return nil
 }
 
 // embeddedPointer names the first embedded pointer a field selection passes through on its way to a promoted field,
@@ -88,7 +104,7 @@ func (w *walker) writeVar(id *ast.Ident) string {
 
 // through is a store through the pointer, slice or map base: none when base is a fresh local.
 func (w *walker) through(base ast.Expr) string {
-	if id, ok := ast.Unparen(base).(*ast.Ident); ok {
+	if id := w.variableName(ast.Unparen(base)); id != nil {
 		if v, ok := w.k.info.Uses[id].(*types.Var); ok {
 			if w.fresh[v] {
 				return ""
