@@ -19,7 +19,7 @@ func ldReaderApp(t *testing.T) *playback.App {
 	out := eventTimeStream(t, "Out", 0, 0)
 	out.Derived = true
 	return &playback.App{
-		Streams: []playback.Stream{eventTimeStream(t, "S", rtMin, 0), arrivalTimeStream(t, "R", 0, 0), out},
+		Streams: []playback.Stream{eventTimeStream(t, "S", ldMin, 0), arrivalTimeStream(t, "R", 0, 0), out},
 		Tables: []playback.Table{ldTableT(), {Name: "K", Attrs: []event.Attr{ldAttr("x", event.TString)}, Key: []string{"x"}},
 			{Name: "M", Attrs: []event.Attr{ldAttr("x", event.TString), ldAttr("n", event.TInt)}, Key: []string{"x"}}},
 	}
