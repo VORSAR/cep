@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // goListPackage is the part of one go list -json entry the adapter reads.
@@ -24,6 +25,7 @@ type goListPackage struct {
 	Name       string
 	Dir        string
 	GoFiles    []string
+	Imports    []string
 	ImportMap  map[string]string
 	Export     string
 	Deps       []string
@@ -97,8 +99,10 @@ func listRevisionSide(tree, revName string, fset *token.FileSet) (side, error) {
 	}
 	s := side{files: map[string][]byte{}, module: mainModulePath(entries), sources: map[string][]string{}}
 	exports := map[string]string{}
-	listed := &listedImporter{importMaps: map[string]map[string]string{}}
+	listed := &listedImporter{importMaps: map[string]map[string]string{}, imports: map[string][]string{},
+		initTasks: sync.OnceValues(func() (map[string]string, error) { return initTasks(tree, entries) })}
 	for _, e := range entries {
+		listed.imports[e.ImportPath] = e.Imports
 		path, _, _ := strings.Cut(e.ImportPath, " ")
 		if !isInModule(path, s.module) {
 			exports[e.ImportPath] = e.Export
@@ -133,13 +137,17 @@ func listRevisionSide(tree, revName string, fset *token.FileSet) (side, error) {
 	return s, nil
 }
 
-// listedImporter imports packages from the export data go list built for one revision.
+// listedImporter imports packages from the export data go list built for one revision, and reads from the same archives
+// the order in which each test binary initialises its packages.
 type listedImporter struct {
 	gc types.Importer
 	// importMaps are the ImportMaps of the packages outside the module, by directory. A standard package writes
 	// golang.org/x/net/... for the copy under GOROOT/src/vendor, which go list and the export data name
 	// vendor/golang.org/x/net/...; only the map says so.
 	importMaps map[string]map[string]string
+	imports    map[string][]string // the packages each listed package imports, both by go list's ImportPath
+	// initTasks are the listed packages' init tasks (the function of that name), read once, when first asked for
+	initTasks func() (map[string]string, error)
 }
 
 // Import is the package at an import path already resolved, as a module unit's importer asks for it.
@@ -151,6 +159,102 @@ func (l *listedImporter) ImportFrom(path, dir string, _ types.ImportMode) (*type
 		path = to
 	}
 	return l.gc.Import(path)
+}
+
+// initOrder is the order in which the test binary of the module package pkg initialises its packages, by import path,
+// its generated main package, always last, left out. It is the linker's: of the packages that have an init task, as
+// the compiled archives name them, the runtime's own first (the program runs them before any other), then the test
+// main's (schedule). A package the compiler found nothing to run for has no task and no place in the order.
+func (l *listedImporter) initOrder(pkg string) ([]string, error) {
+	tasks, err := l.initTasks()
+	if err != nil {
+		return nil, err
+	}
+	var order []string
+	for _, listed := range slices.Concat(l.schedule("runtime", tasks), l.schedule(pkg+".test", tasks)) {
+		if path, _, _ := strings.Cut(listed, " "); path != pkg+".test" && !slices.Contains(order, path) {
+			order = append(order, path)
+		}
+	}
+	return order, nil
+}
+
+// schedule is the order in which the packages root imports, directly or not, run their init tasks, root last: each
+// time the task first by symbol name of those whose package's imports have all run theirs. cmd/link orders the tasks
+// so (inittasks), from the dependencies cmd/compile records for each import that has a task.
+func (l *listedImporter) schedule(root string, tasks map[string]string) []string {
+	waits, importers := l.taskImports(root, tasks)
+	order := make([]string, 0, len(waits))
+	for len(waits) > 0 {
+		next := ""
+		for pkg, n := range waits {
+			if n == 0 && (next == "" || tasks[pkg] < tasks[next]) {
+				next = pkg
+			}
+		}
+		delete(waits, next)
+		order = append(order, next)
+		for _, pkg := range importers[next] {
+			waits[pkg]--
+		}
+	}
+	return order
+}
+
+// taskImports are, of root and every package it imports, directly or not, that has an init task, how many imports
+// with a task each has, and the packages that import each.
+func (l *listedImporter) taskImports(root string, tasks map[string]string) (
+	waits map[string]int, importers map[string][]string) {
+	waits, importers = map[string]int{root: 0}, map[string][]string{}
+	for queue := []string{root}; len(queue) > 0; queue = queue[1:] {
+		for _, im := range l.imports[queue[0]] {
+			if tasks[im] == "" {
+				continue
+			}
+			if _, found := waits[im]; !found {
+				waits[im] = 0
+				queue = append(queue, im)
+			}
+			waits[queue[0]]++
+			importers[im] = append(importers[im], queue[0])
+		}
+	}
+	return waits, importers
+}
+
+// initTasks maps each listed package, by go list's ImportPath, to the symbol of its init task: the record the compiler
+// writes in the package's archive when it has variables to set or init functions to run at start-up, or imports a
+// package that has one. go tool nm lists each archive's symbols; a package with no task has no entry.
+func initTasks(tree string, entries []goListPackage) (map[string]string, error) {
+	args := []string{"tool", "nm", "-sort", "none"}
+	for _, e := range entries {
+		if e.Export != "" {
+			args = append(args, e.Export)
+		}
+	}
+	out, err := goOutput(tree, args...)
+	if err != nil {
+		return nil, fmt.Errorf("go tool nm: %w", err)
+	}
+	symbols := map[string]string{} // archive → its package's init task
+	for line := range bytes.Lines(out) {
+		// "<archive>:\t<address> <code> <symbol>", "(_go_.o)" after the archive of a package with assembly; a symbol
+		// the archive only refers to, as an imported package's task, has no address.
+		file, symbol, _ := strings.Cut(string(line), ":\t")
+		if f := strings.Fields(symbol); len(f) == 3 && strings.HasSuffix(f[2], "..inittask") {
+			symbols[strings.TrimSuffix(file, "(_go_.o)")] = f[2]
+		}
+	}
+	tasks := map[string]string{}
+	for _, e := range entries {
+		if symbols[e.Export] != "" {
+			tasks[e.ImportPath] = symbols[e.Export]
+		}
+	}
+	if tasks["runtime"] == "" { // the compiler gives runtime one always
+		return nil, errors.New("go tool nm: no init task read from the packages' archives")
+	}
+	return tasks, nil
 }
 
 // testBinaryDeps are the packages each module directory's test binary links, by the directory's module-relative path
@@ -210,12 +314,11 @@ func isInModule(path, module string) bool {
 	return module != "" && (path == module || path == module+"_test" || strings.HasPrefix(path, module+"/"))
 }
 
-// goListEntries runs go list -export -deps -test -json ./... in tree under the gate's Go environment and decodes its
-// stream of entries. A failure is "go list at <rev>: <its first stderr line>".
-func goListEntries(tree, revName string) ([]goListPackage, error) {
-	cmd := exec.Command("go", "list", "-export", "-deps", "-test", "-json", "./...")
+// goOutput is the standard output of a go command run in tree under the gate's Go environment (gate/runner/env.py's
+// PINNED) over the process's; PWD makes go list's Dir name tree. Its error is the command's first stderr line.
+func goOutput(tree string, args ...string) ([]byte, error) {
+	cmd := exec.Command("go", args...)
 	cmd.Dir = tree
-	// The gate's Go environment (gate/runner/env.py's PINNED) over the process's; PWD makes go list's Dir name tree.
 	cmd.Env = append(cmd.Environ(), "PWD="+tree,
 		"GOTOOLCHAIN=local", "GOENV=off", "GOFLAGS=", "GOWORK=off", "CGO_ENABLED=0")
 	var stderr bytes.Buffer
@@ -223,7 +326,17 @@ func goListEntries(tree, revName string) ([]goListPackage, error) {
 	stdout, err := cmd.Output()
 	if err != nil {
 		first, _, _ := strings.Cut(strings.TrimSpace(stderr.String()), "\n")
-		return nil, fmt.Errorf("go list at %s: %s", revName, cmp.Or(first, err.Error()))
+		return nil, errors.New(cmp.Or(first, err.Error()))
+	}
+	return stdout, nil
+}
+
+// goListEntries runs go list -export -deps -test -json ./... in tree and decodes its stream of entries. A failure is
+// "go list at <rev>: <its first stderr line>".
+func goListEntries(tree, revName string) ([]goListPackage, error) {
+	stdout, err := goOutput(tree, "list", "-export", "-deps", "-test", "-json", "./...")
+	if err != nil {
+		return nil, fmt.Errorf("go list at %s: %w", revName, err)
 	}
 	var entries []goListPackage
 	dec := jsontext.NewDecoder(bytes.NewReader(stdout))

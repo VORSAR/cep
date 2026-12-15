@@ -4,6 +4,7 @@ import (
 	"go/token"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -46,23 +47,11 @@ func listedMoveOutcome(t *testing.T, before, after []string) renameOutcome {
 	return o
 }
 
-// listedSide writes the path, source pairs as a module in a new directory and builds the side from go list there
-// (listRevisionSide), every pair tracked and every test file changed.
+// listedSide writes the path, source pairs as a module in a new directory (writeModule) and builds the side from go
+// list there (listRevisionSide), every pair tracked and every test file changed.
 func listedSide(t *testing.T, fset *token.FileSet, pairs []string) side {
 	t.Helper()
-	dir := t.TempDir()
-	files := map[string]string{"go.mod": "module " + modulePath + "\n\ngo 1.27\n"}
-	for i := 0; i < len(pairs); i += 2 {
-		files[pairs[i]] = pairs[i+1]
-	}
-	for name, src := range files {
-		if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(name)), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
+	dir, files := writeModule(t, pairs)
 	s, err := listRevisionSide(dir, "the fixture", fset)
 	if err != nil {
 		t.Fatalf("listRevisionSide: %v", err)
@@ -76,6 +65,26 @@ func listedSide(t *testing.T, fset *token.FileSet, pairs []string) side {
 	}
 	slices.Sort(s.changed)
 	return s
+}
+
+// writeModule writes the path, source pairs as a module in a new directory, with a go.mod of no requirement when the
+// pairs hold none, and returns the directory and the files written.
+func writeModule(t *testing.T, pairs []string) (dir string, files map[string]string) {
+	t.Helper()
+	dir = t.TempDir()
+	files = map[string]string{"go.mod": "module " + modulePath + "\n\ngo 1.27\n"}
+	for i := 0; i < len(pairs); i += 2 {
+		files[pairs[i]] = pairs[i+1]
+	}
+	for name, src := range files {
+		if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir, files
 }
 
 // slicesTest is TestA of package pkg calling slices.Contains: testing links slices into every test binary.
@@ -165,12 +174,12 @@ func TestMoveBringingAStandardPackageWithAnInitIsRefused(t *testing.T) {
 	}
 }
 
-// decodesPNG is TestA of package pkg, which wants image.Decode to know the png format: image/png registers it with
-// package image in an init function, so the test passes only in a binary that links image/png.
+// decodesPNG is TestA of package pkg, which wants package image to know the PNG signature: image/png registers the
+// format with package image in an init function, so the test passes only in a binary that links image/png.
 func decodesPNG(pkg string) string {
-	return "package " + pkg + "\n\nimport (\n\t\"bytes\"\n\t\"image\"\n\t\"testing\"\n)\n\n" +
-		"func TestA(t *testing.T) {\n\tif _, _, err := image.Decode(bytes.NewReader(nil)); err != image.ErrFormat {\n" +
-		"\t\tt.Fatal(err)\n\t}\n}\n"
+	return "package " + pkg + "\n\nimport (\n\t\"errors\"\n\t\"image\"\n\t\"strings\"\n\t\"testing\"\n)\n\n" +
+		"func TestA(t *testing.T) {\n\t_, _, err := image.Decode(strings.NewReader(\"\\x89PNG\\r\\n\\x1a\\n\"))\n" +
+		"\tif errors.Is(err, image.ErrFormat) {\n\t\tt.Fatal(err)\n\t}\n}\n"
 }
 
 // pngProd is a production file of package pkg that links image/png into every binary holding pkg.
@@ -249,4 +258,148 @@ func TestMoveBringingStandardPackagesWithVendoredImportsReadsThem(t *testing.T) 
 			t.Errorf("refused %q; want every package read, and httpguts judged to have no start-up work", r)
 		}
 	}
+}
+
+// initTraced are the packages the test binary of the module directory dir's package pkg initialises, in the order its
+// own trace (GODEBUG=inittrace=1) names them: those with variables to set or init functions to run.
+func initTraced(t *testing.T, dir, pkg string) []string {
+	t.Helper()
+	bin := filepath.Join(t.TempDir(), "pkg.test")
+	if _, err := goOutput(dir, "test", "-c", "-o", bin, pkg); err != nil {
+		t.Fatalf("go test -c: %v", err)
+	}
+	cmd := exec.CommandContext(t.Context(), bin, "-test.run=^$")
+	cmd.Env = append(cmd.Environ(), "GODEBUG=inittrace=1")
+	var trace strings.Builder
+	cmd.Stderr = &trace
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("%s: %v", bin, err)
+	}
+	var order []string
+	for line := range strings.Lines(trace.String()) {
+		if f := strings.Fields(line); len(f) > 1 && f[0] == "init" && f[1] != "main" {
+			order = append(order, f[1])
+		}
+	}
+	return order
+}
+
+// The order read from the archives is the one the linked test binary reports when it runs: q, which imports only os,
+// first of the fixture's packages, then z, whose path sorts last, then the external test package that imports both.
+func TestInitOrderIsTheOneTheTestBinaryRuns(t *testing.T) {
+	t.Parallel()
+	pairs := append(libModule(zSetsMode), "q/q.go", modeProd, "q/z_test.go", callsZ("q_test", "TestZ"), "q/v_test.go",
+		"package q_test\n\nimport \"example.com/m/q\"\n\nvar mode = map[string]string{\"q\": q.Mode}\n")
+	dir, _ := writeModule(t, pairs)
+	s, err := listRevisionSide(dir, "the fixture", token.NewFileSet())
+	if err != nil {
+		t.Fatalf("listRevisionSide: %v", err)
+	}
+	order, err := binaryInitOrder(s, "q")
+	if err != nil {
+		t.Fatalf("binaryInitOrder: %v", err)
+	}
+	want := initTraced(t, dir, "./q")
+	got := slices.DeleteFunc(slices.Clone(order), func(pkg string) bool { return !slices.Contains(want, pkg) })
+	if !slices.Equal(got, want) {
+		t.Errorf("order %q; want, as the binary runs them, %q", got, want)
+	}
+	own := slices.DeleteFunc(order, func(pkg string) bool { return !strings.Contains(pkg, "example") })
+	if want := []string{"example.com/m/q", "z.example/z", "example.com/m/q_test"}; !slices.Equal(own, want) {
+		t.Errorf("the fixture's packages initialise in the order %q; want %q", own, want)
+	}
+}
+
+// libModule are the files of z.example/z, a module the fixture's requires from its own directory z: a package outside
+// the module whose import path sorts after the module's. zProd is its production file.
+func libModule(zProd string) []string {
+	return []string{"go.mod", "module " + modulePath + "\n\ngo 1.27\n\nrequire z.example/z v0.0.0\n\n" +
+		"replace z.example/z => ./z\n", "z/go.mod", "module z.example/z\n\ngo 1.27\n", "z/z.go", zProd}
+}
+
+// zSetsMode sets CEP_MODE in an init function.
+const zSetsMode = "package z\n\nimport \"os\"\n\nfunc init() { _ = os.Setenv(\"CEP_MODE\", \"x\") }\n\n" +
+	"func F() int { return 1 }\n"
+
+// callsZ is the test function name of package pkg calling z.F.
+func callsZ(pkg, name string) string {
+	return "package " + pkg + "\n\nimport (\n\t\"testing\"\n\n\t\"z.example/z\"\n)\n\n" +
+		"func " + name + "(t *testing.T) {\n\tif z.F() != 1 {\n\t\tt.Fatal(\"F\")\n\t}\n}\n"
+}
+
+// modeProdOf is modeProd in package pkg.
+func modeProdOf(pkg string) string { return strings.Replace(modeProd, "package q", "package "+pkg, 1) }
+
+// unsetMode is pkg's in-package test, which wants Mode unset. It makes pkg import testing, so pkg initialises after
+// testing and everything testing imports at both sides, and before a package that sorts after testing.
+func unsetMode(pkg string) string {
+	return "package " + pkg + "\n\nimport \"testing\"\n\nfunc TestMode(t *testing.T) {\n\tif Mode != \"\" {\n" +
+		"\t\tt.Fatal(Mode)\n\t}\n}\n"
+}
+
+// orderMove is the move of decl from one directory to another over sides whose only difference is the moved test's
+// file, before at from/a_test.go and after at to/a2_test.go.
+func orderMove(t *testing.T, from, to string, decl, before, after string, both []string) renameOutcome {
+	t.Helper()
+	m := &renameMap{schema: 2, moves: []testMove{{from: from, to: to, decls: []string{decl}}}}
+	fset := token.NewFileSet()
+	o, err := compareKindSides(listedSide(t, fset, append([]string{from + "/a_test.go", before}, both...)),
+		listedSide(t, fset, append([]string{to + "/a2_test.go", after}, both...)), m, fset)
+	if err != nil {
+		t.Fatalf("compareKindSides: %v", err)
+	}
+	return o
+}
+
+// Run with go test, TestMode passes before the move and fails after it with Mode x. q's binary links z at both sides,
+// through q's external test file: z's path sorts after q's, so q initialises first. The moved in-package test makes
+// q itself import z, so z's init function now runs before q's variables.
+func TestMoveMakingALibraryInitialiseBeforeThePackageUnderTestIsRefused(t *testing.T) {
+	t.Parallel()
+	both := append(libModule(zSetsMode), "p/p.go", "package p\n", "p/b_test.go", callsZ("p", "TestB"), "q/q.go",
+		modeProd, "q/q_test.go", unsetMode("q"), "q/z_test.go", callsZ("q_test", "TestZ"))
+	refusedOnly(t, orderMove(t, "p", "q", "p/p.TestA", callsZ("p", "TestA"), callsZ("q", "TestA"), both),
+		"order q: the test binary now initialises z.example/z, whose start-up runs an init function, before "+
+			"example.com/m/q, not after it; a move may change the order a test binary initialises its packages in only "+
+			"when none it reorders has start-up work")
+}
+
+// The same in the source: the in-package import of z leaves p with the moved test, and p's variables now initialise
+// before z's init function runs, not after it.
+func TestMoveMakingALibraryInitialiseAfterThePackageUnderTestIsRefused(t *testing.T) {
+	t.Parallel()
+	both := append(libModule(zSetsMode), "p/p.go", modeProdOf("p"), "p/q_test.go", unsetMode("p"), "p/z_test.go",
+		callsZ("p_test", "TestZ"), "q/q.go", "package q\n", "q/b_test.go", callsZ("q", "TestB"))
+	refusedOnly(t, orderMove(t, "p", "q", "p/p.TestA", callsZ("p", "TestA"), callsZ("q", "TestA"), both),
+		"order p: the test binary now initialises z.example/z, whose start-up runs an init function, after "+
+			"example.com/m/p, not before it; a move may change the order a test binary initialises its packages in only "+
+			"when none it reorders has start-up work")
+}
+
+// Within one directory: TestA leaves package p for p_test, so p no longer imports z and initialises before it.
+func TestMoveToTheExternalTestPackageReorderingALibraryIsRefused(t *testing.T) {
+	t.Parallel()
+	both := append(libModule(zSetsMode), "p/p.go", modeProdOf("p"), "p/q_test.go", unsetMode("p"))
+	refusedOnly(t, orderMove(t, "p", "p", "p/p.TestA", callsZ("p", "TestA"), callsZ("p_test", "TestA"), both),
+		"order p: the test binary now initialises z.example/z, whose start-up runs an init function, after "+
+			"example.com/m/p, not before it; a move may change the order a test binary initialises its packages in only "+
+			"when none it reorders has start-up work")
+}
+
+// z has start-up code, a map the compiler fills when the binary starts, and no start-up work: where it initialises
+// changes nothing.
+func TestMoveReorderingALibraryWithNoStartUpWorkIsEqual(t *testing.T) {
+	t.Parallel()
+	both := append(libModule("package z\n\nvar one = map[string]int{\"a\": 1}\n\nfunc F() int { return one[\"a\"] }\n"),
+		"p/p.go", "package p\n", "p/b_test.go", callsZ("p", "TestB"), "q/q.go", modeProd, "q/q_test.go", unsetMode("q"),
+		"q/z_test.go", callsZ("q_test", "TestZ"))
+	noOutcome(t, orderMove(t, "p", "q", "p/p.TestA", callsZ("p", "TestA"), callsZ("q", "TestA"), both))
+}
+
+// q's own in-package test imports z at both sides: z initialises before q before the move and after it.
+func TestMoveKeepingALibraryBeforeThePackageUnderTestIsEqual(t *testing.T) {
+	t.Parallel()
+	both := append(libModule(zSetsMode), "p/p.go", "package p\n", "p/b_test.go", callsZ("p", "TestB"), "q/q.go",
+		modeProd, "q/z_test.go", callsZ("q", "TestZ"))
+	noOutcome(t, orderMove(t, "p", "q", "p/p.TestA", callsZ("p", "TestA"), callsZ("q", "TestA"), both))
 }
