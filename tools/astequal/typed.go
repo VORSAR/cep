@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"go/build"
 	"go/importer"
 	"go/token"
 	"go/types"
@@ -21,15 +22,16 @@ import (
 
 // goListPackage is the part of one go list -json entry the adapter reads.
 type goListPackage struct {
-	ImportPath string
-	Name       string
-	Dir        string
-	GoFiles    []string
-	Imports    []string
-	ImportMap  map[string]string
-	Export     string
-	Deps       []string
-	Module     *struct {
+	ImportPath     string
+	Name           string
+	Dir            string
+	GoFiles        []string
+	IgnoredGoFiles []string
+	Imports        []string
+	ImportMap      map[string]string
+	Export         string
+	Deps           []string
+	Module         *struct {
 		Path string
 		Main bool
 	}
@@ -100,16 +102,16 @@ func listRevisionSide(tree, revName string, fset *token.FileSet) (side, error) {
 	s := side{files: map[string][]byte{}, module: mainModulePath(entries), sources: map[string][]string{}}
 	exports := map[string]string{}
 	listed := &listedImporter{importMaps: map[string]map[string]string{}, imports: map[string][]string{},
+		ignored:   map[string][]string{},
 		initTasks: sync.OnceValues(func() (map[string]string, error) { return initTasks(tree, entries) })}
 	for _, e := range entries {
 		listed.imports[e.ImportPath] = e.Imports
 		path, _, _ := strings.Cut(e.ImportPath, " ")
+		listed.ignored[path] = inDir(e.Dir, e.IgnoredGoFiles)
 		if !isInModule(path, s.module) {
 			exports[e.ImportPath] = e.Export
 			listed.importMaps[e.Dir] = e.ImportMap
-			for _, name := range e.GoFiles {
-				s.sources[e.ImportPath] = append(s.sources[e.ImportPath], filepath.Join(e.Dir, name))
-			}
+			s.sources[e.ImportPath] = inDir(e.Dir, e.GoFiles)
 			continue
 		}
 		if e.Name == "main" && strings.HasSuffix(path, ".test") {
@@ -137,6 +139,15 @@ func listRevisionSide(tree, revName string, fset *token.FileSet) (side, error) {
 	return s, nil
 }
 
+// inDir are the paths of the named files of dir.
+func inDir(dir string, names []string) []string {
+	paths := make([]string, 0, len(names))
+	for _, name := range names {
+		paths = append(paths, filepath.Join(dir, name))
+	}
+	return paths
+}
+
 // listedImporter imports packages from the export data go list built for one revision, and reads from the same archives
 // the order in which each test binary initialises its packages.
 type listedImporter struct {
@@ -148,6 +159,7 @@ type listedImporter struct {
 	imports    map[string][]string // the packages each listed package imports, both by go list's ImportPath
 	// initTasks are the listed packages' init tasks (the function of that name), read once, when first asked for
 	initTasks func() (map[string]string, error)
+	ignored   map[string][]string // the Go files each package's listed build leaves out, by import path
 }
 
 // Import is the package at an import path already resolved, as a module unit's importer asks for it.
@@ -159,6 +171,25 @@ func (l *listedImporter) ImportFrom(path, dir string, _ types.ImportMode) (*type
 		path = to
 	}
 	return l.gc.Import(path)
+}
+
+// cgoFiles are the names of the files of package pkg, its test files left out, that only a build with cgo compiles. go
+// list runs without cgo, so it names them among the files it ignores, beside those no build here compiles. A file
+// that cannot be judged counts.
+func (l *listedImporter) cgoFiles(pkg string) []string {
+	withCgo := build.Default
+	withCgo.CgoEnabled = true
+	var files []string
+	for _, file := range l.ignored[pkg] {
+		dir, name := filepath.Split(file)
+		if strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		if built, err := withCgo.MatchFile(dir, name); built || err != nil {
+			files = append(files, name)
+		}
+	}
+	return files
 }
 
 // initOrder is the order in which the test binary of the module package pkg initialises its packages, by import path,
