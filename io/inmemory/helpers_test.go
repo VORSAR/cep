@@ -17,6 +17,7 @@ import (
 // errEmit is the error a refusing emitter returns.
 var errEmit = errors.New("emit refused")
 
+// t0 is the instant fcT0 is; nothing reads it.
 var t0 = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).UnixMilli()
 
 // testCtx is the test's deadline context (testing.md rule 4).
@@ -25,16 +26,6 @@ func testCtx(t testing.TB) context.Context {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	t.Cleanup(cancel)
 	return ctx
-}
-
-// keyRow is a row no app reads: the tests that push it use a source with no app, which refuses the row or whose emitter
-// returns without running the fill.
-func keyRow(k string, i int) func(cepio.RowWriter) error {
-	return func(w cepio.RowWriter) error {
-		w.SetString(w.AttrIndex("k"), k)
-		w.SetTimestamp(w.AttrIndex("ts"), t0+int64(i)*1000)
-		return nil
-	}
 }
 
 // deployForward deploys fcFwdSrc with src bound to S and a fresh sink on O, started; the runtime closes at the test's end.

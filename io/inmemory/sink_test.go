@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"sync"
 	"testing"
 
@@ -61,7 +60,6 @@ func TestSinkAcceptsAppend(t *testing.T) {
 	if m := (&inmemory.Sink{}).Accepts(); m != cepio.Append {
 		t.Errorf("Accepts() %v; want Append", m)
 	}
-	_ = os.Getpid
 }
 
 // everyTypeRow is an OutEvent row over fixed values of every type, for the sink's per-type copies.
