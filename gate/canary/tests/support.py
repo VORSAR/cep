@@ -1,5 +1,6 @@
-"""The canary tests' shared fixtures: the recorded feeds, the pins they were recorded against, and a fake `archive`
-seam that writes a small archive shaped as each upstream ships it. Never the network."""
+"""The canary tests' shared fixtures: the recorded feeds, the pins they were recorded against, a fake `archive` seam
+that writes a small archive shaped as each upstream ships it, the summary's jobs and their `needs`, and the committed
+pin_tests.json with the toolchain-line tests it names. Never the network."""
 
 import copy
 import hashlib
@@ -9,12 +10,15 @@ import re
 import tempfile
 import unittest
 
+from gate.canary import sort
 from gate.toolchain.tests import support
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 TESTDATA = os.path.join(os.path.dirname(HERE), "testdata")
 FEEDS = os.path.join(TESTDATA, "feeds")
 PLATFORMS = ("darwin-arm64", "linux-amd64")
+JOBS = ("lint", "test", "proofs", "determinism-macos")
 # The feed each tool reads: python and python-floor share python-build-standalone's.
 FEED_FILE = {
     "python": "python-build-standalone.json",
@@ -24,6 +28,14 @@ FEED_FILE = {
     "ruff": "ruff.json",
     "lark": "lark.json",
 }
+
+# The toolchain-line tests pin_tests.json names: their class's id, then each test.
+LINES = "gate.toolchain.tests.test_toolchain_lines.ToolchainLines."
+LINE_NAMES = (
+    "test_a_missing_toolchain_line_is_named",
+    "test_a_stale_toolchain_line_is_named_with_both_versions",
+    "test_both_toolchain_lines_name_tools_jsons_go",
+)
 
 
 def pinned() -> dict:
@@ -38,6 +50,18 @@ def feeds() -> dict[str, object]:
     for name, file in FEED_FILE.items():
         with open(os.path.join(FEEDS, file), encoding="utf-8") as f:
             out[name] = json.load(f)
+    return out
+
+
+def pin_tests_text() -> str:
+    with open(os.path.join(REPO, "gate", "canary", sort.FILE), encoding="utf-8") as f:
+        return f.read()
+
+
+def needs(candidate: str = "success", **jobs: str) -> dict:
+    out = {"candidate": {"result": candidate, "outputs": {}}}
+    for job in JOBS:
+        out[job] = {"result": jobs.get(job.replace("-", "_"), "success"), "outputs": {}}
     return out
 
 
