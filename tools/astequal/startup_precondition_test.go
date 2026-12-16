@@ -109,12 +109,44 @@ func TestReshapeProofRefusesAStartupEffect(t *testing.T) {
 	}
 }
 
-// A rename map with no reshape compares every initialisation order exactly, so nothing it proves rests on what a
-// start-up does.
-func TestPlainRenameOfATreeWithAStartupEffectIsEqual(t *testing.T) {
+// A rename of a package changes the order in which a binary starts its packages, so a start-up effect that another
+// package's start-up reads is refused: a's init sets the variable b reads, and as c it starts after b.
+func TestPackageRenameRefusesAStartupEffect(t *testing.T) {
+	t.Parallel()
+	const setsMode = "package a\n\nimport \"os\"\n\nfunc init() { _ = os.Setenv(\"CEP_MODE\", \"x\") }\n\nfunc F() {}\n"
+	user := func(dir string) string {
+		return "package p_test\n\nimport (\n\t\"testing\"\n\n\ta \"example.com/m/" + dir + "\"\n\t\"example.com/m/b\"\n)\n\n" +
+			"func TestMode(t *testing.T) {\n\ta.F()\n\tif b.Mode != \"x\" {\n\t\tt.Fatal(b.Mode)\n\t}\n}\n"
+	}
+	both := []string{"b/b.go", "package b\n\nimport \"os\"\n\nvar Mode = os.Getenv(\"CEP_MODE\")\n", "p/p.go", "package p\n"}
+	dir, from, to := movedRepo(t, append([]string{"a/a.go", setsMode, "p/p_test.go", user("a")}, both...),
+		append([]string{"c/a.go", setsMode, "p/p_test.go", user("c")}, both...),
+		`{"schema": 1, "commit": "refactor: a -> c", "packages": [{"from": "a", "to": "c"}]}`+"\n")
+	code, stdout, stderr := renamesIn(dir, renamesMapPath, from, to)
+	for _, want := range []string{"before: a/a.go:5: init function", "after: c/a.go:5: init function",
+		"before: b/b.go:5: Mode has a start-up effect: calls os.Getenv"} {
+		if code != 2 || stderr != "" || !strings.Contains(stdout, "astequal: "+want) {
+			t.Errorf("exit %d, stdout %q, stderr %q; want exit 2 and %q", code, stdout, stderr, want)
+		}
+	}
+}
+
+// Every map whose commit changes a Go file needs the precondition, a plain rename's too; one that changes none moves
+// no start-up, so a tree with an effect is no matter to it.
+func TestPlainRenameOfATreeWithAStartupEffectIsRefused(t *testing.T) {
 	t.Parallel()
 	before, after := movedPackageSides("io", "box")
-	r := []string{"s/s.go", "package s\n", "s/s_test.go", strings.Replace(effectfulR, "package r", "package s", 1)}
+	r := []string{"r/r_test.go", effectfulR}
 	dir, from, to := movedRepo(t, append(before, r...), append(after, r...), packageMoveMap)
-	wantMoveEqual(t, dir, from, to)
+	wantRenamesExit(t, dir, 2, refusedAtStartup("before")+refusedAtStartup("after")+"astequal: refused\n", "",
+		renamesMapPath, from, to)
+	data := func(word string) []string {
+		return []string{"p/p.go", "package p\n", "r/r.go", "package r\n", "r/r_test.go", effectfulR,
+			"p/data.json", `{"message": "` + word + `"}` + "\n"}
+	}
+	dir, from, to = kindRepo(t, data("check G8-41 failed"), data("check the drain failed"), `{"schema": 2, "commit": "test(p): a message", `+
+		`"literals": [{"file": "p/data.json", "line": 1, "from": "G8-41", "to": "the drain"}]}`+"\n")
+	if code, stdout, stderr := renamesIn(dir, kindMapPath, from, to); code != 0 || stderr != "" {
+		t.Fatalf("a data file alone: exit %d, stdout %q, stderr %q; want exit 0", code, stdout, stderr)
+	}
 }

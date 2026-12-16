@@ -54,7 +54,7 @@ type side struct {
 	movedImport func(string) string
 	movedFiles  map[string]string
 	// startup is the side's tree as the start-up precondition loaded it (startupRefusals): what a package of the module or
-	// a library does when a binary starts. nil for a map whose proof does not rest on it, and for a side with no tree.
+	// a library does when a binary starts. nil for a commit that changes no Go file, and for a side with no tree.
 	startup *startupfx.Tree
 	// fileSet is the file set external's positions are in, set by compareRenamedSides: a later type check of this
 	// side (a net's mutant) parses into it, so no module file's position is an imported object's.
