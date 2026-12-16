@@ -1,0 +1,14 @@
+{
+  "schema": 2,
+  "commit": "test(bench): the escapes test reading the scope tests' format shapes is named for them, not a review round",
+  "py": [
+    {
+      "module": "gate.bench.tests.test_rename_escapes",
+      "object": "UnreadFormTest.test_the_fixround_module_s_format_shapes_are_read",
+      "to": "test_the_scope_tests_format_shapes_are_read"
+    }
+  ],
+  "checked": [
+    "docs/sprints/s1-1c-13-renames/W3s-62.json"
+  ]
+}

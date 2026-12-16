@@ -532,7 +532,7 @@ class UnreadFormTest(unittest.TestCase):
             ((), ()),
         )
 
-    def test_the_fixround_module_s_format_shapes_are_read(self) -> None:
+    def test_the_scope_tests_format_shapes_are_read(self) -> None:
         # test_rename_scopes.py builds its source fixtures by GEN_SHAPE.format(**spelled, **uses) and
         # SCOPE_SHAPE.format(**(SCOPE_NAMES | names)); either one read as unread refused every member rename
         path = "gate/bench/tests/test_rename_scopes.py"
