@@ -327,10 +327,12 @@ def unpaired_paths(
     before: dict[str, str], after: dict[str, str], rmap: rename_map.RenameMap, paths: list[str], map_path: str
 ) -> list[str]:
     """Each changed path on one side only that no files or packages entry pairs (a deleted path by an entry's from, an
-    added one by its to); the map itself is excepted. Sorted."""
+    added one by its to); the map itself, and a new package's __init__.py that holds no code, are excepted. Sorted."""
     refused: list[str] = []
     for path in paths:
         if path == map_path or (path in before) == (path in after):
+            continue
+        if rename_map.starts_a_package(path, before, after):
             continue
         sides = [(move.from_ if path in before else move.to) for move in rmap.files]
         packages = [(move.from_ if path in before else move.to) for move in rmap.packages]

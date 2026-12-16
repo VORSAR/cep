@@ -685,6 +685,8 @@ def compare_changed(
             refused.append(f"changed[{i}]: {entry.id} is at neither side")
     for path in sorted(changed):
         module = _module_of(path)
+        if rename_map.starts_a_package(path, before, after):
+            continue
         if module and not (rename_map.is_test_module(module) or is_support_module(module)):
             refused.append(f"changed: {path} is not a test file; a body change changes test files only")
     if refused:

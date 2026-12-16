@@ -291,6 +291,30 @@ class BodyChangeTest(unittest.TestCase):
             ),
         )
 
+    def _adding_a_file(self, path: str, text: str) -> tuple[int, list[str]]:
+        after = BODY.replace("self.assertEqual(shared(2), 4)", "self.assertEqual(shared(3), 6)")
+        return _verdict({A: BODY}, {A: after, path: text}, _changed(f"py:{MA}.OneTest.test_two"))
+
+    def test_a_new_packages_empty_init_is_equal(self) -> None:
+        for path in ("gate/zz/new/__init__.py", "gate/zz/new/tests/__init__.py"):
+            for text in ("", '"""The package."""\n', "# a comment\n"):
+                with self.subTest(path=path, text=text):
+                    code, lines = self._adding_a_file(path, text)
+                    self.assertEqual(code, 0, lines)
+
+    def test_a_new_packages_init_with_code_is_refused(self) -> None:
+        path = "gate/zz/new/__init__.py"
+        for text in ("X = 1\n", '"""The package."""\n\nimport os\n', '"""One."""\n"""Two."""\n'):
+            with self.subTest(text):
+                code, lines = self._adding_a_file(path, text)
+                want = f"renamecheck: changed: {path} is not a test file; a body change changes test files only"
+                self.assertEqual((code, lines[0]), (2, want))
+        # one that was there before is no new package's
+        before = {A: BODY, path: "X = 1\n"}
+        after = {A: BODY.replace("shared(2), 4", "shared(3), 6"), path: ""}
+        code, lines = _verdict(before, after, _changed(f"py:{MA}.OneTest.test_two"))
+        self.assertEqual(code, 2, lines)
+
     def test_body_change_editing_setup_of_a_class_with_an_unlisted_test_is_refused(self) -> None:
         after = BODY.replace("self.n = 1", "self.n = 2")
         code, lines = _verdict({A: BODY}, {A: after}, _changed(f"py:{MA}.OneTest.test_two"))
