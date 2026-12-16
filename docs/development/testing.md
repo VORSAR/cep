@@ -38,7 +38,7 @@ There is no separate integration home: a test that wires internal packages is th
 
 **The gate's Python reads test code in plain sight** (the `testreach` row, T1–T4; its rule is `gate/runner/testreach.py`), so that a test can move and every reader of what it leaves behind is known:
 
-- A test or support module is imported by its full name and read as `module.name`, or by a from-import of the name. No relative or `*` import, no module used as a value, no lookup at run time (`sys.modules`, `globals()`, a computed import, a patch target naming a test module), and no string holding a program that imports one: a child process runs a real file of the tests, where the import is in sight.
+- A test or support module is imported by its full name and read as `module.name`, or by a from-import of the name. No relative or `*` import, no module used as a value, no lookup at run time (`sys.modules`, `globals()`, a computed import, a patch target naming a test module), and no string holding a program that imports one: a child process runs a support module's file, where the import is in sight, and never a test module, by its file or by `-m`.
 - A test module only imports, defines and assigns plain values. Set-up belongs to the test's class, never to the module.
 - A test changes no value its module's tests share, and reads neither its own module's name nor a docstring.
 
