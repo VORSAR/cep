@@ -15,6 +15,7 @@ from gate import wait
 from gate.runner.tests import support
 
 CAP_S = 20  # a stopped child is gone within milliseconds
+DRIVER = "gate.runner.tests.support_stop_children.StoppedDriver"
 
 
 class StopTest(support.GateTest):
@@ -29,10 +30,20 @@ class StopTest(support.GateTest):
         path = os.path.join(self.root, "program.py")
         with open(path, "w", encoding="utf-8") as f:
             f.write(head + body)
+        return self.start([sys.executable, "-I", "-B", path], support.base_env())
+
+    def driver(self, name: str, child: str) -> subprocess.Popen[bytes]:
+        """Start the stopped driver `name` of support_stop_children.py in its own process, its child running `child`."""
+        with open(os.path.join(self.root, "child.py"), "w", encoding="utf-8") as f:
+            f.write(child)
+        env = {**support.base_env(), "PYTHONPATH": support.REPO, "STOP_CHILDREN_ROOT": self.root}
+        return self.start([sys.executable, "-P", "-B", "-m", "unittest", f"{DRIVER}.{name}"], env)
+
+    def start(self, argv: list[str], env: dict[str, str]) -> subprocess.Popen[bytes]:
         with open(os.path.join(self.root, "program.out"), "wb") as out:
-            proc = subprocess.Popen([sys.executable, "-I", "-B", path], cwd=self.root, env=support.base_env(),
-                                    stdin=subprocess.DEVNULL,
-                                    stdout=out, stderr=subprocess.STDOUT)  # fmt: skip  # aligned arguments
+            proc = subprocess.Popen(
+                argv, cwd=self.root, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT
+            )
         self.addCleanup(proc.wait)
         self.addCleanup(proc.kill)
         return proc
@@ -133,22 +144,8 @@ class DriverRunProcess(StopTest):
         w = self.witness("start")
         termed = os.path.join(self.root, "termed")
         spawned = os.path.join(self.root, "spawned")
-        got = os.path.join(self.root, "got")
         child = self.child(w.path, on_term=f"open({termed!r}, 'w').close()")
-        proc = self.program(
-            "from gate import term, wait\n"
-            "from gate.proofs.drivers import support\n"
-            f"term.install(lambda: open({got!r}, 'w').close())\n"
-            "real = term.popen\n"
-            "def slow(*args, **kwargs):\n"
-            "    p = real(*args, **kwargs)\n"
-            f"    open({spawned!r}, 'w').close()\n"
-            f"    wait.until('the TERM handler to have run', lambda: os.path.exists({got!r}), cap_s=60)\n"
-            "    return p\n"
-            "term.popen = slow\n"
-            f"support.run_process([sys.executable, '-I', '-c', {child!r}], cwd=ROOT, env=dict(os.environ),\n"
-            "                     out=os.path.join(ROOT, 'c.out'), err=os.path.join(ROOT, 'c.err'), cap_s=600)\n"
-        )
+        proc = self.driver("test_is_stopped_inside_its_popen", child)
         w.started(1)
         wait.until("the program to be inside its popen", lambda: os.path.exists(spawned), cap_s=CAP_S)
         proc.send_signal(signal.SIGTERM)
@@ -161,13 +158,7 @@ class DriverRunProcess(StopTest):
         w = self.witness("start")
         termed = os.path.join(self.root, "termed")
         child = self.child(w.path, on_term=f"open({termed!r}, 'w').close()")
-        proc = self.program(
-            "from gate import term\n"
-            "from gate.proofs.drivers import support\n"
-            "term.install()\n"
-            f"support.run_process([sys.executable, '-I', '-c', {child!r}], cwd=ROOT, env=dict(os.environ),\n"
-            "                     out=os.path.join(ROOT, 'c.out'), err=os.path.join(ROOT, 'c.err'), cap_s=600)\n"
-        )
+        proc = self.driver("test_waits_for_its_child", child)
         w.started(1)
         proc.send_signal(signal.SIGTERM)
         self.assertNotEqual(self.exit_code(proc), 0)
@@ -184,17 +175,7 @@ class DriverRunProcess(StopTest):
         termed = os.path.join(self.root, "termed")
         unblock = "import signal\nsignal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGTERM})\n"
         child = unblock + self.child(w.path, on_term=f"open({termed!r}, 'w').close()")
-        proc = self.program(
-            "import threading\n"
-            "from gate import term\n"
-            "from gate.proofs.drivers import support\n"
-            "term.install()\n"
-            "hold, _ = os.pipe()\n"
-            "threading.Thread(target=os.read, args=(hold, 1), daemon=True).start()  # TERM unblocked here only\n"
-            "signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})\n"
-            f"support.run_process([sys.executable, '-I', '-c', {child!r}], cwd=ROOT, env=dict(os.environ),\n"
-            "                     out=os.path.join(ROOT, 'c.out'), err=os.path.join(ROOT, 'c.err'), cap_s=600)\n"
-        )
+        proc = self.driver("test_waits_while_a_thread_takes_every_term", child)
         w.started(1)
         proc.send_signal(signal.SIGTERM)
         try:

@@ -44,8 +44,8 @@ class Forms(unittest.TestCase):
         self.assertEqual(self.lines(text), [hit(3, "from-module", "gate.runner.tests.test_x")])
 
     def test_from_a_tests_package_import_a_test_module_is_named(self):
-        text = "from gate.runner.tests import test_x\nfrom gate.runner.tests import support, test_y as ty\n"
-        want = [hit(1, "from-name", "gate.runner.tests.test_x"), hit(2, "from-name", "gate.runner.tests.test_y")]
+        text = "from gate.zz.tests import test_x\nfrom gate.zz.tests import support, test_y as ty\n"
+        want = [hit(1, "from-name", "gate.zz.tests.test_x"), hit(2, "from-name", "gate.zz.tests.test_y")]
         self.assertEqual(self.lines(text), want)
 
     def test_import_a_test_module_as_an_alias_is_named(self):
@@ -107,7 +107,7 @@ class Forms(unittest.TestCase):
     def test_import_from_a_support_module_passes(self):
         text = (
             "from gate.runner.tests.support_rows import Base\n"
-            "from gate.runner.tests import support\n"
+            "from gate.zz.tests import support\n"
             "import gate.runner.testnames\n"
             "from gate.runner import testnames\n"
         )
@@ -165,7 +165,7 @@ class Wrapper(support.GateTest):
     def test_the_row_reads_every_file_of_its_scope(self):
         self.track("gate/tests/test_top.py", "from gate.tests import support\n")
         self.track("gate/x/tests/test_y.py", "from gate.x.tests.support_x import Base\n")
-        self.track("gate/proofs/drivers/test_p.py", "from gate.proofs.drivers import support\n")
+        self.track("gate/proofs/drivers/test_p.py", "from gate.zz.tests import support\n")
         self.track("docs/language/checks/test_c.py", "import unittest\n")
         self.track("gate/x/helper.py", "from gate.x.tests.test_y import Base\n")  # outside the scope: not read
         self.assertEqual(self.run_row(), "covered 4")

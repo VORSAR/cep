@@ -1571,7 +1571,7 @@ UNITS_MODULE = """\
 import unittest
 
 from gate import wait
-from gate.bench.tests import support
+from gate.zz.tests import support
 
 
 def check(case, value):
@@ -1604,7 +1604,7 @@ class T(support.Base):
         self.quiet()
 """
 SUPPORT = {
-    "gate/bench/tests/support.py": "import unittest\n\n\nclass Base(unittest.TestCase):\n"
+    "gate/zz/tests/support.py": "import unittest\n\n\nclass Base(unittest.TestCase):\n"
     "    def based(self):\n        self.fail('no')\n"
 }
 
