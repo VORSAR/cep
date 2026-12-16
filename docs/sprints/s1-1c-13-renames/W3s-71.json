@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the Go rows' test worlds, the unit row's and the race row's among them, are copied into support_go_rows; the wrappers' directory is support_rows' ROWS",
+  "moves": [
+    {
+      "from": "gate.runner.tests.test_rows_go",
+      "to": "gate.runner.tests.support_rows",
+      "decls": [
+        "ROWS"
+      ],
+      "qualifiers": {},
+      "copies": []
+    },
+    {
+      "from": "gate.runner.tests.test_rows_go",
+      "to": "gate.runner.tests.support_go_rows",
+      "decls": [],
+      "qualifiers": {},
+      "copies": [
+        {
+          "from": "gate.runner.tests.test_rows_go:MOD",
+          "to": "gate.runner.tests.support_go_rows:MOD"
+        },
+        {
+          "from": "gate.runner.tests.test_rows_go:LOGGED_GO",
+          "to": "gate.runner.tests.support_go_rows:LOGGED_GO"
+        },
+        {
+          "from": "gate.runner.tests.test_rows_go:RACE_WRAPPER",
+          "to": "gate.runner.tests.support_go_rows:RACE_WRAPPER"
+        },
+        {
+          "from": "gate.runner.tests.test_rows_go:wrapper",
+          "to": "gate.runner.tests.support_go_rows:wrapper"
+        },
+        {
+          "from": "gate.runner.tests.test_rows_go:race_patterns",
+          "to": "gate.runner.tests.support_go_rows:race_patterns"
+        },
+        {
+          "from": "gate.runner.tests.test_rows_go:GoRows",
+          "to": "gate.runner.tests.support_go_rows:GoRows"
+        },
+        {
+          "from": "gate.runner.tests.test_rows_go:Unit",
+          "to": "gate.runner.tests.support_go_rows:Unit"
+        },
+        {
+          "from": "gate.runner.tests.test_rows_go:RaceRow",
+          "to": "gate.runner.tests.support_go_rows:RaceRow"
+        }
+      ]
+    }
+  ]
+}
