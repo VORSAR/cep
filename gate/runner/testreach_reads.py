@@ -20,6 +20,7 @@ from gate.runner.testreach_files import (
     WALKED,
     File,
     Finding,
+    Scope,
     Tree,
     argument_of,
     chain_of,
@@ -69,6 +70,16 @@ JUDGED = {
     f"{PATCH}.dict": (0, "in_dict", OBJECT),
     f"{PATCH}.multiple": (0, "target", OBJECT),
 }
+# Functions whose lookup the list allows, each with what its reason names: (the argument's position, its keyword, what
+# it may be given). A waiver covers the function whatever it is asked for, so each call is judged here.
+STANDARD, LISTED_IDS = "standard-library names only", "the ids of gate/timing.json only"
+HOOK_FILES = (".githooks/pre-commit", "gate/run.py")
+ASKED: dict[str, tuple[int, str, str | tuple[str, ...]]] = {
+    "gate.bench.rename_scopes.import_isolated": (0, "name", STANDARD),
+    "gate.hooks.tests.test_launcher.load": (0, "path", HOOK_FILES),
+    "gate.runner.tests.test_timing._resolves": (0, "dotted", LISTED_IDS),
+}
+TIMING_LIST = ("gate.runner.timing.load", "os.path.join(support.REPO, timing.PATH)")  # the call that reads the ids
 BY_NAME = frozenset({"delattr", "getattr", "hasattr", "setattr"})  # (object, name): the same as `<object>.<name>`
 MODULE_NAMES = frozenset({"__cached__", "__doc__", "__file__", "__name__", "__package__", "__path__"})
 OWN_ATTRIBUTES = frozenset(
@@ -102,6 +113,10 @@ def _filled(node: ast.AST) -> tuple[ast.expr, list[ast.expr]] | None:
         case ast.Call(func=ast.Attribute(value=ast.Constant(value=str()) as pattern, attr="format"), args=args):
             return pattern, args
     return None
+
+
+def _is_read(node: ast.Name | ast.Attribute) -> bool:
+    return isinstance(node.ctx, ast.Load)
 
 
 class Reach:
@@ -360,6 +375,120 @@ class Reach:
                         yield self.finding(
                             node, "3", f"{dotted}({text!r}) finds a module at run time; import what is read"
                         )
+
+    def asked(self) -> Iterator[Finding]:
+        """Each use of a function of ASKED that gives it what the list's reason does not name, or that is no call."""
+        for node in self.file.nodes:
+            for dotted, call in self._asks(node):
+                position, keyword, kind = ASKED[dotted]
+                argument = argument_of(call, position, keyword) if call is not None else None
+                if argument is None or not self._is_covered(call, argument, kind):
+                    shown = ast.unparse(argument)[:60] if argument is not None else "no name in sight"
+                    covers = kind if isinstance(kind, str) else f"{' and '.join(kind)} only"
+                    text = f"{dotted} is given {shown}, which its exception does not cover: {covers}"
+                    yield self.finding(node, "3", text)
+
+    def _asks(self, node: ast.AST) -> Iterator[tuple[str, ast.Call | None]]:
+        """(a function of ASKED a node names, the call it is the function of; None when it is a value)."""
+        if isinstance(node, ast.Call) and f"{PATCH}.object" not in self.stands_for(node.func):
+            for target, name in self._named_attribute(node):
+                yield from ((f"{d}.{name}", None) for d in sorted(self.stands_for(target)) if f"{d}.{name}" in ASKED)
+        if not isinstance(node, (ast.Name, ast.Attribute)) or not isinstance(node.ctx, ast.Load):
+            return
+        named = self.stands_for(node)
+        if isinstance(node, ast.Name) and node.id in self.file.defs:
+            named = named | {f"{self.file.module}.{node.id}"}
+        parent = self.file.parent[node]
+        call = parent if isinstance(parent, ast.Call) and parent.func is node else None
+        yield from ((dotted, call) for dotted in sorted(named & ASKED.keys()))
+
+    def _is_covered(self, call: ast.Call, argument: ast.expr, kind: str | tuple[str, ...]) -> bool:
+        if kind == LISTED_IDS:
+            return self._is_listed_id(call, argument)
+        if kind != STANDARD:
+            return self._path_end(argument) in kind
+        text = constant_text(argument)
+        if text is not None:
+            return text.partition(".")[0] != "gate" and not self._names_test(text)
+        return not self.file.test and self._is_guarded(call, argument)
+
+    def _path_end(self, node: ast.expr) -> str:
+        """The constant parts a path ends with, joined; through a name the file binds once, at its top level."""
+        match node:
+            case ast.Name(id=name):
+                values = self.file.values.get(name, [])
+                is_once = len(values) == 1 and values[0] is not None and self._bindings_of(name) == 1
+                return self._path_end(values[0]) if is_once else ""
+            case ast.Call(func=func, args=[_, *parts], keywords=[]) if "os.path.join" in self.stands_for(func):
+                texts = [constant_text(part) for part in parts]
+                return "/".join(texts) if None not in texts else ""
+        return constant_text(node) or ""
+
+    def _bindings_of(self, name: str) -> int:
+        """How many times any scope of the file may bind a name, in any form."""
+        stored = sum(isinstance(n, ast.Name) and n.id == name and not _is_read(n) for n in self.file.nodes)
+        fields = ("arg", "asname", "name", "rest")  # a parameter's, an import's, a def's and a pattern's
+        return stored + sum(any(getattr(n, field, None) == name for field in fields) for n in self.file.nodes)
+
+    def _function_of(self, node: ast.AST) -> ast.AST | None:
+        while node is not None and not isinstance(node, FUNCTIONS):
+            node = self.file.parent.get(node)
+        return node
+
+    def _is_guarded(self, call: ast.Call, argument: ast.expr) -> bool:
+        """Whether the function returns, before the call, when `importable_stdlib` refuses the name the argument is
+        made from."""
+        function = self._function_of(call)
+        if function is None:
+            return False
+        assigned = Scope(self.file, function).assigned
+        names, more = set(), {n.id for n in ast.walk(argument) if isinstance(n, ast.Name)}
+        while more - names:
+            names |= more
+            values = [value for name in names for value, _ in assigned.get(name, [])]
+            more = {n.id for value in values for n in ast.walk(value) if isinstance(n, ast.Name)}
+        for node in ast.walk(function):
+            if not isinstance(node, ast.If) or node.lineno > call.lineno or not isinstance(node.body[-1], ast.Return):
+                continue
+            tests = node.test.values if isinstance(node.test, ast.BoolOp) else [node.test]
+            either = not isinstance(node.test, ast.BoolOp) or isinstance(node.test.op, ast.Or)
+            for test in tests if either else []:
+                match test:
+                    case ast.UnaryOp(op=ast.Not(), operand=ast.Call(func=func, args=[ast.Name(id=name)])):
+                        if chain_of(func).rpartition(".")[2] == "importable_stdlib" and name in names:
+                            later = (n for n in ast.walk(function) if isinstance(n, ast.Name) and n.id == name)
+                            return not any(n.lineno > node.lineno and not _is_read(n) for n in later)
+        return False
+
+    def _is_listed_id(self, call: ast.Call, argument: ast.expr) -> bool:
+        """Whether the argument is the id of an entry that a loop takes from the list of gate/timing.json, read there
+        or by a method of the class that does nothing else."""
+        function = self._function_of(call)
+        match argument:
+            case ast.Attribute(value=ast.Name(id=name), attr="id") if function is not None:
+                given = Scope(self.file, function).assigned.get(name, [])
+            case _:
+                return False
+        match given:
+            case [(ast.Attribute(value=ast.Call() as source, attr="py"), True)]:
+                pass
+            case _:
+                return False
+        owner, _, method = chain_of(source.func).partition(".")
+        if owner == "self" and not source.args:
+            # one def, and nothing in the file that puts another in its place
+            replaced = (isinstance(n, ast.Attribute) and n.attr == method and not _is_read(n) for n in self.file.nodes)
+            if any(replaced) or any(isinstance(n, ast.Constant) and n.value == method for n in self.file.nodes):
+                return False
+            cls = self.file.parent.get(function)
+            defs = [s for s in getattr(cls, "body", []) if isinstance(s, ast.FunctionDef) and s.name == method]
+            match defs:
+                case [ast.FunctionDef(body=[ast.Return(value=ast.Call() as source)], decorator_list=[])]:
+                    pass
+                case _:
+                    return False
+        load, path = TIMING_LIST
+        return load in self.stands_for(source.func) and [ast.unparse(a) for a in source.args] == [path]
 
     # Clause 6.
 
