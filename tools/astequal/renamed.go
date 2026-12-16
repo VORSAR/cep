@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"go/types"
 	"maps"
@@ -98,8 +97,8 @@ type typeCheckedSide struct {
 
 // checkSide type-checks one side, module units from source: it parses every file a unit lists once into fset, then
 // checks the units in import order, a unit's module imports resolving through its importMap to the package already
-// checked for that variant and every other import to s.external. A file missing from s.files, an import cycle among
-// the units, or a unit's first type error is returned.
+// checked for that variant and every other import to s.external. A file missing from s.files, one that holds a line
+// comment (parsePlaced), an import cycle among the units, or a unit's first type error is returned.
 func checkSide(s side, fset *token.FileSet) (*typeCheckedSide, error) {
 	c := &typeCheckedSide{fset: fset, files: map[string]*ast.File{}, clauses: map[types.Object]token.Pos{}}
 	for _, u := range s.units {
@@ -111,7 +110,7 @@ func checkSide(s side, fset *token.FileSet) (*typeCheckedSide, error) {
 			if !ok {
 				return nil, fmt.Errorf("type-check %s: %s is not in the side", u.variant, name)
 			}
-			f, err := parser.ParseFile(fset, name, body, parser.ParseComments|parser.SkipObjectResolution)
+			f, err := parsePlaced(fset, name, body)
 			if err != nil {
 				return nil, fmt.Errorf("type-check %s: %w", u.variant, err)
 			}
