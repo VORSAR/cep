@@ -284,8 +284,8 @@ func landingRefusal(c *typeCheckedSide, p movedPair) string {
 }
 
 // pairwiseDiffer compares each moved or copied declaration with its after place: both sides' declarations rewritten
-// to their symbolic keys, the before side's read through κ, and printed with a package's qualifier left out (a
-// selector on an imported package name prints as its object alone); the qualifiers are judged apart.
+// to their symbolic keys, the before side's read through κ, and printed with a package's qualifier left out
+// (unqualifiedText); the qualifiers are judged apart.
 func (mp *moveProof) pairwiseDiffer() []string {
 	bc, ac := mp.bc, mp.ac
 	bDirs, aDirs := map[string]bool{}, map[string]bool{}
@@ -321,94 +321,13 @@ func restoreSpellings(r *rewrittenSide) {
 	}
 }
 
-// unqualifiedText prints a declaration node as one token per line: each node's type with its identifier name,
-// literal value or operator, a selector on an imported package name as its object alone, a path-shaped string literal
-// as form reads it (when form is set) and any other constant the code opens after its path, comments left out, and a
-// closing line after each node's children; an Example's output comment, which go test checks, follows as the canonical
-// form prints it.
-func unqualifiedText(c *typeCheckedSide, node ast.Node, form *pathForm) string {
-	name := c.fset.Position(node.Pos()).Filename
-	info := c.typeInfoOfFile(name)
-	paths := opened(info, node)
-	var b strings.Builder
-	ast.Inspect(node, func(n ast.Node) bool {
-		if p, ok := form.pathOf(info, n, paths); ok {
-			fmt.Fprintf(&b, "%T path:%s\n", n, p)
-			if _, isLit := n.(*ast.BasicLit); isLit {
-				return true
-			}
-		}
-		switch x := n.(type) {
-		case nil:
-			b.WriteString(")\n")
-			return false
-		case *ast.CommentGroup, *ast.Comment:
-			return false
-		case *ast.SelectorExpr:
-			if id, ok := x.X.(*ast.Ident); ok && isPackageName(info, id) {
-				fmt.Fprintf(&b, "%T %s\n)\n", x.Sel, x.Sel.Name)
-				return false
-			}
-		}
-		fmt.Fprintf(&b, "%T%s\n", n, tokenOf(n))
-		return true
-	})
-	if fn, ok := node.(*ast.FuncDecl); ok {
-		if output := exampleOutput(fn, c.files[name].Comments); output != "" {
-			b.WriteString("output comment:\n" + output)
-		}
-	}
-	return b.String()
-}
-
 // isPackageName reports an identifier naming an imported package.
 func isPackageName(info *types.Info, id *ast.Ident) bool {
 	_, ok := info.Uses[id].(*types.PkgName)
 	return ok
 }
 
-// tokenOf is the part of a node its children do not print: a name, a literal, an operator or a token.
-func tokenOf(n ast.Node) string {
-	switch x := n.(type) {
-	case *ast.Ident:
-		return " " + x.Name
-	case *ast.BasicLit:
-		return " " + x.Value
-	case *ast.ChanType:
-		return fmt.Sprintf(" %d", x.Dir)
-	case *ast.CallExpr:
-		return fmt.Sprintf(" ellipsis=%t", x.Ellipsis.IsValid())
-	case *ast.SliceExpr:
-		return fmt.Sprintf(" slice3=%t", x.Slice3)
-	}
-	if tok := operatorOf(n); tok != token.ILLEGAL {
-		return " " + tok.String()
-	}
-	return ""
-}
-
-// operatorOf is the operator or keyword token a node holds outside its children; ILLEGAL for none.
-func operatorOf(n ast.Node) token.Token {
-	switch x := n.(type) {
-	case *ast.BinaryExpr:
-		return x.Op
-	case *ast.UnaryExpr:
-		return x.Op
-	case *ast.AssignStmt:
-		return x.Tok
-	case *ast.IncDecStmt:
-		return x.Tok
-	case *ast.BranchStmt:
-		return x.Tok
-	case *ast.GenDecl:
-		return x.Tok
-	case *ast.RangeStmt:
-		return x.Tok
-	}
-	return token.ILLEGAL
-}
-
-// firstDifferingToken names the first line at which two printed declarations differ.
+// firstDifferingToken names the first line at which two printed declarations (unqualifiedText) differ.
 func firstDifferingToken(bText, aText string) string {
 	b, a := strings.Split(bText, "\n"), strings.Split(aText, "\n")
 	for i := range min(len(b), len(a)) {
