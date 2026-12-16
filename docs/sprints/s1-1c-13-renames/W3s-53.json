@@ -1,0 +1,31 @@
+{
+  "schema": 2,
+  "commit": "test(gate/canary/tests): the summary's break tests join test_commands as SummaryBreaks, with the subtest block they read",
+  "moves": [
+    {
+      "from": "gate.canary.tests.test_breakit2_s11c4",
+      "to": "gate.canary.tests.test_commands",
+      "decls": [
+        "SUBTEST_ID",
+        "SUBTEST_BLOCK",
+        "SummaryBreaks"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/23/min_wants",
+      "from": 41,
+      "to": 40
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/22/min_wants",
+      "from": 41,
+      "to": 40
+    }
+  ]
+}
