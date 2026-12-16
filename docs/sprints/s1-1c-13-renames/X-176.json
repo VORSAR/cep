@@ -1,0 +1,13 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the net of the accept-token test now in test_regen",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-5",
+      "field": "py",
+      "from": "gate.baseline.tests.test_breakit_s3_3_2.MainRefusals.test_the_printed_accept_token_is_offered_only_when_it_can_record",
+      "to": "gate.baseline.tests.test_regen.MainRefusals.test_the_printed_accept_token_is_offered_only_when_it_can_record"
+    }
+  ]
+}
