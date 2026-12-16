@@ -17,7 +17,7 @@ import types
 import unittest
 from unittest import mock
 
-from gate.runner import registry
+from gate.runner import registry, testorder
 from gate.runner.rows import cpu as cpu_row
 from gate.runner.rows import race as race_row
 from gate.runner.tests import support, support_rows
@@ -45,6 +45,9 @@ SLOWEST_CI_S = {
     "race-stress-plan": 25.3,
     "race-stress-scenario": 19.6,
 }
+# The test-order row's slowest recorded run, in seconds: a local one of the whole row on 4 CPUs of a busy machine, until
+# a nightly records CI's. Its row watchdog (timeout_s) must be at least 3 x this.
+SLOWEST_TEST_ORDER_S = 694.5
 # The pytests row's slowest recorded run in the nightly test job on macOS, in seconds (run 46124883543). It has no go
 # -timeout: its row watchdog (timeout_s) must be at least 3 x this.
 SLOWEST_MACOS_PYTESTS_S = 418.6
@@ -310,6 +313,16 @@ class RaceStressBudget(unittest.TestCase):
                     3 * SLOWEST_MACOS_PYTESTS_S,
                     f"{row_id}: timeout_s {row.timeout_s} < 3 x slowest macOS nightly {SLOWEST_MACOS_PYTESTS_S} s",
                 )
+
+    def test_the_test_order_watchdog_is_at_least_3_x_its_slowest_run_and_outlasts_a_hang(self):
+        # A test that hangs is named by the row only if the row outlives it: one package's hang alone and another's
+        # shuffled each wait out their own limit, on top of a whole run.
+        row = self.real_row("test-order")
+        self.assertIn("gate/runner/rows/testorder.py", row.command)
+        self.assertGreaterEqual(row.timeout_s, 3 * SLOWEST_TEST_ORDER_S, "timeout_s < 3 x the slowest run")
+        limits = testorder.LIMITS
+        hangs_s = limits.alone_s + limits.shuffled_s + 2 * limits.margin_s
+        self.assertFits(row, SLOWEST_TEST_ORDER_S + hangs_s + STRESS_HEADROOM_S, "a whole run and two hangs")
 
     def test_a_race_stress_row_naming_two_packages_is_refused(self):
         row = types.SimpleNamespace(
