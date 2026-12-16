@@ -595,7 +595,7 @@ class _Judge:
 
     def _gone_classes(self) -> set[str]:
         """The classes of the before side that go with their tests: every test that runs their set-up is listed, and
-        nothing else refers to them."""
+        nothing else refers to them. What their bodies hold goes too."""
         users = self.users[0]
         gone = self.sides.listed_set_up(0, self.listed[0]) & self.keyed[0].keys() - self.keyed[1].keys()
         return {key for key in gone if key not in users.of_others and self.keyed[0][key][0].kind == "class"}
@@ -641,7 +641,9 @@ class _Judge:
                 self._differs(key, f"{module}: {element.label} differs")
             return
         if element.kind == "class statement":
-            if one_sided:
+            if element.owner in self.gone:
+                self.accepted[key] = 0
+            elif one_sided:
                 self._differs(key, f"{module}: {element.label} differs")
             return
         if any(e.kind == "test" for e in (*old, *new)):
@@ -661,9 +663,10 @@ class _Judge:
 
     def _is_harness(self, element: _Element, judged: list[int]) -> bool:
         """Whether a member is unittest's own name on a test class: its calls show in no test's text. A class's set-up
-        is not, when every test that runs it is listed. A module has none: the reach rule refuses it on both sides."""
+        is not, when every test that runs it is listed, and a class that goes takes its own. A module has none: the
+        reach rule refuses it on both sides."""
         name = element.key.rpartition(".")[2]
-        if not element.owner or not _is_unittest_name(name):
+        if not element.owner or element.owner not in self.keyed[1] or not _is_unittest_name(name):
             return False
         return any(element.owner in self.sides.runs(side) and element.key not in self.set_up[side] for side in judged)
 
@@ -674,7 +677,7 @@ class _Judge:
         key = _dotted(element.key)
         if any(self.sides.is_rebound(side, element) for side in (0, 1)):
             return f"{key} differs and its name is bound more than once"
-        if element.key in self.gone:
+        if element.owner in self.gone or element.key in self.gone:
             return ""
         if element.owner and any(name.rpartition(".")[2].startswith("test") for name in element.names):
             return f"{key} differs and a test is a def"
@@ -943,9 +946,10 @@ def compare_removed(
     differ += order_differ
     printed = []
     for entry in rmap.removed:
+        own = keys[entry.id].rpartition(".")[0]
         reached = sides.reach[0].from_keys({keys[entry.id]})
         for helper in sorted(judge.accepted):
-            if helper in reached or helper == keys[entry.id].rpartition(".")[0]:
+            if helper in reached or (own in judge.gone and own in (helper, helper.rpartition(".")[0])):
                 printed.append(f"removed with {entry.id}: {_dotted(helper)}")
     printed += dropped
     statements = sum(len(elements) for elements in sides.elements[1].values())
