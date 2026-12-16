@@ -8,7 +8,9 @@
 //   - R1: no init function.
 //   - R2: every package-level variable's initialiser is pure: it computes a value and does nothing else (judge.go).
 //   - R3: no cgo (no import of "C").
-//   - R4: no //go:linkname directive (it lets a variable alias state outside the type checker's view).
+//   - R4: no //go:linkname directive (it lets a variable alias state outside the type checker's view) and no //go:debug
+//     directive (it sets how the whole binary of its file runs, from its start on, so code that moves to another file
+//     runs under another setting).
 //
 // The judge fails closed: a form it does not recognise is an effect.
 package startupfx
@@ -41,6 +43,7 @@ const (
 	initText     = "init function; cep's Go code has no init functions"
 	cgoText      = `imports "C"; cep's Go code has no cgo`
 	linknameText = "//go:linkname directive; cep's Go code has no linkname"
+	godebugText  = "//go:debug directive; cep's Go code has no go:debug"
 )
 
 // Tree is every judged file under a root, with the packages each module there links.
@@ -244,8 +247,11 @@ func syntaxFindings(f *ast.File, at func(token.Pos, string) Finding) []Finding {
 	}
 	for _, group := range f.Comments {
 		for _, c := range group.List {
-			if strings.HasPrefix(c.Text, "//go:linkname") {
+			switch {
+			case strings.HasPrefix(c.Text, "//go:linkname"):
 				out = append(out, at(c.Pos(), linknameText))
+			case strings.HasPrefix(c.Text, "//go:debug"):
+				out = append(out, at(c.Pos(), godebugText))
 			}
 		}
 	}

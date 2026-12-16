@@ -207,6 +207,13 @@ func TestStartupEffectsPlantedLinkname(t *testing.T) {
 		msg: "//go:linkname directive; cep's Go code has no linkname"})
 }
 
+// A //go:debug line in a test file sets how the whole test binary runs, so a test that leaves its file runs another way.
+func TestStartupEffectsPlantedGodebug(t *testing.T) {
+	t.Parallel()
+	checkFixture(t, "plantedgodebug", want{file: "p/p_test.go", line: 1,
+		msg: "//go:debug directive; cep's Go code has no go:debug"})
+}
+
 // A write through a parameter is an effect even when the caller hands it fresh memory: stricter than needed, never
 // a false pass.
 func TestStartupEffectsPlantedFreshParam(t *testing.T) {

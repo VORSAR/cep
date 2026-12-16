@@ -25,9 +25,10 @@
 //     in the package is a write), or event's sync.Pool. A generated file is skipped
 //     only when generated.json lists it and its `// Code generated … DO NOT EDIT.` line precedes its package
 //     clause (go/ast.IsGenerated); a file with that line that is not listed gets every check and a finding;
-//   - startup-effects (package startupfx): no init function, no cgo, no //go:linkname, and no package-level variable
-//     whose initialiser does more than compute its value. It judges every Go file of the tree, test files and the
-//     gate's and the tools' own included, not the listed ones only, and it has no exceptions.
+//   - startup-effects (package startupfx): no init function, no cgo, no //go:linkname or //go:debug, and no
+//     package-level variable whose initialiser does more than compute its value. It judges every Go file of the
+//     tree, test files and the gate's and the tools' own included, not the listed ones only, and it has no
+//     exceptions.
 //
 // With -tests it reads _test.go files only and runs the sleep fence (the testhygiene row; testing.md rule 1): no
 // time.Sleep, After, AfterFunc, Tick, NewTimer or NewTicker, and no dot-import of time, outside the files
