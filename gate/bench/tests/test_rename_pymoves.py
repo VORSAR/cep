@@ -1298,3 +1298,101 @@ class SplitTest(unittest.TestCase):
         code, lines = _verdict({VULNS: SCAN_BEFORE}, {VULNS: SCAN_AFTER, SUP: SCAN_BASE}, _split(*LOST, stray))
         self.assertEqual(code, 2)
         self.assertEqual(lines[0], f"renamecheck: removed[2]: {stray} is not an inherited run this split removes")
+
+    CHECK, WEAK = "gate/zz/tests/support_y.py", "gate/zz/tests/support_z.py"
+    IMPORT = "from gate.zz.tests.support_y import WANT, check\n"
+    HELPERS = {
+        CHECK: "WANT = 2\n\n\ndef check(case, x):\n    case.assertEqual(x, WANT)\n",
+        WEAK: "WANT = 3\n\n\ndef check(case, x):\n    case.assertTrue(x)\n",
+    }
+    VERIFY = (
+        "\n    def verify(self):\n        check(self, len([1, self.n]))\n        self.assertEqual(self.n + 1, WANT)\n"
+    )
+    TEST_V = "\n    def test_v(self):\n        self.verify()\n"
+
+    def _splitting_a_reader(self, statement: str, at_a: str = "") -> tuple[int, list[str]]:
+        """The verdict on a split of a base that calls an imported helper, the support module importing by statement;
+        the test module gains the import at_a below its class."""
+        scan = SCAN_BEFORE.replace("import unittest\n", f"import unittest\n\n{self.IMPORT}", 1)
+        before = scan.replace("\n    def test_a(self)", f"{self.VERIFY}{self.TEST_V}\n    def test_a(self)")
+        kept = SCAN_AFTER.replace("import unittest\n\n", f"import unittest\n\n{self.IMPORT}", 1)
+        kept = kept.replace("(bases.Scan):\n    def test_a(self)", f"(bases.Scan):{self.TEST_V}\n    def test_a(self)")
+        base = SCAN_BASE.replace("import unittest\n", f"import unittest\n\n{statement}", 1) + self.VERIFY
+        sides = ({VULNS: before, **self.HELPERS}, {VULNS: kept + at_a, SUP: base, **self.HELPERS})
+        return _verdict(*sides, _split(*LOST, f"py:{MV}.Exempt.test_v"))
+
+    def test_a_split_whose_support_module_imports_what_the_base_reads_is_equal(self) -> None:
+        code, lines = self._splitting_a_reader(self.IMPORT)
+        self.assertEqual(code, 0, lines)
+
+    def test_a_split_whose_support_module_imports_another_object_is_unequal(self) -> None:
+        for form, statement in (
+            ("another helper", "from gate.zz.tests.support_y import WANT\nfrom gate.zz.tests.support_z import check\n"),
+            (
+                "another constant",
+                "from gate.zz.tests.support_y import check\nfrom gate.zz.tests.support_z import WANT\n",
+            ),
+            ("a standard one", f"from operator import lt as check\n{self.IMPORT.replace(', check', '')}"),
+            ("a builtin's name", f"{self.IMPORT}from gate.zz.tests.support_z import check as len\n"),
+        ):
+            with self.subTest(form):
+                got = self._splitting_a_reader(statement)
+                self.assertEqual(got, (1, ["renamecheck: moves[0]: split Scan: verify"]))
+
+    def test_a_split_whose_support_module_has_another_base_class_is_unequal(self) -> None:
+        for name in ("IsolatedAsyncioTestCase", "FunctionTestCase"):
+            before = SCAN_BEFORE.replace("import unittest\n", "from unittest import TestCase\n")
+            after = SCAN_AFTER.replace("import unittest\n", "from unittest import TestCase\n")
+            before, after, support = (
+                text.replace("(unittest.TestCase)", "(TestCase)")
+                for text in (before, after, SCAN_BASE.replace("import unittest\n", "from unittest import TestCase\n"))
+            )
+            code, lines = _verdict({VULNS: before}, {VULNS: after, SUP: support}, _split(*LOST))
+            self.assertEqual(code, 0, lines)
+            support = support.replace("import TestCase", f"import {name} as TestCase")
+            with self.subTest(name):
+                code, lines = _verdict({VULNS: before}, {VULNS: after, SUP: support}, _split(*LOST))
+                self.assertEqual((code, lines[0]), (1, "renamecheck: moves[0]: split Scan: bases"))
+
+    def test_a_split_whose_support_import_binds_a_name_of_the_test_module_again_is_refused(self) -> None:
+        """The support module may import anything, so a name taken from it can stand for another object."""
+        for name in ("Scan", "Exempt", "check"):
+            with self.subTest(name):
+                again = "from gate.zz.tests.support_z import check as Exempt\n" if name == "Exempt" else ""
+                statement = self.IMPORT + again
+                code, lines = self._splitting_a_reader(statement, f"\n\nfrom {MSV} import {name}\n")
+                want = f"renamecheck: moves[0]: split Scan: {MV} binds {name} again by an import of {MSV}"
+                self.assertEqual((code, want in lines), (2, True), lines)
+
+    def test_a_split_that_changes_a_class_header_is_unequal(self) -> None:
+        skip = '@unittest.skip("later")\n'
+        for what, kept, base, lost, want in (
+            ("the base", "", skip, "", "moves[0]: split Scan: decorators"),
+            ("the test class", skip, "", "", "moves[0]: split Scan: decorators"),
+            ("a borrower", "", "", skip, f"split Scan: {MV}.Exempt: decorators"),
+        ):
+            with self.subTest(what):
+                after = SCAN_AFTER.replace("class Scan", f"{kept}class Scan").replace(
+                    "class Exempt", f"{lost}class Exempt"
+                )
+                support = SCAN_BASE.replace("class Scan", f"{base}class Scan")
+                got = _verdict({VULNS: SCAN_BEFORE}, {VULNS: after, SUP: support}, _split(*LOST))
+                self.assertEqual((got[0], got[1][0]), (1, f"renamecheck: {want}"))
+
+    def test_a_split_whose_borrower_has_a_borrower_is_refused(self) -> None:
+        """A class below the borrower loses the inherited runs too, and no line of the map says so."""
+        below = "\n\nclass Below(Exempt):\n    pass\n"
+        got = _verdict({VULNS: SCAN_BEFORE + below}, {VULNS: SCAN_AFTER + below, SUP: SCAN_BASE}, _split(*LOST))
+        want = f"renamecheck: moves[0]: split Scan: {MV}.Below inherits it through another class"
+        self.assertEqual(got, (2, [want, "renamecheck: refused"]))
+
+    def test_a_split_whose_test_reads_super_is_refused(self) -> None:
+        """The base of the test module's class is another class after the split."""
+        sides = (
+            text.replace("self.assertEqual(self.n, 1)", "super().assertEqual(self.n, 1)")
+            for text in (SCAN_BEFORE, SCAN_AFTER)
+        )
+        before, after = sides
+        got = _verdict({VULNS: before}, {VULNS: after, SUP: SCAN_BASE}, _split(*LOST))
+        want = "renamecheck: moves[0]: split Scan: test_a reads super, which is another class after the split"
+        self.assertEqual(got, (2, [want, "renamecheck: refused"]))
