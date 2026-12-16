@@ -47,7 +47,7 @@ SLOWEST_CI_S = {
 }
 # The test-order row's slowest recorded run, in seconds: a local one of the whole row on 4 CPUs of a busy machine, until
 # a nightly records CI's. Its row watchdog (timeout_s) must be at least 3 x this.
-SLOWEST_TEST_ORDER_S = 694.5
+SLOWEST_TEST_ORDER_S = 768.3
 # The pytests row's slowest recorded run in the nightly test job on macOS, in seconds (run 46124883543). It has no go
 # -timeout: its row watchdog (timeout_s) must be at least 3 x this.
 SLOWEST_MACOS_PYTESTS_S = 418.6

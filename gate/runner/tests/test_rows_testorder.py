@@ -98,7 +98,9 @@ class TestOrder(GoRows):
         self.assertEqual(self.reason("unit", "test"), "covered 2")
         self.assertEqual(self.reason("test-order", "test-order"), "covered 2")
         # a and control: two tests, a fuzz target and an example each, and no benchmark; b has no test.
-        self.assertIn("8 tests ran alone; 3 packages in 2 modules, each shuffled with seeds 1 2 3 4 5", self.out())
+        self.assertIn(
+            "8 tests ran alone; 3 packages in 2 modules, those with tests shuffled with seeds 1 2 3 4 5", self.out()
+        )
 
     def test_a_test_that_needs_an_earlier_tests_write_to_a_package_variable_is_red(self):
         self.package("a", VARIABLE)
