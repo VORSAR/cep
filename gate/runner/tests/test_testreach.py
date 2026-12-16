@@ -10,7 +10,7 @@ import ast
 import os
 import unittest
 
-from gate.runner import testreach
+from gate.runner import testreach, testreach_files, testreach_loading
 from gate.runner.tests import support
 
 PACKAGE = "gate.x.tests"
@@ -305,7 +305,9 @@ class Lookups(Rule):
 
     def test_a_module_that_finds_others_is_refused_whole(self):
         # imp and the frozen two are modules under a `_` only, and no test package is installed with the pinned Python.
-        for module in sorted(testreach.FINDERS - {"frozen_importlib", "frozen_importlib_external", "imp", "test"}):
+        for module in sorted(
+            testreach_files.FINDERS - {"frozen_importlib", "frozen_importlib_external", "imp", "test"}
+        ):
             with self.subTest(module):
                 text = HEAD + f"import {module} as m\n" + method("m.anything(1)")
                 self.assertEqual(self.found({T: text}), [f"{T}:5: {lookup(module + '.anything')}"])
@@ -855,7 +857,9 @@ class Initialisers(Rule):
             "re": "re.compile('a')",
             "textwrap": "textwrap.dedent(' a')",
         }
-        self.assertEqual(sorted(calls), sorted(testreach.PURE | testreach.PURE_MODULES), "one case for each entry")
+        self.assertEqual(
+            sorted(calls), sorted(testreach_loading.PURE | testreach_loading.PURE_MODULES), "one case for each entry"
+        )
         head = "".join(f"import {name.rpartition('.')[0] or name}\n" for name in sorted(calls) if "mock" not in name)
         head = head.replace("import os.environ\n", "import os\n") + "from gate.x import prod\n"
         self.assertAllowed({name: head + f"X = {call}\n" for name, call in calls.items()})

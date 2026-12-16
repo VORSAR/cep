@@ -775,6 +775,10 @@
         "gate/runner/rows/testreach.py",
         "gate/runner/sprintid.py",
         "gate/runner/testreach.py",
+        "gate/runner/testreach_files.py",
+        "gate/runner/testreach_loading.py",
+        "gate/runner/testreach_reads.py",
+        "gate/runner/testreach_shared.py",
         "gate/runner/workers.py",
         "gate/term.py"
       ],
