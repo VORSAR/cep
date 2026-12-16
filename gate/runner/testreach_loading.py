@@ -110,6 +110,9 @@ BASES = words(
 EXPLICIT = frozenset({"__call__", "__enter__", "__exit__", "__aenter__", "__aexit__"})  # run only where they are named
 CLASS_HOOKS = frozenset({"__init_subclass__", "__set_name__"})
 DEEP, OWN, NOT_OWN = 2, 1, 0  # made here to any depth; made here, holding other objects; made elsewhere
+# How many values one walk looks at, and how deep it goes, before it gives up: names given each other have more ways
+# through them than can be walked.
+WALK_STEPS, WALK_DEPTH = 10_000, 100
 
 
 def _pure(name: str) -> bool:
@@ -151,6 +154,7 @@ class Effects:
     def __init__(self, tree: Tree, reaches: Mapping[str, Reach]) -> None:
         self.tree, self.reaches = tree, reaches
         self.done: dict[tuple[str, int], str] = {}
+        self.steps = self.depth = 0  # of the walk `own` is in
         self.methods: dict[str, list[tuple[File, ast.AST]]] = defaultdict(list)  # a name -> each class's method
         self.properties: dict[str, list[tuple[File, ast.AST]]] = defaultdict(list)
         for file in tree.files.values():
@@ -410,8 +414,18 @@ class Effects:
         return (file, values[0]) if len(values) == 1 and values[0] is not None else None
 
     def own(self, scope: Scope, node: ast.expr, seen: frozenset[str] = frozenset()) -> int:
-        """How far a value is the scope's own: DEEP, OWN or NOT_OWN."""
+        """How far a value is the scope's own: DEEP, OWN or NOT_OWN, which is also the answer of a walk that gives
+        up."""
+        self.steps = self.steps + 1 if self.depth else 1
+        if self.steps > WALK_STEPS or self.depth > WALK_DEPTH:
+            return NOT_OWN
+        self.depth += 1
+        try:
+            return self._own(scope, node, seen)
+        finally:
+            self.depth -= 1
 
+    def _own(self, scope: Scope, node: ast.expr, seen: frozenset[str]) -> int:
         def least(nodes: Iterable[ast.expr | None]) -> int:
             return min((self.own(scope, n, seen) for n in nodes if n is not None), default=DEEP)
 

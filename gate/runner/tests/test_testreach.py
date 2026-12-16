@@ -7,6 +7,7 @@ witness is a refused twin in the same file, so silence is the rule's judgement.
 """
 
 import ast
+import faulthandler
 import os
 import unittest
 
@@ -701,6 +702,32 @@ class Initialisers(Rule):
             }
         )
 
+    def test_a_walk_that_does_not_end_soon_is_an_effect(self):
+        """A chain of names, each given the one before it twice, has more ways through it than can be walked, and two
+        functions that give each other's value have no end: what is not followed is not known to be the module's own."""
+        faulthandler.dump_traceback_later(60, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+
+        def chain(length: int) -> str:
+            lines = ["a0 = []", *(f"a{n + 1} = a{n} or a{n}" for n in range(length)), f"a{length}.append(1)"]
+            return "def go():\n    " + "\n    ".join(lines) + "\nX = go()\n"
+
+        why = "a40.append changes a value made elsewhere in gate.x.tests.test_t.go"
+        mutual = (
+            "def f():\n    return g()\ndef g():\n    return f()\ndef go():\n    a = f()\n    a.append(1)\nX = go()\n"
+        )
+        self.assertEach(
+            {
+                "a chain": (chain(40), 44, effect("X", why)),
+                "two functions": (
+                    mutual,
+                    8,
+                    effect("X", "a.append changes a value made elsewhere in gate.x.tests.test_t.go"),
+                ),
+            }
+        )
+        self.assertAllowed({"a short chain": chain(4)})
+
     def test_what_a_name_stood_for_first_is_not_guessed(self):
         mine = "gate.x.tests.test_t.go"
         self.assertEach(
@@ -1037,6 +1064,25 @@ class SharedValues(Rule):
             }
         )
         self.assertAllowed({"what it does not change": fill + method("fill(ROWS, [])\nfill(1, list(ROWS))")})
+
+    def test_a_chain_of_names_given_twice_is_followed_once(self):
+        """Each name of the chain is given the one before it twice: a walk that forgets a name it has followed takes
+        twice as long for each line, and the cap ends it with its traceback."""
+        faulthandler.dump_traceback_later(60, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        for form in ("a{0} or a{0}", "a{0} if a{0} else a{0}"):
+            for first, want in (("[]", []), ("ROWS", [f"{T}:86: {shared('ROWS')}"])):
+                with self.subTest(form, first=first):
+                    lines = [f"a0 = {first}", *(f"a{n + 1} = {form.format(n)}" for n in range(80)), "a80.append(1)"]
+                    found = self.found({T: HEAD + "ROWS = [1]\n" + method("\n".join(lines))})
+                    self.assertEqual(found, want)
+
+    def test_a_name_given_back_to_itself_is_still_followed(self):
+        for body in ("b = ROWS\na = b\nb = a\n{}.append(1)", "a = ROWS\nb = a\na = b or a\n{}.append(1)"):
+            for name in ("a", "b"):
+                with self.subTest(body, name=name):
+                    text = HEAD + "ROWS = [1]\n" + method(body.format(name))
+                    self.assertEqual(self.found({T: text}), [f"{T}:{text.count(chr(10))}: {shared('ROWS')}"])
 
     def test_a_functions_own_value_is_its_to_change(self):
         self.assertAllowed(
