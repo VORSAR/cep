@@ -71,6 +71,20 @@ func TestRemovedTestAbsentAfterIsEqual(t *testing.T) {
 		"touched go:example.com/m/p.TestDup p/dup_test.go:7")
 }
 
+// A removed test's own variable leaves the initialisation order with it when its value depends on no place there.
+func TestRemovalTakingAnUnusedTimeWithItIsEqual(t *testing.T) {
+	t.Parallel()
+	at := func(value string) []string {
+		before := removalBefore()
+		before[5] = strings.Replace(strings.Replace(before[5], "import \"testing\"", "import (\n\t\"testing\"\n\t\"time\"\n)\n\n"+
+			"var day = "+value, 1), "func TestDup(t *testing.T) {\n", "func TestDup(t *testing.T) {\n\t_ = day\n", 1)
+		return before
+	}
+	wantOutcome(t, kindOutcome(t, removalMap(dupID), at("time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)"), removalAfter()), 0)
+	wantOutcome(t, kindOutcome(t, removalMap(dupID), at("time.Now()"), removalAfter()), 2,
+		"package example.com/m/p: variable initialisation order differs")
+}
+
 func TestRemovalDeletingItsTestsFileIsNotRefusedAsUnpaired(t *testing.T) {
 	t.Parallel()
 	o := kindOutcome(t, removalMap(dupID), removalBefore(), removalAfter())

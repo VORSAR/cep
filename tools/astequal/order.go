@@ -71,7 +71,7 @@ func (r *rewrittenSide) initialiserKeys() map[ast.Expr]string {
 }
 
 // initRoles are the roles of the compared units' initialisation-order entries, by key, given a start-up with no
-// effects. free are the order-free ones (initialiserReads.orderFree): with no package-level variable read, the
+// effects. free are the order-free ones (initialiserReads.orderFree): with no variable of its package read, the
 // initialiser gives the same value at any place in the order, and no initialiser whose reads Go's order follows can
 // observe where it ran. dynamic are those that make a call the walk does not follow. dispatched are the free ones such
 // a call may read with no initialisation dependency: Go's order follows every reference but a method called through an
@@ -92,7 +92,7 @@ func (r *rewrittenSide) orderFreeEntries(dirs map[string]bool) initRoles {
 			continue
 		}
 		for _, initializer := range cu.info.InitOrder {
-			key, reads := r.initializerKey(initializer, initialisers), readsOf(r.side, cu.info, initializer.Rhs)
+			key, reads := r.initializerKey(initializer, initialisers), readsOf(r.side, cu.info, cu.pkg, initializer.Rhs)
 			roles.free[key], roles.dynamic[key] = reads.orderFree(), reads.unfollowed
 			roles.dispatched[key] = reads.orderFree() && slices.ContainsFunc(initializer.Lhs, func(v *types.Var) bool {
 				return !isTestFileObject(r.side, v) || reached[k.key(v)]

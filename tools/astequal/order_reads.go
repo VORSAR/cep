@@ -7,9 +7,12 @@ import (
 	"github.com/vorsar/cep/tools/archcheck/startupfx"
 )
 
-// initialiserReads is what decides whether an initialiser's place in the initialisation order matters, given a
-// start-up with no effects (startupRefusals): whether it reads a package-level variable, itself or in a function it
+// initialiserReads is what decides whether an initialiser's place in its package's initialisation order matters, given
+// a start-up with no effects (startupRefusals): whether it reads a variable of its package, itself or in a function it
 // runs, and whether it makes a call whose body is not followed, which may read one no initialisation dependency names.
+// A variable of an imported package is no such read: the imported package has started before any of these initialisers
+// runs, and between two of them only others of the package run, none of which writes a variable (nor does a library
+// change later one a start-up reads: startupfx refuses the read). So it gives the same value at any place.
 type initialiserReads struct {
 	variable, unfollowed bool
 }
@@ -23,13 +26,14 @@ func (r initialiserReads) orderFree() bool { return !r.variable && !r.unfollowed
 // (a range over a function, a call through a rebound variable) is not looked for.
 type readsWalk struct {
 	c    *typeCheckedSide
+	pkg  string // the import path of the initialiser's package
 	read map[ast.Node]bool
 	initialiserReads
 }
 
-// readsOf are the reads of the initialiser value, whose syntax info describes.
-func readsOf(c *typeCheckedSide, info *types.Info, value ast.Expr) initialiserReads {
-	w := &readsWalk{c: c, read: map[ast.Node]bool{}}
+// readsOf are the reads of the initialiser value of a variable of package pkg, whose syntax info describes.
+func readsOf(c *typeCheckedSide, info *types.Info, pkg *types.Package, value ast.Expr) initialiserReads {
+	w := &readsWalk{c: c, pkg: pkg.Path(), read: map[ast.Node]bool{}}
 	w.walk(info, value)
 	return w.initialiserReads
 }
@@ -41,7 +45,8 @@ func (w *readsWalk) walk(info *types.Info, n ast.Node) {
 		case *ast.FuncLit:
 			return false
 		case *ast.Ident:
-			w.variable = w.variable || isPackageVar(info.Uses[x])
+			obj := info.Uses[x]
+			w.variable = w.variable || isPackageVar(obj) && obj.Pkg().Path() == w.pkg
 		case *ast.CallExpr:
 			w.call(info, x)
 		}
