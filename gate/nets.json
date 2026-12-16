@@ -493,7 +493,7 @@
       "file": "gate/canary/candidate.py",
       "find": "    except DigestMismatch as e:\n        raise CanaryError(f\"{name} {platform}: the download's sha256 is not the published one\") from e\n",
       "replace": "    except CanaryError as e:\n        raise CanaryError(f\"{name} {platform}: the download's sha256 does not match\") from e\n",
-      "py": "gate.canary.tests.test_f1_feeds.BuildNamesTheSeamsErrors.test_digest_mismatch_from_the_real_seam_is_named",
+      "py": "gate.canary.tests.test_candidate.BuildNamesTheSeamsErrors.test_digest_mismatch_from_the_real_seam_is_named",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the plant from docs/sprints/s1-1c-7-plants/A2-C4.json#0"
