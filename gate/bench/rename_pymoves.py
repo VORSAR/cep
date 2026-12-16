@@ -192,6 +192,29 @@ def _read_refusals(
     return refused
 
 
+OPERATORS = (ast.BinOp, ast.UnaryOp, ast.Compare)
+
+
+def _lost_test_refusals(
+    i: int, move: rename_map.Move, before: dict[str, rename_scopes.PyModule], brings: rename_brings.Brings
+) -> list[str]:
+    """The names a re-point or a copy puts in a support module that may be a class with tests, inherited ones too:
+    unittest loads no support module, so the re-point that takes the class from its test module takes its tests. What
+    an operator gives is a value while no class of the repository defines an operator, and so is what a function
+    declares as one, which the proof trusts and does not check; any other call, a subscript or a name that does not
+    resolve may be a class."""
+    if rename_map.is_test_module(move.to):
+        return []
+    declared = _declared(before, move.from_)
+    return [
+        f"moves[{i}]: {move.from_}:{name} may hold a test, which unittest does not load from {move.to}"
+        for name in _moved_names(move)
+        if not brings.name_brings_no_test(move.from_, name)
+        and not brings.is_declared_value(move.from_, declared[name])
+        and not (isinstance(getattr(declared[name], "value", None), OPERATORS) and brings.operators_give_values())
+    ]
+
+
 def _closure_refusals(
     i: int, move: rename_map.Move, index: dict[str, rename_scopes.PyModule], plan: _Plan
 ) -> list[str]:
@@ -609,12 +632,14 @@ def compare_moves(
     as in a rename. Returns (refused, differ, printed, modules, statements, objects)."""
     plan = _plan(rmap)
     before_index, after_index = rename_scopes.index_modules(before), rename_scopes.index_modules(after)
+    brings = rename_brings.Brings(before_index), rename_brings.Brings(after_index)
     refused: list[str] = []
     for i, move in enumerate(rmap.moves):
         entry = _entry_refusals(i, move, before_index, after_index)
         refused += entry or [
             *_binding_refusals(i, move, before_index, after_index, plan),
             *_read_refusals(i, move, before_index, after_index),
+            *_lost_test_refusals(i, move, before_index, brings[0]),
             *_closure_refusals(i, move, before_index, plan),
             *_support_import_refusals(i, move, after_index),
         ]
@@ -623,7 +648,6 @@ def compare_moves(
     modules_of_moves = frozenset(m for move in rmap.moves for m in (move.from_, move.to))
     moved = modules_of_moves
     compared = sorted({rename_scopes.module_of_path(p) for p in changed if p.endswith(".py")} | modules_of_moves)
-    brings = rename_brings.Brings(before_index), rename_brings.Brings(after_index)
     sources, targets = sorted({m.from_ for m in rmap.moves}), sorted({m.to for m in rmap.moves})
     copies = _side(before, sources, plan.objects(with_copies=True), forms, moved, paths[0], brings[0])
     switches = _module_switches(before_index, after_index, compared, plan, moved)

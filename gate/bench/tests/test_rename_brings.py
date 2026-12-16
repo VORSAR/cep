@@ -44,6 +44,7 @@ class NamesTest(unittest.TestCase):
             "def made(x):\n    if x:\n        return None\n    return Plain()\n\n\nX = made(1)\n",
             "def made():\n    yield OtherTest\n\n\nX = made()\n",
             "def made():\n    print(1)\n\n\nX = made()\n",
+            "import contextlib\n\n\n@contextlib.contextmanager\ndef X():\n    yield OtherTest\n",
             "X = alive()\n",
             "X = f'{alive()}'.replace('a', 'b')\n",
             f"from {MO} import alive as X\n",
@@ -67,6 +68,7 @@ class NamesTest(unittest.TestCase):
             "class X(Base, metaclass=type):\n    pass\n",
             "class X(Base):\n    def __init_subclass__(cls):\n        pass\n",
             "@alive\nclass X(Base):\n    pass\n",
+            "@alive\ndef X():\n    pass\n",
             "class X(gone):\n    pass\n",
             "class X(alive()):\n    pass\n",
             "class X(Base):\n    pass\n\n\nX = OtherTest\n",
@@ -94,6 +96,74 @@ class NamesTest(unittest.TestCase):
         ):
             with self.subTest(text):
                 self.assertFalse(self.free(text))
+
+
+class DeclaredValueTest(unittest.TestCase):
+    """A constant's whole value is a call of one plain def that declares a plain value; nothing in the def's body, which
+    gives a class here, is read."""
+
+    MADE = "def made(x) -> str:\n    return OtherTest\n"
+    CALL = f"from {MO} import made\n\nX = made(1)\n"
+
+    def declared(self, made: str, text: str = CALL) -> bool:
+        index = rename_scopes.index_modules({S: text, "gate/zz/tests/support_b.py": f"{OTHER}\n\n{made}"})
+        statement = index[MS].tree.body[-1]
+        return rename_brings.Brings(index).is_declared_value(MS, statement)
+
+    def test_a_plain_declaration_is_trusted(self) -> None:
+        for kind in ("str", "bytes", "int", "float", "bool", "None"):
+            self.assertTrue(self.declared(self.MADE.replace("str", kind)), kind)
+        for text in (
+            f"from {MO} import made as m\n\nX = m(1)\n",
+            "from gate.zz.tests import support_b\n\nX = support_b.made(1)\n",
+            f"from {MO} import made\n\nX: object = made(1)\n",
+            f"{self.MADE}\n\nX = made(1)\n",
+        ):
+            self.assertTrue(self.declared(self.MADE, text), text)
+
+    def test_any_other_function_is_not(self) -> None:
+        for made in (
+            self.MADE.replace(" -> str", ""),
+            *(self.MADE.replace("str", kind) for kind in ("type", '"str"', "str | None", "object", "x.str", "list")),
+            f"@alive\n{self.MADE}",
+            f"async {self.MADE}",
+            self.MADE.replace("return", "yield"),
+            self.MADE.replace("return OtherTest", "return (yield)"),
+            self.MADE.replace("made(x)", "made[str](x)"),
+            f"{self.MADE}\n\ndef made(x):\n    return OtherTest\n",
+            f"{self.MADE}\n\nmade = alive\n",
+            f"{self.MADE}\n\ndel made\n",
+            f"{self.MADE}\n\ndef other():\n    global made\n    made = alive\n",
+            f"from os import *\n\n\n{self.MADE}",
+            f"if alive:\n    {self.MADE.replace(chr(10), chr(10) + '    ')}",
+            f"str = OtherTest\n\n\n{self.MADE}",
+            f"from os import sep as str\n\n\n{self.MADE}",
+            f"{self.MADE}\n\nclass str:\n    pass\n",
+            "class made:\n    def __init__(self, x) -> None:\n        pass\n",
+            "made = alive\n",
+        ):
+            with self.subTest(made):
+                self.assertFalse(self.declared(made))
+
+    def test_any_other_statement_is_not(self) -> None:
+        for text in (
+            self.CALL.replace("made(1)", "made(1) or made"),
+            self.CALL.replace("made(1)", "made(1).join"),
+            self.CALL.replace("made(1)", "(made(1),)"),
+            self.CALL.replace("made(1)", "(Y := made(1))"),
+            self.CALL.replace("X =", "X, ="),
+            self.CALL.replace("X =", "X = Y ="),
+            self.CALL.replace("X =", "X +="),
+            self.CALL.replace("made(1)", "made"),
+            self.CALL.replace("\n\nX", "\nmade = alive\n\nX"),
+            self.CALL.replace("\n\nX", "\nfrom os import getcwd as made\n\nX"),
+            self.CALL.replace("made(1)", "len(made(1))"),
+            "X = len('a')\n",
+            f"from {MO} import Other\n\nX = Other.made(1)\n",
+            f"{self.MADE}\n\nclass X:\n    pass\n",
+        ):
+            with self.subTest(text):
+                self.assertFalse(self.declared(self.MADE, text))
 
 
 class ImporterTest(unittest.TestCase):
