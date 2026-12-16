@@ -1475,7 +1475,7 @@
       "tiers": [
         "T4"
       ],
-      "min_wants": 19,
+      "min_wants": 20,
       "expected_scope": [
         "git",
         ":(glob)gate/proofs/drivers/test_*.py",
@@ -2022,6 +2022,34 @@
       "expected_scope": [
         "go",
         "./conformance/scenario"
+      ]
+    },
+    {
+      "id": "test-order",
+      "row": "test-order",
+      "lands_in": "S1.1c-13",
+      "code": [
+        "gate/runner/jsonstream.py",
+        "gate/runner/proc.py",
+        "gate/runner/rows/__init__.py",
+        "gate/runner/rows/testorder.py",
+        "gate/runner/testorder.py",
+        "gate/runner/workers.py",
+        "gate/term.py"
+      ],
+      "proofs": [
+        {
+          "path": "gate/proofs/drivers/test_testorder_planted.py",
+          "cases": 5
+        }
+      ],
+      "tiers": [
+        "nightly"
+      ],
+      "min_wants": 23,
+      "expected_scope": [
+        "go",
+        "./..."
       ]
     },
     {
