@@ -393,12 +393,13 @@ type otherFilesJudgement struct {
 // before side's type check) and rule R's by the adapter (it regenerates the file in the after side's tree). The
 // unpaired added or deleted paths are refused first.
 func judgeOtherFiles(before, after side, m *renameMap) otherFilesJudgement {
+	before, after, corpora := pairCorpora(before, after, m)
 	changed := slices.Compact(slices.Sorted(slices.Values(slices.Concat(before.changed, after.changed))))
 	mapPath := ""
 	if i := slices.IndexFunc(changed, isRenameMap); i >= 0 {
 		mapPath = changed[i]
 	}
-	j := otherFilesJudgement{refused: unpairedPaths(before.changed, after.changed, m, mapPath)}
+	j := otherFilesJudgement{refused: append(corpora, unpairedPaths(before.changed, after.changed, m, mapPath)...)}
 	kinds := changedFileRules(changed, m, mapPath, before, after)
 	for _, p := range changed {
 		j.judgeChangedPath(p, kinds[p], before, after, m)
