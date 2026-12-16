@@ -1312,6 +1312,30 @@ class UnlistedReaderTest(unittest.TestCase):
         got = self._pair(before, before.replace("return 4", "return 3"))
         self._named(got, f"{MA}.want differs", f"is used by {MA}.OneTest.setUp")
 
+    def test_a_listed_test_another_test_runs_is_used_by_it(self) -> None:
+        """A test that calls the listed one, or builds its class to run it, changes with it."""
+        sub = "\n\nclass SubTest(OneTest):\n    def test_one(self):\n        super().test_one()\n"
+        other = (
+            "\n\nclass OtherTest(unittest.TestCase):\n    def test_o(self):\n"
+            "        self.assertTrue(OneTest('test_one').run().wasSuccessful())\n"
+        )
+        helper = "\n    def again(self):\n        type(self).test_one(self)\n"
+        for before in (
+            PAIR.replace(UNLISTED, "self.test_one()"),
+            PAIR.replace(UNLISTED, "getattr(self, 'test_one')()"),
+            PAIR.replace(UNLISTED, "self.again()") + helper,
+            PAIR + sub,
+            PAIR + other,
+        ):
+            with self.subTest(before):
+                got = self._pair(before, before.replace(LISTED, "self.assertTrue(2)"))
+                self._named(got, f"{MA}.OneTest.test_one changes", "is used by")
+        for before in (PAIR, PAIR.replace(LISTED, "self.assertTrue(1)\n        self.test_two()"), PAIR + helper):
+            with self.subTest(taken=before):
+                before = before.replace("type(self).test_one(self)", "pass")
+                code, lines = self._pair(before, before.replace(LISTED, "self.assertTrue(2)"))
+                self.assertEqual(code, 0, lines)
+
     def test_a_changed_helper_no_listed_test_reaches_is_unequal(self) -> None:
         before = PAIR.replace("class OneTest", "def spare():\n    return 1\n\n\nclass OneTest")
         after = before.replace("return 1", "return 2").replace(LISTED, "self.assertTrue(2)")
