@@ -5,7 +5,7 @@ import ast
 import dataclasses
 from collections.abc import Callable, Collection, Mapping
 
-from gate.bench import rename_byname, rename_map, rename_scopes
+from gate.bench import rename_brings, rename_map, rename_scopes
 
 # The canonical forms a move compares (renamecheck.object_forms): (index, modules, objects) → each module's top-level
 # statements as (label, dump), every reference to an object <module>:<name> of objects keyed as the object it maps to.
@@ -16,8 +16,6 @@ Forms = Callable[
 FirstDifference = Callable[[list[tuple[str, str]], list[tuple[str, str]]], str]
 # What every rule module's compare returns: (refused, differ, printed, modules, statements, objects).
 Result = tuple[list[str], list[str], list[str], int, int, int]
-
-HARNESS_FUNCTIONS = ("setUpModule", "tearDownModule", "load_tests")
 
 
 def bound_names(statement: ast.stmt) -> frozenset[str]:
@@ -169,7 +167,7 @@ class _Side:
     nodes: dict[str, list[ast.stmt]]
     imports: dict[str, list[bool]]
     uses: dict[str, list[frozenset[str]]]  # the names each statement reads, before the rewrite
-    written: rename_byname.Written
+    brings: rename_brings.Brings  # what its imports bring, read before the rewrite
 
 
 def _imports_moved(statement: ast.stmt, moved: frozenset[str]) -> bool:
@@ -186,7 +184,7 @@ def _side(
     forms: Forms,
     moved: frozenset[str],
     paths: Paths,
-    written: rename_byname.Written,
+    brings: rename_brings.Brings,
 ) -> _Side:
     """The canonical forms of modules (each present in texts), with each statement's bound names read before the
     rewrite: a statement the forms drop (the docstring) is the body's first."""
@@ -206,7 +204,7 @@ def _side(
         imports[m] = [i for _, i, _ in kept]
         uses[m] = [u for _, _, u in kept]
     nodes = {m: list(index[m].tree.body) for m in present}
-    return _Side(index, computed, names, nodes, imports, uses, written)
+    return _Side(index, computed, names, nodes, imports, uses, brings)
 
 
 def _names_read(statement: ast.stmt) -> frozenset[str]:
@@ -236,7 +234,7 @@ def _only_read_by(side: _Side, module: str, k: int, name: str, objects: Collecti
 def _arriving_imports(module: str, before: _Side, after: _Side, plan: _Plan) -> dict[int, frozenset[str]]:
     """The imported names a module gains for what arrives in it, by the import statement's position at the after
     side: a copy's objects in a support module, a test move's in a test module. Each is a name the module did not
-    hold before that only the arrived objects read."""
+    hold before that only the arrived objects read, and brings no test."""
     arrived = {x for (_, x), to in plan.copied.items() if to == module}
     if rename_map.is_test_module(module):
         arrived |= {x for (_, x), to in plan.leaves.items() if to == module}
@@ -250,7 +248,9 @@ def _arriving_imports(module: str, before: _Side, after: _Side, plan: _Plan) -> 
         gained = frozenset(
             name
             for name in _alias_names(after, module, k)
-            if name not in held and _only_read_by(after, module, k, name, arrived)
+            if name not in held
+            and _only_read_by(after, module, k, name, arrived)
+            and after.brings.name_is_free(module, name)
         )
         if gained:
             found[k] = gained
@@ -259,13 +259,13 @@ def _arriving_imports(module: str, before: _Side, after: _Side, plan: _Plan) -> 
 
 def _departing_imports(module: str, before: _Side, after: _Side, plan: _Plan) -> dict[int, frozenset[str]]:
     """The imported names a module drops with what leaves it, by the import statement's position at the before side:
-    each a name only the leaving objects read, that the module neither binds nor reads after, and that nothing reads
-    after in a way its statements do not show (rename_byname.read_unseen)."""
+    each a name only the leaving objects read, that the module neither binds nor reads after, and that takes no test
+    with it. Another module that still read it from here would read a name the module no longer binds, which the reach
+    rule refuses before any compare."""
     leaving = {x for (m, x) in plan.leaves if m == module}
     if not leaving:
         return {}
     still = set().union(*after.names[module], *after.uses[module])
-    unseen = rename_byname.read_unseen(after.written, module)
     found: dict[int, frozenset[str]] = {}
     for k in range(len(before.nodes[module])):
         if before.imports[module][k]:
@@ -273,7 +273,9 @@ def _departing_imports(module: str, before: _Side, after: _Side, plan: _Plan) ->
         dropped = frozenset(
             name
             for name in _alias_names(before, module, k)
-            if name not in still and _only_read_by(before, module, k, name, leaving) and not unseen(name)
+            if name not in still
+            and _only_read_by(before, module, k, name, leaving)
+            and before.brings.name_is_free(module, name)
         )
         if dropped:
             found[k] = dropped
@@ -319,40 +321,6 @@ def _inner_label(old: ast.stmt, new: ast.stmt, name: str) -> str:
                 return s.name.rpartition(":")[2].rpartition(".")[2]
             return f"statement {k + 1}"
     return name
-
-
-def _harness(index: dict[str, rename_scopes.PyModule], module: str) -> dict[str, str]:
-    """A module's harness, the module docstring excluded: setUpModule, tearDownModule and load_tests by name, each
-    top-level import that binds a harness or dunder name (rename_byname.is_harness_name) by that name, and each
-    module-level expression statement (an addModuleCleanup call among them) as expression <k>; name → its text."""
-    if module not in index:
-        return {}
-    harness: dict[str, str] = {}
-    expressions = 0
-    for k, statement in enumerate(index[module].tree.body):
-        if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)) and statement.name in HARNESS_FUNCTIONS:
-            harness[statement.name] = ast.unparse(statement).replace("\n", " ")
-        elif isinstance(statement, (ast.Import, ast.ImportFrom)):
-            source = (
-                f"from {'.' * statement.level}{statement.module or ''} "
-                if isinstance(statement, ast.ImportFrom)
-                else ""
-            )
-            for alias in statement.names:
-                if rename_byname.is_harness_name(alias.asname or alias.name):
-                    harness[alias.asname or alias.name] = f"{source}import {ast.unparse(alias)}"
-        elif isinstance(statement, ast.Expr) and not (k == 0 and _is_docstring(statement)):
-            expressions += 1
-            harness[f"expression {expressions}"] = ast.unparse(statement)
-    return harness
-
-
-def _harness_differences(a: str, b: str, old: dict[str, str], new: dict[str, str]) -> list[str]:
-    return [
-        f"harness {a} -> {b}: {name}: before {old.get(name, 'none')}; after {new.get(name, 'none')}"
-        for name in sorted(old.keys() | new.keys())
-        if old.get(name) != new.get(name)
-    ]
 
 
 Target = tuple[str, str, str]  # ("object", module, name) or ("module", module, "")
@@ -431,18 +399,18 @@ def _module_switches(
 def _leaving_reads(module: str, before: _Side, after: _Side, plan: _Plan, at: Mapping[int, set[str]]) -> set[str]:
     """The names a module's imports of the moves' modules bind (at: each import statement's position → its names) that
     it may drop with what leaves it: each read at the before side, and only by the leaving objects, neither bound nor
-    read at the after side, and read after in no way its statements do not show (rename_byname.read_unseen; the rule
-    _departing_imports applies to every other import)."""
+    read at the after side, and taking no test with it (the rule _departing_imports applies to every other import)."""
     leaving = {x for (m, x) in plan.leaves if m == module}
     if not leaving:
         return set()
     still = set().union(*after.names[module], *after.uses[module])
-    unseen = rename_byname.read_unseen(after.written, module)
     return {
         name
         for k, names in at.items()
         for name in names
-        if name not in still and _only_read_by(before, module, k, name, leaving) and not unseen(name)
+        if name not in still
+        and _only_read_by(before, module, k, name, leaving)
+        and before.brings.name_is_free(module, name)
     }
 
 
@@ -517,12 +485,15 @@ def _module_differences(
         return forms
 
     if module not in before.forms or module not in after.forms:
+        # a module on one side only may hold any import that brings no test
+        if name := (after if module in after.forms else before).brings.bringing(module):
+            return [f"{module}: import {name} may bring tests"]
         side, exempt = (after, gains | {"__all__"}) if module in after.forms else (before, leaving)
         rest = [
             form
             for form, names, node in zip(side.forms[module], side.names[module], side.nodes[module], strict=True)
             if not (names and names <= exempt) and not isinstance(node, (ast.Import, ast.ImportFrom))
-        ]  # a module on one side only may hold any import
+        ]
         return [f"{module}: {rest[0][0]} differs"] if rest else []
     old = kept(before, leaving, _departing_imports(module, before, after, plan))
     new = kept(after, gains, _arriving_imports(module, before, after, plan))
@@ -557,22 +528,20 @@ def compare_moves(
     modules_of_moves = frozenset(m for move in rmap.moves for m in (move.from_, move.to))
     moved = modules_of_moves
     compared = sorted({rename_scopes.module_of_path(p) for p in changed if p.endswith(".py")} | modules_of_moves)
-    written = rename_byname.Written(before_index), rename_byname.Written(after_index)
+    brings = rename_brings.Brings(before_index), rename_brings.Brings(after_index)
     sources, targets = sorted({m.from_ for m in rmap.moves}), sorted({m.to for m in rmap.moves})
-    copies = _side(before, sources, plan.objects(with_copies=True), forms, moved, paths[0], written[0])
+    copies = _side(before, sources, plan.objects(with_copies=True), forms, moved, paths[0], brings[0])
     switches = _module_switches(before_index, after_index, compared, plan, moved)
     # the path rule rewrites a moved object's paths for its copy compare only: a module's own statements compare
     # with no path rewritten at either side
-    old = _side(before, compared, plan.objects(with_copies=False) | switches, forms, moved, {}, written[0])
-    new = _side(after, compared, {}, forms, moved, {}, written[1])
-    homes = _side(after, targets, {}, forms, moved, paths[1], written[1])
+    old = _side(before, compared, plan.objects(with_copies=False) | switches, forms, moved, {}, brings[0])
+    new = _side(after, compared, {}, forms, moved, {}, brings[1])
+    homes = _side(after, targets, {}, forms, moved, paths[1], brings[1])
     differ: list[str] = []
     still: set[tuple[str, str]] = set()
     for i, move in enumerate(rmap.moves):
         test_move = rename_map.is_test_module(move.to)
         at_a_after = _declared(after_index, move.from_)
-        unseen = rename_byname.read_unseen(written[1], move.from_)
-        bound_after = set().union(*new.names.get(move.from_, []))
         for name in move.decls:
             if name in at_a_after:
                 still.add((move.from_, name))
@@ -581,10 +550,6 @@ def compare_moves(
                     f"moves[{i}]: {move.from_}:{name} {text}"
                     if test_move
                     else f"moves[{i}]: a re-point leaves {move.from_}:{name} in place"
-                )
-            if name not in bound_after and (reader := unseen.reader(name, below=False)):
-                differ.append(
-                    f"moves[{i}]: {move.from_}:{name} is deleted but {reader} may still read it from {move.from_}"
                 )
         for name in (*move.decls, *(c.from_.partition(":")[2] for c in move.copies)):
             source = _statement_at(copies, move.from_, name)
@@ -595,41 +560,13 @@ def compare_moves(
             elif source[0] != target[0]:
                 label = _inner_label(source[1], target[1], name)
                 differ.append(f"moves[{i}]: {move.to}:{name} is not a copy of {move.from_}:{name}: {label}")
-        for path in sorted(after):
-            module = rename_scopes.module_of_path(path) if path.endswith(".py") else ""
-            if module not in after_index:
-                continue
-            for node in ast.walk(after_index[module].tree):
-                if isinstance(node, ast.ImportFrom) and node.module == move.from_ and not node.level:
-                    for alias in node.names:
-                        if alias.name in move.decls and (move.from_, alias.name) not in still:
-                            differ.append(
-                                f"moves[{i}]: {move.from_}:{alias.name} is deleted but {path}:{node.lineno} "
-                                f"still imports it from {move.from_}"
-                            )
-        if test_move:
-            a_old, b_old = _harness(before_index, move.from_), _harness(before_index, move.to)
-            a_new, b_new = _harness(after_index, move.from_), _harness(after_index, move.to)
-            differ += _harness_differences(move.from_, move.to, a_old, b_new)
-            if move.from_ in after_index:
-                differ += _harness_differences(move.from_, move.from_, a_old, a_new)
-            if move.to in before_index:
-                differ += _harness_differences(move.to, move.to, b_old, b_new)
-    importing = set()
-    for line in differ:
-        if " still imports it from " in line:
-            importing.add(line.rpartition(" but ")[2].partition(":")[0])
     for module in compared:
         differ += _module_differences(module, old, new, plan, still, first_difference)
-        if module in old.forms and module in new.forms and _path_of(new, module) not in importing:
+        if module in old.forms and module in new.forms:
             differ += _import_differences(module, old, new, plan, modules_of_moves, switches)
     statements = sum(len(new.forms[m]) for m in new.forms)
     objects = len(plan.leaves) + len(plan.copied)
     return [], _unique(differ), [], len(compared), statements, objects
-
-
-def _path_of(side: _Side, module: str) -> str:
-    return side.index[module].path
 
 
 def _unique(lines: list[str]) -> list[str]:

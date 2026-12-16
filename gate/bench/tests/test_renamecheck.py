@@ -791,18 +791,20 @@ class ImportGraphTest(unittest.TestCase):
         self.assertEqual(graph["rename_reach"], {"rename_map", "gate.runner.testreach"})
         self.assertEqual({m for m, names in graph.items() if "gate.runner.testreach" in names}, {"rename_reach"})
 
-    def test_rename_byname_imports_only_rename_scopes(self) -> None:
-        self.assertEqual(self.bench_imports()["rename_byname"], {"rename_scopes"})
+    def test_rename_brings_imports_only_the_map_and_the_scopes(self) -> None:
+        self.assertEqual(self.bench_imports()["rename_brings"], {"rename_map", "rename_scopes"})
 
-    def test_the_schema_2_rule_modules_import_only_the_map_scopes_pairing_and_byname(self) -> None:
-        """The moves', removals', body changes', paths' and rows' rule modules read the map, the scopes, the pairing
-        and the reads by name only, so renamecheck can import each of them."""
+    def test_the_schema_2_rule_modules_import_only_the_map_scopes_pairing_brings_and_reach(self) -> None:
+        """The moves', removals', body changes', paths' and rows' rule modules read the map, the scopes, the pairing,
+        what an import brings and the ground only, so renamecheck can import each of them."""
         graph = self.bench_imports()
         modules = sorted({"rename_pybodies", "rename_paths", "rename_pymoves", "rename_rows"} & graph.keys())
         self.assertGreaterEqual(set(modules), {"rename_pybodies", "rename_paths", "rename_pymoves", "rename_rows"})
         for name in modules:
             with self.subTest(module=name):
-                self.assertLessEqual(graph[name], {"rename_map", "rename_scopes", "rename_pairing", "rename_byname"})
+                self.assertLessEqual(
+                    graph[name], {"rename_map", "rename_scopes", "rename_pairing", "rename_brings", "rename_reach"}
+                )
 
     def test_no_module_reads_another_modules_private_name(self) -> None:
         """A gate.bench name another gate/bench module reads is public: no module (tests excluded) reads a

@@ -3,13 +3,11 @@ shares: which helpers only the listed tests reach."""
 
 import ast
 import builtins
-import collections
 import copy
 import dataclasses
-import unittest
 from collections.abc import Callable, Collection, Mapping
 
-from gate.bench import rename_byname, rename_map, rename_scopes
+from gate.bench import rename_brings, rename_map, rename_reach, rename_scopes
 
 DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
@@ -124,7 +122,6 @@ class _Reach:
 # class header, class member, assignment, import or other statement — compared as in a rename, with each kind's
 # exemptions.
 
-HARNESS_FUNCTIONS = ("setUpModule", "tearDownModule", "load_tests")
 CLASS_HARNESS = ("setUp", "tearDown", "setUpClass", "tearDownClass", "addClassCleanup")
 INHERITED_REFUSAL = "an inherited run is removed only by the split that causes it"
 Result = tuple[list[str], list[str], list[str], int, int, int]
@@ -274,10 +271,9 @@ def _key_id(key: str) -> str:
 
 
 def _harness_name(element: _Element, classes_with_kept_tests: set[str]) -> str:
-    """The harness name of an element a removal or body change may not change, "" when it is none."""
+    """The harness name of an element a removal or body change may not change, "" when it is none: a class's own set-up
+    while a test of it stays. A module has none: the reach rule refuses it on both sides."""
     module, _, qualname = element.key.partition(":")
-    if element.kind == "expression" or (element.kind == "object" and qualname in HARNESS_FUNCTIONS):
-        return element.label
     owner, _, member = qualname.partition(".")
     is_class_harness = member in CLASS_HARNESS or member.startswith("#expression")
     if element.kind == "member" and is_class_harness and f"{module}:{owner}" in classes_with_kept_tests:
@@ -296,7 +292,7 @@ class _Sides:
             {m: _elements(index[m], m, blanked) for m in modules if m in index} for index in self.index
         )
         self.reach = (_Reach(self.index[0]), _Reach(self.index[1]))
-        self.written = rename_byname.Written(self.index[1])
+        self.brings = tuple(rename_brings.Brings(index) for index in self.index)
         # every other module of a side: a test or a helper there may use a compared module's helper
         self.outside = tuple(
             {m: _elements(index[m], m, ()) for m in sorted(index) if m not in modules} for index in self.index
@@ -384,10 +380,17 @@ def _judge(
         if harness:
             refused.append(f"{module}: {harness} is harness; a {kind} does not change it")
             continue
+        one_sided = module not in sides.elements[0] or module not in sides.elements[1]
+        if element.kind == "import" and one_sided:
+            side = 0 if module in sides.elements[0] else 1
+            if name := sides.brings[side].bringing(module):
+                differ.append(f"{module}: import {name} may bring tests")
+                reported.add(key)
+            continue
         if element.kind in ("import", "statement"):
             # keyed by position: in a module at both sides the order check judges them; a module on one side only may
-            # hold any import and no other statement
-            if element.kind == "statement" and (module not in sides.elements[0] or module not in sides.elements[1]):
+            # hold any import that brings no test and no other statement
+            if element.kind == "statement" and one_sided:
                 differ.append(f"{module}: {element.label} differs")
                 reported.add(key)
             continue
@@ -423,11 +426,11 @@ def _import_names(statement: ast.Import | ast.ImportFrom) -> list[str]:
 
 
 def _without_unused_imports(
-    elements: list[_Element], after: ast.Module, module: str, unseen: Callable[[str], bool]
+    elements: list[_Element], after: ast.Module, module: str, is_free: Callable[[str], bool]
 ) -> tuple[list[tuple[str, str]], list[str]]:
     """A before side's elements as (label, text) with every imported name that the module neither imports nor uses at
-    the after side, and that no other code may read by its spelling then (unseen), taken out of its import (the whole
-    statement when it binds no other name), and the printed line of each name taken out."""
+    the after side, and that may go (is_free), taken out of its import (the whole statement when it binds no other
+    name), and the printed line of each name taken out."""
     imported_after = {
         name for s in after.body if isinstance(s, (ast.Import, ast.ImportFrom)) for name in _import_names(s)
     }
@@ -440,7 +443,7 @@ def _without_unused_imports(
             kept.append((element.label, element.dump))
             continue
         names = _import_names(node)
-        dropped = [n for n in names if n not in imported_after and n not in used_after and not unseen(n)]
+        dropped = [n for n in names if n not in imported_after and n not in used_after and is_free(n)]
         if not dropped:
             kept.append((element.label, element.dump))
             continue
@@ -453,38 +456,6 @@ def _without_unused_imports(
 
 
 BUILTIN_NAMES = frozenset(dir(builtins))
-
-
-def _module_bindings(tree: ast.Module) -> list[str]:
-    """Each binding of a name in a module's own scope, once per binding: what a statement outside every function and
-    class body binds (a def's or class's name, an assignment's, an import's, a loop's, a with's, an except's, a
-    pattern's), and each name a global statement anywhere declares. A comprehension's names count too, which only
-    makes the rules reading this stricter."""
-    names = [name for node in ast.walk(tree) if isinstance(node, ast.Global) for name in node.names]
-    stack: list[ast.AST] = [tree]
-    while stack:
-        node = stack.pop()
-        for child in ast.iter_child_nodes(node):
-            match child:
-                case ast.FunctionDef() | ast.AsyncFunctionDef() | ast.ClassDef():
-                    names.append(child.name)
-                    # its decorators, defaults, annotations and bases run in the module's scope; its body does not
-                    stack += [part for part in ast.iter_child_nodes(child) if not any(part is s for s in child.body)]
-                case ast.Lambda():
-                    stack.append(child.args)
-                case ast.Name(ctx=ast.Store() | ast.Del()):
-                    names.append(child.id)
-                case ast.alias():
-                    names.append((child.asname or child.name).partition(".")[0])
-                case ast.ExceptHandler(name=str()) | ast.MatchAs(name=str()) | ast.MatchStar(name=str()):
-                    names.append(child.name)
-                    stack.append(child)
-                case ast.MatchMapping(rest=str()):
-                    names.append(child.rest)
-                    stack.append(child)
-                case _:
-                    stack.append(child)
-    return names
 
 
 def _occurs(node: ast.AST, name: str) -> bool:
@@ -516,160 +487,22 @@ def _changed_regions(sides: _Sides, module: str, changed: Collection[str]) -> se
     return regions
 
 
-# The calls that make a plain value whatever their arguments are, never a class: a builtin's, and a function's of a
-# standard module, spelled through that module's own import. Any other call may hand on a class.
-PLAIN_BUILTINS = frozenset(
-    {"bool", "bytes", "complex", "dict", "float", "frozenset", "int", "len", "list", "range", "set", "sorted", "str"}
-    | {"tuple"}
-)
-PLAIN_FUNCTIONS = frozenset(
-    {"re.compile"}
-    | {f"os.path.{name}" for name in ("abspath", "basename", "dirname", "join", "normpath", "realpath", "relpath")}
-)
-
-
-def _bound_value(target: ast.expr, value: ast.expr, name: str) -> ast.expr | None:
-    """The expression an assignment's target gives name: the value itself, or, when both sides are displays of one
-    length with no starred item, the item at the name's place; None when the target does not bind name so."""
-    match target, value:
-        case ast.Name(id=found), _ if found == name:
-            return value
-        case ((ast.Tuple(elts=targets) | ast.List(elts=targets)), (ast.Tuple(elts=values) | ast.List(elts=values))):
-            if len(targets) == len(values) and not any(isinstance(e, ast.Starred) for e in (*targets, *values)):
-                pairs = zip(targets, values, strict=True)
-                return next((v for t, item in pairs if (v := _bound_value(t, item, name)) is not None), None)
-    return None
-
-
-def _is_function_or_constant(tree: ast.Module, name: str) -> bool:
-    """Whether a module binds name once, at its top level, to a function or a constant, never to what may be a class.
-    A function is an undecorated def. A constant is a literal, an f-string, a container display or comprehension, a
-    call of PLAIN_BUILTINS or PLAIN_FUNCTIONS, or an operator or comparison on constants, each operand such an
-    expression or a name the module binds once to one. Everything else may be a class: another call's or a
-    decorator's result, a name, an attribute, a subscript, a conditional, a boolean operator, an operator on a value of
-    an unknown type. So is every name of a module that imports *, which may bind any of them again."""
-    bound = collections.Counter(_module_bindings(tree))
-    judged: dict[str, bool] = {}  # a name being judged is no constant: one read in its own value
-
-    def is_plain_call(func: ast.expr) -> bool:
-        if isinstance(func, ast.Name):
-            return func.id in PLAIN_BUILTINS and func.id not in bound
-        spelled = ast.unparse(func)
-        root = spelled.partition(".")[0]
-        return (
-            spelled in PLAIN_FUNCTIONS
-            and bound[root] == 1
-            and any(
-                alias.asname is None and alias.name.partition(".")[0] == root
-                for statement in tree.body
-                if isinstance(statement, ast.Import)
-                for alias in statement.names
-            )
-        )
-
-    def is_constant(value: ast.expr) -> bool:
-        match value:
-            case ast.Constant() | ast.JoinedStr() | ast.Tuple() | ast.List() | ast.Set() | ast.Dict():
-                return True
-            case ast.ListComp() | ast.SetComp() | ast.DictComp() | ast.GeneratorExp():
-                return True
-            case ast.Call(func=func):
-                return is_plain_call(func)
-            case ast.BinOp(left=left, right=right):
-                return is_operand(left) and is_operand(right)
-            case ast.UnaryOp(operand=operand):
-                return is_operand(operand)
-            case ast.Compare(left=left, comparators=others):
-                return all(is_operand(part) for part in (left, *others))
-        return False
-
-    def is_operand(value: ast.expr) -> bool:
-        if not isinstance(value, ast.Name):
-            return is_constant(value)
-        if value.id not in judged:
-            judged[value.id] = False
-            judged[value.id] = names_constant(value.id)
-        return judged[value.id]
-
-    def names_constant(name: str) -> bool:
-        values = [
-            value
-            for statement in tree.body
-            if isinstance(statement, (ast.Assign, ast.AnnAssign)) and statement.value is not None
-            for target in (statement.targets if isinstance(statement, ast.Assign) else [statement.target])
-            if (value := _bound_value(target, statement.value, name)) is not None
-        ]
-        return bound[name] == 1 and len(values) == 1 and is_constant(values[0])
-
-    if "*" in bound or bound[name] != 1:
-        return False
-    judged[name] = False
-    return names_constant(name) or any(
-        isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef))
-        and statement.name == name
-        and not statement.decorator_list
-        for statement in tree.body
-    )
-
-
-def _is_outside_and_no_test_class(index: Mapping[str, rename_scopes.PyModule], source: str, name: str) -> bool:
-    """Whether a from-import of name from source, a module outside the repository, brings no TestCase class: the object
-    it binds is looked up in the pinned interpreter's standard library, the module's attribute before its submodule, as
-    the import does. A name of any other module, or one the lookup does not find, may be a class. __future__ is refused:
-    its import changes how the whole module compiles."""
-    if source == "__future__" or rename_scopes.is_repo_module(index, source.partition(".")[0]):
-        return False
-    for module, attribute in ((source, name), (f"{source}.{name}", "")):
-        if not rename_scopes.importable_stdlib(module):
-            return False
-        try:
-            found: object = rename_scopes.import_isolated(module)
-            found = getattr(found, attribute) if attribute else found
-        except ImportError, AttributeError, Warning:
-            continue
-        return not (isinstance(found, type) and issubclass(found, unittest.TestCase))
-    return False
-
-
-def _brings_no_class(
-    index: Mapping[str, rename_scopes.PyModule], importer: str, node: ast.Import | ast.ImportFrom, alias: ast.alias
-) -> bool:
-    """Whether an import's alias brings a module, a function or constant of a repository module
-    (_is_function_or_constant), or a standard library name that is no test class (_is_outside_and_no_test_class).
-    unittest's loader runs every TestCase class a test module holds, so an imported repository class, or a name the
-    proof cannot resolve to one of these (a re-export), is never such a name. A submodule is one only when its package
-    leaves the name alone: an import reads the package's own attribute, or asks its __getattr__, before it takes the
-    submodule."""
-    if isinstance(node, ast.Import) and not alias.asname:
-        return True  # the name of a top-level package, always a module
-    if isinstance(node, ast.Import):
-        source, _, name = alias.name.rpartition(".")
-    else:
-        source, name = rename_byname.from_source(index[importer], node), alias.name
-    if isinstance(node, ast.Import) or f"{source}.{name}" in index:
-        return source not in index or not {name, "__getattr__", "*"} & set(_module_bindings(index[source].tree))
-    if source in index:
-        return _is_function_or_constant(index[source].tree, name)
-    return _is_outside_and_no_test_class(index, source, name)
-
-
 def _added_imports(
     sides: _Sides, module: str, changed: Collection[str]
 ) -> tuple[dict[str, tuple[str, ...]], list[str]]:
     """The names a body change adds to a module's imports, by the after side's import element: each a name the module
-    did not bind before, no builtin and no harness or dunder name (rename_byname.is_harness_name), bound at the after
-    side by that import alone, bringing no class (_brings_no_class), and only read, every read inside a changed body
+    did not bind before, no builtin and no name unittest reads on a class (setUp…, tearDown…), bound at the after
+    side by that import alone, bringing no test (rename_brings), and only read, every read inside a changed body
     (_changed_regions); and the printed line of each."""
-    before_bound = set(_module_bindings(sides.index[0][module].tree))
+    before_bound = set(rename_brings.module_bindings(sides.index[0][module].tree))
     tree = sides.index[1][module].tree
-    after_bound = _module_bindings(tree)
+    after_bound = rename_brings.module_bindings(tree)
     regions = _changed_regions(sides, module, changed)
 
     def only_changed_bodies_read(name: str, statement: ast.Import | ast.ImportFrom) -> bool:
         """Whether name is read, and only read, only in changed bodies: a body that binds it again (an assignment, a
         parameter, a def or class, an import, a comprehension or except target, a global) would read its own binding,
-        leaving the module's import unread. A read through a string (globals()["os"], getattr(module, "os")) is no
-        occurrence, so a test that looks the name up that way is not seen."""
+        leaving the module's import unread."""
         own = {id(alias) for alias in statement.names}
         found = [
             node
@@ -694,11 +527,12 @@ def _added_imports(
             name
             for alias, name in zip(node.names, _import_names(node), strict=True)
             if name != "*"
-            and not rename_byname.is_harness_name(name)
+            and not name.startswith(("setUp", "tearDown"))
             and name not in before_bound
             and name not in BUILTIN_NAMES
             and after_bound.count(name) == 1
-            and _brings_no_class(sides.index[1], module, node, alias)
+            and sides.brings[1].no_test(module, node, alias)
+            and not sides.brings[1].is_standard_test_class(node, alias)
             and only_changed_bodies_read(name, node)
         )
         if names:
@@ -743,7 +577,7 @@ def _order_differences(
             [e for e in sides.elements[0][module] if e.key not in skip],
             sides.index[1][module].tree,
             module,
-            rename_byname.read_unseen(sides.written, module),
+            lambda name, module=module: rename_reach.is_judged(module) and sides.brings[0].name_is_free(module, name),
         )
         added, gained = _added_imports(sides, module, changed) if changed else ({}, [])
         new = _without_added_imports([e for e in sides.elements[1][module] if e.key not in skip], added)

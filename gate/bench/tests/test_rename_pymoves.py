@@ -476,6 +476,19 @@ class ReadByNameTest(unittest.TestCase):
         found = _lookup("globals")
         self.assertEqual(got, _ground(("before", f"{A}:12: {found}"), ("after", f"{A}:10: {found}")))
 
+    def test_dropping_an_import_a_string_spells_is_equal(self) -> None:
+        """A string is data: the calls that could turn one into a name are refused."""
+        for string in ("ROOT", f"{MA}.ROOT", "test_a.ROOT", f"{MA}:ROOT"):
+            with self.subTest(string):
+                before, after = (
+                    text.replace("self.assertTrue(PATH)", f'self.assertTrue(PATH, "{string}")')
+                    for text in (A_ROOT, A_ROOT_AFTER)
+                )
+                code, lines = _verdict({A: before, S: S_ROOT}, {A: after, S: S_ROOT}, _moves(_repoint("PATH")))
+                self.assertEqual(code, 0, lines)
+                code, lines = self._dropping_root(_b_reading(f'self.assertTrue(test_a.ATest, {{"{string}": 1}})'))
+                self.assertEqual(code, 0, lines)
+
     def test_dropping_an_import_a_message_only_mentions_is_equal(self) -> None:
         for string in ("the ROOT path", "ROOT-lint", "run ROOT.", "/x/ROOT", "a ROOT/b", "ROOT.json is missing"):
             with self.subTest(string):
@@ -506,6 +519,21 @@ class ReadByNameTest(unittest.TestCase):
                 found = (("before", f"{S}:3: {bound}"), ("before", f"{A}:5: {bound}"), ("after", f"{S}:3: {bound}"))
                 self.assertEqual(got, _ground(*found))
 
+    def test_a_moved_name_read_through_an_alias_is_refused_and_names_the_reader(self) -> None:
+        a_before = A_ROOT.replace("assertTrue(PATH)", "assertTrue(3)")
+        a_after = A_ROOT_AFTER.replace(f"from {MS} import PATH\n\n\n", "\n").replace(
+            "assertTrue(PATH)", "assertTrue(3)"
+        )
+        for head, read, line in (
+            (f"import {MA} as t\n", "t.PATH", 10),
+            ("from gate.zz.tests import test_a as t\n", "t.PATH", 10),
+            (f"from {MA} import PATH as p\n", "p", 5),
+        ):
+            with self.subTest(head):
+                before = {A: a_before, S: S_ROOT, B: _b_reading(f"self.assertTrue({read})", head=head)}
+                got = _verdict(before, {**before, A: a_after}, _moves(_repoint("PATH")))
+                self.assertEqual(got, _ground(("after", f"{B}:{line}: {MA} binds no PATH the check can see")))
+
     def test_moving_a_name_another_module_still_reads_through_the_source_is_refused(self) -> None:
         a_before = A_ROOT.replace("assertTrue(PATH)", "assertTrue(3)")
         a_after = A_ROOT_AFTER.replace(f"from {MS} import PATH\n\n\n", "\n").replace(
@@ -522,9 +550,13 @@ class ReadByNameTest(unittest.TestCase):
         code, lines = _verdict(before, {**before, A: a_after}, _moves(_repoint("PATH")))
         self.assertEqual(code, 0, lines)
         # the source that imports the moved name back still answers for it
-        before = {A: A_ROOT, S: S_ROOT, B: _b_reading("self.assertTrue(test_a.PATH)")}
-        code, lines = _verdict(before, {**before, A: A_ROOT_AFTER}, _moves(_repoint("PATH")))
-        self.assertEqual(code, 0, lines)
+        for b in (
+            _b_reading("self.assertTrue(test_a.PATH)"),
+            _b_reading("self.assertTrue(p)", f"from {MA} import PATH as p\n"),
+        ):
+            before = {A: A_ROOT, S: S_ROOT, B: b}
+            code, lines = _verdict(before, {**before, A: A_ROOT_AFTER}, _moves(_repoint("PATH")))
+            self.assertEqual(code, 0, lines)
 
 
 MOVED = (
@@ -618,6 +650,67 @@ class TestMoveTest(unittest.TestCase):
         )
         self.assertEqual(code, 2)
         self.assertEqual(lines[0], f"renamecheck: moves[0]: decls[0]: MovedTest is already declared in {MB}")
+
+    def _moving_a_reader(self, support: str, statement: str, read: str) -> tuple[tuple[int, list[str]], ...]:
+        """The verdicts on a move of a class that reads an import by read: one that brings the import along to the
+        destination while the source keeps it, and one that takes it out of the source, where the destination has it."""
+        uses = MOVED.replace("self.assertTrue(1)", f"self.assertTrue({read})")
+        stays = STAYS.replace("self.assertTrue(2)", f"self.assertTrue({read})")
+        has = B_ONLY.replace("self.assertTrue(3)", f"self.assertTrue({read})")
+        arriving = (
+            {A: f"{statement}\n{HEAD}{uses}\n\n{stays}", B: T_B_BEFORE, S: support},
+            {A: f"{statement}\n{HEAD}{stays}", B: f"{statement}\n{HEAD}{B_ONLY}\n\n{uses}", S: support},
+        )
+        departing = (
+            {A: f"{statement}\n{HEAD}{uses}\n\n{STAYS}", B: f"{statement}\n{HEAD}{has}", S: support},
+            {A: HEAD + STAYS, B: f"{statement}\n{HEAD}{has}\n\n{uses}", S: support},
+        )
+        return tuple(_verdict(*sides, _moves(_test_move("MovedTest"))) for sides in (arriving, departing))
+
+    S_CLASSES = (
+        "import dataclasses\nimport datetime\nimport unittest\n\n\n"
+        "class ExtraTest(unittest.TestCase):\n    def test_extra(self):\n        self.assertTrue(True)\n\n\n"
+        "class Base(unittest.TestCase):\n    def check(self):\n        self.assertTrue(True)\n\n\n"
+        "class Row(Base):\n    LIMIT = 1\n\n\n"
+        "class Inherits(ExtraTest):\n    pass\n\n\n"
+        "@dataclasses.dataclass(frozen=True)\nclass Case:\n    name: str\n    test: str = 'x'\n    test_id: str\n\n\n"
+        "NOW = datetime.datetime(2026, 1, 1)\nCASE = Case('a')\nKIND = ExtraTest\n"
+    ).replace("    test: str = 'x'\n    test_id: str\n", "    test_id: str = ''\n    test: str = 'x'\n")
+
+    def test_an_import_of_a_class_with_tests_that_arrives_or_departs_is_unequal(self) -> None:
+        for name in ("ExtraTest", "Inherits", "KIND"):
+            with self.subTest(name):
+                arriving, departing = self._moving_a_reader(self.S_CLASSES, f"from {MS} import {name}", name)
+                self.assertEqual(arriving, (1, [f"renamecheck: {MB}: statement 1 differs"]))
+                self.assertEqual(departing, (1, [f"renamecheck: {MA}: statement 1 differs"]))
+
+    def test_an_import_that_brings_no_test_arrives_and_departs_freely(self) -> None:
+        """A base with no test, a class inheriting from it, a dataclass with a field named as a test, and instances."""
+        for name in ("Base", "Row", "Case", "NOW", "CASE"):
+            with self.subTest(name):
+                for code, lines in self._moving_a_reader(self.S_CLASSES, f"from {MS} import {name}", name):
+                    self.assertEqual(code, 0, lines)
+
+    def test_a_new_module_that_imports_a_class_with_tests_is_unequal(self) -> None:
+        for name, code in (("ExtraTest", 1), ("Base", 0)):
+            with self.subTest(name):
+                uses = MOVED.replace("self.assertTrue(1)", f"self.assertTrue({name})")
+                stays = STAYS.replace("self.assertTrue(2)", f"self.assertTrue({name})")
+                statement = f"from {MS} import {name}\n"
+                before = {A: f"{statement}{HEAD}{uses}\n\n{stays}", S: self.S_CLASSES}
+                after = {A: f"{statement}{HEAD}{stays}", B: f"{statement}{HEAD}{uses}", S: self.S_CLASSES}
+                got = _verdict(before, after, _moves(_test_move("MovedTest")))
+                self.assertEqual(got[0], code, got[1])
+                if code:
+                    self.assertEqual(got[1], [f"renamecheck: {MB}: import ExtraTest may bring tests"])
+
+    def test_an_import_whose_name_the_module_deletes_brings_nothing(self) -> None:
+        statement, gone = f"from {MS} import ExtraTest", "\n\ndel ExtraTest\n"
+        uses = MOVED.replace("(unittest.TestCase)", "(ExtraTest)")
+        before = {A: f"{statement}\n{HEAD}{uses}{gone}", S: self.S_CLASSES}
+        after = {B: f"{statement}\n{HEAD}{uses}{gone}", S: self.S_CLASSES}
+        code, lines = _verdict(before, after, _moves(_test_move("MovedTest")))
+        self.assertNotIn("may bring tests", "".join(lines))
 
     def test_test_move_with_a_base_left_behind_is_refused(self) -> None:
         base = "class Base(unittest.TestCase):\n    pass\n\n\n"
