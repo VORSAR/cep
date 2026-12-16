@@ -1146,6 +1146,7 @@ class LiteralsOnlyMap(unittest.TestCase):
             ("its own text", 'print("RT-1")\nprint(len(open(__file__).read()))\n'),
             ("its own text by name", 'print("RT-1")\nprint(len(open("pkg/test_labels.py").read()))\n'),
             ("its own text by inspect", 'import inspect as i\nprint("RT-1")\nprint(len(i.getsource(i)))\n'),
+            ("a list that holds itself", 'X = "RT-1"\nX = [X]\nprint(X)\n'),
             ("a replaced print", 'import builtins\nbuiltins.print = len\nprint("RT-1")\n'),
             ("a print to a replaced stream", 'import sys\nsys.stdout = None\nprint("RT-1")\n'),
             (

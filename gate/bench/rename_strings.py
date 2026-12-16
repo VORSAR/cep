@@ -537,6 +537,7 @@ PROSE = re.compile(r"\.md\Z|\Adocs/sprints/")
 # EACH for any element of a list.
 type Place = tuple[int | str, ...]
 EACH = "each"
+DEEPEST = 8  # the longest Place followed: a name bound to a list of itself would have no longest
 
 
 def is_literals_only(rmap: rename_map.RenameMap) -> bool:
@@ -694,6 +695,8 @@ class _LabelReads:
             if held in seen:
                 continue
             seen.add(held)
+            if len(held[1]) > DEEPEST:
+                return self.at(held[0], f"holds it more than {DEEPEST} deep")
             found = self.holders(*held)
             if isinstance(found, str):
                 return found
