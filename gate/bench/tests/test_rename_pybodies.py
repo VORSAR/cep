@@ -1416,3 +1416,43 @@ class ClassBodyTest(unittest.TestCase):
         body = "    import json\n    type Row = int\n    ROWS = [1]\n\n"
         for code, lines in self._both_kinds(_head(PAIR, body), _head(PAIR, body)):
             self.assertEqual(code, 0, lines)
+
+
+class GoneClassTest(unittest.TestCase):
+    """A class whose every test is removed goes whole: its set-up and its helpers with it."""
+
+    GONE = (
+        "\n\nclass GoneTest(unittest.TestCase):\n    import json\n    n = 1\n\n"
+        "    def setUp(self):\n        self.x = start()\n\n"
+        "    def spare(self):\n        return 1\n\n    def test_g(self):\n        self.assertTrue(self.x)\n"
+    )
+    START = "def start():\n    return 1\n\n\nclass OneTest"
+
+    def test_a_class_is_removed_with_its_set_up(self) -> None:
+        before = PAIR.replace("class OneTest", self.START) + self.GONE
+        code, lines = _verdict({A: before}, {A: before.replace(self.GONE, "")}, _removed(f"py:{MA}.GoneTest.test_g"))
+        self.assertEqual(code, 0, lines)
+        for name in ("setUp", "spare", "n"):
+            self.assertIn(f"renamecheck: removed with py:{MA}.GoneTest.test_g: {MA}.GoneTest.{name}", lines)
+
+    def test_a_class_another_uses_is_not_removed_whole(self) -> None:
+        """A kept test that still names the class would fail, or find another binding of the name."""
+        before = PAIR.replace("class OneTest", self.START).replace(UNLISTED, "GoneTest.spare(self)") + self.GONE
+        code, lines = _verdict({A: before}, {A: before.replace(self.GONE, "")}, _removed(f"py:{MA}.GoneTest.test_g"))
+        self.assertEqual(code, 1, lines)
+        self.assertIn(f"renamecheck: {MA}: GoneTest.spare differs", lines)
+        weak = f"import unittest\n\nfrom {MS} import GoneTest\n"
+        support = "class GoneTest:\n    def spare(self):\n        pass\n"
+        before = before.replace("import unittest\n", weak)
+        code, lines = _verdict(
+            {A: before, S: support},
+            {A: before.replace(self.GONE, ""), S: support},
+            _removed(f"py:{MA}.GoneTest.test_g"),
+        )
+        self.assertEqual(code, 1, lines)
+
+    def test_a_class_keeps_its_set_up_while_a_test_of_it_stays(self) -> None:
+        gone = self.GONE + "\n    def test_h(self):\n        self.assertTrue(self.x)\n"
+        before = PAIR.replace("class OneTest", self.START) + gone
+        code, lines = _verdict({A: before}, {A: before.replace(gone, "")}, _removed(f"py:{MA}.GoneTest.test_g"))
+        self.assertNotEqual(code, 0, lines)
