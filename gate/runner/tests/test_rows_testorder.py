@@ -1,0 +1,217 @@
+"""The test-order row over temporary Go modules, with the pinned go: each way a Go test can depend on another test of
+its package is red through the row, naming the package and the test or the seed, the command that repeats it and the
+end of its output; a package whose tests stand alone is green.
+
+Every planted package passes `go test` in its own order (the unit row runs over the same tree in the first test), so
+it is the row's runs, alone and shuffled, that turn it red.
+"""
+
+import os
+import signal
+import subprocess
+import unittest
+
+from gate import wait
+from gate.runner.tests import support
+from gate.runner.tests.support_rows_go import GoRows, wrapper
+
+PROOFS_MOD = "module github.com/vorsar/cep/gate/proofs\n\ngo 1.27.0\n"
+LEAKY = "gate/proofs/internal/leaky"  # the planted package the row expects to fail
+HEAD = 'package p\n\nimport (\n\t"os"\n\t"testing"\n)\n\nvar _ = os.Getenv\n\n'
+CLEAN = HEAD + (
+    "func TestOne(t *testing.T) {}\n\n"
+    'func TestTwo(t *testing.T) {\n\tt.Run("a b", func(t *testing.T) {})\n}\n\n'
+    'func FuzzSeeds(f *testing.F) {\n\tf.Add("x")\n\tf.Fuzz(func(t *testing.T, s string) {})\n}\n\n'
+    'func Example() {\n\tos.Stdout.WriteString("x")\n\t// Output: x\n}\n\n'
+    'func BenchmarkNever(b *testing.B) { b.Fatal("a benchmark ran") }\n'
+)
+VARIABLE = HEAD + (
+    "var ready bool\n\n"
+    "func TestAWrites(t *testing.T) { ready = true }\n\n"
+    'func TestBReads(t *testing.T) {\n\tif !ready {\n\t\tt.Fatal("ready was never set")\n\t}\n}\n'
+)
+ENVIRONMENT = HEAD + (
+    'func TestAWrites(t *testing.T) { os.Setenv("PLANTED_READY", "1") }\n\n'
+    'func TestBReads(t *testing.T) {\n\tif os.Getenv("PLANTED_READY") == "" {\n'
+    '\t\tt.Fatal("no PLANTED_READY")\n\t}\n}\n'
+)
+# The first in the file's order, so the suite passes; each of the four others spoils it, so a seed's order passes it
+# only when it draws this test first of five.
+AFTER = HEAD + (
+    "var spoiled bool\n\n"
+    'func TestAFirst(t *testing.T) {\n\tif spoiled {\n\t\tt.Fatal("another test ran first")\n\t}\n}\n\n'
+    + "\n".join(f"func TestSpoils{i}(t *testing.T) {{ spoiled = true }}\n" for i in range(4))
+)
+SKIPS = VARIABLE.replace("t.Fatal", "t.Skip")
+SKIPS_BELOW = SKIPS.replace(
+    "func TestBReads(t *testing.T) {",
+    'func TestBReads(t *testing.T) {\n\tt.Run("sub", reads)\n}\n\nfunc reads(t *testing.T) {',
+)
+
+
+class TestOrder(GoRows):
+    SCOPE = ("go", "./...")
+
+    def setUp(self):
+        super().setUp()
+        self.track("gate/proofs/go.mod", PROOFS_MOD)
+        self.package("gate/proofs/internal/control", CLEAN)
+
+    def package(self, directory, test):
+        self.track(f"{directory}/a.go", "package p\n")
+        self.track(f"{directory}/a_test.go", test)
+
+    def order_row(self, *args):
+        return self.row(
+            "test-order",
+            command=wrapper("testorder", *args),
+            expected_scope=self.SCOPE,
+            job="test-order",
+            timeout_s=200,
+        )
+
+    def order(self, *args):
+        self.run_rows([self.order_row(*args)])
+        return self.reason("test-order", "test-order")
+
+    def out(self):
+        return self.stdout("test-order", "test-order")
+
+    def assertFinding(self, line, repeat, tail):
+        """The row's output holds the failure line, and above it the command that repeats it and its output's end."""
+        lines = self.out().splitlines()
+        self.assertIn(f"failed: {line}", lines)
+        at = lines.index(line)
+        self.assertEqual(lines[at + 1], f"    repeat: {repeat}")
+        block = []
+        for shown in lines[at + 2 :]:
+            if not shown.startswith("    | "):
+                break
+            block.append(shown)
+        self.assertTrue(any(tail in shown for shown in block), self.out())
+
+    def test_a_package_whose_tests_stand_alone_passes_and_every_test_ran_alone(self):
+        self.package("a", CLEAN)
+        self.track("b/b.go", "package b\n")
+        unit = self.row("unit", command=wrapper("unit"), expected_scope=self.SCOPE, job="test")
+        self.run_rows([unit, self.order_row()])
+        self.assertEqual(self.reason("unit", "test"), "covered 2")
+        self.assertEqual(self.reason("test-order", "test-order"), "covered 2")
+        # a and control: two tests, a fuzz target and an example each, and no benchmark; b has no test.
+        self.assertIn("8 tests ran alone; 3 packages in 2 modules, each shuffled with seeds 1 2 3 4 5", self.out())
+
+    def test_a_test_that_needs_an_earlier_tests_write_to_a_package_variable_is_red(self):
+        self.package("a", VARIABLE)
+        self.assertEqual(self.order(), "exit 1: ex.com/m/a: TestBReads fails when it runs alone: exit 1")
+        self.assertFinding(
+            "ex.com/m/a: TestBReads fails when it runs alone: exit 1",
+            "CGO_ENABLED=0 go test -count=1 -v -run '^TestBReads$' ./a",
+            "ready was never set",
+        )
+        self.assertNotIn("TestAWrites fails", self.out())
+
+    def test_a_test_that_needs_an_earlier_tests_environment_variable_is_red(self):
+        self.package("a", ENVIRONMENT)
+        self.assertEqual(self.order(), "exit 1: ex.com/m/a: TestBReads fails when it runs alone: exit 1")
+        self.assertIn("no PLANTED_READY", self.out())
+
+    def test_a_test_that_fails_when_another_ran_before_it_is_red_naming_the_seed(self):
+        self.package("a", AFTER)
+        self.assertRegex(self.order(), r"^exit 1: ex\.com/m/a: fails shuffled with seed [1-5]: TestAFirst: exit 1$")
+        self.assertNotIn("alone: ", self.out())
+        line = next(x for x in self.out().splitlines() if x.startswith("ex.com/m/a: fails shuffled"))
+        seed = line.partition("seed ")[2][0]
+        self.assertFinding(line, f"CGO_ENABLED=0 go test -count=1 -v -shuffle={seed} ./a", "another test ran first")
+
+    def test_a_test_that_skips_itself_when_alone_is_red_and_said_to_run_in_the_suite(self):
+        self.package("a", SKIPS)
+        line = "ex.com/m/a: TestBReads skips when it runs alone, and runs in the suite"
+        self.assertEqual(self.order(), f"exit 1: {line}")
+        self.assertFinding(line, "CGO_ENABLED=0 go test -count=1 -v -run '^TestBReads$' ./a", "ready was never set")
+        self.assertNotIn("skips TestBReads shuffled", self.out())  # named once
+
+    def test_a_subtest_that_skips_when_its_test_runs_alone_is_red(self):
+        self.package("a", SKIPS_BELOW)
+        self.assertEqual(
+            self.order(),
+            "exit 1: ex.com/m/a: TestBReads skips when it runs alone (TestBReads/sub), and runs in the suite",
+        )
+
+    def test_the_second_modules_packages_run_too_and_their_commands_name_the_module(self):
+        self.package("a", CLEAN)
+        self.package("gate/proofs/internal/planted", VARIABLE)
+        path = "github.com/vorsar/cep/gate/proofs/internal/planted"
+        self.assertEqual(self.order(), f"exit 1: {path}: TestBReads fails when it runs alone: exit 1")
+        self.assertIn("go -C gate/proofs test -count=1 -v -run '^TestBReads$' ./internal/planted", self.out())
+
+    def test_a_second_module_with_no_package_is_red(self):
+        self.package("a", CLEAN)
+        self.git("rm", "-q", "-r", "-f", "gate/proofs/internal")
+        self.assertEqual(self.order(), "exit 1: go list ./... in gate/proofs: no package")
+
+    def test_a_package_that_does_not_build_is_red_and_the_others_still_run(self):
+        self.package("a", 'package p\n\nvar x int = "s"\n')
+        self.package("b", VARIABLE)
+        line = "ex.com/m/a: its test binary does not build: exit 1"
+        self.assertEqual(self.order(), f"exit 1: {line}")
+        self.assertFinding(line, "CGO_ENABLED=0 go test -count=1 -v -run '^$' ./a", "cannot use")
+        self.assertIn("failed: ex.com/m/b: TestBReads fails when it runs alone: exit 1", self.out())
+        self.assertIn("\nGATE_COVERED 1\n", self.out())
+
+    def test_a_planted_package_red_by_design_is_expected_red(self):
+        self.package("a", CLEAN)
+        self.package(LEAKY, 'package p\n\nimport "testing"\n\nfunc TestStart(t *testing.T) { t.Fatal("planted") }\n')
+        self.assertEqual(self.order(), "covered 1")
+        self.assertIn(f"github.com/vorsar/cep/{LEAKY}: fails by design", self.out())
+
+    def test_a_planted_package_that_no_longer_fails_is_red(self):
+        self.package("a", CLEAN)
+        self.package(LEAKY, CLEAN)
+        self.assertEqual(
+            self.order(),
+            f"exit 1: github.com/vorsar/cep/{LEAKY}: fails by design, and no run of it failed: take it out of "
+            "RED_BY_DESIGN",
+        )
+
+    def test_a_planted_package_that_does_not_build_is_red(self):
+        self.package("a", CLEAN)
+        self.package(LEAKY, 'package p\n\nvar x int = "s"\n')
+        self.assertEqual(self.order(), f"exit 1: github.com/vorsar/cep/{LEAKY}: its test binary does not build: exit 1")
+
+    def test_an_argument_is_a_usage_failure_before_go_runs(self):
+        self.package("a", VARIABLE)
+        self.assertEqual(self.order("./a"), "exit 1: usage: the row takes no argument, not './a'")
+
+    def test_a_stopped_row_leaves_no_test_process(self):
+        # The row's own process group alone is told to stop, as the runner tells it; the test binary is in a session of
+        # its own, and the child the test started holds the witness.
+        w = self.witness("held")
+        self.package("a", HOLDS.replace("FIFO", w.path))
+        row_dir = os.path.join(self.root, "row")
+        os.mkdir(row_dir)
+        env = {**support.go_env(), "GATE_ROW_DIR": row_dir, "VORSAR_CEP_WORKERS": "2"}
+        with open(os.path.join(self.root, "row.out"), "wb") as out:
+            proc = subprocess.Popen(
+                wrapper("testorder"), cwd=self.repo, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=out,
+                start_new_session=True,
+            )  # fmt: skip  # aligned arguments
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        w.started(1)
+        os.killpg(proc.pid, signal.SIGTERM)
+        self.assertNotEqual(proc.wait(timeout=wait.DEFAULT_CAP_S), 0)
+        w.gone()
+
+
+# A test that starts a child in its own process group, waits until the child holds the witness, then never ends.
+HOLDS = (
+    'package p\n\nimport (\n\t"os/exec"\n\t"testing"\n\t"time"\n)\n\n'
+    "func TestHolds(t *testing.T) {\n"
+    '\tcmd := exec.Command("/bin/sh", "-c", "exec 3>FIFO; printf s >&3; exec sleep 600")\n'
+    "\tif err := cmd.Start(); err != nil {\n\t\tt.Fatal(err)\n\t}\n"
+    "\ttime.Sleep(time.Hour)\n}\n"
+)
+
+
+if __name__ == "__main__":
+    unittest.main()
