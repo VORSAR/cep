@@ -677,6 +677,25 @@ class TestMoveTest(unittest.TestCase):
         "NOW = datetime.datetime(2026, 1, 1)\nCASE = Case('a')\nKIND = ExtraTest\n"
     ).replace("    test: str = 'x'\n    test_id: str\n", "    test_id: str = ''\n    test: str = 'x'\n")
 
+    def test_dropping_an_import_named_in_a_message_is_equal(self) -> None:
+        """A kept test's message, dictionary key and path part spell the import's name as data."""
+        uses = MOVED.replace("self.assertTrue(1)", "self.assertTrue(docsync)")
+        stays = STAYS.replace(
+            "self.assertTrue(2)", 'self.assertTrue({"docsync": "gate/docsync/a"}, "run docsync-lint")'
+        )
+        before = {A: f"from os import path as docsync\n{HEAD}{uses}\n\n{stays}", B: T_B_BEFORE}
+        after = {A: HEAD + stays, B: f"from os import path as docsync\n{HEAD}{B_ONLY}\n\n{uses}"}
+        code, lines = _verdict(before, after, _moves(_test_move("MovedTest")))
+        self.assertEqual(code, 0, lines)
+
+    def test_sample_data_naming_the_moved_class_is_equal(self) -> None:
+        """Another test's data may spell the module and the class a commit moves: a map of this proof does."""
+        c = "gate/zz/tests/test_c.py"
+        data = f'{HEAD}MAP = {{"from": "{MA}", "to": "{MB}", "decls": ["MovedTest"], "py": "{MA}.MovedTest.test_m"}}\n'
+        before, after = {A: T_A_BEFORE, B: T_B_BEFORE, c: data}, {A: T_A_AFTER, B: T_B_AFTER, c: data}
+        code, lines = _verdict(before, after, _moves(_test_move("MovedTest")))
+        self.assertEqual(code, 0, lines)
+
     def test_an_import_of_a_class_with_tests_that_arrives_or_departs_is_unequal(self) -> None:
         for name in ("ExtraTest", "Inherits", "KIND"):
             with self.subTest(name):
