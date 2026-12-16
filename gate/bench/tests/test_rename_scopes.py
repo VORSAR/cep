@@ -1,5 +1,5 @@
-"""The Python proof's compare: a .py literals entry is applied to the before side before the canonical compare, and a
-renamed member's keyword is rewritten only in a call to dataclasses.replace or to an attribute ._replace. Expected
+"""The Python proof's name lookups through scopes: PEP 695 type-parameter scopes, annotation scopes and
+comprehensions in a class body, each read under the scope rules or refused, never an internal error. Expected
 verdicts are written by hand from the rule's text."""
 
 import unittest

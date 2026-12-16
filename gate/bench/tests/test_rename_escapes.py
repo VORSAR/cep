@@ -533,10 +533,10 @@ class UnreadFormTest(unittest.TestCase):
         )
 
     def test_the_fixround_module_s_format_shapes_are_read(self) -> None:
-        # test_renamecheck_fixround.py builds its source fixtures by GEN_SHAPE.format(**spelled, **uses) and
+        # test_rename_scopes.py builds its source fixtures by GEN_SHAPE.format(**spelled, **uses) and
         # SCOPE_SHAPE.format(**(SCOPE_NAMES | names)); either one read as unread refused every member rename
-        path = "gate/bench/tests/test_renamecheck_fixround.py"
-        text = (pathlib.Path(rename_escapes.__file__).parent / "tests" / "test_renamecheck_fixround.py").read_text(
+        path = "gate/bench/tests/test_rename_scopes.py"
+        text = (pathlib.Path(rename_escapes.__file__).parent / "tests" / "test_rename_scopes.py").read_text(
             encoding="utf-8"
         )
         self.assertIn("GEN_SHAPE.format(**spelled, **uses)", text)

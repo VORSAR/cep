@@ -1,0 +1,39 @@
+{
+  "schema": 2,
+  "commit": "test(bench): the rename proof's scope lookup tests are named for rename_scopes: test_rename_scopes.py",
+  "files": [
+    {
+      "from": "gate/bench/tests/test_renamecheck_fixround.py",
+      "to": "gate/bench/tests/test_rename_scopes.py"
+    }
+  ],
+  "literals": [
+    {
+      "file": "gate/bench/tests/test_rename_escapes.py",
+      "line": 538,
+      "from": "\"gate/bench/tests/test_renamecheck_fixround.py\"",
+      "to": "\"gate/bench/tests/test_rename_scopes.py\"",
+      "test": [
+        "py:gate.bench.tests.test_rename_escapes.UnreadFormTest.test_the_fixround_module_s_format_shapes_are_read"
+      ]
+    },
+    {
+      "file": "gate/bench/tests/test_rename_escapes.py",
+      "line": 539,
+      "from": "\"test_renamecheck_fixround.py\"",
+      "to": "\"test_rename_scopes.py\"",
+      "test": [
+        "py:gate.bench.tests.test_rename_escapes.UnreadFormTest.test_the_fixround_module_s_format_shapes_are_read"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/sprints/s1-1c-12-design.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-13-renames/S4-1.json",
+    "docs/sprints/s1-1c-13-renames/S4-2.json",
+    "docs/sprints/s1-1c-13-renames/S4-3.json",
+    "docs/sprints/s1-1c-13-renames/W3s-60.json",
+    "docs/sprints/s1-1c-13-renames/W3s-61.json"
+  ]
+}
