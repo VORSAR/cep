@@ -106,7 +106,7 @@ class Forms(unittest.TestCase):
 
     def test_import_from_a_support_module_passes(self):
         text = (
-            "from gate.runner.tests.support_rows import Base\n"
+            "from gate.zz.tests.support_rows import Base\n"
             "from gate.zz.tests import support\n"
             "import gate.runner.testnames\n"
             "from gate.runner import testnames\n"
