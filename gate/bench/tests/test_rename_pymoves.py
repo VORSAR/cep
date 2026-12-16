@@ -49,6 +49,24 @@ def _verdict(before: dict[str, str], after: dict[str, str], rmap: rename_map.Ren
     return renamecheck.verdict_lines(verdict)
 
 
+def _ground(*findings: tuple[str, str]) -> tuple[int, list[str]]:
+    """The verdict on a commit a side of which breaks the reach rule: the rule's finding on each (side, finding)."""
+    lines = [f"{side}: {finding}; the proof relies on the testreach rule" for side, finding in findings]
+    return 2, [f"renamecheck: {line}" for line in (*lines, "refused")]
+
+
+def _lookup(call: str) -> str:
+    return f"{call} finds a module or its names at run time; import what is read"
+
+
+def _whole_module(name: str) -> str:
+    return f"{name} is set-up for the whole module; put it in the test's class"
+
+
+STATEMENT = "this statement runs as the module loads; move it into a test or a class's setUp"
+AS_VALUE = f"test_a is the test module {MA} used as a value; read its names as test_a.<attribute>"
+
+
 class CopyTest(unittest.TestCase):
     """The copy (the design note's §3.3): a support module gains copies of a test module's names, nothing else moves."""
 
@@ -144,11 +162,10 @@ class RepointTest(unittest.TestCase):
         code, lines = _verdict(before, {**before, B: B_FROM_S}, _moves(_repoint("helper")))
         self.assertEqual((code, lines), (1, [f"renamecheck: moves[0]: a re-point leaves {MA}:helper in place"]))
 
-    def test_deleted_definition_still_imported_from_the_test_module_is_unequal(self) -> None:
+    def test_deleted_definition_still_imported_from_the_test_module_is_refused(self) -> None:
         before = {A: A_NOT_USING, S: S_TEXT, B: B_FROM_A}
         code, lines = _verdict(before, {**before, A: A_WITHOUT_HELPER}, _moves(_repoint("helper")))
-        self.assertEqual(code, 1)
-        self.assertIn(f"renamecheck: moves[0]: {MA}:helper is deleted but {B}:3 still imports it from {MA}", lines)
+        self.assertEqual((code, lines), _ground(("after", f"{B}:3: {MA} binds no helper the check can see")))
 
     def test_repoint_of_a_helper_changed_since_its_copy_is_named(self) -> None:
         weak = S_TEXT.replace(HELPER, WEAK_HELPER)
@@ -214,14 +231,12 @@ class RepointTest(unittest.TestCase):
         code, lines = _verdict(before, {A: A_WITHOUT_HELPER, S: S_TEXT, B: b_after}, _moves(_repoint("helper")))
         self.assertEqual(code, 0, lines)
 
-    def test_module_form_import_switched_while_it_reads_an_unmoved_name_is_unequal(self) -> None:
+    def test_module_form_import_switched_while_it_reads_an_unmoved_name_is_refused(self) -> None:
         b_before = self.B_ROWS.replace("rows.helper(self, 1)", "rows.helper(self, rows.LIMIT)")
         b_after = b_before.replace("import test_a as rows", "import support_a as rows")
         before = {A: A_NOT_USING, S: S_TEXT, B: b_before}
         code, lines = _verdict(before, {A: A_WITHOUT_HELPER, S: S_TEXT, B: b_after}, _moves(_repoint("helper")))
-        self.assertEqual(
-            (code, lines), (1, [f"renamecheck: {MB}: BTest differs", f"renamecheck: {MB}: statement 2 differs"])
-        )
+        self.assertEqual((code, lines), _ground(("after", f"{B}:8: {MS} binds no LIMIT the check can see")))
 
     def test_one_import_serving_two_repoints_is_equal(self) -> None:
         a2 = "gate/zz/tests/test_a2.py"
@@ -249,11 +264,9 @@ A_ROOT_AFTER = (
 
 
 class RepointSourceImportTest(unittest.TestCase):
-    """The re-point's source module may drop a name it imports from a support module when every read of it at the
-    before side is inside the objects that leave, nothing reads it after, no other module imports it from the source or
-    reads it through the source, no module that may hold the source names it in a string, and the source does not read
-    its own namespace; every other drop differs. A string names it when it is the name itself or a dotted path that
-    ends in it, never when the name is a word of a message."""
+    """The re-point's source module may drop a name it imports when every read of it at the before side is inside the
+    objects that leave and nothing reads it after; every other drop differs. A read of it from another module is the
+    reach rule's to refuse: the source no longer binds what is read from it. A string that spells the name is data."""
 
     def test_repoint_dropping_the_support_import_only_the_leaving_object_read_is_equal(self) -> None:
         code, lines = _verdict({A: A_ROOT, S: S_ROOT}, {A: A_ROOT_AFTER, S: S_ROOT}, _moves(_repoint("PATH")))
@@ -290,7 +303,7 @@ class RepointSourceImportTest(unittest.TestCase):
         code, lines = _verdict({A: before, S: S_ROOT}, {A: A_ROOT_AFTER, S: S_ROOT}, _moves(_repoint("PATH")))
         self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 2 differs"]))
 
-    def test_repoint_dropping_a_support_import_a_staying_test_looks_up_by_name_is_unequal(self) -> None:
+    def test_repoint_dropping_a_support_import_a_staying_test_looks_up_by_name_is_refused(self) -> None:
         lookup = (
             'root = getattr(sys.modules[__name__], "ROOT", None)\n        if root is not None:\n'
             "            self.assertTrue(root)\n        self.assertTrue(PATH)"
@@ -303,25 +316,33 @@ class RepointSourceImportTest(unittest.TestCase):
 
         before, after = looking(A_ROOT), looking(A_ROOT_AFTER)
         code, lines = _verdict({A: before, S: S_ROOT}, {A: after, S: S_ROOT}, _moves(_repoint("PATH")))
-        self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 3 differs"]))
+        own = "__name__ is the module's own name; a moved test would read another"
+        want = _ground(
+            *(
+                (side, f"{A}:{line}: {finding}")
+                for side, line in (("before", 13), ("after", 11))
+                for finding in (own, _lookup("sys.modules"))
+            )
+        )
+        self.assertEqual((code, sorted(lines)), (want[0], sorted(want[1])))
 
     B_ROOT = (
         f"import unittest\n\nfrom {MA} import ROOT\n\n\n"
         "class BTest(unittest.TestCase):\n    def test_b(self):\n        self.assertTrue(ROOT)\n"
     )
 
-    def test_repoint_dropping_a_support_import_another_module_imports_from_the_source_is_unequal(self) -> None:
+    def test_repoint_dropping_a_support_import_another_module_imports_from_the_source_is_refused(self) -> None:
         before = {A: A_ROOT, S: S_ROOT, B: self.B_ROOT}
-        code, lines = _verdict(before, {**before, A: A_ROOT_AFTER}, _moves(_repoint("PATH")))
-        self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 2 differs"]))
+        got = _verdict(before, {**before, A: A_ROOT_AFTER}, _moves(_repoint("PATH")))
+        self.assertEqual(got, _ground(("after", f"{B}:3: {MA} binds no ROOT the check can see")))
 
-    def test_repoint_dropping_a_support_import_another_module_reads_through_the_source_is_unequal(self) -> None:
+    def test_repoint_dropping_a_support_import_another_module_reads_through_the_source_is_refused(self) -> None:
         b = self.B_ROOT.replace(f"from {MA} import ROOT", "from gate.zz.tests import test_a as a").replace(
             "assertTrue(ROOT)", "assertTrue(a.ROOT)"
         )
         before = {A: A_ROOT, S: S_ROOT, B: b}
-        code, lines = _verdict(before, {**before, A: A_ROOT_AFTER}, _moves(_repoint("PATH")))
-        self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 2 differs"]))
+        got = _verdict(before, {**before, A: A_ROOT_AFTER}, _moves(_repoint("PATH")))
+        self.assertEqual(got, _ground(("after", f"{B}:8: {MA} binds no ROOT the check can see")))
 
     S_SEP = '"""Helpers of the a tests."""\n\nimport os\n\nPATH = os.sep + "/x"\n'
     A_SEP = A_ROOT.replace(f"from {MS} import ROOT", "import os").replace("ROOT +", "os.sep +")
@@ -332,11 +353,11 @@ class RepointSourceImportTest(unittest.TestCase):
         )
         self.assertEqual(code, 0, lines)
 
-    def test_repoint_dropping_a_standard_import_another_module_imports_from_the_source_is_unequal(self) -> None:
+    def test_repoint_dropping_a_standard_import_another_module_imports_from_the_source_is_refused(self) -> None:
         b = self.B_ROOT.replace("import ROOT", "import os").replace("assertTrue(ROOT)", "assertTrue(os.sep)")
         before = {A: self.A_SEP, S: self.S_SEP, B: b}
-        code, lines = _verdict(before, {**before, A: A_ROOT_AFTER}, _moves(_repoint("PATH")))
-        self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: ATest differs"]))
+        got = _verdict(before, {**before, A: A_ROOT_AFTER}, _moves(_repoint("PATH")))
+        self.assertEqual(got, _ground(("after", f"{B}:3: {MA} binds no os the check can see")))
 
 
 def _b_reading(body: str, head: str = "from gate.zz.tests import test_a\n") -> str:
@@ -348,72 +369,112 @@ def _b_reading(body: str, head: str = "from gate.zz.tests import test_a\n") -> s
 
 
 class ReadByNameTest(unittest.TestCase):
-    """What another module of the tree, unchanged by the commit, reads of the source module by the name's spelling."""
+    """What another module of the tree, unchanged by the commit, reads of the source module without importing the name:
+    the reach rule refuses each way of it, on both sides, so no verdict rests on what a string may spell."""
 
     def _dropping_root(self, b: str, support: str = S_ROOT) -> tuple[int, list[str]]:
         """The verdict on the re-point of PATH after which the source no longer imports ROOT, beside module b."""
         before = {A: A_ROOT, S: support, B: b}
         return _verdict(before, {**before, A: A_ROOT_AFTER}, _moves(_repoint("PATH")))
 
-    def _unequal(self, cases: dict[str, str]) -> None:
-        for name, b in cases.items():
+    def _refused(self, cases: dict[str, tuple[str, int, str]]) -> None:
+        """Each case's module b breaks the rule at its line, at both sides."""
+        for name, (b, line, finding) in cases.items():
             with self.subTest(name):
-                self.assertEqual(self._dropping_root(b), (1, [f"renamecheck: {MA}: statement 2 differs"]))
+                found = f"{B}:{line}: {finding}"
+                self.assertEqual(self._dropping_root(b), _ground(("before", found), ("after", found)))
 
-    def test_dropping_an_import_another_module_patches_or_looks_up_by_name_is_unequal(self) -> None:
-        self._unequal(
+    def test_dropping_an_import_another_module_patches_or_looks_up_by_name_is_refused(self) -> None:
+        patch, find = _lookup("unittest.mock.patch"), _lookup("importlib.import_module")
+        self._refused(
             {
-                "patch.object": _b_reading('with mock.patch.object(test_a, "ROOT", "/q"):\n            pass'),
-                "patch": _b_reading(f'with mock.patch("{MA}.ROOT", "/q"):\n            pass', head=""),
-                "getattr": _b_reading('self.assertTrue(getattr(test_a, "ROOT"))'),
-                "getattr with a default": _b_reading(
-                    'root = getattr(test_a, "ROOT", None)\n        if root is not None:\n'
-                    '            self.assertEqual(root, "/r")'
+                "patch.object": (
+                    _b_reading('with mock.patch.object(test_a, "ROOT", "/q"):\n            pass'),
+                    10,
+                    AS_VALUE,
                 ),
-                "import_module": _b_reading(f'self.assertTrue(importlib.import_module("{MA}").ROOT)', head=""),
+                "patch": (_b_reading(f'with mock.patch("{MA}.ROOT", "/q"):\n            pass', head=""), 9, patch),
+                "getattr": (_b_reading('self.assertTrue(getattr(test_a, "ROOT"))'), 10, AS_VALUE),
+                "getattr with a default": (
+                    _b_reading(
+                        'root = getattr(test_a, "ROOT", None)\n        if root is not None:\n'
+                        '            self.assertEqual(root, "/r")'
+                    ),
+                    10,
+                    AS_VALUE,
+                ),
+                "import_module": (
+                    _b_reading(f'self.assertTrue(importlib.import_module("{MA}").ROOT)', head=""),
+                    9,
+                    find,
+                ),
             }
         )
 
-    def test_dropping_an_import_another_module_reads_through_a_spelled_module_is_unequal(self) -> None:
+    def test_dropping_an_import_another_module_reads_through_a_spelled_module_is_refused(self) -> None:
+        patch, find = _lookup("unittest.mock.patch"), _lookup("importlib.import_module")
         relative = 'importlib.import_module(".test_a", "gate.zz.tests")'
-        self._unequal(
+        self._refused(
             {
-                "a relative import_module": _b_reading(f"self.assertTrue({relative}.ROOT)", head=""),
-                "a module looked up by a constant": _b_reading(
-                    'self.assertTrue(getattr(importlib.import_module(A), "ROOT"))', head=f'A = "{MA}"\n'
+                "a relative import_module": (_b_reading(f"self.assertTrue({relative}.ROOT)", head=""), 9, find),
+                "a module looked up by a constant": (
+                    _b_reading('self.assertTrue(getattr(importlib.import_module(A), "ROOT"))', head=f'A = "{MA}"\n'),
+                    10,
+                    find,
                 ),
-                "a patch target built on a constant": _b_reading(
-                    'with mock.patch(f"{A}.ROOT", "/q"):\n            pass', head=f'A = "{MA}"\n'
+                "a patch target built on a constant": (
+                    _b_reading('with mock.patch(f"{A}.ROOT", "/q"):\n            pass', head=f'A = "{MA}"\n'),
+                    10,
+                    patch,
                 ),
-                "patch.multiple": _b_reading(
-                    f'with mock.patch.multiple("{MA}", ROOT="/q"):\n            pass', head=""
+                "patch.multiple": (
+                    _b_reading(f'with mock.patch.multiple("{MA}", ROOT="/q"):\n            pass', head=""),
+                    9,
+                    _lookup("unittest.mock.patch.multiple"),
                 ),
-                "another name of the module": _b_reading("for m in (test_a,):\n            self.assertTrue(m.ROOT)"),
-                "a name below it": _b_reading(f'with mock.patch("{MA}.ROOT.x", "/q"):\n            pass', head=""),
+                "another name of the module": (
+                    _b_reading("for m in (test_a,):\n            self.assertTrue(m.ROOT)"),
+                    10,
+                    AS_VALUE,
+                ),
+                "a name below it": (
+                    _b_reading(f'with mock.patch("{MA}.ROOT.x", "/q"):\n            pass', head=""),
+                    9,
+                    patch,
+                ),
+                "a standard module of the source's": (
+                    _b_reading(f'with mock.patch("{MA}.unittest.main", "/q"):\n            pass', head=""),
+                    9,
+                    patch,
+                ),
             }
         )
 
-    def test_dropping_an_import_patched_through_a_third_modules_alias_is_unequal(self) -> None:
+    def test_dropping_an_import_patched_through_a_third_modules_alias_is_refused(self) -> None:
         c = "gate/zz/tests/test_c.py"
         b = _b_reading('with mock.patch("gate.zz.tests.test_c.a.ROOT", "/q"):\n            pass', head="")
         before = {A: A_ROOT, S: S_ROOT, B: b, c: "import gate.zz.tests.test_a as a\n\nA = a\n"}
-        code, lines = _verdict(before, {**before, A: A_ROOT_AFTER}, _moves(_repoint("PATH")))
-        self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 2 differs"]))
+        got = _verdict(before, {**before, A: A_ROOT_AFTER}, _moves(_repoint("PATH")))
+        found = (
+            f"{B}:9: {_lookup('unittest.mock.patch')}",
+            f"{c}:3: a is the test module {MA} used as a value; read its names as a.<attribute>",
+        )
+        self.assertEqual(got, _ground(*((side, line) for side in ("before", "after") for line in found)))
 
-    def test_dropping_an_import_a_helper_handed_the_module_reads_by_name_is_unequal(self) -> None:
+    def test_dropping_an_import_a_helper_handed_the_module_reads_by_name_is_refused(self) -> None:
         support = S_ROOT + '\n\ndef root_of(module):\n    return getattr(module, "ROOT", None)\n'
         b = _b_reading("self.assertTrue(support_a.root_of(test_a))", "from gate.zz.tests import support_a, test_a\n")
-        self.assertEqual(self._dropping_root(b, support=support), (1, [f"renamecheck: {MA}: statement 2 differs"]))
+        found = f"{B}:10: {AS_VALUE}"
+        self.assertEqual(self._dropping_root(b, support=support), _ground(("before", found), ("after", found)))
 
-    def test_dropping_an_import_the_source_names_in_a_string_is_unequal(self) -> None:
-        for string in ("ROOT", f"{MA}.ROOT", "test_a.ROOT", f"{MA}:ROOT"):
-            with self.subTest(string):
-                before, after = (
-                    text.replace("self.assertTrue(PATH)", f'self.assertTrue(PATH, "{string}")')
-                    for text in (A_ROOT, A_ROOT_AFTER)
-                )
-                code, lines = _verdict({A: before, S: S_ROOT}, {A: after, S: S_ROOT}, _moves(_repoint("PATH")))
-                self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 2 differs"]))
+    def test_dropping_an_import_the_source_looks_up_in_its_own_namespace_is_refused(self) -> None:
+        before, after = (
+            text.replace("self.assertTrue(PATH)", 'self.assertTrue(globals()["ROOT"] if PATH else 0)')
+            for text in (A_ROOT, A_ROOT_AFTER)
+        )
+        got = _verdict({A: before, S: S_ROOT}, {A: after, S: S_ROOT}, _moves(_repoint("PATH")))
+        found = _lookup("globals")
+        self.assertEqual(got, _ground(("before", f"{A}:12: {found}"), ("after", f"{A}:10: {found}")))
 
     def test_dropping_an_import_a_message_only_mentions_is_equal(self) -> None:
         for string in ("the ROOT path", "ROOT-lint", "run ROOT.", "/x/ROOT", "a ROOT/b", "ROOT.json is missing"):
@@ -424,7 +485,7 @@ class ReadByNameTest(unittest.TestCase):
                 )
                 code, lines = _verdict({A: before, S: S_ROOT}, {A: after, S: S_ROOT}, _moves(_repoint("PATH")))
                 self.assertEqual(code, 0, lines)
-                code, lines = self._dropping_root(_b_reading(f'self.assertTrue(test_a, "{string}")'))
+                code, lines = self._dropping_root(_b_reading(f'self.assertTrue(test_a.ATest, "{string}")'))
                 self.assertEqual(code, 0, lines)
 
     def test_dropping_an_import_a_module_that_never_holds_the_source_spells_is_equal(self) -> None:
@@ -433,41 +494,31 @@ class ReadByNameTest(unittest.TestCase):
                 code, lines = self._dropping_root(_b_reading(body, head=""))
                 self.assertEqual(code, 0, lines)
 
-    def test_repoint_dropping_an_import_that_binds_a_harness_name_is_unequal(self) -> None:
+    def test_repoint_dropping_an_import_that_binds_a_harness_name_is_refused(self) -> None:
         for name in ("setUpModule", "__getattr__"):
             with self.subTest(name):
                 a, s = (
-                    text.replace("import os\n", f"import os as {name}\n").replace("os.sep", f"{name}.sep")
+                    text.replace("import os\n", f"import os as {name}\n").replace("os.sep", "3")
                     for text in (RepointSourceImportTest.A_SEP, RepointSourceImportTest.S_SEP)
                 )
-                code, lines = _verdict({A: a, S: s}, {A: A_ROOT_AFTER, S: s}, _moves(_repoint("PATH")))
-                self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: ATest differs"]))
+                got = _verdict({A: a, S: s}, {A: A_ROOT_AFTER, S: s}, _moves(_repoint("PATH")))
+                bound = _whole_module(name)
+                found = (("before", f"{S}:3: {bound}"), ("before", f"{A}:5: {bound}"), ("after", f"{S}:3: {bound}"))
+                self.assertEqual(got, _ground(*found))
 
-    def test_dropping_a_standard_import_another_module_patches_through_the_source_is_unequal(self) -> None:
-        sources = RepointSourceImportTest
-        b = _b_reading(f'with mock.patch("{MA}.os.sep", "/q"):\n            pass', head="")
-        before = {A: sources.A_SEP, S: sources.S_SEP, B: b}
-        code, lines = _verdict(before, {**before, A: A_ROOT_AFTER}, _moves(_repoint("PATH")))
-        self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: ATest differs"]))
-
-    def test_moving_a_name_another_module_still_reads_through_the_source_is_unequal(self) -> None:
+    def test_moving_a_name_another_module_still_reads_through_the_source_is_refused(self) -> None:
         a_before = A_ROOT.replace("assertTrue(PATH)", "assertTrue(3)")
         a_after = A_ROOT_AFTER.replace(f"from {MS} import PATH\n\n\n", "\n").replace(
             "assertTrue(PATH)", "assertTrue(3)"
         )
-        for body in (
-            "self.assertTrue(test_a.PATH)",
-            'self.assertTrue(getattr(test_a, "PATH", 1))',
-            f'with mock.patch("{MA}.PATH", "/q"):\n            pass',
-        ):
-            with self.subTest(body):
-                before = {A: a_before, S: S_ROOT, B: _b_reading(body)}
-                code, lines = _verdict(before, {**before, A: a_after}, _moves(_repoint("PATH")))
-                self.assertEqual(
-                    (code, lines),
-                    (1, [f"renamecheck: moves[0]: {MA}:PATH is deleted but {MB} may still read it from {MA}"]),
-                )
-        before = {A: a_before, S: S_ROOT, B: _b_reading('self.assertTrue(test_a, "the PATH")')}
+        before = {A: a_before, S: S_ROOT, B: _b_reading("self.assertTrue(test_a.PATH)")}
+        got = _verdict(before, {**before, A: a_after}, _moves(_repoint("PATH")))
+        self.assertEqual(got, _ground(("after", f"{B}:10: {MA} binds no PATH the check can see")))
+        patch = f"{B}:10: {_lookup('unittest.mock.patch')}"
+        before = {**before, B: _b_reading(f'with mock.patch("{MA}.PATH", "/q"):\n            pass')}
+        got = _verdict(before, {**before, A: a_after}, _moves(_repoint("PATH")))
+        self.assertEqual(got, _ground(("before", patch), ("after", patch)))
+        before = {A: a_before, S: S_ROOT, B: _b_reading('self.assertTrue(test_a.ATest, "the PATH")')}
         code, lines = _verdict(before, {**before, A: a_after}, _moves(_repoint("PATH")))
         self.assertEqual(code, 0, lines)
         # the source that imports the moved name back still answers for it
@@ -571,7 +622,9 @@ class TestMoveTest(unittest.TestCase):
     def test_test_move_with_a_base_left_behind_is_refused(self) -> None:
         base = "class Base(unittest.TestCase):\n    pass\n\n\n"
         a_before = HEAD + base + MOVED.replace("(unittest.TestCase)", "(Base)") + "\n\n" + STAYS
-        b_after = T_B_AFTER.replace("class MovedTest(unittest.TestCase)", "class MovedTest(Base)")
+        b_after = f"from {MA} import Base\n" + T_B_AFTER.replace(
+            "class MovedTest(unittest.TestCase)", "class MovedTest(Base)"
+        )
         code, lines = _verdict(
             {A: a_before, B: T_B_BEFORE}, {A: HEAD + base + STAYS, B: b_after}, _moves(_test_move("MovedTest"))
         )
@@ -582,54 +635,38 @@ class TestMoveTest(unittest.TestCase):
             "add it to decls or copies",
         )
 
-    def test_test_move_changing_setupmodule_is_named(self) -> None:
+    def test_test_move_bringing_setupmodule_is_refused(self) -> None:
         b_after = T_B_AFTER + "\n\ndef setUpModule():\n    pass\n"
-        code, lines = _verdict(
-            {A: T_A_BEFORE, B: T_B_BEFORE}, {A: T_A_AFTER, B: b_after}, _moves(_test_move("MovedTest"))
-        )
-        self.assertEqual(code, 1)
-        self.assertIn(
-            f"renamecheck: harness {MA} -> {MB}: setUpModule: before none; after def setUpModule():", lines[0]
-        )
+        got = _verdict({A: T_A_BEFORE, B: T_B_BEFORE}, {A: T_A_AFTER, B: b_after}, _moves(_test_move("MovedTest")))
+        self.assertEqual(got, _ground(("after", f"{B}:15: {_whole_module('setUpModule')}")))
 
-    def test_test_move_changing_the_source_modules_harness_is_unequal(self) -> None:
+    def test_test_move_changing_the_source_modules_set_up_is_refused(self) -> None:
         a_after = T_A_AFTER + "\n\nunittest.addModuleCleanup(print)\n"
-        code, lines = _verdict(
-            {A: T_A_BEFORE, B: T_B_BEFORE}, {A: a_after, B: T_B_AFTER}, _moves(_test_move("MovedTest"))
-        )
-        self.assertEqual(code, 1)
-        self.assertIn(
-            f"renamecheck: harness {MA} -> {MA}: expression 1: before none; after unittest.addModuleCleanup(print)",
-            lines,
-        )
+        got = _verdict({A: T_A_BEFORE, B: T_B_BEFORE}, {A: a_after, B: T_B_AFTER}, _moves(_test_move("MovedTest")))
+        found = (_whole_module("addModuleCleanup"), STATEMENT)
+        self.assertEqual(got, _ground(*(("after", f"{A}:9: {finding}") for finding in found)))
 
-    def test_test_move_bringing_an_import_that_binds_a_harness_name_is_named(self) -> None:
+    def test_test_move_bringing_an_import_that_binds_a_harness_name_is_refused(self) -> None:
         for statement, name in (
             ("import os as __getattr__", "__getattr__"),
             ("from os import getcwd as setUpModule", "setUpModule"),
             ("from os import sep, getcwd as load_tests", "load_tests"),
         ):
             with self.subTest(statement):
-                uses = MOVED.replace("self.assertTrue(1)", f"self.assertTrue({name})")
-                text = "from os import getcwd as load_tests" if name == "load_tests" else statement
-                line = f"renamecheck: harness {MB} -> {MB}: {name}: before none; after {text}"
-                before = {A: f"{statement}\n{HEAD}{uses}\n\n{STAYS}", B: T_B_BEFORE}
-                after = {A: HEAD + STAYS, B: f"{statement}\n{T_B_BEFORE}\n\n{uses}"}
-                code, lines = _verdict(before, after, _moves(_test_move("MovedTest")))
-                self.assertEqual(code, 1, lines)
-                self.assertIn(line, lines)
-                self.assertIn(f"renamecheck: harness {MA} -> {MA}: {name}: before {text}; after none", lines)
+                before = {A: f"{statement}\n{T_A_BEFORE}", B: T_B_BEFORE}
+                after = {A: T_A_AFTER, B: f"{statement}\n{T_B_AFTER}"}
+                got = _verdict(before, after, _moves(_test_move("MovedTest")))
+                bound = _whole_module(name)
+                self.assertEqual(got, _ground(("before", f"{A}:1: {bound}"), ("after", f"{B}:1: {bound}")))
 
-    def test_test_move_into_a_new_module_that_imports_setupmodule_is_named(self) -> None:
-        before, setup = {A: HEAD + MOVED}, "from os import getcwd as setUpModule"
-        code, lines = _verdict(before, {B: f"{setup}\n{HEAD}{MOVED}"}, _moves(_test_move("MovedTest")))
-        self.assertEqual(
-            (code, lines), (1, [f"renamecheck: harness {MA} -> {MB}: setUpModule: before none; after {setup}"])
-        )
-        # a module that takes its harness along keeps its tests' fixture
+    def test_test_move_into_a_new_module_that_imports_setupmodule_is_refused(self) -> None:
+        setup, bound = "from os import getcwd as setUpModule", _whole_module("setUpModule")
+        got = _verdict({A: HEAD + MOVED}, {B: f"{setup}\n{HEAD}{MOVED}"}, _moves(_test_move("MovedTest")))
+        self.assertEqual(got, _ground(("after", f"{B}:1: {bound}")))
+        # nor may a module take its set-up along
         before = {A: f"{setup}\n{HEAD}{MOVED}"}
-        code, lines = _verdict(before, {B: f"{setup}\n{HEAD}{MOVED}"}, _moves(_test_move("MovedTest")))
-        self.assertEqual(code, 0, lines)
+        got = _verdict(before, {B: f"{setup}\n{HEAD}{MOVED}"}, _moves(_test_move("MovedTest")))
+        self.assertEqual(got, _ground(("before", f"{A}:1: {bound}"), ("after", f"{B}:1: {bound}")))
 
     def test_test_move_emptying_and_deleting_its_module_is_accounted(self) -> None:
         code, lines = _verdict({A: HEAD + MOVED, B: T_B_BEFORE}, {B: T_B_AFTER}, _moves(_test_move("MovedTest")))
@@ -698,8 +735,8 @@ SCAN_BASE = (
 )
 SCAN_AFTER = (
     "import unittest\n\nfrom gate.zz.tests.support_vulns import Scan as ScanBase\n"
-    "import gate.zz.tests.support_vulns\n\n\n"
-    "class Scan(gate.zz.tests.support_vulns.Scan):\n    def test_a(self):\n        self.assertEqual(self.n, 1)\n\n"
+    "from gate.zz.tests import support_vulns as bases\n\n\n"
+    "class Scan(bases.Scan):\n    def test_a(self):\n        self.assertEqual(self.n, 1)\n\n"
     "    def test_b(self):\n        self.assertTrue(self.n)\n\n\nclass Exempt(ScanBase):\n    def test_own(self):\n"
     "        self.assertTrue(self.LIMIT)\n"
 )
@@ -738,9 +775,7 @@ class SplitTest(unittest.TestCase):
         self.assertEqual(code, 0, lines)
 
     def test_base_split_leaving_setup_in_the_test_module_is_refused(self) -> None:
-        after = SCAN_AFTER.replace(
-            "support_vulns.Scan):\n", "support_vulns.Scan):\n    def setUp(self):\n        pass\n\n"
-        )
+        after = SCAN_AFTER.replace("bases.Scan):\n", "bases.Scan):\n    def setUp(self):\n        pass\n\n")
         code, lines = _verdict({VULNS: SCAN_BEFORE}, {VULNS: after, SUP: SCAN_BASE}, _split(*LOST))
         self.assertEqual(code, 2)
         self.assertEqual(

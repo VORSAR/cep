@@ -786,6 +786,11 @@ class ImportGraphTest(unittest.TestCase):
     def test_rename_repo_imports_only_rename_map_and_rename_scopes(self) -> None:
         self.assertLessEqual(self.bench_imports()["rename_repo"], {"rename_map", "rename_scopes"})
 
+    def test_rename_reach_imports_only_the_map_and_the_reach_rule(self) -> None:
+        graph = self.bench_imports()
+        self.assertEqual(graph["rename_reach"], {"rename_map", "gate.runner.testreach"})
+        self.assertEqual({m for m, names in graph.items() if "gate.runner.testreach" in names}, {"rename_reach"})
+
     def test_rename_byname_imports_only_rename_scopes(self) -> None:
         self.assertEqual(self.bench_imports()["rename_byname"], {"rename_scopes"})
 

@@ -34,6 +34,7 @@ from gate.bench import (
     rename_paths,
     rename_pybodies,
     rename_pymoves,
+    rename_reach,
     rename_repo,
     rename_rows,
     rename_scopes,
@@ -94,7 +95,8 @@ def compare_group(
     """The verdict of one commit under its map's group (rule 19): a schema-1 map and the rename group take compare; a Go
     kind is the Go proof's; every other group its rule module's compare, which returns (refused, differ, printed,
     modules, statements, objects), the re-anchor's (differ, refused) over gate/nets.json with the committed maps' pairs
-    and the after side's Python test ids. A compare this build lacks is refused, never passed."""
+    and the after side's Python test ids. A compare this build lacks is refused, never passed. A move, a split, a
+    removal and a body change are judged only on two sides that keep the reach rule (rename_reach)."""
     group = rename_map.map_group(rmap)
     if group == "rename":
         return compare(before, after, rmap, changed)
@@ -113,6 +115,9 @@ def compare_group(
     group_compare = getattr(module, name, None)
     if group_compare is None:
         return Verdict((not_built_refusal(group),), (), (), (), 0, 0, 0, group=group)
+    ground = rename_reach.Ground(before, after)  # the rule every later judgement of who reads a name relies on
+    if unsound := ground.refusals(rmap, changed):
+        return Verdict(tuple(unsound), (), (), (), 0, 0, 0, group=group)
     if group == "move":
         # §3.2's path rule for the moves across directories: its refusals, and each side's path targets
         before_index, after_index = rename_scopes.index_modules(before), rename_scopes.index_modules(after)
