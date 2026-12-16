@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-70#0",
+      "assertion": "gate/runner/tests/test_rows_go.py:205",
+      "file": "gate/runner/rows/unit.py",
+      "find": "PACKAGE_ENDS = frozenset({\"pass\", \"fail\", \"skip\"})",
+      "replace": "PACKAGE_ENDS = frozenset({\"fail\", \"skip\"})",
+      "before": {
+        "py": "gate.runner.tests.test_rows_go.Unit.test_passing_packages"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_rows_go.UnitWrapper.test_passing_packages"
+      }
+    },
+    {
+      "id": "W3s-70#1",
+      "assertion": "gate/runner/tests/test_rows_go.py:210",
+      "file": "gate/runner/rows/unit.py",
+      "find": "    rows.covered(len(packages))\n",
+      "replace": "    rows.covered(len(packages) - (b'\"Action\":\"skip\"' in open(out, \"rb\").read()))\n",
+      "before": {
+        "py": "gate.runner.tests.test_rows_go.Unit.test_a_package_without_tests_still_counts"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_rows_go.UnitWrapper.test_a_package_without_tests_still_counts"
+      }
+    },
+    {
+      "id": "W3s-70#2",
+      "assertion": "gate/runner/tests/test_rows_go.py:215",
+      "file": "gate/runner/rows/unit.py",
+      "find": "\"go\", \"test\", \"-json\", \"-count=1\"",
+      "replace": "\"go\", \"test\", \"-count=1\"",
+      "before": {
+        "py": "gate.runner.tests.test_rows_go.Unit.test_the_artifacts_the_next_row_needs_are_in_the_row_directory"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_rows_go.UnitWrapper.test_the_artifacts_the_next_row_needs_are_in_the_row_directory"
+      }
+    },
+    {
+      "id": "W3s-70#3",
+      "assertion": "gate/runner/tests/test_rows_go.py:216",
+      "file": "gate/runner/rows/unit.py",
+      "find": "    code = rows.run_tool(go_test_argv, out, err)\n",
+      "replace": "    code = rows.run_tool(go_test_argv, out, err)\n    open(profile, \"w\").close()\n",
+      "before": {
+        "py": "gate.runner.tests.test_rows_go.Unit.test_the_artifacts_the_next_row_needs_are_in_the_row_directory"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_rows_go.UnitWrapper.test_the_artifacts_the_next_row_needs_are_in_the_row_directory"
+      }
+    },
+    {
+      "id": "W3s-70#4",
+      "assertion": "gate/runner/tests/test_rows_go.py:221",
+      "file": "gate/runner/rows/unit.py",
+      "find": "[f\"{e.get('Package')}: {e['Test']}\" for e",
+      "replace": "[f\"{e.get('Package')}: {e['Test']} failed\" for e",
+      "before": {
+        "py": "gate.runner.tests.test_rows_go.Unit.test_a_failing_test_fails_naming_it"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_rows_go.UnitWrapper.test_a_failing_test_fails_naming_it"
+      }
+    },
+    {
+      "id": "W3s-70#5",
+      "assertion": "gate/runner/tests/test_rows_go.py:230",
+      "file": "gate/runner/rows/unit.py",
+      "find": "{e['Test']}: skipped",
+      "replace": "{e['Test']}: was skipped",
+      "before": {
+        "py": "gate.runner.tests.test_rows_go.Unit.test_a_skipped_test_fails_naming_it"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_rows_go.UnitWrapper.test_a_skipped_test_fails_naming_it"
+      }
+    },
+    {
+      "id": "W3s-70#6",
+      "assertion": "gate/runner/tests/test_rows_go.py:237",
+      "file": "gate/runner/rows/unit.py",
+      "find": "failures.append(\"no test ran\")",
+      "replace": "failures.append(\"nothing ran\")",
+      "before": {
+        "py": "gate.runner.tests.test_rows_go.Unit.test_no_test_at_all_fails"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_rows_go.UnitWrapper.test_no_test_at_all_fails"
+      }
+    },
+    {
+      "id": "W3s-70#7",
+      "assertion": "gate/runner/tests/test_rows_go.py:242",
+      "file": "gate/runner/rows/unit.py",
+      "find": ": package failed",
+      "replace": ": failed to build",
+      "before": {
+        "py": "gate.runner.tests.test_rows_go.Unit.test_a_test_build_failure_fails"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_rows_go.UnitWrapper.test_a_test_build_failure_fails"
+      }
+    },
+    {
+      "id": "W3s-70#8",
+      "assertion": "gate/runner/tests/test_rows_go.py:247",
+      "file": "gate/runner/rows/unit.py",
+      "find": "*(argv[1:] or [\"./...\"])",
+      "replace": "\"./...\"",
+      "before": {
+        "py": "gate.runner.tests.test_rows_go.Unit.test_narrowed_to_one_of_two_packages_is_red"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_rows_go.UnitWrapper.test_narrowed_to_one_of_two_packages_is_red"
+      }
+    }
+  ]
+}
