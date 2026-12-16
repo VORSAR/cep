@@ -1,0 +1,31 @@
+{
+  "schema": 2,
+  "commit": "test(gate/baseline/tests): the regen parse, main and Tier-1 edge cases join test_regen as Parse, MainRefusals and RunTier1",
+  "moves": [
+    {
+      "from": "gate.baseline.tests.test_breakit_s3_3_2",
+      "to": "gate.baseline.tests.test_regen",
+      "decls": [
+        "Parse",
+        "MainRefusals",
+        "RunTier1"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/23/min_wants",
+      "from": 45,
+      "to": 44
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/22/min_wants",
+      "from": 45,
+      "to": 44
+    }
+  ]
+}
