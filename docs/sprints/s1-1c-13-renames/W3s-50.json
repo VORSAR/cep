@@ -1,0 +1,31 @@
+{
+  "schema": 2,
+  "commit": "test(gate/toolchain/tests): the truncated-archive tests join test_install with their tar helper",
+  "moves": [
+    {
+      "from": "gate.toolchain.tests.test_breakit_archive",
+      "to": "gate.toolchain.tests.test_install",
+      "decls": [
+        "BLOCK",
+        "tar_bytes",
+        "TruncatedArchive"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/23/min_wants",
+      "from": 44,
+      "to": 43
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/22/min_wants",
+      "from": 44,
+      "to": 43
+    }
+  ]
+}
