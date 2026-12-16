@@ -498,7 +498,7 @@ class DropReadByNameTest(unittest.TestCase):
         main = '\n\nif __name__ == "__main__":\n    unittest.main()\n'
         gone = "    def test_two(self):\n        self.assertEqual(shared(2), 4)\n\n"
         listed = _changed(f"py:{MA}.OneTest.test_two", f"py:{MB}.TwoTest.test_two")
-        for tail, code in ((main, 0), ("\n\ndel unittest\n", 0), ("\n\ndel helper\n", 1)):
+        for tail, code in ((main, 0), ("\n\ndel unittest\n", 0), ("\n\ndel helper\n", 1), ("\n\ndel TwoTest\n", 1)):
             with self.subTest(tail):
                 after = {A: _without(BODY, gone), B: f"import unittest\n\n\n{two}{tail}"}
                 got = _verdict({A: BODY}, after, listed)
