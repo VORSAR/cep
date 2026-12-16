@@ -416,7 +416,7 @@ func edgePayloads() []string {
 	return out
 }
 
-// Every edge payload agrees with the oracle (oracle_test.go) on every test schema.
+// Every edge payload agrees with the oracle (oracle_helpers_test.go) on every test schema.
 func TestDecodeAgreesWithTheOracleOnEdgePayloads(t *testing.T) {
 	t.Parallel()
 	schemas := testSchemas(t)

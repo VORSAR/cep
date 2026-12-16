@@ -34,7 +34,9 @@ func TestEachCounterProgramRaisesItsOneFinding(t *testing.T) {
 				t.Fatalf("want exactly one finding, %s at %d:%d; got %d: %v", m[1], line, col, len(got), got)
 			}
 			f := got[0]
-			t.Logf("%s", f) // to read one program's finding: go test ./internal/validate -run 'TestStatic/<file>' -v
+			// To read one program's finding: go test ./internal/validate -v -run
+			// 'TestEachCounterProgramRaisesItsOneFinding/<file>'.
+			t.Logf("%s", f)
 			if f.Code != m[1] || f.Line != line || f.Col != col {
 				t.Fatalf("want %s at %d:%d; got %s", m[1], line, col, f)
 			}
