@@ -882,6 +882,19 @@ class SplitTest(unittest.TestCase):
         code, lines = _verdict({VULNS: SCAN_BEFORE}, {VULNS: SCAN_AFTER, SUP: base}, _split(*LOST))
         self.assertEqual((code, lines), (1, ["renamecheck: moves[0]: split Scan: setUp"]))
 
+    def test_a_split_that_imports_a_class_with_tests_is_unequal(self) -> None:
+        extra = "\n\nclass ExtraTest(unittest.TestCase):\n    def test_extra(self):\n        self.assertTrue(1)\n"
+        after = SCAN_AFTER.replace("import Scan as ScanBase", "import ExtraTest, Scan as ScanBase")
+        before = {VULNS: SCAN_BEFORE, SUP: "import unittest\n" + extra}
+        got = _verdict(before, {VULNS: after, SUP: SCAN_BASE + extra}, _split(*LOST))
+        self.assertEqual(got, (1, [f"renamecheck: {MV}: import ExtraTest may bring tests"]))
+        # one the module imported before brings nothing new
+        kept = f"from {MSV} import ExtraTest\n"
+        got = _verdict(
+            {**before, VULNS: kept + SCAN_BEFORE}, {VULNS: kept + SCAN_AFTER, SUP: SCAN_BASE + extra}, _split(*LOST)
+        )
+        self.assertEqual(got[0], 0, got[1])
+
     def test_rebase_dropping_an_own_test_is_unequal(self) -> None:
         after = SCAN_AFTER.replace("self.assertTrue(self.LIMIT)", "pass")
         code, lines = _verdict({VULNS: SCAN_BEFORE}, {VULNS: after, SUP: SCAN_BASE}, _split(*LOST))

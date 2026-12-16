@@ -83,6 +83,9 @@ class Ground:
             refused.append(
                 f"{hidden[module]} hides who reads {module}, and this commit takes names out of it; {RELIES}"
             )
+        refused += [
+            line for side, texts in zip(SIDES, self.texts, strict=True) for line in _readers_outside(side, texts)
+        ]
         for site in sorted(sites):
             path, _, rest = site.partition("::")
             qualname = rest.rpartition(" ")[0]
@@ -124,6 +127,29 @@ class Ground:
     def _text_of(self, side: int, path: str, qualname: str) -> str:
         node = self.code[side].function(path, qualname)
         return "" if node is None else ast.unparse(node)
+
+
+def _readers_outside(side: str, texts: Mapping[str, str]) -> list[str]:
+    """The imports of test code in the files the rule does not judge, whose reads of it are not in sight."""
+    tests = {module_of(path) for path in texts if testreach.is_test_code(path)}
+    packages = {module.rpartition(".")[0] for module in tests}
+    found: list[str] = []
+    for path in sorted(p for p in texts if p.endswith(".py") and not testreach.in_scope(p)):
+        if not any(package in texts[path] for package in packages):
+            continue
+        try:
+            tree = ast.parse(texts[path])
+        except SyntaxError:
+            found.append(f"{side}: {path} names test code and does not parse; {RELIES}")
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                named = {node.module or "", *(f"{node.module}.{alias.name}" for alias in node.names)}
+            else:
+                named = {alias.name for alias in node.names} if isinstance(node, ast.Import) else set()
+            why = f"from outside the testreach rule's scope; {RELIES}"
+            found += [f"{side}: {path}:{node.lineno}: imports the test code {m} {why}" for m in sorted(named & tests)]
+    return found
 
 
 def _allowed_sites() -> list[str]:

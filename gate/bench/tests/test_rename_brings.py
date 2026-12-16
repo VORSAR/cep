@@ -95,7 +95,9 @@ class ImporterTest(unittest.TestCase):
     def test_a_name_the_module_deletes_is_never_loaded(self) -> None:
         statement = f"from {MO} import OtherTest\n\n\nclass ATest(OtherTest):\n    pass\n"
         self.assertFalse(self.free("gate/zz/tests/test_a.py", statement))
-        self.assertTrue(self.free("gate/zz/tests/test_a.py", statement + "\n\ndel OtherTest\n"))
+        gone = statement + "\n\ndel OtherTest\n"
+        self.assertTrue(self.free("gate/zz/tests/test_a.py", gone))
+        self.assertFalse(self.free("gate/zz/tests/test_a.py", gone + f"\n\nfrom {MO} import OtherTest\n"))
 
 
 if __name__ == "__main__":

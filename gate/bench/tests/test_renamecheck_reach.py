@@ -171,6 +171,22 @@ class GroundTest(unittest.TestCase):
             f"changed[0]: {want}",
         )
 
+    def test_a_reader_outside_the_scope_is_refused(self) -> None:
+        """A file the rule does not judge, a fixture among them, may not import test code: its reads are unseen."""
+        want = f"imports the test code {MA} from outside the testreach rule's scope"
+        for path in ("docs/x/read.py", "tools/read.py", "gate/zz/testdata/read.py"):
+            for statement in (f"from {MA} import OneTest", f"import {MA}", "from gate.zz.tests import test_a as t"):
+                with self.subTest(path=path, statement=statement):
+                    reader = {path: f"import os\n{statement}\n"}
+                    found = [f"{side}: {path}:2: {want}; {RELIES}" for side in ("before", "after")]
+                    self.assertRefused(self.judged("move", reader, reader), *found)
+            other = {path: "import os\nfrom gate.zz import work\nTEXT = 'from gate.zz.tests import test_a'\n"}
+            code, lines = self.judged("move", other, other)
+            self.assertEqual(code, 0, lines)
+        broken = {"docs/x/read.py": f"import {MA}\ndef f(:\n"}
+        found = [f"{side}: docs/x/read.py names test code and does not parse; {RELIES}" for side in ("before", "after")]
+        self.assertRefused(self.judged("move", broken, broken), *found)
+
     def test_a_past_site_is_accepted_at_a_side(self) -> None:
         text = "sys.modules finds a module or its names at run time; import what is read"
         for hides in ("", "gate.zz.tests.test_other"):
