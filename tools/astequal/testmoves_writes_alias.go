@@ -301,13 +301,15 @@ func (a *aliases) given(rc *runCode, fn *types.Func, i int, arg ast.Expr) {
 }
 
 // givenRegions are the types of the memory fn may write behind its parameter i, given a value of type t: what a module
-// function writes there, or, for one outside the module that writesNothing does not name, any memory t reaches.
+// function writes there, or, for one outside the module, any memory t reaches unless libraryWrites says otherwise.
 func (r *runReader) givenRegions(fn *types.Func, i int, t types.Type) (regions []types.Type, anything bool) {
 	if fn.Pkg() != nil && r.inModule(fn) {
 		return r.writesBehind(fn, i), false
 	}
-	nothing, listed := writesNothing[fn.FullName()]
-	if fn.Pkg() == nil || nothing || writesNothing[fn.Pkg().Path()] || listed && i >= 0 {
+	if fn.Pkg() == nil || libraryWrites[fn.Pkg().Path()] == nothing {
+		return nil, false
+	}
+	if writes, listed := libraryWrites[fn.FullName()]; listed && writes != i {
 		return nil, false
 	}
 	reach := reachOf(t)
