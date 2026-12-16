@@ -497,7 +497,7 @@ def _module_differences(
         side, exempt = (after, gains) if module in after.forms else (before, leaving)
         if names := side.brings.bringing(module):
             return [f"{module}: import {name} may bring tests" for name in names]
-        bound = {*exempt, *side.brings.imported(module)}
+        borrowed = side.brings.imported(module)
         written = side.brings.index[module].tree.body  # as its author wrote it; the forms rewrite side's own nodes
         nodes = written[len(written) - len(side.nodes[module]) :]
         rest = [
@@ -505,7 +505,7 @@ def _module_differences(
             for form, names, node in zip(side.forms[module], side.names[module], nodes, strict=True)
             if not (names and names <= exempt)
             and not isinstance(node, (ast.Import, ast.ImportFrom))
-            and not rename_reach.does_nothing(node, bound)
+            and not rename_reach.does_nothing(node, borrowed)
         ]
         return [f"{module}: {rest[0][0]} differs"] if rest else []
     old = kept(before, leaving, _departing_imports(module, before, after, plan))

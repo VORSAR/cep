@@ -892,6 +892,14 @@ class TestMoveTest(unittest.TestCase):
         got = _verdict(before, {B: f"{statement}\n{HEAD}{uses}", S: self.S_CLASSES}, _moves(_test_move("MovedTest")))
         self.assertEqual(got, (1, [f"renamecheck: {MB}: import ExtraTest may bring tests"]))
 
+    def test_a_test_move_whose_class_is_deleted_at_either_side_is_unequal(self) -> None:
+        """unittest never sees a class its module deletes, so the move would lose its tests, or start to run them."""
+        gone = "\n\ndel MovedTest\n"
+        for a, b, module in ((HEAD + MOVED, HEAD + MOVED + gone, MB), (HEAD + MOVED + gone, HEAD + MOVED, MA)):
+            with self.subTest(module):
+                got = _verdict({A: a}, {B: b}, _moves(_test_move("MovedTest")))
+                self.assertEqual(got, (1, [f"renamecheck: {module}: statement 3 differs"]))
+
     def test_a_test_move_with_a_del_of_another_name_is_unequal(self) -> None:
         after = {A: T_A_AFTER, B: HEAD + MOVED + "\n\ndel helper\n"}
         got = _verdict({A: T_A_BEFORE}, after, _moves(_test_move("MovedTest")))

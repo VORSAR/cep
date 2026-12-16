@@ -52,11 +52,11 @@ def is_judged(module: str) -> bool:
     return testreach.is_test_code(module.replace(".", "/") + ".py")
 
 
-def does_nothing(statement: ast.stmt, bound: Collection[str]) -> bool:
-    """Whether a top-level statement of a test module leaves it as it is, so that a module that appears or goes may
-    hold it: the one main block the rule allows, which an import never runs, or a `del` of names in bound."""
+def does_nothing(statement: ast.stmt, borrowed: Collection[str]) -> bool:
+    """Whether a top-level statement of a test module changes no test of its own, so that a module that appears or
+    goes may hold it: the one main block the rule allows, which an import never runs, or a `del` of borrowed names."""
     if isinstance(statement, ast.Delete):
-        return all(isinstance(target, ast.Name) and target.id in bound for target in statement.targets)
+        return all(isinstance(target, ast.Name) and target.id in borrowed for target in statement.targets)
     return testreach.is_main_block(statement)
 
 
