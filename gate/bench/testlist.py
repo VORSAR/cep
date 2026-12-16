@@ -14,7 +14,10 @@ successor_findings). Then the
 touched tests run at both sides for their subtests (each Go package holding a changed test file or a mapped test,
 each Python test module that changed, holds a mapped test or imports a changed module): a test failing or skipped at
 either side is exit 2, a subtest lost or gained outside the changed tests is exit 1, and gate/timing.json's and
-gate/nets.json's ids are judged under the map. --no-subtests leaves the runs out.
+gate/nets.json's ids are judged under the map. Each of those Go packages also runs as the nightly test-order row runs
+it (gate/runner/testorder.py), at both sides: every test alone, and the package shuffled with the row's seeds. A test
+that leans on another test of its package may pass where it stands and change its result once a commit moves either, so
+any such run that does not pass is exit 2, naming the side. --no-subtests leaves every run out.
 
 Exit 0: the lists are equal. Exit 1: one `testlist: - <id>` / `testlist: + <id>` line per id, removed first, then
 each changed test's finding. Exit 2: a listing could not be made (a go test -list that failed, an unparsable line, a
@@ -37,7 +40,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 from gate import term
 from gate.bench import gorun, mutate, rename_map
-from gate.runner import env
+from gate.runner import env, testorder, workers
 
 GO_TIMEOUT_S = 900.0  # a cold build of every test binary of a module
 PY_TIMEOUT_S = 300.0  # the Python listing: every test module imported, none run
@@ -100,7 +103,12 @@ GO_MODULE = "github.com/vorsar/cep"
 
 
 class Failure(Exception):
-    """Exit 2: a listing could not be made, or a map the comparer refuses."""
+    """Exit 2: a listing could not be made, a run did not pass, or a map the comparer refuses. details, when there
+    are any, are printed above the reason, which stays the output's last line."""
+
+    def __init__(self, reason: str, details: Sequence[str] = ()) -> None:
+        super().__init__(reason)
+        self.details = tuple(details)
 
 
 def canonical_id(test_id: str) -> str:
@@ -1011,6 +1019,14 @@ def _changed_paths(before: str, after: str) -> list[str]:
     return [p for p in diff.stdout.split("\0") if p]
 
 
+def _go_module_and_pattern(directory: str) -> tuple[str, str]:
+    """A Go package directory's module (of GO_MODULE_DIRS), and the package as a go command run in it names it."""
+    if directory == "gate/proofs" or directory.startswith("gate/proofs/"):
+        rel = directory.removeprefix("gate/proofs").lstrip("/")
+        return "gate/proofs", f"./{rel}" if rel else "."
+    return ".", directory if directory == "." else f"./{directory}"
+
+
 def go_elements_at(wt: str, rev: str, dirs: Sequence[str], go_ids: Collection[str]) -> list[Element]:
     """The elements of a go test -json run of each directory whose package has tests at this side, bounded by the
     unit row's timeout; a test that fails or is skipped is a Failure."""
@@ -1021,14 +1037,10 @@ def go_elements_at(wt: str, rev: str, dirs: Sequence[str], go_ids: Collection[st
     for d in dirs:
         if _go_import_path(d) not in packages:
             continue
-        module, rel = (
-            ("gate/proofs", d.removeprefix("gate/proofs").lstrip("/") or ".")
-            if (d == "gate/proofs" or d.startswith("gate/proofs/"))
-            else (".", d)
-        )
+        module, pattern = _go_module_and_pattern(d)
         argv = ["go", *(["-C", module] if module != "." else []), "test", "-json", "-count=1", f"-timeout={timeout}s"]
         result = gorun.run(
-            [*argv, "./" + rel if rel != "." else "."],
+            [*argv, pattern],
             cwd=wt,
             env={**os.environ, **env.PINNED, "PWD": wt},
             timeout_s=timeout + 60,
@@ -1040,6 +1052,33 @@ def go_elements_at(wt: str, rev: str, dirs: Sequence[str], go_ids: Collection[st
             raise Failure(f"go test of {d} at {rev}: exit {result.exit}: {_first_output_line(result)}")
         elements += go_run_elements(result.stdout)[0]
     return elements
+
+
+def ensure_order_free(wt: str, rev: str, side: str, dirs: Sequence[str], go_ids: Collection[str]) -> None:
+    """A Failure naming the side when a test of a package in dirs that has tests there does not pass alone, or the
+    package does not pass shuffled with one of testorder's seeds. Its details name every such run, with the command
+    that repeats it in a checkout of rev and the end of its output."""
+    present = {_go_id_parts(i)[0] for i in go_ids}
+    patterns: dict[str, list[str]] = {}
+    for d in dirs:
+        if _go_import_path(d) in present:
+            module, pattern = _go_module_and_pattern(d)
+            patterns.setdefault(module, []).append(pattern)
+    go_env = {**os.environ, **env.PINNED}
+    with tempfile.TemporaryDirectory(prefix="testlist-") as tmp:  # never in the worktree: git status would see it
+        try:
+            packages = [
+                p for module in patterns for p in testorder.list_packages(wt, module, patterns[module], go_env, tmp)
+            ]
+        except testorder.ListFailed as e:
+            raise Failure(f"{e}, at the {side} revision {rev}") from e
+        report = testorder.check(packages, root=wt, env=go_env, out_dir=tmp, at_once=workers.parse(os.environ))
+    if report.findings:
+        first, *rest = report.findings
+        more = f" (and {len(rest)} more above)" if rest else ""
+        raise Failure(
+            f"{first.what}{more}, at the {side} revision {rev}", [x for f in report.findings for x in f.details()]
+        )
 
 
 def py_elements_at(wt: str, rev: str, changed: Sequence[str], idmap: IdMap, py_ids: Collection[str]) -> list[Element]:
@@ -1085,9 +1124,11 @@ def compare_revisions(
         dirs = go_run_dirs(changed, idmap)
         sides = []
         coarse = []
-        for rev, go, py in ((before, go_b, py_b), (after, go_a, py_a)):
+        for side, rev, go, py in (("before", before, go_b, py_b), ("after", after, go_a, py_a)):
             wt = trees.at(rev, ())
-            elements = [*go_elements_at(wt, rev, dirs, go), *py_elements_at(wt, rev, changed, idmap, py)]
+            elements = go_elements_at(wt, rev, dirs, go)
+            ensure_order_free(wt, rev, side, dirs, go)
+            elements += py_elements_at(wt, rev, changed, idmap, py)
             sides.append(elements)
             subs: dict[str, list[str]] = collections.defaultdict(list)
             for t, sub in elements:
@@ -1145,7 +1186,7 @@ def main(argv: Sequence[str]) -> int:
         before, after, maps, subtests = parse_args(argv)
         code, lines = compare_revisions(before, after, maps, subtests)
     except (Failure, mutate.Internal) as e:
-        code, lines = 2, [f"testlist: {e}"]
+        code, lines = 2, [*getattr(e, "details", ()), f"testlist: {e}"]
     except BaseException as e:  # every other failure, a stop included, is exit 2 with its reason
         print(f"testlist: internal error: {type(e).__name__}: {e}", flush=True)
         raise SystemExit(2) from e

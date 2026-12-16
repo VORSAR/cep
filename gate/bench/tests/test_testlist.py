@@ -1174,6 +1174,51 @@ func Test{name}(t *testing.T) {{
 	}}
 }}
 """
+# Package a's test file for the order runs, each passing go test in its own order: {name} stands alone; needs
+# TestAaa's write; fails when one of the four others ran before it.
+LEANS = """package a
+
+import "testing"
+
+var ready bool
+
+func TestAaa(t *testing.T) {{ ready = true }}
+
+func TestSpoils1(t *testing.T) {{}}
+
+func TestSpoils2(t *testing.T) {{}}
+
+func TestSpoils3(t *testing.T) {{}}
+
+func Test{name}(t *testing.T) {{
+	if !ready {{
+		t.Fatal("ready was never set")
+	}}
+}}
+"""
+STANDS = LEANS.replace('t.Fatal("ready was never set")', "ready = true")
+SPOILED = """package a
+
+import "testing"
+
+var spoiled bool
+
+func Test{name}(t *testing.T) {{
+	if spoiled {{
+		t.Fatal("another test ran first")
+	}}
+}}
+
+func TestAaa(t *testing.T) {{ spoiled = true }}
+
+func TestSpoils1(t *testing.T) {{ spoiled = true }}
+
+func TestSpoils2(t *testing.T) {{ spoiled = true }}
+
+func TestSpoils3(t *testing.T) {{ spoiled = true }}
+"""
+LEANS_ALONE = r"testlist: github\.com/vorsar/cep/a: Test{} fails when it runs alone: exit 1{}, at the {} revision {}"
+MORE = r" \(and [1-5] more above\)"  # the seeds whose order runs TestAaa after the test that needs it
 SUBTEST_PY = """import unittest
 
 
@@ -1256,6 +1301,45 @@ class MappedAdapter(unittest.TestCase):
         self.go_rename('"case one"')
         self.assertEqual(
             self.run_testlist(self.good, "HEAD", "--map", "m.json"), (1, f"testlist: - go:{CEP}/a.TestNew/case_two\n")
+        )
+
+    def order_rename(self, before: str, after: str, *flags: str) -> tuple[int, str]:
+        """testlist over a commit renaming TestOld to TestNew in package a, whose test file is before, then after."""
+        self.write("a/a_test.go", before)
+        self.commit("base")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.write("a/a_test.go", after)
+        entry = {"pkg": f"{CEP}/a", "object": "TestOld", "to": "TestNew"}
+        self.write("m.json", json.dumps({"schema": 2, "commit": "test(a): TestOld is TestNew", "go": [entry]}))
+        self.commit("rename")
+        return self.run_testlist(base, "HEAD", "--map", "m.json", *flags)
+
+    def test_adapter_a_test_that_stands_alone_before_and_leans_on_another_after_is_refused(self) -> None:
+        code, out = self.order_rename(STANDS.format(name="Old"), LEANS.format(name="New"))
+        self.assertEqual(code, 2, out)
+        self.assertRegex(out.splitlines()[-1], f"^{LEANS_ALONE.format('New', MORE, 'after', 'HEAD')}$")
+        self.assertIn("\n    repeat: CGO_ENABLED=0 go test -count=1 -v -run '^TestNew$' ./a\n", out)
+        self.assertIn("ready was never set", out)
+
+    def test_adapter_a_test_that_leans_on_another_before_is_refused_naming_that_side(self) -> None:
+        code, out = self.order_rename(LEANS.format(name="Old"), STANDS.format(name="New"))
+        base = self.git("rev-parse", "HEAD~1").strip()
+        self.assertEqual(code, 2, out)
+        self.assertRegex(out.splitlines()[-1], f"^{LEANS_ALONE.format('Old', MORE, 'before', base)}$")
+
+    def test_adapter_a_test_that_fails_only_after_another_is_refused_naming_the_seed(self) -> None:
+        code, out = self.order_rename(STANDS.format(name="Old"), SPOILED.format(name="New"))
+        self.assertEqual(code, 2, out)
+        self.assertNotIn("runs alone", out)
+        self.assertRegex(
+            out.splitlines()[-1],
+            rf"^testlist: {CEP}/a: fails shuffled with seed [1-5]: TestNew: exit 1.*, at the after revision HEAD$",
+        )
+
+    def test_adapter_without_the_runs_no_order_is_run(self) -> None:
+        self.assertEqual(
+            self.order_rename(LEANS.format(name="Old"), LEANS.format(name="New"), "--no-subtests"),
+            (0, "testlist: 6 Go and 1 Python tests equal\n"),
         )
 
     def test_adapter_timing_entry_left_on_an_old_id_is_named(self) -> None:
