@@ -165,6 +165,33 @@ def _binding_refusals(
     return refused
 
 
+def _read_refusals(
+    i: int, move: rename_map.Move, before: dict[str, rename_scopes.PyModule], after: dict[str, rename_scopes.PyModule]
+) -> list[str]:
+    """The names an entry's objects read that their module binds again, deletes, or imports below them. An object is
+    compared with each name it reads as what one import gives; a second binding or a del is what the object finds as
+    it runs, and a value made above the import reads the builtin. Which reads come first is not followed."""
+    refused: list[str] = []
+    names = _moved_names(move)
+    for side, module, index in (("before", move.from_, before), ("after", move.to, after)):
+        tree = index[module].tree
+        counts = _binding_counts(tree)
+        imported = {
+            name: s.lineno for s in tree.body if isinstance(s, (ast.Import, ast.ImportFrom)) for name in bound_names(s)
+        }
+        declared = _declared(index, module)
+        for name in (n for n in names if n in declared):
+            for read in sorted(rename_ownnames.module_reads(declared[name]) - set(names)):
+                if counts[read] > 1:
+                    refused.append(
+                        f"moves[{i}]: {module}:{read}, which {name} reads, is bound {counts[read]} times {side} the "
+                        "move; the proof compares a name its module binds once"
+                    )
+                elif imported.get(read, 0) > declared[name].lineno:
+                    refused.append(f"moves[{i}]: {module} imports {read} below {name}, which reads it")
+    return refused
+
+
 def _closure_refusals(
     i: int, move: rename_map.Move, index: dict[str, rename_scopes.PyModule], plan: _Plan
 ) -> list[str]:
@@ -587,6 +614,7 @@ def compare_moves(
         entry = _entry_refusals(i, move, before_index, after_index)
         refused += entry or [
             *_binding_refusals(i, move, before_index, after_index, plan),
+            *_read_refusals(i, move, before_index, after_index),
             *_closure_refusals(i, move, before_index, plan),
             *_support_import_refusals(i, move, after_index),
         ]

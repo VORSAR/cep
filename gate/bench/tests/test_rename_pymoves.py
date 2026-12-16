@@ -70,6 +70,13 @@ def _bound_twice(entry: int, where: str, side: str, times: int = 2) -> str:
     )
 
 
+def _read_twice(where: str, reader: str, side: str, times: int = 2) -> str:
+    return (
+        f"renamecheck: moves[0]: {where}, which {reader} reads, is bound {times} times {side} the move; the proof "
+        "compares a name its module binds once"
+    )
+
+
 STATEMENT = "this statement runs as the module loads; move it into a test or a class's setUp"
 AS_VALUE = f"test_a is the test module {MA} used as a value; read its names as test_a.<attribute>"
 
@@ -138,11 +145,11 @@ class ExtendedSupportTest(unittest.TestCase):
         code, lines = _verdict({A: A_OS, S: S_EXISTING}, {A: A_OS, S: after}, _moves(_copy("helper")))
         self.assertEqual((code, lines), (1, [f"renamecheck: {MS}: statement 1 differs"]))
 
-    def test_copy_import_colliding_with_a_name_of_the_support_module_is_unequal(self) -> None:
+    def test_copy_import_colliding_with_a_name_of_the_support_module_is_refused(self) -> None:
         before = S_EXISTING.replace("X = 1", "os = None")
         after = before.replace('"""\n\nos = None', '"""\n\nimport os\n\nos = None') + "\n\n" + HELPER_OS
         code, lines = _verdict({A: A_OS, S: before}, {A: A_OS, S: after}, _moves(_copy("helper")))
-        self.assertEqual((code, lines), (1, [f"renamecheck: {MS}: statement 1 differs"]))
+        self.assertEqual((code, lines[0]), (2, _read_twice(f"{MS}:os", "helper", "after")))
 
 
 class RepointTest(unittest.TestCase):
@@ -887,17 +894,77 @@ class TestMoveTest(unittest.TestCase):
         self.assertEqual(code, 0, lines)
 
     def test_a_test_move_with_a_del_of_a_borrowed_name_is_equal(self) -> None:
-        """A module that borrows a base with tests deletes its name, so that unittest does not run them there too."""
+        """A module may delete a name it borrowed that nothing moved reads; unittest then loads no test under it."""
         statement, gone = f"from {MS} import ExtraTest", "\n\ndel ExtraTest\n"
-        uses = MOVED.replace("(unittest.TestCase)", "(ExtraTest)")
-        before = {A: f"{statement}\n{HEAD}{uses}{gone}", S: self.S_CLASSES}
+        before = {A: f"{statement}\n{HEAD}{MOVED}{gone}", S: self.S_CLASSES}
         code, lines = _verdict(
-            before, {B: f"{statement}\n{HEAD}{uses}{gone}", S: self.S_CLASSES}, _moves(_test_move("MovedTest"))
+            before, {B: f"{statement}\n{HEAD}{MOVED}{gone}", S: self.S_CLASSES}, _moves(_test_move("MovedTest"))
         )
         self.assertEqual(code, 0, lines)
-        # without the del, the new module runs the base's own tests
-        got = _verdict(before, {B: f"{statement}\n{HEAD}{uses}", S: self.S_CLASSES}, _moves(_test_move("MovedTest")))
+        # without the del, the new module runs the borrowed class's own tests
+        got = _verdict(before, {B: f"{statement}\n{HEAD}{MOVED}", S: self.S_CLASSES}, _moves(_test_move("MovedTest")))
         self.assertEqual(got, (1, [f"renamecheck: {MB}: import ExtraTest may bring tests"]))
+
+    def test_a_del_of_a_name_the_moved_class_reads_is_refused(self) -> None:
+        """A test that expects an error passes on the NameError of a name that is gone. A base class is read too: which
+        reads come before the del is not followed."""
+        expects = MOVED.replace("self.assertTrue(1)", "with self.assertRaises(Exception):\n            json.loads('{')")
+        inherits = MOVED.replace("(unittest.TestCase)", "(ExtraTest)")
+        for uses, name, statement in (
+            (expects, "json", "import json"),
+            (inherits, "ExtraTest", f"from {MS} import ExtraTest"),
+        ):
+            a, gone = f"{statement}\n{HEAD}{uses}\n\n{STAYS}", f"\n\ndel {name}\n"
+            a_after, b_after = {A: HEAD + STAYS, S: self.S_CLASSES}, f"{statement}\n{HEAD}{uses}"
+            for what, sides in (
+                ("a new module", ({A: a}, {B: b_after + gone})),
+                (
+                    "an existing module",
+                    ({A: a, B: T_B_BEFORE}, {B: f"{statement}\n{T_B_AFTER[: -len(MOVED)]}{uses}{gone}"}),
+                ),
+            ):
+                with self.subTest(name=name, what=what):
+                    before, after = sides
+                    got = _verdict({**before, S: self.S_CLASSES}, {**a_after, **after}, _moves(_test_move("MovedTest")))
+                    self.assertEqual(
+                        got, (2, [_read_twice(f"{MB}:{name}", "MovedTest", "after"), "renamecheck: refused"])
+                    )
+            with self.subTest(name=name, what="the old module"):
+                before = {A: f"{statement}\n{HEAD}{uses}{gone}", S: self.S_CLASSES}
+                got = _verdict(before, {B: b_after, S: self.S_CLASSES}, _moves(_test_move("MovedTest")))
+                self.assertEqual(got, (2, [_read_twice(f"{MA}:{name}", "MovedTest", "before"), "renamecheck: refused"]))
+
+    def test_a_name_the_moved_class_reads_bound_again_is_refused(self) -> None:
+        """The new module's own second binding of an imported name is what the moved class would read."""
+        statement = "from os import sep\n"
+        uses = MOVED.replace("self.assertTrue(1)", "self.assertTrue(sep)")
+        for again in ("sep = 1\n", "def sep():\n    pass\n", "from os import path as sep\n"):
+            with self.subTest(again):
+                b = f"{statement}{HEAD}{again}\n\n{B_ONLY}"
+                before = {A: f"{statement}{HEAD}{uses}\n\n{STAYS}", B: b}
+                after = {A: HEAD + STAYS, B: f"{b}\n\n{uses}"}
+                code, lines = _verdict(before, after, _moves(_test_move("MovedTest")))
+                self.assertEqual((code, lines[0]), (2, _read_twice(f"{MB}:sep", "MovedTest", "after")))
+
+    def test_a_name_imported_below_the_moved_object_that_reads_it_is_refused(self) -> None:
+        """A value made as the module loads reads the builtin until the import binds the name."""
+        uses = "LIMIT = len([1, 2])\n\n\n" + MOVED.replace("self.assertTrue(1)", "self.assertEqual(LIMIT, 1)")
+        support = {S: "def len(x):\n    return 1\n"}
+        statement = f"from {MS} import len\n"
+        late = {A: f"{HEAD}{uses}\n\n{STAYS}\n\n{statement}", **support}
+        first = {B: f"import unittest\n\n{statement}\n\n{uses}", **support}
+        got = _verdict(late, {A: HEAD + STAYS, **first}, _moves(_test_move("LIMIT", "MovedTest")))
+        want = f"renamecheck: moves[0]: {MA} imports len below LIMIT, which reads it"
+        self.assertEqual(got, (2, [want, "renamecheck: refused"]))
+
+    def test_a_moved_class_that_reads_two_modules_of_a_package_is_equal(self) -> None:
+        """Each `import os.<name>` binds os, the one package."""
+        statement = "import os\nimport os.path\n"
+        uses = MOVED.replace("self.assertTrue(1)", "self.assertTrue(os.path.join(os.sep, 'x'))")
+        before = {A: f"{statement}{HEAD}{uses}\n\n{STAYS}", B: T_B_BEFORE}
+        after = {A: HEAD + STAYS, B: f"{statement}{HEAD}{B_ONLY}\n\n{uses}"}
+        code, lines = _verdict(before, after, _moves(_test_move("MovedTest")))
+        self.assertEqual(code, 0, lines)
 
     def test_a_test_move_whose_class_is_deleted_at_either_side_is_refused(self) -> None:
         """unittest never sees a class its module deletes, so the move would lose its tests, or start to run them."""
