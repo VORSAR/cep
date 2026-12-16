@@ -6,7 +6,7 @@ import collections
 import dataclasses
 from collections.abc import Callable, Collection, Mapping
 
-from gate.bench import rename_brings, rename_map, rename_reach, rename_scopes
+from gate.bench import rename_brings, rename_map, rename_ownnames, rename_reach, rename_scopes
 
 # The canonical forms a move compares (renamecheck.object_forms): (index, modules, objects) → each module's top-level
 # statements as (label, dump), every reference to an object <module>:<name> of objects keyed as the object it maps to.
@@ -183,7 +183,7 @@ class _Side:
     names: dict[str, list[frozenset[str]]]
     nodes: dict[str, list[ast.stmt]]
     imports: dict[str, list[bool]]
-    uses: dict[str, list[frozenset[str]]]  # the names each statement reads, before the rewrite
+    uses: dict[str, list[frozenset[str]]]  # the names each statement reads from the module, before the rewrite
     brings: rename_brings.Brings  # what its imports bring, read before the rewrite
 
 
@@ -209,7 +209,8 @@ def _side(
     present = sorted(m for m in modules if m in index)
     # the names are read before the forms rewrite every name to its key
     original = {
-        m: [(bound_names(s), _imports_moved(s, moved), _names_read(s)) for s in index[m].tree.body] for m in present
+        m: [(bound_names(s), _imports_moved(s, moved), rename_ownnames.module_reads(s)) for s in index[m].tree.body]
+        for m in present
     }
     computed = forms(index, present, objects, paths)
     for m in present:
@@ -226,10 +227,6 @@ def _side(
         uses[m] = [u for _, _, u in kept]
     nodes = {m: list(index[m].tree.body) for m in present}
     return _Side(index, computed, names, nodes, imports, uses, brings)
-
-
-def _names_read(statement: ast.stmt) -> frozenset[str]:
-    return frozenset(node.id for node in ast.walk(statement) if isinstance(node, ast.Name))
 
 
 def _alias_names(side: _Side, module: str, k: int) -> list[str]:
