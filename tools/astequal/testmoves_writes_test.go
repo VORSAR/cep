@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"go/token"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -372,6 +373,41 @@ func TestMoveOfATestReadingWhatAnotherTestWritesBesideItsOwnIsRefused(t *testing
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			refusedOnly(t, writeOutcome(t, "", tc.body, "", tc.writer), readRefusal(tc.variable, tc.how))
+		})
+	}
+}
+
+// A library function that only reads its argument, or writes behind another of its arguments, writes no table it is
+// given; the argument it does write behind stays a write.
+func TestMoveOfATestPassingASharedTableToALibraryReader(t *testing.T) {
+	t.Parallel()
+	const p = "example.com/m/p."
+	for _, tc := range []struct{ name, imports, body, reader, variable, how string }{
+		{"bytes.TrimSpace", "bytes", "_ = len(bytes.TrimSpace(p.Lines[0]))", "_ = p.Lines[0]", "", ""},
+		{"sha256.Sum256", "crypto/sha256", "_ = sha256.Sum256(p.Lines[0])", "_ = p.Lines[0]", "", ""},
+		{"hex.EncodeToString", "encoding/hex", "_ = hex.EncodeToString(p.Lines[0])", "_ = p.Lines[0]", "", ""},
+		{"slices.BinarySearch", "slices", "_, _ = slices.BinarySearch(p.Order, 1)", "_ = p.Order[0]", "", ""},
+		{"a ByteOrder's read", "encoding/binary", "_ = binary.BigEndian.Uint16(p.Lines[0])", "_ = p.Lines[0]", "", ""},
+		{"json.Unmarshal's input", "encoding/json", "var n int\n\t_ = json.Unmarshal(p.Lines[0], &n)",
+			"_ = p.Lines[0]", "", ""},
+		{"fmt.Fprint's operands", "fmt strings", "var b strings.Builder\n\tfmt.Fprint(&b, p.Order)",
+			"_ = p.Order[0]", "", ""},
+		{"maps.Copy's source", "maps", "m := map[string]int{}\n\tmaps.Copy(m, p.Names)", `_ = p.Names["a"]`, "", ""},
+		{"json.Unmarshal's target", "encoding/json", "_ = json.Unmarshal([]byte(\"[1]\"), &p.Order)",
+			"_ = p.Order[0]", p + "Order", "calls encoding/json.Unmarshal on &p.Order"},
+		{"fmt.Fprint's writer", "fmt", "fmt.Fprint(&p.Log, 1)", "_ = p.Log.Len()", p + "Log", "calls fmt.Fprint on &p.Log"},
+		{"maps.Copy's destination", "maps", "maps.Copy(p.Names, map[string]int{\"b\": 1})", `_ = p.Names["a"]`,
+			p + "Names", "calls maps.Copy on p.Names"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			o := writeOutcome(t, tc.imports, tc.body, "", tc.reader)
+			o.refused = slices.DeleteFunc(o.refused, func(r string) bool { return !strings.HasPrefix(r, "writes ") })
+			if tc.how == "" {
+				noOutcome(t, o)
+				return
+			}
+			refusedOnly(t, o, writeRefusal(tc.variable, tc.how))
 		})
 	}
 }

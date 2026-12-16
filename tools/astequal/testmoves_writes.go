@@ -112,19 +112,32 @@ func codeName(obj types.Object) string {
 	return varName(obj)
 }
 
-// writesNothing are the packages and functions outside the module that write none of the memory they are given, or,
-// for false, only their receiver's.
-var writesNothing = map[string]bool{
-	"errors": true, "strings": true, "testing": true, "time": true, "unicode": true, "unicode/utf8": true,
-	"(*bytes.Buffer).Len": true, "(*bytes.Buffer).String": true, "(*bytes.Buffer).Write": false,
-	"(*go/types.Config).Check": true, "(*os/exec.Cmd).Environ": true,
-	"(*sync/atomic.Int32).Load": true, "(*sync/atomic.Int64).Load": true,
-	"bytes.Clone": true, "bytes.Contains": true, "bytes.Equal": true, "bytes.Fields": true, "bytes.HasPrefix": true,
-	"bytes.NewReader": true, "bytes.ReplaceAll": true, "bytes.Split": true, "encoding/json.Marshal": true,
-	"encoding/json/v2.Marshal": true, "fmt.Errorf": true, "fmt.Sprint": true, "fmt.Sprintf": true,
-	"fmt.Sprintln": true, "maps.Clone": true, "maps.Equal": true, "maps.Keys": true, "maps.Values": true,
-	"os.WriteFile": true, "reflect.DeepEqual": true, "slices.Clone": true, "slices.Concat": true,
-	"slices.Contains": true, "slices.ContainsFunc": true, "slices.Equal": true, "slices.EqualFunc": true,
-	"slices.Index": true, "slices.IndexFunc": true, "slices.IsSorted": true, "slices.Max": true,
-	"slices.Min": true, "slices.Sorted": true, "slices.Values": true,
+// What a function outside the module writes of the memory it is given, beside the index of the one argument whose.
+const (
+	onlyReceiver = -1
+	nothing      = -2
+)
+
+// libraryWrites are the packages and functions outside the module that write nothing of the memory they are given, or
+// only the receiver's or the named argument's; any other may write all of it.
+var libraryWrites = map[string]int{
+	"errors": nothing, "strings": nothing, "testing": nothing, "time": nothing, "unicode": nothing,
+	"unicode/utf8":        nothing,
+	"(*bytes.Buffer).Len": nothing, "(*bytes.Buffer).String": nothing, "(*bytes.Buffer).Write": onlyReceiver,
+	"(*go/types.Config).Check": nothing, "(*os/exec.Cmd).Environ": nothing,
+	"(*sync/atomic.Int32).Load": nothing, "(*sync/atomic.Int64).Load": nothing,
+	"(encoding/binary.bigEndian).Uint16": nothing, "(encoding/binary.bigEndian).Uint32": nothing,
+	"(encoding/binary.bigEndian).Uint64": nothing, "(encoding/binary.littleEndian).Uint16": nothing,
+	"(encoding/binary.littleEndian).Uint32": nothing, "(encoding/binary.littleEndian).Uint64": nothing,
+	"bytes.Clone": nothing, "bytes.Contains": nothing, "bytes.Equal": nothing, "bytes.Fields": nothing,
+	"bytes.HasPrefix": nothing, "bytes.NewReader": nothing, "bytes.ReplaceAll": nothing, "bytes.Split": nothing,
+	"bytes.TrimSpace": nothing, "crypto/sha256.Sum256": nothing, "encoding/hex.EncodeToString": nothing,
+	"encoding/json.Marshal": nothing, "encoding/json.Unmarshal": 1, "encoding/json/v2.Marshal": nothing,
+	"encoding/json/v2.Unmarshal": 1, "fmt.Errorf": nothing, "fmt.Fprint": 0, "fmt.Fprintf": 0, "fmt.Fprintln": 0,
+	"fmt.Sprint": nothing, "fmt.Sprintf": nothing, "fmt.Sprintln": nothing, "maps.Clone": nothing, "maps.Copy": 0,
+	"maps.Equal": nothing, "maps.Keys": nothing, "maps.Values": nothing, "os.WriteFile": nothing,
+	"reflect.DeepEqual": nothing, "slices.BinarySearch": nothing, "slices.Clone": nothing, "slices.Concat": nothing,
+	"slices.Contains": nothing, "slices.ContainsFunc": nothing, "slices.Equal": nothing, "slices.EqualFunc": nothing,
+	"slices.Index": nothing, "slices.IndexFunc": nothing, "slices.IsSorted": nothing, "slices.Max": nothing,
+	"slices.Min": nothing, "slices.Sorted": nothing, "slices.Values": nothing,
 }
