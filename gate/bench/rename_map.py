@@ -11,13 +11,14 @@ the detail after it is each decoder's own, on ASCII input too (the fixtures pin 
 identifiers (Python's str.isidentifier against Go's token.IsIdentifier), an upper-case first letter and the quoting of
 a message's %q use each language's Unicode tables."""
 
+import ast
 import dataclasses
 import json.decoder
 import keyword
 import re
 import typing
 import unicodedata
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 
 NETS_FILE = "gate/nets.json"
 REGISTRY_FILE = "gate/registry.json"
@@ -326,6 +327,21 @@ def load_map(name: str, data: bytes) -> RenameMap:
 def is_py_module(s: str) -> bool:
     """Whether a moves entry's from or to names a Python module rather than a Go directory."""
     return PY_MODULE.fullmatch(s) is not None
+
+
+def starts_a_package(path: str, before: Collection[str], after: Mapping[str, str]) -> bool:
+    """Whether a file a commit adds is a new package's __init__.py and holds a docstring at most, so that it changes
+    nothing but that its directory is one: no file was in the directory, and no module has the package's name."""
+    directory, _, name = path.rpartition("/")
+    if name != "__init__.py" or path not in after or f"{directory}.py" in after:
+        return False
+    if any(other.startswith(directory + "/") for other in before):
+        return False
+    try:
+        body = ast.parse(after[path]).body
+    except SyntaxError:
+        return False
+    return not body or (len(body) == 1 and ast.get_docstring(ast.Module(body, []), clean=False) is not None)
 
 
 def is_test_module(module: str) -> bool:

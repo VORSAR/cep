@@ -391,5 +391,28 @@ class NotUTF8Test(unittest.TestCase):
         self.assertEqual(verdict.refused, ("gate/canary/blob.txt changed and is neither compared nor listed",))
 
 
+class NewPackageTest(unittest.TestCase):
+    """A package a rename starts brings an __init__.py of its own: one that holds no code pairs with no file."""
+
+    def test_a_new_packages_empty_init_is_equal(self) -> None:
+        for text in ("", '"""The package."""\n'):
+            with self.subTest(text):
+                got = _compare({}, {"gate/canary/new/__init__.py": text}, _map())
+                self.assertEqual((got.refused, got.differ), ((), ()))
+
+    def test_a_new_packages_init_with_code_is_refused(self) -> None:
+        path = "gate/canary/new/__init__.py"
+        unpaired = "is added or deleted and no files or packages entry pairs it"
+        self.assertEqual(_compare({}, {path: "X = 1\n"}, _map()).refused, (f"{path} {unpaired}",))
+        self.assertEqual(_compare({path: ""}, {}, _map()).refused, (f"{path} {unpaired}",))
+        # a directory that held files is no new package, and one beside a module of its name takes its place
+        held = {"gate/canary/new/b.py": "X = 1\n"}
+        self.assertEqual(_compare(held, {**held, path: ""}, _map()).refused, (f"{path} {unpaired}",))
+        module = {"gate/canary/new.py": "X = 1\n"}
+        self.assertEqual(_compare(module, {**module, path: ""}, _map()).refused, (f"{path} {unpaired}",))
+        other = "gate/canary/new/empty.py"
+        self.assertEqual(_compare({}, {other: ""}, _map()).refused, (f"{other} {unpaired}",))
+
+
 if __name__ == "__main__":
     unittest.main()
