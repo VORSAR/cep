@@ -26,7 +26,8 @@ func compareTestMoves(bc, ac *typeCheckedSide, before, after side, m *renameMap)
 		differ, refused = append(differ, d...), slices.Concat(refused, r, moveBuildRefusals(bc, ac, i, mv))
 	}
 	if len(refused) == 0 && len(differ) == 0 {
-		refused = typeMethodRefusals(bc, ac, before, after, m)
+		refused = slices.Concat(typeMethodRefusals(bc, ac, before, after, m),
+			unexportedNameRefusals(bc, ac, before, after, m))
 	}
 	if len(refused) == 0 && len(differ) == 0 {
 		ex, printed, differ, refused = proveTestMoves(bc, ac, before, after, m)
