@@ -26,7 +26,7 @@ func globMovedWith(extra ...string) (before, after []string) {
 func TestRenamesMovedFilePatternLeftRefused(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ text, line string }{
-		{"package q\n\nimport \"path/filepath\"\n\nvar W, _ = filepath.Glob(\"*_qex.go\")\n",
+		{"package q\n\nimport \"path/filepath\"\n\nfunc W() { _, _ = filepath.Glob(\"*_qex.go\") }\n",
 			`leftover q/w_test.go:5: "*_qex.go" (pattern)`},
 		{"package q\n\nvar W = \"q/z?_qex.go\"\n", `leftover q/w_test.go:3: "q/z?_qex.go" (pattern)`},
 		{"package q\n\nimport \"strings\"\n\nvar W = strings.HasSuffix(\"n\", \"_qex.go\")\n",

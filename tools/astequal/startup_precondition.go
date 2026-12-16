@@ -1,29 +1,27 @@
 package main
 
-import "github.com/vorsar/cep/tools/archcheck/startupfx"
+import (
+	"slices"
+	"strings"
 
-// A proof that leaves a variable's place in the initialisation order, or the test binary it starts in, out of its
-// compare holds only when no module code does more at start-up than compute its variables. The proof checks that rule
-// itself, over the whole tree of each side it compares: the gate's archcheck row may never have judged either.
+	"github.com/vorsar/cep/tools/archcheck/startupfx"
+)
 
-// restsOnPureStartup reports a map whose proof makes that assumption: a Go move, merge, removal or body change, whose
-// compare relaxes the initialisation order (relaxedOrder), and a rename map with a reshape, whose compare does too.
-// Any other rename compares every initialisation order exactly (orderRefusals), and a re-anchor changes no Go file.
-func (m *renameMap) restsOnPureStartup() bool {
-	switch m.kind() {
-	case kindMove, kindMerge, kindRemoval, kindBodyChange:
-		_, isPy := m.languages()
-		return !isPy
-	case kindRename:
-		return len(m.reshapes) > 0
-	}
-	return false
+// No proof compares everything a start-up's order decides: a move leaves variables out of the compared order, a package
+// rename changes the order in which a binary starts its packages, and every change of an import may. Each holds only
+// when no module code does more at start-up than compute its variables. The proof checks that rule itself, over the
+// whole tree of each side it compares: the gate's archcheck row may never have judged either.
+
+// changesGo reports a commit that adds, deletes or changes a Go file.
+func changesGo(before, after *side) bool {
+	isGo := func(name string) bool { return strings.HasSuffix(name, ".go") }
+	return slices.ContainsFunc(before.changed, isGo) || slices.ContainsFunc(after.changed, isGo)
 }
 
-// startupRefusals refuses each start-up effect the before or after tree holds, for a map whose proof rests on there
-// being none, and loads each tree into its side.
-func (m *renameMap) startupRefusals(before, after *side, beforeTree, afterTree string) ([]string, error) {
-	if !m.restsOnPureStartup() {
+// startupRefusals refuses each start-up effect the before or after tree holds, for a commit that changes a Go file, and
+// loads each tree into its side.
+func startupRefusals(before, after *side, beforeTree, afterTree string) ([]string, error) {
+	if !changesGo(before, after) {
 		return nil, nil
 	}
 	loader := startupfx.NewLoader() // both sides link the same libraries

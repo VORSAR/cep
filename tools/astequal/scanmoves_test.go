@@ -18,7 +18,7 @@ func movedFileWith(extra ...string) (before, after []string) {
 func TestRenamesMovedFileBaseNameLeftRefused(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, text, line string }{
-		{"q/w_test.go", "package q\n\nimport \"path\"\n\nvar W = path.Join(\"d\", \"z.go\")\n",
+		{"q/w_test.go", "package q\n\nimport \"path\"\n\nfunc W() string { return path.Join(\"d\", \"z.go\") }\n",
 			`leftover q/w_test.go:5: "z.go" (string)`},
 		{"ci.yaml", "steps:\n  - run: go test ./p # z.go here is a comment\n  - file: z.go\n",
 			`leftover ci.yaml:3: "z.go" (string)`},
@@ -101,7 +101,8 @@ func keepsBase() bool {
 
 func TestRenamesMovedFileBaseNameKeptEqual(t *testing.T) {
 	t.Parallel()
-	before, after := movedFileWith("q/w.go", "package q\n\nimport \"path\"\n\nvar W = path.Join(\"d\", \"z.go\")\n")
+	before, after := movedFileWith("q/w.go",
+		"package q\n\nimport \"path\"\n\nfunc W() string { return path.Join(\"d\", \"z.go\") }\n")
 	kept := `"kept": [{"file": "q/w.go", "line": 5, "index": 0, "text": "\"z.go\""}]`
 	dir, from, to := movedRepo(t, before, after, strings.Replace(fileMoveMap, `"files"`, kept+`, "files"`, 1))
 	wantMoveEqual(t, dir, from, to)
@@ -112,7 +113,7 @@ func TestRenamesMovedFileBaseNameKeptEqual(t *testing.T) {
 // naming an unrelated file is refused by the token rule.
 func TestRenamesMovedFileBaseNameLiteral(t *testing.T) {
 	t.Parallel()
-	const witness = "package q\n\nimport \"path\"\n\nvar W = path.Join(\"d\", \"%s\")\n"
+	const witness = "package q\n\nimport \"path\"\n\nfunc W() string { return path.Join(\"d\", \"%s\") }\n"
 	before, _ := movedFileWith("q/w_test.go", strings.ReplaceAll(witness, "%s", "z.go"))
 	for _, tc := range []struct{ to, reason string }{
 		{"b.go", ""},

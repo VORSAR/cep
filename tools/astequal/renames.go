@@ -71,8 +71,8 @@ func renamesVerdict(dir, mapPath, before, after string) (renameOutcome, error) {
 // compareRevisionSides loads both sides with one file set, each with the changed paths, its tracked paths and the bytes
 // of its tracked files, and compares them under the map; when the compare finds no difference, the leftover scan at the
 // after side; when nothing is refused, rule G's check 1 and rule R run in the after side's tree, kept until they have
-// run. The nothing-compared refusal names the two revisions. A map whose proof assumes a start-up with no effects is
-// compared only when neither tree has one (startupRefusals).
+// run. The nothing-compared refusal names the two revisions. A commit that changes a Go file is compared only when
+// neither tree has a start-up effect (startupRefusals).
 func compareRevisionSides(dir, before, after string, m *renameMap, changed []string) (renameOutcome, error) {
 	fset := token.NewFileSet()
 	b, beforeTree, cleanupBefore, err := loadChangedSide(dir, before, changed, fset)
@@ -85,7 +85,7 @@ func compareRevisionSides(dir, before, after string, m *renameMap, changed []str
 		return renameOutcome{}, err
 	}
 	defer cleanupAfter()
-	if refused, err := m.startupRefusals(&b, &a, beforeTree, afterTree); err != nil || len(refused) > 0 {
+	if refused, err := startupRefusals(&b, &a, beforeTree, afterTree); err != nil || len(refused) > 0 {
 		return renameOutcome{refused: refused, kind: m.kind()}, err
 	}
 	if m.kind() != kindRename {
