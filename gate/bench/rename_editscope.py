@@ -32,7 +32,8 @@ def scan_refusals(
     names no occurrence of an old spelling (scankept.go's unmatchedKeptRefusals; a .py file's are rename_strings'),
     then each literals or edits entry renaming a run the scan would not flag (rename_editscope.py).
     The second list holds the lines printed but not refused: `distinctive: <spelling>` or `scoped: <spelling> (<n>
-    other uses)` per resolved entry, then `checked <path>:<line>: <old>` per hit in a checked document. A kept entry's
+    other uses)` per resolved entry, then `checked <path>:<line>: <old>` per hit in a checked document, then each edit
+    of a literals-only map, which the edit scope does not judge (rename_strings.label_lines). A kept entry's
     occurrence is not a hit: before_texts (path → text at the before side) carry each entry to the after side."""
     needles, report = rename_scan.needles(before_index, before_texts, after_texts, rmap, resolved)
     before_nets = rename_scan.nets_values(before_texts.get(rename_map.NETS_FILE, ""))
@@ -52,8 +53,10 @@ def scan_refusals(
                     message, into = f'leftover {path}:{line}: "{token}" ({needle.kind})', refused
                 if message not in into:
                     into.append(message)
-    scope_refused = edit_scope_refusals(before_index, before_texts, rmap, resolved, needles)
-    return refused + rename_scan.unmatched_kept_refusals(rmap, used) + scope_refused, report + checked
+    refused += rename_scan.unmatched_kept_refusals(rmap, used)
+    if rename_strings.is_literals_only(rmap):  # its edits rename nothing the scan looks for: the reviewers read each
+        return refused, report + checked + rename_strings.label_lines(before_texts, rmap)
+    return refused + edit_scope_refusals(before_index, before_texts, rmap, resolved, needles), report + checked
 
 
 def edit_scope_refusals(

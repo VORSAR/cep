@@ -597,6 +597,21 @@ def _label_refusal(literal: rename_map.LiteralEdit, start: int, reads: _LabelRea
     return f"{shown} {MORE_THAN_A_LABEL}: {reason}" if reason else ""
 
 
+def label_lines(before: dict[str, str], rmap: rename_map.RenameMap) -> list[str]:
+    """Each entry of a literals-only map for the reviewers, who alone judge its text: `label <file>:<line>: "<old>" →
+    "<new>"`, the two whole values of a Python string, the two spellings in any other file."""
+    lines: list[str] = []
+    for i, literal in enumerate(rmap.literals):
+        text = before.get(literal.file, "")
+        start, _ = locate_literal(i, literal, text)
+        old, new = literal.from_, literal.to
+        edited = text[:start] + new + text[start + len(old) :]
+        if literal.file.endswith(".py") and (edits := _edited_strings(text, edited)):
+            old, new = str(edits[0][0].value), edits[0][1]
+        lines.append(f'label {literal.file}:{text.count(chr(10), 0, start) + 1}: "{old}" → "{new}"')
+    return lines
+
+
 def _edited_strings(before: str, after: str) -> list[tuple[ast.Constant, str]] | None:
     """Each string constant that two texts of a module differ in, as the first one's tree holds it, with its new value;
     None when they differ in anything else, or either is no Python. Docstrings count: they are strings of the trees."""
