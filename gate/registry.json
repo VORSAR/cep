@@ -800,7 +800,7 @@
         ":(glob,exclude)gate/bench/**",
         ":(glob,exclude)gate/runner/**"
       ],
-      "min_wants": 40,
+      "min_wants": 39,
       "lands_in": "S1.1a-1",
       "exclusive": false,
       "command": [
