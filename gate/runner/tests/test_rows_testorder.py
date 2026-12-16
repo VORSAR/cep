@@ -192,9 +192,14 @@ class TestOrder(GoRows):
         env = {**support.go_env(), "GATE_ROW_DIR": row_dir, "VORSAR_CEP_WORKERS": "2"}
         with open(os.path.join(self.root, "row.out"), "wb") as out:
             proc = subprocess.Popen(
-                wrapper("testorder"), cwd=self.repo, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=out,
+                wrapper("testorder"),
+                cwd=self.repo,
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=out,
+                stderr=out,
                 start_new_session=True,
-            )  # fmt: skip  # aligned arguments
+            )
         self.addCleanup(proc.wait)
         self.addCleanup(proc.kill)
         w.started(1)
