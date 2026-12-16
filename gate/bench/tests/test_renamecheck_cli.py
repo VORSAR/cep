@@ -110,7 +110,7 @@ class CommandLineTest(RepoCase):
 
     def test_cli_test_method_rename_beside_a_format_shape_exit_0(self) -> None:
         """A tree that builds source text by str.format(**…) on a module-level string (as
-        gate/bench/tests/test_renamecheck_fixround.py does) builds no member: a test method's rename is compared."""
+        gate/bench/tests/test_rename_scopes.py does) builds no member: a test method's rename is compared."""
         shape = (
             'SHAPE = (\n    "def {a}():\\n"\n    "    return {b}\\n"\n)\nNAMES = {"a": "a", "b": "b"}\n\n\n'
             "def gen(**names):\n    spelled = NAMES | names\n    return SHAPE.format(**spelled)\n\n\n"
