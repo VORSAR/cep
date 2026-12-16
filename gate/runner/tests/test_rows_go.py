@@ -186,6 +186,9 @@ class Vet(GoRows):
 
 
 class Unit(GoRows):
+    """The unit row's world: a package with a passing or a failing test, and the row run over it. It holds no test, so
+    the race and the cpu tests that read its sources run none of the unit row's."""
+
     SCOPE = ("go", "./...")
     GOOD = 'package p\n\nimport "testing"\n\nfunc TestOk(t *testing.T) {}\n'
     BAD = 'package p\n\nimport "testing"\n\nfunc TestBad(t *testing.T) { t.Fatal("no") }\n'
@@ -199,6 +202,8 @@ class Unit(GoRows):
         self.track(f"{name}/a.go", "package p\n\nfunc F() int { return 1 }\n")
         self.track(f"{name}/a_test.go", test)
 
+
+class UnitWrapper(Unit):
     def test_passing_packages(self):
         self.package("a")
         self.package("b")
