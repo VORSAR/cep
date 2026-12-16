@@ -14,7 +14,8 @@ import (
 // node itself and knows no list of forms, so no child, mark or token can be left out unsaid; what it does leave out, or
 // prints another way, is said here:
 //   - a position prints as set or unset, which is what it tells beside its place (an alias's =, a call's ...);
-//   - comments and go/ast's deprecated object links are left out (isUncompared);
+//   - comments and go/ast's deprecated object links are left out (isUncompared), but for the //go: lines, which follow
+//     the tree (besideText);
 //   - a selector on an imported package name prints as its object alone, since a qualifier comes or goes with a move;
 //   - a path-shaped string literal prints as the path form reads it (when form is set), and any other constant the code
 //     opens after its path.
@@ -25,7 +26,7 @@ func unqualifiedText(c *typeCheckedSide, node ast.Node, form *pathForm) string {
 	name := c.fset.Position(node.Pos()).Filename
 	info := c.typeInfoOfFile(name)
 	p := syntaxPrinter{info: info, form: form, paths: opened(info, node)}
-	text := keywordOf(c.files[name], node) + p.text(node)
+	text := keywordOf(c.files[name], node) + p.text(node) + besideText(c, node)
 	if fn, ok := node.(*ast.FuncDecl); ok {
 		if output := exampleOutput(fn, c.files[name].Comments); output != "" {
 			text += "output comment:\n" + output

@@ -46,7 +46,7 @@ func compareMerges(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 		_, dropped := rename[keyer.key(obj)]
 		return dropped
 	})
-	return ex, nil, mergeDiffers(merges, bi, ai, ac), refused
+	return ex, nil, mergeDiffers(merges, bi, ai, bc, ac), refused
 }
 
 // mergeIndexes are a merge's three declaration indexes: the before side as it is and read through beforeKey, and the
@@ -155,22 +155,29 @@ func (mg resolvedMerge) shadowsAt(c *typeCheckedSide, cu typeCheckedUnit, id *as
 }
 
 // mergeDiffers are steps 2 and 3 of a merge: each drop's text, its own key read as keep's, equal to keep's at the
-// before side; each drop gone after; keep declared after with its before text.
-func mergeDiffers(merges []resolvedMerge, bi, ai *declIndex, ac *typeCheckedSide) []string {
+// before side, and so is what stands beside it (besideText); each drop gone after; keep declared after with its before
+// text and what stood beside it.
+func mergeDiffers(merges []resolvedMerge, bi, ai *declIndex, bc, ac *typeCheckedSide) []string {
 	var differ []string
 	for _, mg := range merges {
-		keepText := bi.textOf(mg.keep.sym)
+		keepText, keepBeside := bi.textOf(mg.keep.sym), besideText(bc, declNodeOf(bc, mg.keep.obj))
 		for _, d := range mg.drops {
 			if dropText := replaceKey(bi.textOf(d.sym), d.sym, mg.keep.sym); dropText != keepText {
 				differ = append(differ, fmt.Sprintf("merges[%d]: %s differs from %s", mg.index, d.path, mg.keep.path),
 					fmt.Sprintf("merges[%d]: first differing line: %s", mg.index, firstDifferingTexts(dropText, keepText)))
+			}
+			if beside := besideText(bc, declNodeOf(bc, d.obj)); beside != keepBeside {
+				differ = append(differ, fmt.Sprintf("merges[%d]: %s differs from %s in what stands beside it", mg.index, d.path,
+					mg.keep.path), fmt.Sprintf("merges[%d]: first differing line: %s", mg.index,
+					firstDifferingTexts(beside, keepBeside)))
 			}
 			if o, _ := parseTestObject(d.path); lookupTestObject(ac, o) != nil {
 				differ = append(differ, fmt.Sprintf("merges[%d]: %s is still declared after the merge", mg.index,
 					d.path))
 			}
 		}
-		if after := ai.textOf(mg.keep.sym); after == "" || after != keepText {
+		kept := besideText(ac, declNodeOf(ac, lookupTestObject(ac, mustTestObject(mg.keep.path))))
+		if after := ai.textOf(mg.keep.sym); after == "" || after != keepText || kept != keepBeside {
 			differ = append(differ, fmt.Sprintf("merges[%d]: %s changed in a merge commit", mg.index, mg.keep.path))
 		}
 	}
