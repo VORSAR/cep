@@ -629,8 +629,10 @@ class _Rewrites:
 
     def collect(self) -> list[tuple[ast.AST, str, str]]:
         refs = rename_scopes.references(self.index, self.module, self.hierarchy)
+        variables = self.comprehension_keys(refs)
         for node, reference in refs.items():
-            self.found.append((node, "id" if isinstance(node, ast.Name) else "attr", self.key(reference)))
+            key = variables.get(node) or self.key(reference)
+            self.found.append((node, "id" if isinstance(node, ast.Name) else "attr", key))
         for statement in self.index[self.module].tree.body:
             self.walk(statement, (), "module")
         imports = rename_repo.external_imports(self.index, self.index[self.module].tree)
@@ -643,6 +645,31 @@ class _Rewrites:
             elif isinstance(node, ast.MatchClass):
                 node.kwd_attrs = [self.pattern_keyword(refs.get(node.cls), name) for name in node.kwd_attrs]
         return self.found
+
+    def comprehension_keys(self, refs: dict[ast.expr, rename_scopes.Reference]) -> dict[ast.expr, str]:
+        """The key of each variable of a list, set or dict comprehension outside every def and class, which the symbol
+        table counts among the module's names (PEP 709): #<name>@<k> within its top-level statement, as a lambda's
+        own name, k the comprehension's place there. The first iterable is read outside it, and what := binds in it is
+        the module's."""
+        keys: dict[ast.expr, str] = {}
+        for statement in self.index[self.module].tree.body:
+            inside: list[ast.AST] = [statement]
+            place = 0
+            while inside:  # outer comprehensions before the ones in them, whose own variables hide theirs
+                node = inside.pop(0)
+                inside += ast.iter_child_nodes(node)
+                if not isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp)):
+                    continue
+                place += 1
+                targets = [n for g in node.generators for n in ast.walk(g.target) if isinstance(n, ast.Name)]
+                own = {n.id for n in targets if isinstance(n.ctx, ast.Store)}
+                outside = set(ast.walk(node.generators[0].iter))
+                for name in ast.walk(node):
+                    if isinstance(name, ast.Name) and name.id in own and name not in outside:
+                        variable = rename_scopes.Binding(self.module, (), name.id)
+                        if refs.get(name) == variable:
+                            keys[name] = f"#{self.spellings.get(variable, name.id)}@comprehension {place}"
+        return keys
 
     def pattern_keyword(self, cls: rename_scopes.Reference | None, name: str) -> str:
         """A class pattern's keyword, which reads the attribute name: the member of the repo class cls resolves to; of

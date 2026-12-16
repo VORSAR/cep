@@ -461,6 +461,49 @@ class ScopesOfAModuleLevelStatementMove(unittest.TestCase):
         self.assert_moves("EDITS = tuple(t * u for t in (1, 2) for u in (t, 3))\n")
         self.assert_not_a_copy("EDITS = tuple(t for t in (1, 2))\n", "EDITS = tuple(-t for t in (1, 2))\n")
 
+    def test_a_module_level_comprehension_moves(self) -> None:
+        for text in (
+            "EDITS = [t + u for t in (1, 2) for u in (t, 3)]\n",
+            "EDITS = {t for t in (1, 2)} | {t + 1 for t in (3, 4)}\n",
+            "EDITS = {t: (lambda u: t + u) for t in (1, 2)}\n",
+            "EDITS = [[t for t in range(t)] for t in (1, 2)]\n",
+            "@print([t for t in (1, 2)])\ndef EDITS(x=[t for t in (1, 2)]):\n    return x\n",
+        ):
+            with self.subTest(text):
+                self.assert_moves(text)
+
+    def test_a_moved_comprehension_that_changes_is_unequal(self) -> None:
+        for before, after in (
+            ("EDITS = [t for t in (1, 2)]\n", "EDITS = [-t for t in (1, 2)]\n"),
+            ("EDITS = [t * u for t in (1, 2) for u in (3, 4)]\n", "EDITS = [u * t for t in (1, 2) for u in (3, 4)]\n"),
+            ("EDITS = [[t for t in range(t)] for t in (1, 2)]\n", "EDITS = [[u for t in range(t)] for u in (1, 2)]\n"),
+            ("EDITS = [t for t in (1, 2) if t]\n", "EDITS = [t for t in (1, 2)]\n"),
+        ):
+            with self.subTest(after):
+                self.assert_not_a_copy(before, after)
+
+    def test_a_moved_comprehension_reading_a_name_of_the_module_is_unequal(self) -> None:
+        """The first iterable is read outside the comprehension; a := in it binds a name of the module."""
+        before = IMPORTS + "\nFIRST = (lambda t: t, lambda t: -t)\n"
+        for text in ("EDITS = [len for len in len]\n", "EDITS = [(u := t) for t in (1, 2)]\n"):
+            with self.subTest(text):
+                to_head = SCOPES_AFTER + "\n\ndef len(x):\n    return 1\n"
+                got = _moved(text, text, "EDITS", from_head=before, to_head=to_head)
+                self.assertEqual(got, _not_a_copy("EDITS"))
+
+    def test_a_moved_comprehension_storing_into_an_object_of_the_module_is_unequal(self) -> None:
+        heads = (IMPORTS + f"\nif KEEPS:\n    d = {held}\n" for held in ("{}", "{1: 1}"))
+        text = "EDITS = [0 for d[0] in (1, 2)]\n"
+        got = _moved(text, text, "EDITS", from_head=next(heads), to_head=next(heads))
+        self.assertEqual(got, _not_a_copy("EDITS"))
+
+    def test_a_comprehensions_variable_renamed_with_the_module_name_it_shares_is_unequal(self) -> None:
+        before = {A: "t = 1\nL = [t for t in (1, 2)]\nM = t\n"}
+        for after in ("u = 1\nL = [t for t in (1, 2)]\nM = t\n", "u = 1\nL = [u for t in (1, 2)]\nM = u\n"):
+            with self.subTest(after):
+                verdict = _compare(before, {A: after}, _map(py=(("gate.canary.a", "t", "u"),)))
+                self.assertNotEqual((verdict.refused, verdict.differ), ((), ()))
+
     def test_a_nested_lambda_moves(self) -> None:
         self.assert_moves("EDITS = lambda t: lambda u: (lambda t: t + u)(t)\n")
         self.assert_not_a_copy("EDITS = lambda t: lambda u: t\n", "EDITS = lambda t: lambda u: u\n")
