@@ -14,11 +14,11 @@ import unittest
 from gate.bench import rename_map, rename_scopes
 
 
-def module_bindings(tree: ast.Module) -> list[str]:
+def module_bindings(tree: ast.Module, *, comprehensions: bool = True) -> list[str]:
     """Each binding of a name in a module's own scope, once per binding: what a statement outside every function and
     class body binds (a def's or class's name, an assignment's, an import's, a loop's, a with's, an except's, a
-    pattern's), and each name a global statement anywhere declares. A comprehension's names count too, which only
-    makes the rules reading this stricter."""
+    pattern's), and each name a global statement anywhere declares. A comprehension's variables count too, which only
+    makes the rules reading this stricter, unless comprehensions is false."""
     names = [name for node in ast.walk(tree) if isinstance(node, ast.Global) for name in node.names]
     stack: list[ast.AST] = [tree]
     while stack:
@@ -31,6 +31,8 @@ def module_bindings(tree: ast.Module) -> list[str]:
                     stack += [part for part in ast.iter_child_nodes(child) if not any(part is s for s in child.body)]
                 case ast.Lambda():
                     stack.append(child.args)
+                case ast.comprehension() if not comprehensions:
+                    stack.append(ast.Tuple([child.iter, *child.ifs], ast.Load()))  # its target is its own
                 case ast.Name(ctx=ast.Store() | ast.Del()):
                     names.append(child.id)
                 case ast.alias():
@@ -44,6 +46,20 @@ def module_bindings(tree: ast.Module) -> list[str]:
                 case _:
                     stack.append(child)
     return names
+
+
+def binding_counts(tree: ast.Module) -> collections.Counter[str]:
+    """How often a module's own scope binds each name: a comprehension's variables are its own, and every `import a.b`
+    of one package binds the one package."""
+    packages = [
+        alias.name.partition(".")[0]
+        for statement in tree.body
+        if isinstance(statement, ast.Import)
+        for alias in statement.names
+        if not alias.asname
+    ]
+    again = collections.Counter(packages) - collections.Counter(set(packages))
+    return collections.Counter(module_bindings(tree, comprehensions=False)) - again
 
 
 # The functions that give a plain value whatever their arguments are, never a class. Any other may hand on a class.
