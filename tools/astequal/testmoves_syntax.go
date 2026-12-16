@@ -20,8 +20,8 @@ import (
 //   - a path-shaped string literal prints as the path form reads it (when form is set), and any other constant the code
 //     opens after its path.
 //
-// A spec is printed under its declaration's keyword, which is no part of it. An Example's output comment, which go test
-// checks, follows as the canonical form prints it.
+// A spec is printed under its declaration's keyword, which is no part of it, and a constant with its value. An
+// Example's output comment, which go test checks, follows as the canonical form prints it.
 func unqualifiedText(c *typeCheckedSide, node ast.Node, form *pathForm) string {
 	name := c.fset.Position(node.Pos()).Filename
 	info := c.typeInfoOfFile(name)
@@ -38,14 +38,8 @@ func unqualifiedText(c *typeCheckedSide, node ast.Node, form *pathForm) string {
 // keywordOf is the keyword of the declaration of file that holds the spec node, on a line of its own; "" for any other
 // node.
 func keywordOf(file *ast.File, node ast.Node) string {
-	for _, decl := range file.Decls {
-		if gd, ok := decl.(*ast.GenDecl); ok {
-			for _, spec := range gd.Specs {
-				if spec == node {
-					return gd.Tok.String() + "\n"
-				}
-			}
-		}
+	if gd, _ := groupOf(file, node); gd != nil {
+		return gd.Tok.String() + "\n"
 	}
 	return ""
 }

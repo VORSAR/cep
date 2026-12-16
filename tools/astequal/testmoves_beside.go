@@ -3,17 +3,56 @@ package main
 import (
 	"go/ast"
 	"go/token"
+	"go/types"
 	"slices"
 	"strings"
 )
 
 // besideText is what decides what a package-level declaration of c means beside its own tree, one line each: the //go:
-// lines the compiler reads for it. "" for a nil node.
+// lines the compiler reads for it, and what its group gives a constant. "" for a nil node.
 func besideText(c *typeCheckedSide, node ast.Node) string {
 	if node == nil {
 		return ""
 	}
-	return goLines(c.files[c.fset.Position(node.Pos()).Filename], node)
+	name := c.fset.Position(node.Pos()).Filename
+	return goLines(c.files[name], node) + constantValues(c.files[name], c.typeInfoOfFile(name), node)
+}
+
+// groupOf is the declaration of file that holds the spec node, and the spec's index in it; nil for any other node.
+func groupOf(file *ast.File, node ast.Node) (*ast.GenDecl, int) {
+	for _, decl := range file.Decls {
+		if gd, ok := decl.(*ast.GenDecl); ok {
+			if i := slices.IndexFunc(gd.Specs, func(s ast.Spec) bool { return s == node }); i >= 0 {
+				return gd, i
+			}
+		}
+	}
+	return nil, 0
+}
+
+// constantValues are the values the type checker gives the constants of the spec node, which iota takes from the spec's
+// place in its group, and, for a spec with no expression, the type and the expressions of the one it repeats, which
+// give its type; "" for a node that declares no constant.
+func constantValues(file *ast.File, info *types.Info, node ast.Node) string {
+	gd, index := groupOf(file, node)
+	if gd == nil || gd.Tok != token.CONST {
+		return ""
+	}
+	spec, p := gd.Specs[index].(*ast.ValueSpec), syntaxPrinter{info: info}
+	for _, name := range spec.Names {
+		if c, ok := info.Defs[name].(*types.Const); ok {
+			p.line("is %s", c.Val().ExactString())
+		}
+	}
+	if len(spec.Values) > 0 {
+		return p.b.String()
+	}
+	from := spec
+	for i := index; len(from.Values) == 0 && i > 0; i-- { // the first of a group always has one
+		from = gd.Specs[i-1].(*ast.ValueSpec)
+	}
+	p.node("repeats ", &ast.ValueSpec{Type: from.Type, Values: from.Values})
+	return p.b.String()
 }
 
 // goLines are the //go: lines of file that belong to the declaration or spec node, in order: the compiler reads one for
