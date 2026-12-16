@@ -1052,9 +1052,14 @@ class ProgramText(Rule):
                 "joined": (f'PROGRAM = "from {PACKAGE}." + "test_a import ROOT"\n', 1, want),
                 "bytes": (f'PROGRAM = b"{line}"\n', 1, want),
                 "from the package": (
-                    f'PROGRAM = "from {PACKAGE} import (support_b, test_a)"\n',
+                    f'PROGRAM = "from {PACKAGE} import (support_z, test_a)"\n',
                     1,
-                    self.imports(repr(f"from {PACKAGE} import (support_b, test_a)")),
+                    self.imports(repr(f"from {PACKAGE} import (support_z, test_a)")),
+                ),
+                "a support module": (
+                    f'PROGRAM = "from {PACKAGE} import support_b"\n',
+                    1,
+                    self.imports(repr(f"from {PACKAGE} import support_b"), "support_b"),
                 ),
                 "a plain import": (
                     f'PROGRAM = "import os, {PACKAGE}.test_a as a"\n',
@@ -1111,7 +1116,6 @@ class ProgramText(Rule):
                 "an invented module": 'TEXT = "from gate.zz.tests.test_a import ROOT"\n',
                 "a name as data": f'DATA = {{"from": "{PACKAGE}.test_a", "ROOT": "ROOT"}}\n',
                 "a product module": 'TEXT = "from gate.x.prod import ROOT"\n',
-                "a support module, which clause 8 leaves": f'TEXT = "from {PACKAGE} import support_b"\n',
                 "a computed product module": 'def f(x):\n    return f"import gate.x.{x}"\n',
                 "prose": method('self.assertTrue(1, "the import of test_a")'),
             }

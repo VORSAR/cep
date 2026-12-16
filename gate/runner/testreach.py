@@ -17,8 +17,7 @@ clauses 1e and 3 judge. One clause each:
 5. the values, decorators, defaults and base classes evaluated as the module loads have no effect;
 6. a test does not read its own module's name or a docstring;
 7. a function changes no value the module's tests share;
-8. no string holds an import of a `test_*` module that exists: the text of a program a child process runs. One that
-   imports a support module is not refused, so a move of a support module's name looks for it by text.
+8. no string holds an import of a test or support module that exists: the text of a program a child process runs.
 
 A name is resolved through the file's imports, then through the bindings of each module of gate/ it names. An import
 anywhere in a file counts for all of it, so a shadowed name is refused, never missed. Whatever the rule cannot resolve
@@ -463,7 +462,6 @@ class _Reach:
 
     def __init__(self, tree: _Tree, file: _File) -> None:
         self.tree, self.file = tree, file
-        self.programs = {m for m in tree.tests if m.rpartition(".")[2].startswith("test_")}  # clause 8's
         self.modules: dict[str, set[str]] = {}  # a local name -> the test modules an import binds it to
         for name, targets in file.names.items():
             if found := targets & tree.tests:
@@ -826,10 +824,10 @@ class _Reach:
         """The test module a dotted name in a program names; for a computed name, the first one it may name."""
         head, hole, _ = name.partition(HOLE)
         if not hole:
-            found = _within(name, self.programs)
+            found = _within(name, self.tree.tests)
             return {found} if found else set()
         in_tests = head.rpartition(".")[0] in self.tree.packages
-        return set(sorted(m for m in self.programs if in_tests and m.startswith(head))[:1])
+        return set(sorted(m for m in self.tree.tests if in_tests and m.startswith(head))[:1])
 
 
 class _Setup:
