@@ -486,8 +486,8 @@ def _module_differences(
 
     if module not in before.forms or module not in after.forms:
         # a module on one side only may hold any import that brings no test
-        if name := (after if module in after.forms else before).brings.bringing(module):
-            return [f"{module}: import {name} may bring tests"]
+        if names := (after if module in after.forms else before).brings.bringing(module):
+            return [f"{module}: import {name} may bring tests" for name in names]
         side, exempt = (after, gains | {"__all__"}) if module in after.forms else (before, leaving)
         rest = [
             form
@@ -710,6 +710,7 @@ def compare_split(
         f"split {lost[i]}: {i} is no longer run and removed does not list it" for i in sorted(lost) if i not in removed
     ]
     supports = {move.to for move in rmap.moves}
+    brought = rename_brings.Brings(bi), rename_brings.Brings(ai)
     modules = sorted({rename_scopes.module_of_path(p) for p in changed if p.endswith(".py")} | set(judged))
     statements = 0
     for module in modules:
@@ -733,6 +734,10 @@ def compare_split(
             )
         old_side, new_side = sides
         statements += len(new_side or [])
+        # the supports' imports are compared nowhere else
+        gained = brought[1].bringing(module) if module in judged and module in ai else []
+        gained = [name for name in gained if module not in bi or brought[0].name_is_free(module, name)]
+        differ += [f"{module}: import {name} may bring tests" for name in gained]
         if old_side is None or new_side is None:
             # a module on one side only (the new support module) holds imports and the split classes alone
             one_sided = new_side if new_side is not None else old_side or []

@@ -73,9 +73,15 @@ def _is_test_name(name: str) -> bool:
 
 
 def _deleted(tree: ast.Module) -> set[str]:
-    """The names a module deletes at its top level: unittest, which loads the module whole, never sees them."""
-    targets = [t for s in tree.body if isinstance(s, ast.Delete) for t in s.targets]
-    return {t.id for t in targets if isinstance(t, ast.Name)}
+    """The names a module deletes at its top level and does not bind again: unittest, which loads the module whole,
+    never sees them."""
+    gone: set[str] = set()
+    for statement in tree.body:
+        if isinstance(statement, ast.Delete):
+            gone |= {target.id for target in statement.targets if isinstance(target, ast.Name)}
+        else:
+            gone -= set(module_bindings(ast.Module([statement], [])))
+    return gone
 
 
 class Brings:
@@ -110,11 +116,11 @@ class Brings:
             if (alias.asname or alias.name.partition(".")[0]) == name
         )
 
-    def bringing(self, module: str) -> str:
-        """The first name an import of a module's top level binds that may bring it a test, "" when there is none."""
+    def bringing(self, module: str) -> list[str]:
+        """The names the imports of a module's top level bind that may bring it a test, in order."""
         imports = [s for s in self.index[module].tree.body if isinstance(s, (ast.Import, ast.ImportFrom))]
         names = [alias.asname or alias.name.partition(".")[0] for s in imports for alias in s.names]
-        return next((name for name in names if not self.name_is_free(module, name)), "")
+        return [name for name in names if not self.name_is_free(module, name)]
 
     def name_brings_no_test(self, source: str, name: str) -> bool:
         """Whether `from source import name` binds no test: a name a module imported itself is followed to where it

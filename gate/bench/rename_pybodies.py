@@ -383,8 +383,8 @@ def _judge(
         one_sided = module not in sides.elements[0] or module not in sides.elements[1]
         if element.kind == "import" and one_sided:
             side = 0 if module in sides.elements[0] else 1
-            if name := sides.brings[side].bringing(module):
-                differ.append(f"{module}: import {name} may bring tests")
+            if names := sides.brings[side].bringing(module):
+                differ += [f"{module}: import {name} may bring tests" for name in names]
                 reported.add(key)
             continue
         if element.kind in ("import", "statement"):
