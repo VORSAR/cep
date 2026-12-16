@@ -2,6 +2,7 @@
 borrowers onto it, a test move between test modules, and a base split with the inherited runs it removes."""
 
 import ast
+import collections
 import dataclasses
 from collections.abc import Callable, Collection, Mapping
 
@@ -361,15 +362,6 @@ def _attributes_of(tree: ast.Module, local: str) -> set[str]:
     }
 
 
-def _from_imports(tree: ast.Module, module: str) -> list[int]:
-    """The positions of a module's top-level `from <module> import …` statements."""
-    return [
-        k
-        for k, statement in enumerate(tree.body)
-        if isinstance(statement, ast.ImportFrom) and statement.module == module and not statement.level
-    ]
-
-
 def _module_switches(
     before: dict[str, rename_scopes.PyModule],
     after: dict[str, rename_scopes.PyModule],
@@ -436,12 +428,11 @@ def _import_differences(
     for local in _leaving_reads(module, before, after, plan, old_at):
         expected.pop(local, None)
     wrong = {local for local in expected.keys() | new.keys() if expected.get(local) != new.get(local)}
-    # at most one new import statement per support module a name moves to; one statement may serve several entries
-    for to in sorted(set(plan.leaves.values())):
-        at_before = _from_imports(before.index[module].tree, to)
-        at_after = _from_imports(after.index[module].tree, to)
-        if len(at_after) > len(at_before) + 1:
-            return [f"{module}: statement {at_after[len(at_before) + 1] + 1} differs"]
+    # the tables hold one target a name, so a name bound twice is judged by neither
+    was, now = (
+        collections.Counter(rename_brings.module_bindings(s.brings.index[module].tree)) for s in (before, after)
+    )
+    wrong |= {local for local in new if now[local] > max(1, was[local])}
     if not wrong:
         return []
     for k, locals_ in sorted(new_at.items()):

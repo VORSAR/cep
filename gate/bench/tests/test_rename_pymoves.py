@@ -208,17 +208,42 @@ class RepointTest(unittest.TestCase):
         code, lines = _verdict(before, {A: A_WITHOUT_HELPER, S: s_text, B: b_after}, _moves(_repoint("helper")))
         self.assertEqual((code, lines), (1, [f"renamecheck: {MB}: statement 2 differs"]))
 
-    def test_two_new_imports_from_one_support_module_are_unequal(self) -> None:
+    def _repointing_two(self, *imports: str, tail: str = "") -> tuple[int, list[str]]:
+        """The verdict on a borrower of test_a's helper and test_a2's other that imports both from the support module by
+        the statements imports, with tail after its class."""
         a2 = "gate/zz/tests/test_a2.py"
         a2_before = "def other(case):\n    case.assertTrue(case)\n"
         s_text = S_TEXT + "\n\n" + a2_before
-        b_before = B_FROM_A.replace("import helper\n", "import helper\nfrom gate.zz.tests.test_a2 import other\n")
-        b_after = B_FROM_A.replace(f"from {MA} import helper\n", f"from {MS} import helper\nfrom {MS} import other\n")
+        reads = B_FROM_A.replace("helper(self, 1)", "helper(self, 1)\n        check(self)") + tail
+        own = f"from {MA} import helper\n"
+        b_before = reads.replace(own, own + "from gate.zz.tests.test_a2 import other as check\n")
+        b_after = reads.replace(own, "".join(f"{statement}\n" for statement in imports))
         before = {A: A_NOT_USING, a2: a2_before + "\n\nY = 1\n", S: s_text, B: b_before}
         after = {A: A_WITHOUT_HELPER, a2: "Y = 1\n", S: s_text, B: b_after}
-        moves = _moves(_repoint("helper"), _repoint("other", frm="gate.zz.tests.test_a2"))
-        code, lines = _verdict(before, after, moves)
-        self.assertEqual((code, lines), (1, [f"renamecheck: {MB}: statement 3 differs"]))
+        return _verdict(before, after, _moves(_repoint("helper"), _repoint("other", frm="gate.zz.tests.test_a2")))
+
+    def test_repoint_whose_as_name_gets_its_own_statement_is_equal(self) -> None:
+        """ruff writes `import x as y` as a statement of its own, so the imports of one support module are a set of
+        (module, name, the name bound), in whatever statements."""
+        for imports in (
+            (f"from {MS} import helper", f"from {MS} import other as check"),
+            (f"from {MS} import other as check", f"from {MS} import helper"),
+            (f"from {MS} import helper, other as check",),
+        ):
+            with self.subTest(imports):
+                code, lines = self._repointing_two(*imports)
+                self.assertEqual(code, 0, lines)
+
+    def test_an_import_bound_twice_is_unequal(self) -> None:
+        """The set holds one of two bindings of a name, and what the module reads is the other."""
+        for imports in (
+            (f"from {MS} import helper", f"from {MS} import helper", f"from {MS} import other as check"),
+            (f"from {MS} import helper as check", f"from {MS} import helper, other as check"),
+        ):
+            with self.subTest(imports):
+                code, lines = self._repointing_two(*imports)
+                self.assertEqual(code, 1, lines)
+                self.assertIn(f"renamecheck: {MB}: statement 2 differs", lines)
 
     B_ROWS = (
         "import unittest\n\nfrom gate.zz.tests import test_a as rows\n\n\n"
