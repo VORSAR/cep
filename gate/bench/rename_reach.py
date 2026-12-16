@@ -7,6 +7,7 @@ cannot waive its own. A commit that changes a function holding one is refused, s
 """
 
 import ast
+import collections
 import os
 from collections.abc import Collection, Mapping
 
@@ -24,23 +25,74 @@ _FROM_BENCH = PROGRAM.format("from gate.bench.tests import support", BENCH)
 _FROM_DRIVERS = PROGRAM.format("from gate.proofs.drivers import support", DRIVERS)
 _FROM_RUNNER = PROGRAM.format("from gate.runner.tests import support", RUNNER)
 _FROM_RUNNER_TOO = PROGRAM.format("from gate.runner.tests import support, test_y as ty", RUNNER)
-# The findings of commits older than the rule, (path, the finding's text) -> the module a reader of which it hides, ""
-# for none: most of the strings are sample sources a tool parses, and only test_stop_children's are programs that run.
-# The sprint proves each of its commits again at its end, and those before the rule carry what was rewritten when it
-# came. A commit that changes what a hidden module holds on such a side is refused. The sprint's close-out deletes this
-# table.
-PAST_SITES: Mapping[tuple[str, str], str] = {
-    ("gate/bench/tests/support.py", LOOKUP.format("sys.modules")): BENCH,
-    ("gate/bench/tests/support.py", "__name__ is the module's own name; a moved test would read another"): "",
-    ("gate/bench/tests/test_renamecheck.py", LOOKUP.format("importlib.import_module")): "",
-    ("gate/bench/tests/test_testledger.py", _FROM_BENCH): "",
-    ("gate/runner/tests/test_breakit_s11c2.py", _FROM_DRIVERS): "",
-    ("gate/runner/tests/test_rows_testimports.py", _FROM_DRIVERS): "",
-    ("gate/runner/tests/test_rows_testimports.py", _FROM_RUNNER): "",
-    ("gate/runner/tests/test_rows_testimports.py", _FROM_RUNNER_TOO): "",
-    ("gate/runner/tests/test_stop_children.py", _FROM_DRIVERS): DRIVERS,
-    ("gate/runner/tests/test_teeth.py", _FROM_DRIVERS): "",
+SELF = "__name__ is the module's own name; a moved test would read another"
+BENCH_SUPPORT, TEETH = "gate/bench/tests/support.py", "gate/runner/tests/test_teeth.py"
+IMPORTS_ROW, STOPS = "gate/runner/tests/test_rows_testimports.py", "gate/runner/tests/test_stop_children.py"
+
+
+def _in(test_class: str, names: str) -> list[str]:
+    return [f"{test_class}.{name}" for name in names.split()]
+
+
+# The functions of test_teeth.py that hold the driver sources the teeth check counts, once each but for the last four.
+ONCE_IN_TEETH = [
+    "",
+    *_in(
+        "PythonCases",
+        "test_a_driver_with_only_green_cases_plants_nothing_red test_a_helper_that_is_not_a_test_is_not_counted "
+        "test_a_nested_def_that_is_called_counts test_a_pass_on_parity_is_no_pass_on_the_row "
+        "test_a_pass_on_the_row_under_test_counts_beside_a_red_case test_a_verdict_after_return_is_dead "
+        "test_a_verdict_in_a_nested_def_never_called_is_dead test_a_verdict_under_if_false_is_dead "
+        "test_assert_parity_passed_alone_never_counts test_assert_row_false_positional_is_red "
+        "test_assert_row_ok_false_by_keyword_is_red test_each_red_helper_is_a_red_case "
+        "test_three_helper_levels_are_too_deep test_two_helper_levels_count test_zero_cases_is_a_fault",
+    ),
+    *(
+        name
+        for test_class in ("RedCaseCounting", "StrengthRuleTightened")
+        for name in _in(
+            test_class,
+            "assertCaseFaulted assertCounted test_a_class_level_test_flag_is_a_fault "
+            "test_a_module_shape_that_changes_what_unittest_loads_is_a_fault test_the_real_driver_shapes_stay_legal",
+        )
+    ),
+]
+OFTEN_IN_TEETH = {
+    "RedCaseCounting.test_a_driver_may_not_define_a_verdict_helpers_name": 6,
+    "StrengthRuleTightened.test_a_driver_may_not_define_a_verdict_helpers_name": 6,
+    "RedRows.test_a_red_case_lands_on_the_literal_or_constant_row": 8,
+    "RedRows.test_where_the_row_comes_from": 8,
 }
+STOPPED = _in(
+    "DriverRunProcess",
+    "test_a_driver_whose_term_is_handled_outside_its_wait_still_passes_it_on "
+    "test_a_stop_while_the_child_starts_still_stops_it "
+    "test_a_stopped_driver_passes_the_term_to_its_nested_gate_before_any_kill",
+)
+# The findings of commits older than the rule: (path, the function, "" at the top level, the finding's text) -> (how
+# often the function has it, the module a reader of which it hides, "" for none). Most of the strings are sample
+# sources a tool parses, and only test_stop_children's are programs that run. The sprint proves each of its commits
+# again at its end, and those before the rule carry what was rewritten when it came. A commit keeps such a site as it
+# was: the after side may have none the before side has not, in a function that reads the same. A commit that changes
+# what a hidden module holds is refused. The sprint's close-out deletes this table.
+PAST_SITES: Mapping[tuple[str, str, str], tuple[int, str]] = {
+    (BENCH_SUPPORT, "", LOOKUP.format("sys.modules")): (1, BENCH),
+    (BENCH_SUPPORT, "", SELF): (1, ""),
+    (
+        "gate/bench/tests/test_renamecheck.py",
+        "GroupDispatchTest.test_each_group_selects_its_compare",
+        LOOKUP.format("importlib.import_module"),
+    ): (1, ""),
+    ("gate/bench/tests/test_testledger.py", "", _FROM_BENCH): (1, ""),
+    ("gate/runner/tests/test_breakit_s11c2.py", "", _FROM_DRIVERS): (1, ""),
+    (IMPORTS_ROW, "Wrapper.test_the_row_reads_every_file_of_its_scope", _FROM_DRIVERS): (1, ""),
+    (IMPORTS_ROW, "Forms.test_import_from_a_support_module_passes", _FROM_RUNNER): (1, ""),
+    (IMPORTS_ROW, "Forms.test_from_a_tests_package_import_a_test_module_is_named", _FROM_RUNNER_TOO): (1, ""),
+    **{(STOPS, name, _FROM_DRIVERS): (1, DRIVERS) for name in STOPPED},
+    **{(TEETH, name, _FROM_DRIVERS): (1, "") for name in ONCE_IN_TEETH},
+    **{(TEETH, name, _FROM_DRIVERS): (times, "") for name, times in OFTEN_IN_TEETH.items()},
+}
+IMPORTS = (ast.Import, ast.ImportFrom)
 
 
 def module_of(path: str) -> str:
@@ -81,14 +133,21 @@ class Ground:
         sites = _allowed_sites()
         refused = self._out_of_scope(rmap, changed)
         hidden: dict[str, str] = {}
-        for side, code in zip(SIDES, self.code, strict=True):
+        files = {path for path, _, _ in PAST_SITES}
+        had: collections.Counter[tuple[str, str, str, str]] | None = None  # the before side's past sites
+        for side, code, texts in zip(SIDES, self.code, self.texts, strict=True):
             live, _ = testreach.waived(code.findings(), sites)
-            for finding in live:
-                module = PAST_SITES.get((finding.path, finding.text))
-                if module is None:
+            holders = [_holder(texts[f.path], f.line) if f.path in files else ("", "") for f in live]
+            found = [(f.path, name, f.text, text) for f, (name, text) in zip(live, holders, strict=True)]
+            times = collections.Counter(site[:3] for site in found)
+            now = collections.Counter(found)
+            for finding, site in zip(live, found, strict=True):
+                listed, module = PAST_SITES.get(site[:3], (0, ""))
+                if times[site[:3]] > listed or (had is not None and now[site] > had[site]):
                     refused.append(f"{side}: {finding}; {RELIES}")
                 elif module:
                     hidden.setdefault(module, f"{side}: {finding.path}:{finding.line}")
+            had = now
         for module in sorted(filter(self._changes, hidden)):
             refused.append(f"{hidden[module]} hides who reads {module}, which this commit changes; {RELIES}")
         refused += [
@@ -126,15 +185,66 @@ class Ground:
         return []
 
     def _changes(self, module: str) -> bool:
-        """Whether a statement a module holds before, its imports apart, is not in it after."""
+        """Whether a reader out of sight may find another object under a name the module held before: a statement or an
+        imported name it had is gone, its statements stand in another order, or what it gained binds such a name."""
         path = module.replace(".", "/") + ".py"
-        held = [ast.parse(texts.get(path, "")).body for texts in self.texts]
-        old, new = ({ast.dump(s) for s in body if not isinstance(s, (ast.Import, ast.ImportFrom))} for body in held)
-        return not old <= new
+        bodies = [ast.parse(texts.get(path, "")).body for texts in self.texts]
+        held = {name for statement in bodies[0] for name in _binds(statement)}
+        old, new = ([(ast.dump(s), s) for s in body if not isinstance(s, IMPORTS)] for body in bodies)
+        was, now = (
+            {
+                (getattr(s, "module", None), getattr(s, "level", 0), alias.name, alias.asname)
+                for s in body
+                if isinstance(s, IMPORTS)
+                for alias in s.names
+            }
+            for body in bodies
+        )
+        before = [text for text, _ in old]
+        kept = [text for text, _ in new if text in before]
+        gained = {name for text, statement in new if text not in before for name in _binds(statement)}
+        gained |= {asname or name.partition(".")[0] for _, _, name, asname in now - was}
+        return kept != before or not was <= now or bool(gained & held)
 
     def _text_of(self, side: int, path: str, qualname: str) -> str:
         node = self.code[side].function(path, qualname)
         return "" if node is None else ast.unparse(node)
+
+
+def _binds(statement: ast.stmt) -> set[str]:
+    """The names a top-level statement may bind in its module, a comprehension's variables too: of a def or class its
+    name, what a := outside its body binds, and what a global statement in it names."""
+    names = {name for node in ast.walk(statement) if isinstance(node, ast.Global) for name in node.names}
+    parts: list[ast.AST] = [statement]
+    if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        names.add(statement.name)
+        parts = [part for part in ast.iter_child_nodes(statement) if part not in statement.body]
+    for node in (node for part in parts for node in ast.walk(part)):
+        if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+            names.add(node.id)
+        elif isinstance(node, ast.alias):
+            names.add(node.asname or node.name.partition(".")[0])
+    return names
+
+
+def _holder(text: str, line: int) -> tuple[str, str]:
+    """(the qualified name of the innermost function or class a line of a module lies in, "" at its top level, the
+    source of that function or class, or of the top-level statement)."""
+    names: list[str] = []
+    held = ""
+    body: list[ast.AST] = list(ast.parse(text).body)
+    while body:
+        node = body.pop()
+        first = min([getattr(node, "lineno", line + 1), *(d.lineno for d in getattr(node, "decorator_list", []))])
+        if not first <= line <= (getattr(node, "end_lineno", None) or 0):
+            continue
+        is_definition = isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+        if is_definition:
+            names.append(node.name)
+        if is_definition or not held:
+            held = ast.unparse(node)
+        body = list(ast.iter_child_nodes(node))
+    return ".".join(names), held
 
 
 def _readers_outside(side: str, texts: Mapping[str, str]) -> list[str]:
