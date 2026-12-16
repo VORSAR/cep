@@ -1147,6 +1147,9 @@ class LiteralsOnlyMap(unittest.TestCase):
             ("its own text by name", 'print("RT-1")\nprint(len(open("pkg/test_labels.py").read()))\n'),
             ("its own text by inspect", 'import inspect as i\nprint("RT-1")\nprint(len(i.getsource(i)))\n'),
             ("a list that holds itself", 'X = "RT-1"\nX = [X]\nprint(X)\n'),
+            ("a print of a stream's replaced write", 'import sys\nsys.stdout.write = len\nprint("RT-1")\n'),
+            ("a print replaced among the builtins", '__builtins__["print"] = len\nprint("RT-1")\n'),
+            ("a print on a terminal it reads", 'import pty\nprint("RT-1")\npty.spawn(["x"])\n'),
             ("a replaced print", 'import builtins\nbuiltins.print = len\nprint("RT-1")\n'),
             ("a print to a replaced stream", 'import sys\nsys.stdout = None\nprint("RT-1")\n'),
             (
@@ -1193,6 +1196,7 @@ class LiteralsOnlyMap(unittest.TestCase):
 
     def test_a_message_something_may_read_is_refused(self) -> None:
         test = CLASS + "    def test_a(self):\n"
+        fails_now = '        self.fail("RT-1")\n'
         fails = '    def test_a(self):\n        self.fail("RT-1")\n'
         for what, text in (
             ("an asserted value", test + '        self.assertEqual("RT-1", 1)\n'),
@@ -1230,6 +1234,15 @@ class LiteralsOnlyMap(unittest.TestCase):
             ),
             ("unittest's own, replaced", test + '        self.fail("RT-1")\n\n\nunittest.TestCase.fail = print\n'),
             ("a test its class names", test + '        self.fail("RT-1")\n\n    both = (test_a,)\n'),
+            ("one its outcome holds", test + fails_now + "\n    def tearDown(self):\n        print(self._outcome)\n"),
+            ("one a result reads", test + fails_now + "\n\nclass R(unittest.TextTestResult):\n    pass\n"),
+            ("one a runner reads", test + fails_now + "\n\nunittest.main(testRunner=print)\n"),
+            ("one load_tests runs", test + fails_now + "\n\ndef load_tests(a, b, c):\n    return b\n"),
+            (
+                "one an exception's text gives",
+                "import sys\n" + test + fails_now + "\n    def tearDown(self):\n        sys.exc_info()\n",
+            ),
+            ("every attribute's", test + fails_now + "\n    def __getattribute__(self, name):\n        return print\n"),
             (
                 "a test another test calls",
                 test + '        self.fail("RT-1")\n\n    def test_b(self):\n        self.test_a()\n',
@@ -1247,6 +1260,14 @@ class LiteralsOnlyMap(unittest.TestCase):
         bases = "import unittest\n\n\nclass Base(unittest.TestCase):\n    def setUp(self):\n        self.n = 1\n\n\n"
         text = bases + 'class T(Base):\n    def test_a(self):\n        self.fail("RT-1")\n\n\nclass U(T):\n    m = 1\n'
         self.assertEqual(self.verdict(text, {"line": 11, "from": "RT-1", "to": "by one now"}), ((), ()))
+
+    def test_a_message_the_module_of_a_base_may_read_is_refused(self) -> None:
+        text = "from pkg import support\n\n\nclass T(support.Base):\n    def test_a(self):\n"
+        text += '        self.fail("RT-1")\n'
+        base = "import unittest\n\n\nclass Base(unittest.TestCase):\n    def tearDown(self):\n        print({})\n"
+        literal = {"line": 6, "from": "RT-1", "to": "by one now"}
+        self.assertEqual(self.verdict(text, literal, pkg__support=base.format("self")), ((), ()))
+        self.assert_refused(text, literal, "may be more than", pkg__support=base.format("self._outcome"))
 
     def test_a_message_of_a_test_another_module_imports_is_refused(self) -> None:
         text = CLASS + '    def test_a(self):\n        self.fail("RT-1")\n'

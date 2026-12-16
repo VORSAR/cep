@@ -513,13 +513,13 @@ NOT_ONE_STRING = "is not an edit inside one string constant"
 MORE_THAN_A_LABEL = "may be more than a label"
 # The names through which code reads or writes a namespace as data, where a name's readers do not show.
 NAMESPACE_READS = frozenset({"locals", "globals", "vars", "eval", "exec", "dir", "setattr", "modules", "attrgetter"})
-NAMESPACE_READS |= frozenset({"__dict__", "__globals__", "f_locals", "f_globals", "_getframe"})
+NAMESPACE_READS |= frozenset({"__dict__", "__globals__", "__builtins__", "f_locals", "f_globals", "_getframe"})
 # The names that load a module from its path or its name held in a string.
 MODULE_LOADERS = frozenset({"spec_from_file_location", "SourceFileLoader", "run_path", "run_module", "import_module"})
 MODULE_LOADERS |= frozenset({"resolve_name", "loadTestsFromName", "loadTestsFromNames", "__import__", "exec"})
 # The names through which a module may read what it, or a script it runs, prints.
 OUTPUT_CAPTURES = frozenset({"redirect_stdout", "redirect_stderr", "StringIO", "dup2", "subprocess", "popen", "patch"})
-OUTPUT_CAPTURES |= frozenset({"setattr"})
+OUTPUT_CAPTURES |= frozenset({"setattr", "pty", "create_subprocess_exec", "create_subprocess_shell"})
 # The modules that read a module's own text.
 SOURCE_READERS = frozenset({"inspect", "linecache"})
 # The calls between __file__ and the directory a module may find by it.
@@ -530,6 +530,10 @@ STANDARD_STREAMS = frozenset({"sys.stdout", "sys.stderr"})
 TEST_CASES = frozenset({"unittest.TestCase", "unittest.IsolatedAsyncioTestCase"})
 # What a test class may define to read or drop the message of its assertions, beside the assertion itself.
 FAILURE_HOOKS = ("failureException", "longMessage", "_formatMessage", "run", "__call__", "debug", "defaultTestResult")
+# The names by which a module may read a failure once unittest has it, or choose what does.
+FAILURE_READERS = frozenset({"_outcome", "TestResult", "TextTestResult", "TextTestRunner", "testRunner", "load_tests"})
+FAILURE_READERS |= frozenset({"addFailure", "addSubTest", "exc_info", "last_exc", "last_value", "format_exc"})
+FAILURE_READERS |= frozenset({"print_exc", "excepthook", "__getattribute__", "addTypeEqualityFunc"})
 # Files that describe the code and are read by people only.
 PROSE = re.compile(r"\.md\Z|\Adocs/sprints/")
 
@@ -950,12 +954,12 @@ class _LabelReads:
 
     def is_test_case(self, cls: rename_scopes.Binding) -> bool:
         """Whether every class the test class derives from is a repo class or unittest's TestCase itself, and none
-        compares a type its own way, by a function the message is handed to."""
+        stands in a module that may read a failure."""
         for owner in self.hierarchy.mro(cls):
             node = self.hierarchy.node(owner)
             if node is None or node.keywords or node.decorator_list:
                 return False
-            if any("addTypeEqualityFunc" in _spelled(part) for part in ast.walk(node)):
+            if any(_declared(part) & FAILURE_READERS for part in ast.walk(self.index[owner.module].tree)):
                 return False
             imports = rename_repo.external_imports(self.index, self.index[owner.module].tree)
             for base in node.bases:
@@ -980,6 +984,16 @@ def _spelled(node: ast.AST) -> set[str]:
     return set()
 
 
+def _declared(node: ast.AST) -> set[str]:
+    """Each name a node spells, or gives to a def, a class or a call's keyword."""
+    match node:
+        case ast.FunctionDef(name=name) | ast.AsyncFunctionDef(name=name) | ast.ClassDef(name=name):
+            return {name}
+        case ast.keyword(arg=str(name)):
+            return {name}
+    return _spelled(node)
+
+
 def _last_name(node: ast.AST) -> str:
     """The name an attribute, or the function a call calls, ends on; "" for any other node."""
     function = node.func if isinstance(node, ast.Call) else node
@@ -998,8 +1012,11 @@ def _is_text(node: ast.expr) -> bool:
 
 
 def _output_captures(node: ast.AST) -> set[str]:
-    """The names by which a node may read the printed text, or put another object in print's or a stream's place."""
-    return _spelled(node) & (OUTPUT_CAPTURES | ({"stdout", "stderr", "print"} if _is_stored(node) else set()))
+    """The names by which a node may read the printed text, or put another object in the place of print, of a stream or
+    of what a stream holds."""
+    if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store):
+        return {node.attr, _last_name(node.value)} & {"stdout", "stderr", "print"}
+    return _spelled(node) & OUTPUT_CAPTURES
 
 
 def _imported_names(module: rename_scopes.PyModule) -> set[str]:
