@@ -182,9 +182,10 @@ def in_scope(path: str) -> bool:
 
 
 def is_test_code(path: str) -> bool:
-    """A file under a `tests` directory, a proof driver, or a file unittest would be given as a test module."""
+    """A file under a `tests` directory, a proof driver, or one named as a test or support module anywhere else."""
     parts = path.split("/")
-    named = "tests" in parts[:-1] or path.startswith(DRIVERS) or parts[-1].startswith("test_")
+    named = parts[-1] == "support.py" or parts[-1].startswith(("test_", "support_"))
+    named = named or "tests" in parts[:-1] or path.startswith(DRIVERS)
     return in_scope(path) and named
 
 
@@ -690,6 +691,8 @@ class _Reach:
         parts = text.split(".")
         if not all(part.isidentifier() for part in parts) or parts[0] in self.tree.stems:
             return True
+        if self.tree.is_test_name(text):
+            return True  # before what it stands for: a name a test module imported is read from that module
         for dotted in self.tree.canonical(text):
             if stands_in and dotted in FINDERS | HOLDERS and dotted != text:
                 continue
@@ -1770,50 +1773,61 @@ def _as_function(node: ast.Lambda) -> ast.FunctionDef:
     return ast.FunctionDef(name="<lambda>", args=node.args, body=body, decorator_list=[], lineno=node.lineno)
 
 
-def _walked(texts: Mapping[str, str]) -> dict[str, _Reach]:
-    tree = _Tree(texts)
-    return {module: _Reach(tree, file) for module, file in tree.files.items()}
+class Code:
+    """The files of a scope, read once. It needs the whole scope: what a name stands for, and what a call does, is read
+    from the other files. A SyntaxError, naming the file, when one does not parse."""
+
+    def __init__(self, texts: Mapping[str, str]) -> None:
+        self._tree = _Tree(texts)
+        self._reaches = {module: _Reach(self._tree, file) for module, file in self._tree.files.items()}
+        self._reads: dict[tuple[str, str], list[tuple[str, int]]] | None = None
+
+    def findings(self) -> list[Finding]:
+        """Every breach of the rule, sorted."""
+        found: set[Finding] = set()
+        for reach in self._reaches.values():
+            found |= {use for use in reach.uses() if isinstance(use, Finding)} | set(reach.lookups())
+        sites = (f.site.partition(" ")[0].partition("::") for f in found)
+        finders = {f"{module_name(path)}.{name}" for path, _, name in sites}
+        changers = _Changers(self._reaches)
+        effects = _Effects(self._tree, self._reaches)
+        for reach in self._reaches.values():
+            setup = _Setup(reach, changers)
+            if reach.file.package and reach.file.test:
+                found |= set(setup.package())
+            elif reach.file.test:
+                found |= {*reach.given_to_finders(finders), *reach.own_names(), *reach.strings()}
+                found |= {*setup.module_names(), *setup.statements(reach.file.tree.body), *setup.shared()}
+                found |= set(effects.module(reach.file))
+        return sorted(found)
+
+    def visible_reads(self) -> dict[tuple[str, str], list[tuple[str, int]]]:
+        """(module, name) -> each (path, line) that reads a test module's name: a from-import of it, or an attribute
+        of a name an import binds. With no finding in the files these are all such reads."""
+        if self._reads is None:
+            reads: dict[tuple[str, str], set[tuple[str, int]]] = defaultdict(set)
+            for reach in self._reaches.values():
+                for use in reach.uses():
+                    if isinstance(use, Read):
+                        reads[use.module, use.name].add((use.path, use.line))
+            self._reads = {key: sorted(reads[key]) for key in sorted(reads)}
+        return self._reads
+
+    def function(self, path: str, qualname: str) -> ast.AST | None:
+        """The function or class of a file at a site's qualname; None when the file or the function is not there."""
+        file = self._tree.files.get(module_name(path))
+        nodes = file.nodes if file is not None else []
+        return next((n for n in nodes if isinstance(n, DEFINITIONS) and file.qualname(n) == qualname), None)
 
 
 def findings(texts: Mapping[str, str]) -> list[Finding]:
-    """Every breach of the rule in `texts` (path -> source), sorted. It needs the whole scope at once: what a name
-    stands for, and what a call does, is read from the other files. A SyntaxError when one does not parse."""
-    reaches = _walked(texts)
-    found: set[Finding] = set()
-    for reach in reaches.values():
-        found |= {use for use in reach.uses() if isinstance(use, Finding)} | set(reach.lookups())
-    finders = {module_name(p) + "." + name for p, _, name in (f.site.partition(" ")[0].partition("::") for f in found)}
-    changers = _Changers(reaches)
-    effects: _Effects | None = None
-    for reach in reaches.values():
-        if not reach.file.test:
-            continue
-        found |= set(reach.given_to_finders(finders))
-        setup = _Setup(reach, changers)
-        if reach.file.package:
-            found |= set(setup.package())
-            continue
-        effects = effects or _Effects(reach.tree, reaches)
-        found |= {
-            *reach.own_names(),
-            *reach.strings(),
-            *setup.module_names(),
-            *setup.shared(),
-            *effects.module(reach.file),
-        }
-        found |= set(setup.statements(reach.file.tree.body))
-    return sorted(found)
+    """Every breach of the rule in `texts` (path -> source), sorted."""
+    return Code(texts).findings()
 
 
 def visible_reads(texts: Mapping[str, str]) -> dict[tuple[str, str], list[tuple[str, int]]]:
-    """(module, name) -> each (path, line) that reads a test module's name from outside it or through an import of it.
-    With no finding in `texts` these are all such reads."""
-    reads: dict[tuple[str, str], set[tuple[str, int]]] = defaultdict(set)
-    for reach in _walked(texts).values():
-        for use in reach.uses():
-            if isinstance(use, Read):
-                reads[use.module, use.name].add((use.path, use.line))
-    return {key: sorted(reads[key]) for key in sorted(reads)}
+    """(module, name) -> each (path, line) of `texts` that reads a test module's name."""
+    return Code(texts).visible_reads()
 
 
 def sites(text: str) -> list[str]:

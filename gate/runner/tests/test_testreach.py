@@ -118,8 +118,15 @@ class Scope(unittest.TestCase):
             "gate/x/tests/deep/b.py",
             "gate/proofs/drivers/test_a.py",
             "gate/x/test_stray.py",
+            "gate/x/support_stray.py",
         )
-        product = ("gate/x/a.py", "gate/x/testdata/tests/test_a.py", "gate/proofs/row.py", "docs/tests/test_a.py")
+        product = (
+            "gate/x/a.py",
+            "gate/x/supports.py",
+            "gate/x/testdata/tests/test_a.py",
+            "gate/proofs/row.py",
+            "docs/tests/test_a.py",
+        )
         self.assertEqual([p for p in (*tests, *product) if testreach.is_test_code(p)], list(tests))
 
 
@@ -455,6 +462,19 @@ class Lookups(Rule):
             "patch as a value": ("f(mock.patch)", patch),
         }
         self.assertEach({k: (imp + method(text), 5, want) for k, (text, want) in cases.items()})
+
+    def test_a_string_that_goes_through_a_test_module_is_refused(self):
+        """What a test module imported is read from that module: `patch` sets the name there."""
+        holder = {C: "import os\nimport re as r\n\nSEP = os.sep\n"}
+        for target in ("os.sep", "os", "r.compile"):
+            for call in (
+                f'mock.patch("{PACKAGE}.support_c.{target}", 1)',
+                f'mock.patch.dict("{PACKAGE}.support_c.{target}")',
+            ):
+                with self.subTest(call):
+                    name = call.partition("(")[0].replace("mock", "unittest.mock")
+                    got = self.found({**holder, T: HEAD + method(call)})
+                    self.assertEqual(got, [f"{T}:4: {lookup(name)}"])
 
     def test_product_code_is_judged_too(self):
         for text, line, want in (
