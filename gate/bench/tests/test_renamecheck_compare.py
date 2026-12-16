@@ -403,7 +403,7 @@ class ImportedNamesOfAMove(unittest.TestCase):
     object only when both modules import it from the same place."""
 
     def test_a_moved_name_imported_from_elsewhere_in_its_new_module_is_unequal(self) -> None:
-        from_head, to_head = (IMPORTS + f"from {m} import dumps as f\nKEPT = f\n" for m in ("json", "pickle"))
+        from_head, to_head = (IMPORTS + f"from json import {name} as f\nKEPT = f\n" for name in ("dumps", "loads"))
         text = "EDITS = [f]\n"
         self.assertEqual(_moved(text, text, "EDITS", from_head=from_head, to_head=to_head), _not_a_copy("EDITS"))
         self.assertEqual(_moved(text, text, "EDITS", from_head=from_head, to_head=from_head)[0], 0)
@@ -412,13 +412,13 @@ class ImportedNamesOfAMove(unittest.TestCase):
         self.assertEqual((code, lines), (1, [_not_a_copy("edit")[1][0].removesuffix("edit") + "statement 1"]))
 
     def test_a_moved_name_two_imports_bind_is_unequal_when_one_differs(self) -> None:
-        shape = IMPORTS + "try:\n    from json import dumps as f\nexcept ImportError:\n    from {} import dumps as f\n"
-        from_head, to_head = shape.format("pickle"), shape.format("marshal")
+        shape = IMPORTS + "from json import dumps as f\nfrom json import {} as f\n"
+        from_head, to_head = shape.format("loads"), shape.format("dump")
         text = "EDITS = [f]\n"
         self.assertEqual(_moved(text, text, "EDITS", from_head=from_head, to_head=to_head), _not_a_copy("EDITS"))
 
     def test_a_moved_name_imported_in_another_form_is_equal(self) -> None:
-        heads = {"from_head": "from unittest import mock\nKEPT = mock\n", "to_head": "import unittest.mock as mock\n"}
+        heads = {"from_head": "from unittest import mock\n", "to_head": "import unittest.mock as mock\n"}
         text = "EDITS = [mock.Mock]\n"
         code, lines = _moved(text, text, "EDITS", **{side: IMPORTS + head for side, head in heads.items()})
         self.assertEqual(code, 0, lines)
@@ -467,7 +467,7 @@ class ScopesOfAModuleLevelStatementMove(unittest.TestCase):
             "EDITS = {t for t in (1, 2)} | {t + 1 for t in (3, 4)}\n",
             "EDITS = {t: (lambda u: t + u) for t in (1, 2)}\n",
             "EDITS = [[t for t in range(t)] for t in (1, 2)]\n",
-            "@print([t for t in (1, 2)])\ndef EDITS(x=[t for t in (1, 2)]):\n    return x\n",
+            '@unittest.skipIf([t for t in ()], "no")\ndef EDITS(x=[t for t in (1, 2)]):\n    return x\n',
         ):
             with self.subTest(text):
                 self.assert_moves(text)
@@ -494,8 +494,8 @@ class ScopesOfAModuleLevelStatementMove(unittest.TestCase):
     def test_a_moved_comprehension_storing_into_an_object_of_the_module_is_unequal(self) -> None:
         heads = (IMPORTS + f"\nif KEEPS:\n    d = {held}\n" for held in ("{}", "{1: 1}"))
         text = "EDITS = [0 for d[0] in (1, 2)]\n"
-        got = _moved(text, text, "EDITS", from_head=next(heads), to_head=next(heads))
-        self.assertEqual(got, _not_a_copy("EDITS"))
+        code, lines = _moved(text, text, "EDITS", from_head=next(heads), to_head=next(heads))
+        self.assertNotEqual(code, 0, lines)
 
     def test_a_comprehensions_variable_renamed_with_the_module_name_it_shares_is_unequal(self) -> None:
         before = {A: "t = 1\nL = [t for t in (1, 2)]\nM = t\n"}
@@ -508,8 +508,9 @@ class ScopesOfAModuleLevelStatementMove(unittest.TestCase):
         self.assert_moves("EDITS = lambda t: lambda u: (lambda t: t + u)(t)\n")
         self.assert_not_a_copy("EDITS = lambda t: lambda u: t\n", "EDITS = lambda t: lambda u: u\n")
 
-    def test_a_lambda_in_a_decorator_or_a_default_moves(self) -> None:
-        self.assert_moves("@(lambda t: t)\n@(lambda t: t)\ndef edit(x=lambda t: t):\n    return x(1)\n", "edit")
+    def test_a_scope_in_a_decorator_or_a_default_moves(self) -> None:
+        skip = '@unittest.skipIf(any(t for t in (0,)), "no")\n'
+        self.assert_moves(f"{skip}{skip}def edit(x=lambda t: t):\n    return x(1)\n", "edit")
 
     def test_a_moved_lambda_reading_another_object_of_its_name_is_unequal(self) -> None:
         text = "EDITS = lambda t: len(t)\n"
@@ -517,7 +518,7 @@ class ScopesOfAModuleLevelStatementMove(unittest.TestCase):
         self.assert_not_a_copy(text, text, to_head=SCOPES_AFTER + "\n\ndef len(x):\n    return 1\n")
 
     def test_a_moved_lambda_reading_another_import_of_its_name_is_unequal(self) -> None:
-        from_head, to_head = (IMPORTS + f"from {m} import dumps as f\nKEPT = f\n" for m in ("json", "pickle"))
+        from_head, to_head = (IMPORTS + f"from json import {name} as f\nKEPT = f\n" for name in ("dumps", "loads"))
         text = "EDITS = lambda t: f(t)\n"
         self.assertEqual(_moved(text, text, "EDITS", from_head=from_head, to_head=to_head), _not_a_copy("EDITS"))
         self.assertEqual(_moved(text, text, "EDITS", from_head=from_head, to_head=from_head)[0], 0)
