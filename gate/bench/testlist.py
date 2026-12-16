@@ -17,7 +17,7 @@ either side is exit 2, a subtest lost or gained outside the changed tests is exi
 gate/nets.json's ids are judged under the map. Each of those Go packages also runs as the nightly test-order row runs
 it (gate/runner/testorder.py), at both sides: every test alone, and the package shuffled with the row's seeds. A test
 that leans on another test of its package may pass where it stands and change its result once a commit moves either, so
-any such run that does not pass is exit 2, naming the side. --no-subtests leaves every run out.
+any finding of those runs is exit 2, naming the side. --no-subtests leaves every run out.
 
 Exit 0: the lists are equal. Exit 1: one `testlist: - <id>` / `testlist: + <id>` line per id, removed first, then
 each changed test's finding. Exit 2: a listing could not be made (a go test -list that failed, an unparsable line, a
@@ -1056,8 +1056,8 @@ def go_elements_at(wt: str, rev: str, dirs: Sequence[str], go_ids: Collection[st
 
 def ensure_order_free(wt: str, rev: str, side: str, dirs: Sequence[str], go_ids: Collection[str]) -> None:
     """A Failure naming the side when a test of a package in dirs that has tests there does not pass alone, or the
-    package does not pass shuffled with one of testorder's seeds. Its details name every such run, with the command
-    that repeats it in a checkout of rev and the end of its output."""
+    package does not pass shuffled with one of testorder's seeds, or a run leaves the tree other than it was. Its
+    details name every such run, with the command that repeats it in a checkout of rev and the end of its output."""
     present = {_go_id_parts(i)[0] for i in go_ids}
     patterns: dict[str, list[str]] = {}
     for d in dirs:
@@ -1070,9 +1070,9 @@ def ensure_order_free(wt: str, rev: str, side: str, dirs: Sequence[str], go_ids:
             packages = [
                 p for module in patterns for p in testorder.list_packages(wt, module, patterns[module], go_env, tmp)
             ]
+            report = testorder.check(packages, root=wt, env=go_env, out_dir=tmp, at_once=workers.parse(os.environ))
         except testorder.ListFailed as e:
             raise Failure(f"{e}, at the {side} revision {rev}") from e
-        report = testorder.check(packages, root=wt, env=go_env, out_dir=tmp, at_once=workers.parse(os.environ))
     if report.findings:
         first, *rest = report.findings
         more = f" (and {len(rest)} more above)" if rest else ""
@@ -1127,7 +1127,8 @@ def compare_revisions(
         for side, rev, go, py in (("before", before, go_b, py_b), ("after", after, go_a, py_a)):
             wt = trees.at(rev, ())
             elements = go_elements_at(wt, rev, dirs, go)
-            ensure_order_free(wt, rev, side, dirs, go)
+            # Clean again: a file that run left would be there for every test of the order runs.
+            ensure_order_free(trees.at(rev, ()), rev, side, dirs, go)
             elements += py_elements_at(wt, rev, changed, idmap, py)
             sides.append(elements)
             subs: dict[str, list[str]] = collections.defaultdict(list)

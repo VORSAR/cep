@@ -21,21 +21,40 @@ one whose test files hold tests that its binary does not list is a finding.
 Runs of one package go side by side in its directory, as no `go test` runs them: a test that writes to a fixed path
 fails here. Each run has a session of its own, and what is left of its process group is killed when the run ends, when
 its time is up and when this process is stopped, so nothing a test starts in its group outlives the run.
+
+A file is the other way one test leans on another, so nothing one run writes is there for the next:
+- every run has an empty temporary folder of its own (TMPDIR), removed when the run ends;
+- every run must leave its package's directory as it was. What stands there is read before the first run and again
+  when each run ends, so a file is seen even when a later run takes it away. A run that ends beside others cannot say
+  which of them made a change, so none is blamed yet: the runs that were going are candidates, and once every run of
+  every package has ended each candidate runs again by itself, the directory read before and after it. With nothing
+  else running, a change is that run's own, and it is named. A change no candidate makes again is a finding on the
+  package when it still stands at the end (a test makes it only once, or another program did); one that is gone was a
+  running test's own file, which it took away.
+A package's directory is everything beneath it but the directories of the other packages under test; what lies outside
+them all is read once before and once after. A file that git tracks differs when its bytes or its mode do, any other
+file when it was written at all: a run of `go test` before this one may have left the same bytes. A file git ignores is
+named when a run is seen writing it and is no finding otherwise, since other programs keep theirs beside the code; a
+directory git ignores that stood there before the first run is not read. Not seen: a file under a fixed path outside
+the tree, such as /tmp or the home directory, and an ignored file that a test makes only when it is not there.
 """
 
 import concurrent.futures
 import contextlib
 import dataclasses
+import hashlib
 import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
+import tempfile
 import threading
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 
 from gate import term
-from gate.runner import jsonstream, proc
+from gate.runner import git, jsonstream, proc
 
 SEEDS = (1, 2, 3, 4, 5)
 BUILD_TIMEOUT_S = 900  # one package's test binary, its dependencies not yet compiled
@@ -43,6 +62,7 @@ LIST_TIMEOUT_S = 120
 QUIT_GRACE_S = 5  # for a stopped Go binary to print its goroutines
 STOP_GRACE_S = 2  # when this process is stopped: inside the gate runner's own 5 s grace
 TAIL_LINES = 30  # shown of each of a failed run's two outputs
+NAMES_SHOWN = 5  # of the files or subtests a finding names
 
 _LISTED = re.compile(r"(Test|Example|Fuzz|Benchmark)\w*")
 # A test in a test file's source; an example is left out, as go lists none that has no output to compare.
@@ -69,7 +89,7 @@ LIMITS = Limits()
 
 
 class ListFailed(Exception):
-    """go could not say which packages a module has."""
+    """go could not say which packages a module has, or git which files the tree holds."""
 
 
 class _Stopped(Exception):
@@ -84,13 +104,18 @@ class Package:
     pattern: str  # its directory as a go command in the module names it, ./internal/event
     test_files: tuple[str, ...]  # their names in the directory
 
+    @property
+    def rel(self) -> str:
+        """Its directory, relative to the tree's root."""
+        return os.path.normpath(os.path.join(self.module, self.pattern))
+
 
 @dataclasses.dataclass(frozen=True)
 class Finding:
     """One thing wrong: a line naming the package, the test or the seed, and what happened; the command that repeats
     it in the tree's root; the end of the failing output."""
 
-    package: str  # its import path
+    package: str  # its import path, "" for the tree outside every package under test
     what: str
     repeat: str
     tail: tuple[str, ...]
@@ -101,7 +126,7 @@ class Finding:
 
 @dataclasses.dataclass(frozen=True)
 class Report:
-    findings: tuple[Finding, ...]  # by package, then the tests alone, then the seeds
+    findings: tuple[Finding, ...]  # by package: the tests alone, the seeds, then the directory
     alone: int  # the tests that ran alone
     complete: frozenset[str]  # the import paths of the packages whose every run took place
 
@@ -137,20 +162,23 @@ class Ended:
 
 
 class Runs:
-    """Child processes, at most at_once at a time, each with its output in files under out_dir."""
+    """Child processes, at most at_once at a time, each with its output in files under out_dir and its temporary
+    folder under tmp_dir."""
 
-    def __init__(self, at_once: int, env: Mapping[str, str], out_dir: str) -> None:
+    def __init__(self, at_once: int, env: Mapping[str, str], out_dir: str, tmp_dir: str) -> None:
         self._at_once = at_once
         self._env = dict(env)
         self._out_dir = out_dir
+        self._tmp_dir = tmp_dir
         self._lock = threading.Lock()
         self._live: dict[int, proc.Group] = {}  # by run number
         self._started = 0
         self._stopped = False
 
     def run(self, argv: Sequence[str], cwd: str, timeout_s: float) -> Ended:
-        """Run argv to its end in a session of its own; nothing of its group is left when this returns. Past
-        timeout_s the group gets a QUIT, at which a Go binary prints where each goroutine waits, then a KILL."""
+        """Run argv to its end in a session of its own, with an empty temporary folder of its own; nothing of its
+        group is left when this returns, and the folder is gone. Past timeout_s the group gets a QUIT, at which a Go
+        binary prints where each goroutine waits, then a KILL."""
         group = proc.Group()
         with self._lock:
             if self._stopped:
@@ -159,8 +187,10 @@ class Runs:
             number = self._started
             self._live[number] = group
         out, err = (os.path.join(self._out_dir, f"run{number}.{stream}") for stream in ("stdout", "stderr"))
+        tmp = os.path.join(self._tmp_dir, str(number))
         try:
-            child = group.spawn(argv, cwd=cwd, env={**self._env, "PWD": cwd}, stdout=out, stderr=err)
+            os.mkdir(tmp, 0o700)
+            child = group.spawn(argv, cwd=cwd, env={**self._env, "PWD": cwd, "TMPDIR": tmp}, stdout=out, stderr=err)
             if child is None:
                 raise _Stopped
             killed = False
@@ -180,11 +210,13 @@ class Runs:
             for path in (out, err):
                 with contextlib.suppress(FileNotFoundError):
                     os.remove(path)
+            shutil.rmtree(tmp, ignore_errors=True)  # what cannot be removed now goes with tmp_dir
 
-    def map[T, R](self, work: Callable[[T], R], items: Iterable[T]) -> list[R]:
-        """work(item) for each item in threads, in the items' order. The runs go on in threads, so a SIGTERM, which
-        raises in the main thread, never loses a child between its start and its group being held."""
-        pool = concurrent.futures.ThreadPoolExecutor(max_workers=self._at_once)
+    def map[T, R](self, work: Callable[[T], R], items: Iterable[T], at_once: int | None = None) -> list[R]:
+        """work(item) for each item in threads, at_once of them at a time when it is given, in the items' order. The
+        runs go on in threads, so a SIGTERM, which raises in the main thread, never loses a child between its start
+        and its group being held."""
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=at_once or self._at_once)
         futures: list[concurrent.futures.Future[R]] = []
         try:
             futures += [pool.submit(work, item) for item in items]
@@ -215,6 +247,14 @@ def _read(path: str) -> str:
         return f.read().decode("utf-8", errors="replace")
 
 
+@contextlib.contextmanager
+def _temporary_folder() -> Iterator[str]:
+    """Outside the tree, where a test that runs go or git in its own temporary folder finds no module and no
+    repository above it."""
+    with tempfile.TemporaryDirectory(prefix="testorder-", ignore_cleanup_errors=True) as tmp:
+        yield tmp
+
+
 def list_packages(
     root: str, module: str, patterns: Sequence[str], env: Mapping[str, str], out_dir: str
 ) -> list[Package]:
@@ -222,8 +262,9 @@ def list_packages(
     patterns that match nothing, are a ListFailed."""
     where = os.path.join(root, module) if module != "." else root
     argv = ["go", "list", "-json=ImportPath,Dir,TestGoFiles,XTestGoFiles", *patterns]
-    runs = Runs(1, env, out_dir)
-    [ended] = runs.map(lambda command: runs.run(command, where, LIST_TIMEOUT_S), [argv])
+    with _temporary_folder() as tmp:
+        runs = Runs(1, env, out_dir, tmp)
+        [ended] = runs.map(lambda command: runs.run(command, where, LIST_TIMEOUT_S), [argv])
     what = f"go list {' '.join(patterns)} in {module}"
     if ended.code != 0 or ended.killed:
         raise ListFailed(f"{what}: exit {ended.code}: {' '.join(ended.err.split())}")
@@ -241,7 +282,22 @@ def list_packages(
 def _repeat(package: Package, *flags: str) -> str:
     """The go test command, run in the tree's root, that makes one of the package's runs again."""
     module = "" if package.module == "." else f"-C {package.module} "
-    return f"CGO_ENABLED=0 go {module}test -count=1 -v {' '.join(flags)} {package.pattern}"
+    return f"CGO_ENABLED=0 go {module}test {' '.join(('-count=1', '-v', *flags, package.pattern))}"
+
+
+_SHUFFLE = "-test.shuffle="  # the flag that makes a run one of the whole package in a seed's order
+
+
+def _alone(name: str) -> str:
+    """The flag that makes a run one of the test alone."""
+    return f"-test.run=^{name}$"
+
+
+def _label(flag: str) -> str:
+    """The run as a finding names it: its test, or its seed's order."""
+    if flag.startswith(_SHUFFLE):
+        return f"its run shuffled with seed {flag.removeprefix(_SHUFFLE)}"
+    return flag.removeprefix("-test.run=^").removesuffix("$")
 
 
 def alone_problem(name: str, ended: Ended) -> str:
@@ -276,11 +332,115 @@ def shuffled_problem(seed: int, names: Sequence[str], ended: Ended, skip_alone: 
     return ""
 
 
+def _some(names: Collection[str]) -> str:
+    """The names, sorted, the first NAMES_SHOWN of them in full."""
+    shown = sorted(names)
+    more = len(shown) - NAMES_SHOWN
+    return ", ".join(shown[:NAMES_SHOWN]) + (f" and {more} more" if more > 0 else "")
+
+
+class _Tree:
+    """What git says of the tree at root, read once before the first run."""
+
+    def __init__(self, root: str) -> None:
+        self.root = root
+        try:
+            self.tracked = frozenset(git.ls_files(["."], cwd=root))
+        except git.GitError as e:
+            raise ListFailed(f"{root}: {e}") from e
+        ignored = self._git("ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
+        self.unread = frozenset({".git", *(p.rstrip("/") for p in ignored if p.endswith("/"))})
+
+    def ignored(self, paths: Collection[str]) -> set[str]:
+        """Those of the paths that git ignores."""
+        return set(self._git("check-ignore", "-z", "--stdin", given=paths)) if paths else set()
+
+    def _git(self, *args: str, given: Iterable[str] = ()) -> list[str]:
+        """What a git command that ends its every output in a NUL prints, the paths given on its stdin."""
+        stdin = "".join(f"{path}\0" for path in given).encode("utf-8", errors="surrogateescape")
+        done = subprocess.run(["git", *args], cwd=self.root, input=stdin, capture_output=True)
+        if done.returncode not in (0, 1):  # check-ignore exits 1 when git ignores none
+            raise ListFailed(f"{self.root}: git {args[0]}: exit {done.returncode}")
+        return [p for p in done.stdout.decode("utf-8", errors="surrogateescape").split("\0") if p]
+
+
+type _Entry = tuple[int, ...]  # of a file: its mode, size, inode and ctime, which no program sets; a directory's mode
+
+
+class _Directory:
+    """The files at and beneath rel but for the directories in apart, and how they differ from when this was made."""
+
+    def __init__(self, tree: _Tree, rel: str, apart: Collection[str]) -> None:
+        self._tree = tree
+        self._rel = rel
+        self._apart = frozenset(apart) | tree.unread
+        self._first = self.read()
+        self._digests = {p: self._digest(p) for p in self._first if p in tree.tracked}
+
+    def read(self) -> dict[str, _Entry]:
+        """Each file and directory by its path from the tree's root."""
+        found: dict[str, _Entry] = {}
+        waiting = [self._rel]
+        while waiting:
+            directory = waiting.pop()
+            prefix = "" if directory == "." else f"{directory}/"
+            # A test running now may take a directory or a file away while it is read.
+            entries: list[os.DirEntry[str]] = []
+            with contextlib.suppress(FileNotFoundError):
+                entries = list(os.scandir(os.path.join(self._tree.root, directory)))
+            for entry in entries:
+                path = prefix + entry.name
+                if path in self._apart:
+                    continue
+                with contextlib.suppress(FileNotFoundError):
+                    st = entry.stat(follow_symlinks=False)
+                    if stat.S_ISDIR(st.st_mode):
+                        found[path] = (st.st_mode,)
+                        waiting.append(path)
+                    else:
+                        found[path] = (st.st_mode, st.st_size, st.st_ino, st.st_ctime_ns)
+        return found
+
+    def _digest(self, path: str) -> bytes:
+        """Of a file's bytes, or of where a link points."""
+        full = os.path.join(self._tree.root, path)
+        try:
+            if os.path.islink(full):
+                return os.fsencode(os.readlink(full))
+            with open(full, "rb") as f:
+                return hashlib.file_digest(f, "sha256").digest()
+        except OSError:
+            return b""  # gone, or not a file that can be read: it differs from what stood there
+
+    def changes(self, now: Mapping[str, _Entry]) -> dict[str, str]:
+        """How each path of now differs from the first reading: appeared, changed or is gone. A directory is listed
+        only when no change beneath it is."""
+        found: dict[str, str] = {}
+        if now == self._first:
+            return found
+        for path in sorted(self._first.keys() | now.keys(), reverse=True):  # what is beneath a directory, before it
+            before, after = self._first.get(path), now.get(path)
+            if before == after or any(p.startswith(f"{path}/") for p in found):
+                continue
+            if before is None:
+                found[path] = "appeared"
+            elif after is None:
+                found[path] = "is gone"
+            elif before[0] != after[0] or self._digests.get(path) != self._digest(path):
+                found[path] = "changed"
+        return found
+
+
+def _changed(changes: Mapping[str, str]) -> str:
+    return _some([f"{path} {how}" for path, how in changes.items()])
+
+
 class _Check:
     """One package's binary, its tests, and what its runs showed."""
 
-    def __init__(self, package: Package, binary: str, limits: Limits) -> None:
+    def __init__(self, package: Package, binary: str, limits: Limits, directory: _Directory) -> None:
         self.package = package
+        self.directory = directory
         self.binary = binary
         self.limits = limits
         self.names: list[str] = []
@@ -288,6 +448,11 @@ class _Check:
         self.hung = threading.Event()
         self.alone: dict[str, Ended] = {}
         self.shuffled: dict[int, Ended] = {}
+        self._lock = threading.Lock()
+        self._going: set[str] = set()  # the flag of each run that has not been read after
+        self._seen: dict[str, list[str]] = {}  # each changed path: the runs going when it was first seen
+        self._again: dict[str, dict[str, str]] = {}  # each run made again by itself: what it changes
+        self._left: dict[str, str] = {}  # the changes that stand at the end and that no run makes again
 
     def build(self, runs: Runs, root: str) -> None:
         package = self.package
@@ -310,25 +475,61 @@ class _Check:
             what = f"{package.path}: its test files hold tests, and its test binary lists none"
             self.broken = Finding(package.path, what, _repeat(package, "-list", "'.*'"), listed.tail())
 
-    def _run(self, runs: Runs, timeout_s: int, flag: str) -> Ended | None:
+    def _run(self, runs: Runs, flag: str) -> Ended | None:
         """One run of the binary as `go test -json` makes it; None once a run of this package hung."""
         if self.hung.is_set():
             return None
+        timeout_s = self.limits.shuffled_s if flag.startswith(_SHUFFLE) else self.limits.alone_s
         argv = [self.binary, "-test.v=test2json", "-test.paniconexit0", "-test.count=1", f"-test.timeout={timeout_s}s"]
         ended = runs.run([*argv, flag], self.package.directory, timeout_s + self.limits.margin_s)
         if ended.timed_out():
             self.hung.set()
         return ended
 
+    def _run_beside(self, runs: Runs, flag: str) -> Ended | None:
+        """A run beside others of its package: what differs in the directory when it ends is put down to every run
+        that was going, for settle to tell them apart."""
+        with self._lock:
+            self._going.add(flag)
+        try:
+            return self._run(runs, flag)
+        finally:
+            with self._lock:
+                for path in self.directory.changes(self.directory.read()):
+                    self._seen.setdefault(path, [flag, *sorted(self._going - {flag})])
+                self._going.remove(flag)
+
     def run_alone(self, runs: Runs, name: str) -> None:
-        ended = self._run(runs, self.limits.alone_s, f"-test.run=^{name}$")
+        ended = self._run_beside(runs, _alone(name))
         if ended is not None:
             self.alone[name] = ended
 
     def run_shuffled(self, runs: Runs, seed: int) -> None:
-        ended = self._run(runs, self.limits.shuffled_s, f"-test.shuffle={seed}")
+        ended = self._run_beside(runs, f"{_SHUFFLE}{seed}")
         if ended is not None:
             self.shuffled[seed] = ended
+
+    def _run_again(self, runs: Runs, flag: str) -> None:
+        """The run by itself, and what it changes."""
+        before = self.directory.read()
+        if self._run(runs, flag) is None:
+            return
+        now = self.directory.read()
+        changes = self.directory.changes(now)
+        self._again[flag] = {path: how for path, how in changes.items() if before.get(path) != now.get(path)}
+
+    def settle(self, runs: Runs, tree: _Tree) -> None:
+        """Once no other run is going: make again the runs a change was put down to, until one makes it."""
+        left = self.directory.changes(self.directory.read())
+        for path, flags in self._seen.items():
+            for flag in flags:
+                if flag not in self._again:
+                    self._run_again(runs, flag)
+                if path in self._again.get(flag, {}):
+                    left.pop(path, None)
+                    break
+        ignored = tree.ignored(left)
+        self._left = {path: how for path, how in left.items() if path not in ignored}
 
     def findings(self) -> list[Finding]:
         if self.broken is not None:
@@ -349,7 +550,29 @@ class _Check:
             if problem := shuffled_problem(seed, self.names, ended, skip_alone):
                 repeat = _repeat(self.package, f"-shuffle={seed}")
                 found.append(Finding(path, f"{path}: {problem}", repeat, ended.tail()))
+        return found + self._left_behind()
+
+    def _left_behind(self) -> list[Finding]:
+        """A finding for each run that changes the package's directory, and one for the changes no run makes again."""
+        path = self.package.path
+        found = []
+        for flag, changes in self._again.items():
+            if changes:
+                what = f"{path}: {_label(flag)} changes its package's directory: {_changed(changes)}"
+                found.append(Finding(path, what, self._repeat_of(flag), ()))
+        if self._left and not self.hung.is_set():  # a run stopped from outside never cleans up after itself
+            going = {_label(flag) for changed in self._left for flag in self._seen.get(changed, ())}
+            when = f"{_some(going)} ran" if going else "none of its runs was going"
+            again = ", which does not change it when it runs again" if len(going) == 1 else ""
+            again = ", none of which changes it when it runs again" if len(going) > 1 else again
+            what = f"{path}: its directory changed while {when}{again}: {_changed(self._left)}"
+            found.append(Finding(path, what, _repeat(self.package), ()))
         return found
+
+    def _repeat_of(self, flag: str) -> str:
+        if flag.startswith(_SHUFFLE):
+            return _repeat(self.package, f"-shuffle={flag.removeprefix(_SHUFFLE)}")
+        return _repeat(self.package, "-run", f"'^{_label(flag)}$'")
 
     def complete(self) -> bool:
         return self.broken is None and not self.hung.is_set()
@@ -366,21 +589,41 @@ def check(
 ) -> Report:
     """Build each package's test binary, run each of its tests alone and the package once per seed, at most at_once
     processes at a time. The binaries are under out_dir while this runs."""
-    runs = Runs(at_once, env, out_dir)
+    tested = [p for p in packages if p.test_files]
+    tree = _Tree(root)
     binaries = os.path.join(out_dir, "bin")
-    os.mkdir(binaries)
-    try:
-        tested = [p for p in packages if p.test_files]
-        checks = [_Check(p, os.path.join(binaries, f"{i}.test"), limits) for i, p in enumerate(tested)]
+    apart = {p.rel for p in tested} | {os.path.relpath(os.path.realpath(out_dir), os.path.realpath(root))}
+    outside = _Directory(tree, ".", apart) if "." not in apart else None  # what no package under test holds
+    with contextlib.ExitStack() as stack:
+        runs = Runs(at_once, env, out_dir, stack.enter_context(_temporary_folder()))
+        os.mkdir(binaries)
+        stack.callback(shutil.rmtree, binaries, ignore_errors=True)
+        checks = [
+            _Check(p, os.path.join(binaries, f"{i}.test"), limits, _Directory(tree, p.rel, apart - {p.rel}))
+            for i, p in enumerate(tested)
+        ]
         runs.map(lambda c: c.build(runs, root), checks)
         runs.map(lambda item: item[0].run_alone(runs, item[1]), [(c, name) for c in checks for name in c.names])
         testing = [c for c in checks if c.names]
         runs.map(lambda item: item[0].run_shuffled(runs, item[1]), [(c, seed) for c in testing for seed in SEEDS])
-    finally:
-        shutil.rmtree(binaries, ignore_errors=True)
+        runs.map(lambda c: c.settle(runs, tree), testing, at_once=1)
+    findings = [f for c in checks for f in c.findings()]
+    if outside is not None:
+        findings += _outside(outside, tree)
     untested = {p.path for p in packages if not p.test_files}
     return Report(
-        findings=tuple(f for c in checks for f in c.findings()),
+        findings=tuple(findings),
         alone=sum(len(c.alone) for c in checks),
         complete=frozenset(untested | {c.package.path for c in checks if c.complete()}),
     )
+
+
+def _outside(directory: _Directory, tree: _Tree) -> list[Finding]:
+    """The finding on the tree outside every package under test, when it changed and git does not ignore the change."""
+    changes = directory.changes(directory.read())
+    ignored = tree.ignored(changes)
+    changes = {path: how for path, how in changes.items() if path not in ignored}
+    if not changes:
+        return []
+    what = f"the tree: its files outside the tested packages' directories changed: {_changed(changes)}"
+    return [Finding("", what, "git status", ())]

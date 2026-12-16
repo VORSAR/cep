@@ -3,7 +3,9 @@ hang, a TestMain that runs nothing, an exit inside a test), and what is left run
 themselves go through the row (test_rows_testorder)."""
 
 import os
+import tempfile
 import unittest
+from unittest import mock
 
 from gate.runner import testorder
 from gate.runner.tests import support
@@ -20,24 +22,33 @@ def ended(out="", err="", code=0, killed=False):
     return testorder.Ended(code, killed, out, err)
 
 
-class Order(support.GateTest):
-    def check(self, test, limits=testorder.LIMITS):
+class OrderTest(support.GateTest):
+    def check(self, test, limits=testorder.LIMITS, at_once=4):
         """The report over one package, a, whose test file is TESTS and `test`."""
         self.write("go.mod", MOD)
         self.write("a/a.go", "package p\n")
         self.write("a/a_test.go", TESTS + test)
-        out = os.path.join(self.root, "out")
+        return self.check_tree(["ex.com/m/a"], limits, at_once)
+
+    def check_tree(self, paths, limits=testorder.LIMITS, at_once=4):
+        """The report over the tree's packages, whose import paths are `paths`."""
+        out, tmp = os.path.join(self.root, "out"), os.path.join(self.root, "tmp")
         os.mkdir(out)
+        os.mkdir(tmp)
         env = {**support.go_env(), **ENV}
         packages = testorder.list_packages(self.repo, ".", ["./..."], env, out)
-        self.assertEqual([p.path for p in packages], ["ex.com/m/a"])
-        report = testorder.check(packages, root=self.repo, env=env, out_dir=out, at_once=4, limits=limits)
+        self.assertEqual([p.path for p in packages], paths)
+        with mock.patch.object(tempfile, "tempdir", tmp):
+            report = testorder.check(packages, root=self.repo, env=env, out_dir=out, at_once=at_once, limits=limits)
         self.assertEqual(os.listdir(out), [], "a run's output or a test binary was left")
+        self.assertEqual(os.listdir(tmp), [], "a run's temporary folder was left")
         return report
 
     def whats(self, report):
         return [f.what for f in report.findings]
 
+
+class Order(OrderTest):
     def test_a_test_that_hangs_when_alone_is_named_and_ends_its_packages_runs(self):
         report = self.check(
             "var ready bool\n\nfunc TestA(t *testing.T) { ready = true }\n\n"
@@ -73,7 +84,7 @@ class Order(support.GateTest):
             ["ex.com/m/a: TestOk did not run to its end alone, though its binary exited 0"]
             + [
                 f"ex.com/m/a: never ran TestOk to its end shuffled with seed {seed}, though its binary exited 0"
-                for seed in (1, 2, 3, 4, 5)
+                for seed in testorder.SEEDS
             ],
         )
 
@@ -114,8 +125,119 @@ class Order(support.GateTest):
             "\tif _, err := out.Read(make([]byte, 5)); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n"
         )
         self.assertEqual(report.findings, ())
-        w.started(6)  # one child of the run alone, one of each seed's
+        w.started(1 + len(testorder.SEEDS))  # one child of the run alone, one of each seed's
         w.gone()
+
+
+def test_func(name, body):
+    return f"func {name}(t *testing.T) {{\n\t{body}\n}}\n"
+
+
+def writes(path, flags="os.O_CREATE|os.O_WRONLY", text="x"):
+    """Go code that writes text to a path and fails the test when it cannot."""
+    return (
+        f"if f, err := os.OpenFile({path!r}, {flags}, 0o600); err != nil {{ t.Fatal(err) }} "
+        f'else if _, err := f.WriteString("{text}"); err != nil {{ t.Fatal(err) }} else {{ f.Close() }}'
+    ).replace("'", '"')
+
+
+class LeftBehind(OrderTest):
+    """A run leaves its package's directory as it was: what it adds, changes or takes away is named with the test."""
+
+    IDLE = test_func("TestIdle", "time.Sleep(20 * time.Millisecond)")
+
+    def left(self, test, at_once=4):
+        return self.whats(self.check(test + self.IDLE, at_once=at_once))
+
+    def test_only_the_test_that_leaves_the_file_is_named_though_others_run_beside_it(self):
+        self.assertEqual(
+            self.left(test_func("TestLeaves", writes("left.txt"))),
+            ["ex.com/m/a: TestLeaves changes its package's directory: a/left.txt appeared"],
+        )
+
+    def test_a_tracked_file_a_test_changes_or_removes_is_named(self):
+        self.track("a/testdata/kept.txt", "kept\n")
+        self.track("a/testdata/gone.txt", "gone\n")
+        changes = test_func("TestChanges", writes("testdata/kept.txt", "os.O_APPEND|os.O_WRONLY", "more"))
+        removes = test_func("TestRemoves", '_ = os.Remove("testdata/gone.txt")')
+        self.assertEqual(
+            self.left(changes + removes, at_once=1),
+            [
+                "ex.com/m/a: TestChanges changes its package's directory: a/testdata/kept.txt changed",
+                "ex.com/m/a: its directory changed while TestRemoves ran, which does not change it when it runs again: "
+                "a/testdata/gone.txt is gone",
+            ],
+        )
+
+    def test_a_file_a_later_test_removes_is_still_named(self):
+        # One at a time and in this order, so the last test always takes away what the first one left.
+        test = test_func("TestA", writes("left.txt")) + test_func("TestZ", '_ = os.Remove("left.txt")')
+        self.assertEqual(
+            self.left(test, at_once=1), ["ex.com/m/a: TestA changes its package's directory: a/left.txt appeared"]
+        )
+
+    def test_a_file_that_stood_there_before_the_runs_and_is_written_again_is_named(self):
+        # `go test` ran in this tree before: the file it left is not git's, so its writer is no better for it.
+        self.write("a/left.txt", "x")
+        self.assertEqual(
+            self.left(test_func("TestLeaves", writes("left.txt"))),
+            ["ex.com/m/a: TestLeaves changes its package's directory: a/left.txt changed"],
+        )
+
+    def test_a_change_no_run_makes_again_is_red_naming_the_runs_of_that_time(self):
+        once = 'if _, err := os.Stat("once.txt"); err == nil { return }\n' + writes("once.txt")
+        self.assertEqual(
+            self.left(test_func("TestOnce", once), at_once=1),
+            [
+                "ex.com/m/a: its directory changed while TestOnce ran, which does not change it when it runs again: "
+                "a/once.txt appeared"
+            ],
+        )
+
+    def test_a_file_git_ignores_is_named_only_when_a_run_is_seen_writing_it(self):
+        self.track(".gitignore", "*.log\ntmp/\n")
+        # The once-written file stands for another program's: no run writes it when it runs again.
+        once = 'if _, err := os.Stat("tmp"); err == nil { return }\n_ = os.Mkdir("tmp", 0o700)\n'
+        self.assertEqual(
+            self.left(test_func("TestLogs", writes("run.log")) + test_func("TestOnce", once + writes("tmp/x"))),
+            ["ex.com/m/a: TestLogs changes its package's directory: a/run.log appeared"],
+        )
+
+    def test_a_test_that_leaves_its_directory_as_it_was_is_no_finding(self):
+        self.track("a/golden.txt", "x")
+        brief = '\nt.Cleanup(func() { os.Remove("brief.txt") })\ntime.Sleep(50 * time.Millisecond)'
+        clean = (
+            test_func("TestGolden", writes("golden.txt"))  # git's file, written again with the same bytes
+            + test_func("TestCleans", writes("brief.txt") + brief)
+            + test_func("TestTemp", 'f, _ := os.Create(t.TempDir() + "/x")\nf.Close()')
+        )
+        self.assertEqual(self.left(clean), [])
+
+    def test_a_file_left_in_another_packages_directory_or_in_none_is_red(self):
+        self.write("go.mod", MOD)
+        self.write("a/a_test.go", TESTS + self.IDLE)
+        self.write("b/b_test.go", TESTS + test_func("TestB", writes("../a/left.txt") + "\n" + writes("../shared.txt")))
+        found = self.whats(self.check_tree(["ex.com/m/a", "ex.com/m/b"]))
+        self.assertEqual(len(found), 2, found)
+        self.assertRegex(found[0], r"^ex\.com/m/a: its directory changed while .*: a/left\.txt appeared$")
+        self.assertEqual(
+            found[1], "the tree: its files outside the tested packages' directories changed: shared.txt appeared"
+        )
+
+    def test_every_run_has_an_empty_temporary_folder_of_its_own_and_none_is_left(self):
+        seen = os.path.join(self.root, "seen")
+        os.mkdir(seen)
+        body = (
+            "entries, err := os.ReadDir(os.TempDir())\n"
+            'if err != nil || len(entries) != 0 { t.Fatalf("not empty: %v, %v", entries, err) }\n'
+            'name := strings.ReplaceAll(os.TempDir(), "/", "|")\n'
+            f'if err := os.WriteFile("{seen}/"+name, nil, 0o600); err != nil {{ t.Fatal(err) }}\n'
+            'if err := os.Mkdir(os.TempDir()+"/left", 0o500); err != nil { t.Fatal(err) }'
+        )
+        self.assertEqual(self.left(test_func("TestTemp", body)), [])
+        folders = [name.replace("|", "/") for name in os.listdir(seen)]
+        self.assertEqual(len(folders), 1 + len(testorder.SEEDS), folders)
+        self.assertEqual([f for f in folders if os.path.exists(f)], [])
 
 
 class Judging(unittest.TestCase):
