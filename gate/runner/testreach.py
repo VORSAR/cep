@@ -590,6 +590,7 @@ class _Reach:
             case ast.MatchClass(kwd_attrs=attributes):
                 yield from (a for a in attributes if a in LOOKUP_ATTRIBUTES | WALKED)
         inner = isinstance(parent, ast.Attribute) and parent.value is node
+        inner = inner or (isinstance(node, ast.Name) and isinstance(node.ctx, ast.Del))  # `del sys` reads nothing
         if isinstance(node, (ast.Name, ast.Attribute)) and not inner:
             for dotted in self.stands_for(node):
                 yield from self._refused(node, parent, dotted)
