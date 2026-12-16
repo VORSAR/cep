@@ -34,6 +34,15 @@ func TestReshapeReorderingOrderFreeVariablesIsEqual(t *testing.T) {
 	wantReshapeExit(t, orderSplitCase("strings", "strings", first+second, second, first).run(t), 0)
 }
 
+// An imported package has set its variables before any of this package's initialises, and no start-up writes another
+// package's: a read of one gives the same value at any place.
+func TestReshapeReorderingVariablesThatReadAnImportedVariableIsEqual(t *testing.T) {
+	t.Parallel()
+	first := "\nvar first = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)\n"
+	second := "\nvar second = time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)\n"
+	wantReshapeExit(t, orderSplitCase("time", "time", first+second, second, first).run(t), 0)
+}
+
 func TestReshapeReorderingVariablesThatReadAVariableIsRefused(t *testing.T) {
 	t.Parallel()
 	const base = "\nvar base = strings.Repeat(\"y\", 2)\n"
