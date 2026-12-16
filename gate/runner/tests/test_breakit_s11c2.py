@@ -113,7 +113,7 @@ class RuffPinReadsEveryWaiver(support.GateTest):
 DRIVER = """import contextlib
 import unittest
 
-from gate.proofs.drivers import support
+from gate.zz.drivers import support
 
 
 class Planted(support.DriverTest):

@@ -15,7 +15,7 @@ import unittest
 
 from gate.runner import teeth
 
-HEAD = "from gate.proofs.drivers import support\n\n\nclass D(support.DriverTest):\n"
+HEAD = "from gate.zz.drivers import support\n\n\nclass D(support.DriverTest):\n"
 RED = "    def test_red(self):\n        run = self.run_row()\n        self.assertRed(run, 'lint', 'x', 'exit 1')\n\n"
 
 
@@ -298,7 +298,7 @@ class StrengthRuleTightened(unittest.TestCase):
 
     def test_the_real_driver_shapes_stay_legal(self):
         source = (
-            '"""A driver."""\n\nimport os\n\nfrom gate.proofs.drivers import support\n\nROW = "x"\n'
+            '"""A driver."""\n\nimport os\n\nfrom gate.zz.drivers import support\n\nROW = "x"\n'
             "PLANT: str = 'a'\n\n\ndef helper(x):\n    return x\n\n\nclass D(support.DriverTest):\n" + RED
         )
         self.assertEqual(teeth.python_cases(source, "d.py"), (["D.test_red"], []))
