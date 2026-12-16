@@ -122,7 +122,8 @@ class _Reach:
 # class header, class member, assignment, import or other statement — compared as in a rename, with each kind's
 # exemptions.
 
-CLASS_HARNESS = ("setUp", "tearDown", "setUpClass", "tearDownClass", "addClassCleanup")
+SET_UP = ("setUp", "tearDown", "setUpClass", "tearDownClass")  # what unittest runs around every test of a class
+CLASS_HARNESS = (*SET_UP, "addClassCleanup")
 INHERITED_REFUSAL = "an inherited run is removed only by the split that causes it"
 Result = tuple[list[str], list[str], list[str], int, int, int]
 
@@ -306,12 +307,46 @@ class _Sides:
         outside = {e.key: e for m in self.outside[side] for e in self.outside[side][m]}
         return {**outside, **self.keyed(side)}
 
-    def others_reach(self, side: int, listed: set[str]) -> tuple[set[str], set[str]]:
-        """(what the listed tests reach, what every other element reaches) at a side; the other elements are every
-        element the listed tests neither are nor reach, and every statement that binds no object."""
+    def runs(self, side: int) -> dict[str, dict[str, str]]:
+        """Each repository class at a side -> the tests that run its set-up, its own and each subclass's in any module:
+        the py: id of each -> the key of the method it runs."""
+        hierarchy = self.reach[side].hierarchy
+        runs: dict[str, dict[str, str]] = {}
+        for module in sorted(hierarchy.index):
+            for statement in hierarchy.index[module].tree.body:
+                cls = rename_scopes.Binding(module, (), getattr(statement, "name", ""))
+                if not isinstance(statement, ast.ClassDef) or not _is_collected(hierarchy, cls):
+                    continue
+                family = [base for base in hierarchy.mro(cls) if not base.scope]
+                names = {name for base in family for name in definitions(hierarchy.node(base).body)}
+                ids = [f"py:{module}.{cls.name}.{name}" for name in sorted(names) if name.startswith("test")]
+                tests = {test_id: key for test_id in ids if (key := _defining_key(hierarchy, test_id))}
+                for base in family:
+                    runs.setdefault(f"{base.module}:{base.name}", {}).update(tests)
+        return runs
+
+    def listed_set_up(self, side: int, listed: set[str]) -> set[str]:
+        """The classes whose set-up only listed tests run, and their set-up methods: a map lists tests, so a class's
+        setUp is listed when every test that runs it is."""
+        classes = {cls for cls, tests in self.runs(side).items() if tests and listed.issuperset(tests.values())}
+        return classes | {f"{cls}.{name}" for cls in classes for name in SET_UP}
+
+    def unlisted_run(self, side: int, user: str, listed: set[str]) -> str:
+        """The first unlisted test that runs a set-up method, or a class's whole set-up through its header; "" for any
+        other user."""
+        owner, _, member = user.rpartition(".") if user.rpartition(".")[2] in SET_UP else (user, "", "")
+        return next((i for i, key in sorted(self.runs(side).get(owner, {}).items()) if key not in listed), "")
+
+    def others_reach(self, side: int, listed: set[str], set_up: set[str]) -> tuple[set[str], set[str]]:
+        """(what the listed tests and the set-up only they run reach, what every other element reaches) at a side; the
+        other elements are every element those neither are nor reach, and every statement that binds no object."""
         reach = self.reach[side]
         keyed = self.everyone(side)
-        of_listed = reach.from_keys(listed & keyed.keys())
+        listed = listed | {k for k in set_up & keyed.keys() if keyed[k].kind != "class"}
+        headers = [(k, e) for k, e in keyed.items() if k in set_up and isinstance(e.node, ast.ClassDef)]
+        of_listed = reach.from_keys(
+            listed & keyed.keys(), [(k.partition(":")[0], n) for k, e in headers for n in _header(e.node)]
+        )
         others = {
             k
             for k, e in keyed.items()
@@ -321,30 +356,35 @@ class _Sides:
         # elements of their own)
         loose: list[tuple[str, ast.AST]] = [(k.partition(":")[0], e.node) for k, e in keyed.items() if ":#" in k]
         for k, e in keyed.items():
-            if e.kind == "class" and k not in of_listed and isinstance(e.node, ast.ClassDef):
-                header = [*e.node.bases, *e.node.keywords, *e.node.decorator_list]
-                loose += [(k.partition(":")[0], node) for node in header]
+            if e.kind == "class" and k not in of_listed | set_up and isinstance(e.node, ast.ClassDef):
+                loose += [(k.partition(":")[0], node) for node in _header(e.node)]
         return of_listed, reach.from_keys(others, loose)
 
-    def user(self, side: int, helper: str, listed: set[str], accepted: set[str]) -> tuple[str, int] | None:
-        """The first element outside the listed tests and the accepted helpers that refers to the helper (or to its
-        class, for a member), with the line of the reference."""
+    def user(self, side: int, helper: str, skipped: set[str]) -> tuple[str, int] | None:
+        """The first element outside skipped that refers to the helper (or to its class, for a member), with the line of
+        the reference; one of the helper's own class counts when it refers to the helper itself."""
         owner = helper.rpartition(".")[0] if helper.count(".") > helper.partition(":")[0].count(".") else ""
         wanted = {helper, owner} - {""}
         for key, element in sorted(
             self.everyone(side).items(), key=lambda item: (item[0].partition(":")[0], item[1].node.lineno)
         ):
-            if key in listed or key in accepted or key in wanted or (owner and key.startswith(owner + ".")):
+            if key in skipped or key in wanted:
                 continue
+            refers = {helper} if owner and key.startswith(owner + ".") else wanted
             nodes = (
                 element.node.bases + element.node.decorator_list
                 if isinstance(element.node, ast.ClassDef)
                 else [element.node]
             )
             for target, line in self.reach[side].direct(key.partition(":")[0], list(nodes)):
-                if target in wanted:
+                if target in refers:
                     return key, line
         return None
+
+
+def _header(node: ast.ClassDef) -> list[ast.AST]:
+    """The parts of a class that run as it is made, its body apart."""
+    return [*node.bases, *node.keywords, *node.decorator_list]
 
 
 def _module_of(path: str) -> str:
@@ -363,7 +403,9 @@ def _judge(
         {k.rpartition(".")[0] for k, e in keyed[side].items() if e.kind == "test" and k not in listed[side]}
         for side in (0, 1)
     ]
-    reach = [sides.others_reach(side, listed[side]) for side in (0, 1)]
+    # a removal prints each helper that goes with a removed test, so it takes none that only a set-up reaches
+    set_up = [sides.listed_set_up(side, listed[side]) if kind == "body change" else set() for side in (0, 1)]
+    reach = [sides.others_reach(side, listed[side], set_up[side]) for side in (0, 1)]
     accepted: dict[str, int] = {}
     reported: set[str] = set()
     for key in sorted(keyed[0].keys() | keyed[1].keys()):
@@ -409,13 +451,17 @@ def _judge(
             accepted[key] = judged[0]
             continue
         reported.add(key)
-        found = next((u for side in judged if (u := sides.user(side, key, listed[side], set(accepted)))), None)
+        # an element only the listed tests reach is no user a map could name
+        skipped = [listed[side] | set_up[side] | (reach[side][0] - reach[side][1]) | set(accepted) for side in (0, 1)]
+        users = ((side, sides.user(side, key, skipped[side])) for side in judged)
+        side, found = next(((side, user) for side, user in users if user), (0, None))
         if kind == "body change" and found is not None:
             user, line = found
             path = sides.paths[user.partition(":")[0]]
+            run = sides.unlisted_run(side, user, listed[side])
             differ.append(
-                f"{key.replace(':', '.', 1)} differs and is used by {user.replace(':', '.', 1)} ({path}:{line}); "
-                "list every test it changes"
+                f"{key.replace(':', '.', 1)} differs and is used by {user.replace(':', '.', 1)} ({path}:{line})"
+                f"{f', which {run} runs' if run else ''}; list every test it changes"
             )
         else:
             differ.append(f"{module}: {element.label} differs")
