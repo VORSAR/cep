@@ -2029,6 +2029,7 @@
       "row": "test-order",
       "lands_in": "S1.1c-13",
       "code": [
+        "gate/runner/git.py",
         "gate/runner/jsonstream.py",
         "gate/runner/proc.py",
         "gate/runner/rows/__init__.py",

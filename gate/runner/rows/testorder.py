@@ -41,12 +41,12 @@ def main(argv: list[str]) -> int:
             for module in MODULES
             for p in testorder.list_packages(os.getcwd(), module, ["./..."], os.environ, row_dir)
         ]
+        report = testorder.check(
+            packages, root=os.getcwd(), env=os.environ, out_dir=row_dir, at_once=workers.parse(os.environ)
+        )
     except testorder.ListFailed as e:
         rows.covered(0)
         return rows.finish([str(e)])
-    report = testorder.check(
-        packages, root=os.getcwd(), env=os.environ, out_dir=row_dir, at_once=workers.parse(os.environ)
-    )
     plants = {p.path for p in packages if p.path in RED_BY_DESIGN and p.path in report.complete}
     failures = []
     for finding in report.findings:

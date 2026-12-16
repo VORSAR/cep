@@ -48,6 +48,16 @@ SKIPS_BELOW = SKIPS.replace(
     'func TestBReads(t *testing.T) {\n\tt.Run("sub", reads)\n}\n\nfunc reads(t *testing.T) {',
 )
 
+# The second needs the file the first leaves at LEFT.
+LEAVES = HEAD + (
+    "func TestAWrites(t *testing.T) {\n\tif err := os.WriteFile(LEFT, nil, 0o600); err != nil {\n"
+    "\t\tt.Fatal(err)\n\t}\n}\n\n"
+    "func TestBReads(t *testing.T) {\n\tif _, err := os.Stat(LEFT); err != nil {\n"
+    '\t\tt.Fatal("no file was left")\n\t}\n}\n'
+)
+LEAVES_IN_PLACE = LEAVES.replace("LEFT", '"left.txt"')
+LEAVES_IN_TEMP = LEAVES.replace("LEFT", 'os.TempDir()+"/left.txt"')
+
 
 class TestOrder(GoRows):
     SCOPE = ("go", "./...")
@@ -139,6 +149,25 @@ class TestOrder(GoRows):
             "exit 1: ex.com/m/a: TestBReads skips when it runs alone (TestBReads/sub), and runs in the suite",
         )
 
+    def test_a_test_that_leaves_a_file_in_the_packages_directory_is_red_naming_it_and_the_file(self):
+        # Whether the test that needs the file finds it depends on which of the two runs first: only the finding on the
+        # test that leaves it is certain.
+        self.package("a", LEAVES_IN_PLACE)
+        self.assertRegex(self.order(), r"^exit 1: ")
+        out = self.out()
+        self.assertIn(
+            "ex.com/m/a: TestAWrites changes its package's directory: a/left.txt appeared\n"
+            "    repeat: CGO_ENABLED=0 go test -count=1 -v -run '^TestAWrites$' ./a\n",
+            out,
+        )
+        self.assertNotIn("TestBReads changes", out)
+        self.assertIn("\nGATE_COVERED 1\n", out)
+
+    def test_a_test_that_needs_a_file_another_left_in_the_temporary_folder_is_red(self):
+        self.package("a", LEAVES_IN_TEMP)
+        self.assertEqual(self.order(), "exit 1: ex.com/m/a: TestBReads fails when it runs alone: exit 1")
+        self.assertIn("no file was left", self.out())
+
     def test_the_second_modules_packages_run_too_and_their_commands_name_the_module(self):
         self.package("a", CLEAN)
         self.package("gate/proofs/internal/planted", VARIABLE)
@@ -185,13 +214,18 @@ class TestOrder(GoRows):
         self.assertEqual(self.order("./a"), "exit 1: usage: the row takes no argument, not './a'")
 
     def test_a_stopped_row_leaves_no_test_process(self):
+        self.assertNothingOutlives(signal.SIGTERM)
+
+    def assertNothingOutlives(self, signum):
         # The row's own process group alone is told to stop, as the runner tells it; the test binary is in a session of
         # its own, and the child the test started holds the witness.
         w = self.witness("held")
         self.package("a", HOLDS.replace("FIFO", w.path))
         row_dir = os.path.join(self.root, "row")
         os.mkdir(row_dir)
-        env = {**support.go_env(), "GATE_ROW_DIR": row_dir, "VORSAR_CEP_WORKERS": "2"}
+        tmp = os.path.join(self.root, "tmp")
+        os.mkdir(tmp)
+        env = {**support.go_env(), "GATE_ROW_DIR": row_dir, "VORSAR_CEP_WORKERS": "2", "TMPDIR": tmp}
         with open(os.path.join(self.root, "row.out"), "wb") as out:
             proc = subprocess.Popen(
                 wrapper("testorder"),
@@ -205,9 +239,10 @@ class TestOrder(GoRows):
         self.addCleanup(proc.wait)
         self.addCleanup(proc.kill)
         w.started(1)
-        os.killpg(proc.pid, signal.SIGTERM)
+        os.killpg(proc.pid, signum)
         self.assertNotEqual(proc.wait(timeout=wait.DEFAULT_CAP_S), 0)
         w.gone()
+        wait.until("the row's temporary folder to be gone", lambda: not os.listdir(tmp))
 
 
 # A test that starts a child in its own process group, waits until the child holds the witness, then never ends.

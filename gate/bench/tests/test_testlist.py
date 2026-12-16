@@ -1217,6 +1217,32 @@ func TestSpoils2(t *testing.T) {{ spoiled = true }}
 
 func TestSpoils3(t *testing.T) {{ spoiled = true }}
 """
+# TestAaa makes a file in the package's directory and one in the temporary folder, each when it is not there; the named
+# test needs the second.
+LEAVES = """package a
+
+import (
+	"os"
+	"testing"
+)
+
+func TestAaa(t *testing.T) {{
+	for _, path := range []string{{"left.txt", os.TempDir() + "/left.txt"}} {{
+		if _, err := os.Stat(path); err == nil {{
+			continue
+		}}
+		if err := os.WriteFile(path, nil, 0o600); err != nil {{
+			t.Fatal(err)
+		}}
+	}}
+}}
+
+func Test{name}(t *testing.T) {{
+	if _, err := os.Stat(os.TempDir() + "/left.txt"); err != nil {{
+		t.Fatal("no file was left")
+	}}
+}}
+"""
 LEANS_ALONE = r"testlist: github\.com/vorsar/cep/a: Test{} fails when it runs alone: exit 1{}, at the {} revision {}"
 MORE = r" \(and [1-5] more above\)"  # the seeds whose order runs TestAaa after the test that needs it
 SUBTEST_PY = """import unittest
@@ -1335,6 +1361,15 @@ class MappedAdapter(unittest.TestCase):
             out.splitlines()[-1],
             rf"^testlist: {CEP}/a: fails shuffled with seed [1-5]: TestNew: exit 1.*, at the after revision HEAD$",
         )
+
+    def test_adapter_files_that_one_test_leaves_for_another_are_refused(self) -> None:
+        # The subtest run before the order runs leaves both files too, in the same worktree and the same folder.
+        stands = LEAVES.replace('t.Fatal("no file was left")', "_ = err").replace('"left.txt", os', "os")
+        code, out = self.order_rename(stands.format(name="Old"), LEAVES.format(name="New"))
+        self.assertEqual(code, 2, out)
+        self.assertRegex(out.splitlines()[-1], f"^{LEANS_ALONE.format('New', '.*', 'after', 'HEAD')}$")
+        self.assertIn("no file was left", out)
+        self.assertRegex(out, rf"(?m)^{CEP}/a: its directory changed while .*: a/left\.txt appeared$")
 
     def test_adapter_without_the_runs_no_order_is_run(self) -> None:
         self.assertEqual(
