@@ -237,7 +237,7 @@ func notCleanRefusal(at, p string) string {
 
 // pathsRefusal is rule 11.
 func pathsRefusal(m *renameMap) string {
-	return cmp.Or(filesRefusal(m.files), packagesRefusal(m.packages), filePathsRefusal(m),
+	return cmp.Or(filesRefusal(m.files), splitNamesRefusal(m.reshapes), packagesRefusal(m.packages), filePathsRefusal(m),
 		checkedRefusal(m.checked, m.schema), scanRefusal(m.scan), keptRefusal(m.kept))
 }
 
@@ -255,6 +255,8 @@ func filesRefusal(files []pathMove) string {
 			return at + ": from and to differ in extension"
 		case path.Ext(f.from) == ".go" && path.Dir(f.from) != path.Dir(f.to):
 			return at + ": a Go file moves only within its directory"
+		case path.Ext(f.from) == ".go" && fileBuildOf(f.from) != fileBuildOf(f.to):
+			return at + ": " + fileBuildRefusal(f.from, f.to)
 		}
 	}
 	return ""

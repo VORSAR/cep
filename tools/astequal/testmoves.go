@@ -23,7 +23,7 @@ func compareTestMoves(bc, ac *typeCheckedSide, before, after side, m *renameMap)
 	}
 	for i, mv := range m.moves {
 		d, r := moveAfterSideLines(ac, i, mv)
-		differ, refused = append(differ, d...), append(refused, r...)
+		differ, refused = append(differ, d...), slices.Concat(refused, r, moveBuildRefusals(bc, ac, i, mv))
 	}
 	if len(refused) == 0 && len(differ) == 0 {
 		ex, printed, differ, refused = proveTestMoves(bc, ac, before, after, m)
