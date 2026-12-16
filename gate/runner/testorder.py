@@ -15,7 +15,8 @@ Every run needs its witness, never the exit code alone: a test has passed when t
 test's own PASS line. A test that fails, skips, times out or never ran is a finding, a skipped subtest too (the unit
 row's rule: a skip is never green). The first run of a package that has to be stopped ends that package: its other
 runs would each wait out the same limit, so they are left out and the package is not complete. A package that go does
-not build, or whose tests cannot be listed, is a finding. A package with no test is complete, with nothing to run.
+not build, or whose tests cannot be listed, is a finding. A package with no test is complete, with nothing to run;
+one whose test files hold tests that its binary does not list is a finding.
 
 Runs of one package go side by side in its directory, as no `go test` runs them: a test that writes to a fixed path
 fails here. Each run has a session of its own, and what is left of its process group is killed when the run ends, when
@@ -44,6 +45,8 @@ STOP_GRACE_S = 2  # when this process is stopped: inside the gate runner's own 5
 TAIL_LINES = 30  # shown of each of a failed run's two outputs
 
 _LISTED = re.compile(r"(Test|Example|Fuzz|Benchmark)\w*")
+# A test in a test file's source; an example is left out, as go lists none that has no output to compare.
+_DECLARED = re.compile(r"^func (?!TestMain\()(?:Test|Fuzz|Benchmark)(?![a-z])\w*\(", re.M)
 # The end of a test or subtest under -test.v=test2json, which marks go's own lines with ^V: no text a test prints
 # reads as one.
 _END = re.compile(r"\x16--- (PASS|FAIL|SKIP): (\S+) \(")
@@ -79,7 +82,7 @@ class Package:
     directory: str  # absolute
     module: str  # its module's directory, relative to the tree's root
     pattern: str  # its directory as a go command in the module names it, ./internal/event
-    tested: bool  # it has test files
+    test_files: tuple[str, ...]  # their names in the directory
 
 
 @dataclasses.dataclass(frozen=True)
@@ -228,8 +231,8 @@ def list_packages(
     for entry in jsonstream.parse(ended.out.encode("utf-8")):
         directory = os.path.relpath(os.path.realpath(entry["Dir"]), os.path.realpath(where))
         pattern = "." if directory == "." else f"./{directory}"
-        tested = bool(entry.get("TestGoFiles") or entry.get("XTestGoFiles"))
-        found.append(Package(entry["ImportPath"], entry["Dir"], module, pattern, tested))
+        test_files = (*entry.get("TestGoFiles", ()), *entry.get("XTestGoFiles", ()))
+        found.append(Package(entry["ImportPath"], entry["Dir"], module, pattern, test_files))
     if not found:
         raise ListFailed(f"{what}: no package")
     return sorted(found, key=lambda p: p.path)
@@ -301,8 +304,10 @@ class _Check:
             return
         found = [m for line in listed.out.splitlines() if (m := _LISTED.fullmatch(line))]
         self.names = [m[0] for m in found if m[1] != "Benchmark"]
-        if not found:  # a TestMain that never calls m.Run: go test says ok and runs nothing
-            what = f"{package.path}: it has test files, and its test binary lists no test and no benchmark"
+        sources = (_read(os.path.join(package.directory, name)) for name in package.test_files)
+        if not found and any(_DECLARED.search(source) for source in sources):
+            # A TestMain that never calls m.Run: go test says ok and runs nothing.
+            what = f"{package.path}: its test files hold tests, and its test binary lists none"
             self.broken = Finding(package.path, what, _repeat(package, "-list", "'.*'"), listed.tail())
 
     def _run(self, runs: Runs, timeout_s: int, flag: str) -> Ended | None:
@@ -365,7 +370,7 @@ def check(
     binaries = os.path.join(out_dir, "bin")
     os.mkdir(binaries)
     try:
-        tested = [p for p in packages if p.tested]
+        tested = [p for p in packages if p.test_files]
         checks = [_Check(p, os.path.join(binaries, f"{i}.test"), limits) for i, p in enumerate(tested)]
         runs.map(lambda c: c.build(runs, root), checks)
         runs.map(lambda item: item[0].run_alone(runs, item[1]), [(c, name) for c in checks for name in c.names])
@@ -373,7 +378,7 @@ def check(
         runs.map(lambda item: item[0].run_shuffled(runs, item[1]), [(c, seed) for c in testing for seed in SEEDS])
     finally:
         shutil.rmtree(binaries, ignore_errors=True)
-    untested = {p.path for p in packages if not p.tested}
+    untested = {p.path for p in packages if not p.test_files}
     return Report(
         findings=tuple(f for c in checks for f in c.findings()),
         alone=sum(len(c.alone) for c in checks),
