@@ -1,0 +1,22 @@
+{
+  "schema": 2,
+  "commit": "test(gate/proofs/tests): the proofs row's wrapper tests and the drivers' world tests live with gate/proofs, as test_row and test_world",
+  "files": [
+    {
+      "from": "gate/coverage/tests/test_proofs_row.py",
+      "to": "gate/proofs/tests/test_row.py"
+    },
+    {
+      "from": "gate/coverage/tests/test_world.py",
+      "to": "gate/proofs/tests/test_world.py"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1a-1-breakit-qa.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-13-plan-check.md",
+    "docs/sprints/s1-1c-13-renames/P4-6.json",
+    "docs/sprints/s1-1c-7-plants/survey-index.json"
+  ]
+}
