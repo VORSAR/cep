@@ -261,6 +261,14 @@ func (c *typeCheckedSide) typeInfoOfFile(file string) *types.Info {
 	return nil
 }
 
+// namedObjects are the objects an identifier names, its definition first: the one it declares or the one it uses, and
+// both for an embedded field's, which declares the field and uses its type. A receiver's type parameter is declared and
+// used by one identifier as one object. None for the package clause, _ and a type switch's symbol.
+func namedObjects(info *types.Info, id *ast.Ident) []types.Object {
+	objs := slices.Compact([]types.Object{info.Defs[id], info.Uses[id]})
+	return slices.DeleteFunc(objs, func(obj types.Object) bool { return obj == nil })
+}
+
 // localsNamed returns the objects spelled name that the top-level declaration declares, in source order: every
 // identifier info defines inside it except the declaration's own name and the fields and methods of types declared
 // inside it (a member path reaches those) — the receiver, parameters, results, locals of var, :=, const and type,
