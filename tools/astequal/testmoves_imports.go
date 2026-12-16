@@ -4,9 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"go/types"
 	"maps"
-	"path"
 	"slices"
 	"strings"
 )
@@ -25,7 +23,7 @@ func (mp *moveProof) importRefusals() []string {
 	}
 	var refused []string
 	for _, dir := range slices.Sorted(maps.Keys(dirs)) {
-		before, after := binaryImports(mp.before, mp.bc, dir), binaryImports(mp.after, mp.ac, dir)
+		before, after := binaryImports(mp.before, dir), binaryImports(mp.after, dir)
 		if before != nil && after != nil {
 			refused = append(refused, mp.importChangeRefusals(dir, before, after)...)
 			refused = append(refused, mp.initOrderRefusals("order "+dir+":", dir, dir, func(pkg string) bool {
@@ -46,7 +44,7 @@ func (mp *moveProof) importRefusals() []string {
 // tests ran beside its start-up before and do not after, or the reverse. Module packages are left to the start-up
 // judging of module code. A side where the directory has no test binary links nothing.
 func (mp *moveProof) movedBinaryRefusals(i int, mv testMove) []string {
-	before, after := binaryImports(mp.before, mp.bc, mv.from), binaryImports(mp.after, mp.ac, mv.to)
+	before, after := binaryImports(mp.before, mv.from), binaryImports(mp.after, mv.to)
 	library := func(pkg string) bool {
 		return !isInModule(pkg, mp.before.module) && !isInModule(pkg, mp.after.module)
 	}
@@ -58,11 +56,11 @@ func (mp *moveProof) movedBinaryRefusals(i int, mv testMove) []string {
 		if before[pkg] == after[pkg] || !library(pkg) {
 			continue
 		}
-		c, verb := mp.ac, "now links"
+		s, verb := mp.after, "now links"
 		if before[pkg] {
-			c, verb = mp.bc, "no longer links"
+			s, verb = mp.before, "no longer links"
 		}
-		if work := startupWork(sideOf(c, mp), pkg); work != "" {
+		if work := startupWork(s, pkg); work != "" {
 			refused = append(refused, fmt.Sprintf("moves[%d]: the moved tests' test binary %s %s (%s's binary before, "+
 				"%s's after), whose start-up %s; a moved test's binary must link the same packages with start-up work "+
 				"before and after", i, verb, pkg, mv.from, mv.to, work))
@@ -143,14 +141,14 @@ func (mp *moveProof) importChangeRefusals(dir string, before, after map[string]b
 	var refused []string
 	changed := slices.Concat(slices.Collect(maps.Keys(before)), slices.Collect(maps.Keys(after)))
 	for _, pkg := range slices.Compact(slices.Sorted(slices.Values(changed))) {
-		c, verb := mp.ac, "now imports"
+		s, verb := mp.after, "now imports"
 		switch {
 		case before[pkg] && after[pkg]:
 			continue
 		case before[pkg]:
-			c, verb = mp.bc, "no longer imports"
+			s, verb = mp.before, "no longer imports"
 		}
-		if work := startupWork(sideOf(c, mp), pkg); work != "" {
+		if work := startupWork(s, pkg); work != "" {
 			refused = append(refused, fmt.Sprintf("imports %s: the test binary %s %s, whose start-up %s; a move may "+
 				"change the packages a test binary imports only when none it adds or removes has start-up work", dir,
 				verb, pkg, work))
@@ -160,13 +158,9 @@ func (mp *moveProof) importChangeRefusals(dir string, before, after map[string]b
 }
 
 // binaryImports are the import paths of the packages dir's test binary at the side s links, its own packages left
-// out; nil when dir has no test file at s. They are the go command's list (side.binaryDeps), which holds what the
-// test main links (testing and every package it imports); a side built without go list falls back to the packages
-// the type-checked units c of dir import, directly or not (typedImports).
-func binaryImports(s side, c *typeCheckedSide, dir string) map[string]bool {
-	if s.binaryDeps == nil {
-		return typedImports(c, dir)
-	}
+// out, as the go command lists them (side.binaryDeps): testing and every package it imports, which the test main
+// links, are among them; nil when dir has no test file at s.
+func binaryImports(s side, dir string) map[string]bool {
 	deps, ok := s.binaryDeps[dir]
 	if !ok {
 		return nil
@@ -176,45 +170,6 @@ func binaryImports(s side, c *typeCheckedSide, dir string) map[string]bool {
 	delete(out, pkg)
 	delete(out, pkg+"_test")
 	return out
-}
-
-// typedImports are the import paths of the packages the type-checked units c of dir import, directly or not, its own
-// packages left out; nil when dir has no test file at c. A package loaded from export data lists only some of what
-// it imports, so the go command's list is the exact one.
-func typedImports(c *typeCheckedSide, dir string) map[string]bool {
-	own, hasTest := map[string]bool{}, false
-	seen := map[string]bool{}
-	var visit func(p *types.Package)
-	visit = func(p *types.Package) {
-		for _, im := range p.Imports() {
-			if !seen[im.Path()] {
-				seen[im.Path()] = true
-				visit(im)
-			}
-		}
-	}
-	for _, cu := range binaryUnits(c) {
-		if path.Dir(cu.unit.files[0]) == dir {
-			own[cu.unit.path] = true
-			hasTest = hasTest || slices.ContainsFunc(cu.unit.files, func(f string) bool {
-				return strings.HasSuffix(f, "_test.go")
-			})
-			visit(cu.pkg)
-		}
-	}
-	if !hasTest {
-		return nil
-	}
-	maps.DeleteFunc(seen, func(p string, _ bool) bool { return own[p] })
-	return seen
-}
-
-// sideOf is the side of the move proof mp that c type-checks.
-func sideOf(c *typeCheckedSide, mp *moveProof) side {
-	if c == mp.bc {
-		return mp.before
-	}
-	return mp.after
 }
 
 // startupWork names what the package pkgPath does when a binary of the side s starts beyond computing its variables
