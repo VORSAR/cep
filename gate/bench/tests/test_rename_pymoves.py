@@ -748,6 +748,80 @@ class TestMoveTest(unittest.TestCase):
                 if code:
                     self.assertEqual(got[1], [f"renamecheck: {MB}: import ExtraTest may bring tests"])
 
+    def _moving_beside(self, body: str) -> tuple[int, list[str]]:
+        """The verdict on a move that brings `import os as proc` to test_b, beside a test of its own with that body."""
+        statement = "import os as proc\n"
+        uses = MOVED.replace("self.assertTrue(1)", "self.assertTrue(proc.sep)")
+        b = f"{HEAD}class BTest(unittest.TestCase):\n    def test_b(self):\n        {body}\n"
+        before = {A: f"{statement}{HEAD}{uses}\n\n{STAYS}", B: b}
+        return _verdict(before, {A: HEAD + STAYS, B: f"{statement}{b}\n\n{uses}"}, _moves(_test_move("MovedTest")))
+
+    def test_an_arriving_import_beside_a_functions_own_name_is_equal(self) -> None:
+        """A name a function binds, in any form, is its own, and its reads of it are no reads of the import."""
+        for form, body in (
+            ("an assignment", "proc = 1\n        self.assertTrue(proc)"),
+            ("an unpacking", "proc, _ = 1, 2\n        self.assertTrue(proc)"),
+            ("a walrus", "self.assertTrue((proc := 1) + proc)"),
+            ("for", "for proc in (1,):\n            self.assertTrue(proc)"),
+            ("with", "with open('x') as proc:\n            proc.read()"),
+            ("except", "try:\n            pass\n        except OSError as proc:\n            print(proc)"),
+            ("a comprehension", "self.assertTrue([proc for proc in (1,)])"),
+            ("a local import", "import sys as proc\n        self.assertTrue(proc.argv)"),
+            ("a local from-import", "from os import path as proc\n        self.assertTrue(proc.sep)"),
+            ("a match", "match 1:\n            case proc:\n                self.assertTrue(proc)"),
+            ("a lambda's parameter", "self.assertTrue((lambda proc: proc)(1))"),
+            ("a nested function's parameter", "def f(proc):\n            return proc\n\n        self.assertTrue(f(1))"),
+            ("a closure", "proc = 1\n\n        def f():\n            return proc\n\n        self.assertTrue(f())"),
+            ("a nested def", "def proc():\n            return 1\n\n        self.assertTrue(proc())"),
+            (
+                "a class body's own",
+                "class K:\n            proc = 1\n            x = proc\n\n        self.assertTrue(K.x)",
+            ),
+        ):
+            with self.subTest(form):
+                code, lines = self._moving_beside(body)
+                self.assertEqual(code, 0, lines)
+
+    def test_an_arriving_import_another_function_reads_is_unequal(self) -> None:
+        for form, body in (
+            ("the module's name", "self.assertTrue(proc)"),
+            ("in a nested function", "def f():\n            return proc\n\n        self.assertTrue(f())"),
+            (
+                "beside another function's own",
+                "def f():\n            proc = 1\n            return proc\n\n        f(proc)",
+            ),
+            ("a default beside a parameter", "def f(x=proc, proc=1):\n            return x\n\n        f()"),
+            ("a comprehension's source", "self.assertTrue([proc for proc in proc])"),
+            (
+                "before the enclosing scope binds it",
+                "def f():\n            return proc\n\n        f()\n        proc = 1",
+            ),
+            ("before the function binds it", "print(proc)\n        proc = 1"),
+            ("a class body before it binds it", "class K:\n            x = proc\n            proc = 1"),
+            (
+                "a class body that may not bind it",
+                "class K:\n            if self:\n                proc = 1\n            x = proc",
+            ),
+            (
+                "a method beside its class's own",
+                "class K:\n            proc = 1\n\n            def f(self):\n                return proc",
+            ),
+        ):
+            with self.subTest(form):
+                code, lines = self._moving_beside(body)
+                self.assertEqual((code, lines[-1]), (1, f"renamecheck: {MB}: statement 1 differs"))
+
+    def test_a_departing_import_beside_a_kept_functions_own_name_is_equal(self) -> None:
+        statement = "import os as proc\n"
+        uses = MOVED.replace("self.assertTrue(1)", "self.assertTrue(proc.sep)")
+        for own, code in (("proc = 1\n        self.assertTrue(proc)", 0), ("self.assertTrue(proc)", 1)):
+            with self.subTest(own):
+                stays = STAYS.replace("self.assertTrue(2)", own)
+                before = {A: f"{statement}{HEAD}{uses}\n\n{stays}", B: T_B_BEFORE}
+                after = {A: HEAD + stays, B: f"{statement}{T_B_BEFORE}\n\n{uses}"}
+                got = _verdict(before, after, _moves(_test_move("MovedTest")))
+                self.assertEqual(got[0], code, got[1])
+
     def _moving_an_alias_read(
         self, read: str, after: str, b: str, imports: str = "from gate.zz.tests import test_b as tb\n"
     ) -> tuple[int, list[str]]:

@@ -794,6 +794,9 @@ class ImportGraphTest(unittest.TestCase):
     def test_rename_brings_imports_only_the_map_and_the_scopes(self) -> None:
         self.assertEqual(self.bench_imports()["rename_brings"], {"rename_map", "rename_scopes"})
 
+    def test_rename_ownnames_imports_nothing_from_gate(self) -> None:
+        self.assertEqual(self.bench_imports()["rename_ownnames"], set())
+
     def test_the_schema_2_rule_modules_import_only_the_map_scopes_pairing_brings_and_reach(self) -> None:
         """The moves', removals', body changes', paths' and rows' rule modules read the map, the scopes, the pairing,
         what an import brings and the ground only, so renamecheck can import each of them."""
@@ -803,7 +806,15 @@ class ImportGraphTest(unittest.TestCase):
         for name in modules:
             with self.subTest(module=name):
                 self.assertLessEqual(
-                    graph[name], {"rename_map", "rename_scopes", "rename_pairing", "rename_brings", "rename_reach"}
+                    graph[name],
+                    {
+                        "rename_map",
+                        "rename_scopes",
+                        "rename_pairing",
+                        "rename_brings",
+                        "rename_reach",
+                        "rename_ownnames",
+                    },
                 )
 
     def test_no_module_reads_another_modules_private_name(self) -> None:
