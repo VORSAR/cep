@@ -10,9 +10,9 @@ import (
 
 // harnessLines are K5's harness checks over H of each move's from and to at both sides: check 1, from's testmain,
 // init and blank vars before equal to's after, each production object by its full name (markProduction), adding
-// goleak's VerifyTestMain allowed (stricter); check 2, each flag
-// the moved code reads keeps its flag call and is registered once at to; check 3, a move commit changes no harness,
-// the moved and copied flag variables left out.
+// goleak's VerifyTestMain allowed (stricter); check 2, each flag the moved code reads keeps its flag call and is
+// registered once at to; check 3, a move commit changes no harness, the moved and copied flag variables left out. Each
+// move's binaryRefusals join them.
 func (mp *moveProof) harnessLines() (printed, differ, refused []string) {
 	dirs := map[string]bool{}
 	for _, mv := range mp.m.moves {
@@ -36,7 +36,8 @@ func (mp *moveProof) harnessLines() (printed, differ, refused []string) {
 		}
 	}
 	movedBefore, movedAfter := mp.movedKeys(kb, ka)
-	for _, mv := range mp.m.moves {
+	for i, mv := range mp.m.moves {
+		refused = append(refused, mp.binaryRefusals(i, mv)...)
 		e := entryHarness{b: hb[mv.from], a: ha[mv.to]}
 		if mv.from != mv.to {
 			e.bh, e.ah = entryHelpers(rb, mv.from, movedBefore), entryHelpers(ra, mv.to, movedAfter)
