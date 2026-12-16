@@ -1173,6 +1173,150 @@ class BoundOnceTest(unittest.TestCase):
         self.assertEqual(code, 0, lines)
 
 
+class NoTestLeavesTest(unittest.TestCase):
+    """unittest loads no support module, so what is re-pointed or copied into one may hold no test: it would be lost
+    with the test module's own. A class with a test, one that inherits it, and another name for such a class are
+    refused; a base without tests, a helper and a value are not."""
+
+    OTHER = {B: T_B_BEFORE, "gate/zz/tests/support_z.py": "import unittest\n\n\n" + B_ONLY}
+    IMPORT = "import contextlib\nimport unittest\n\nfrom gate.zz.tests.support_z import BTest\n\n\n"
+    MAY_HOLD = (
+        ("its own test", MOVED),
+        ("an inherited test", "class MovedTest(BTest):\n    pass\n"),
+        ("runTest", "class MovedTest(unittest.TestCase):\n    def runTest(self):\n        self.assertTrue(1)\n"),
+        ("an assigned test", "class MovedTest(unittest.TestCase):\n    test_m = BTest.test_b\n"),
+        ("another name of a class", "MovedTest = BTest\n"),
+        ("a class a call gives", "MovedTest = dict(a=BTest)['a']\n"),
+    )
+    HOLDS_NONE = (
+        ("a base", "class MovedTest(unittest.TestCase):\n    def check(self):\n        self.assertTrue(1)\n"),
+        ("a plain class", "class MovedTest:\n    tests = 1\n"),
+        ("a value", "MovedTest = {1: BTest}\n"),
+        ("a path", "MovedTest = contextlib.__name__ + '/x'\n"),
+        ("a context manager", "@contextlib.contextmanager\ndef MovedTest():\n    yield BTest\n"),
+    )
+
+    def _judged(self, text: str, *more: str) -> tuple[tuple[int, list[str]], tuple[int, list[str]]]:
+        """The verdicts on a copy of MovedTest and the names more into the support module, and on the re-point of
+        test_a to them."""
+        uses = STAYS.replace("self.assertTrue(2)", "self.assertTrue((MovedTest, BTest, contextlib))")
+        a = f"{self.IMPORT}{text}\n\n{uses}"
+        both = {A: a, S: self.IMPORT + text, **self.OTHER}
+        after = self.IMPORT.replace("from gate", f"from {MS} import MovedTest\nfrom gate") + uses
+        copied = _verdict({A: a, **self.OTHER}, both, _moves(_copy("MovedTest", *more)))
+        return copied, _verdict(both, {**both, A: after}, _moves(_repoint("MovedTest", *more)))
+
+    def test_what_may_hold_a_test_is_neither_copied_nor_repointed_into_a_support_module(self) -> None:
+        want = f"renamecheck: moves[0]: {MA}:MovedTest may hold a test, which unittest does not load from {MS}"
+        for what, text in self.MAY_HOLD:
+            for step, got in zip(("copy", "re-point"), self._judged(text), strict=True):
+                with self.subTest(what=what, step=step):
+                    self.assertEqual(got, (2, [want, "renamecheck: refused"]))
+
+    def test_what_an_operator_gives_may_hold_a_test_where_a_class_defines_one(self) -> None:
+        """No class of the gate's defines an operator, so a constant built with one is a value."""
+        want = f"renamecheck: moves[0]: {MA}:MovedTest may hold a test, which unittest does not load from {MS}"
+        for method, value in (
+            ("def __or__(self, other):\n        return BTest", "M() | 1"),
+            ("__eq__ = made", "M() == 1"),
+        ):
+            text = f"def made(*given):\n    return BTest\n\n\nclass M:\n    {method}\n\n\nMovedTest = {value}\n"
+            for step, got in zip(("copy", "re-point"), self._judged(text, "M", "made"), strict=True):
+                with self.subTest(value=value, step=step):
+                    self.assertEqual(got, (2, [want, "renamecheck: refused"]))
+
+    Z = "gate/zz/tests/support_z.py"
+    RETURN = "\n    return x.strftime('%Y')\n"  # of a parameter: the body does not show what it gives
+    PLAIN = ("str", "bytes", "int", "float", "bool", "None")
+    UNTRUSTED = (
+        ("no annotation", f"def made(x):{RETURN}"),
+        ("a class of classes", f"def made(x) -> type:{RETURN}"),
+        ("a string", f'def made(x) -> "str":{RETURN}'),
+        ("a union", f"def made(x) -> str | None:{RETURN}"),
+        ("a decorator", f"import functools\n\n\n@functools.cache\ndef made(x) -> str:{RETURN}"),
+        ("str rebound", f"str = int\n\n\ndef made(x) -> str:{RETURN}"),
+        ("str imported", f"from gate.zz.tests.test_b import BTest as str\n\n\ndef made(x) -> str:{RETURN}"),
+        ("a type parameter", f"def made[str](x: str) -> str:{RETURN}"),
+        ("async", f"async def made(x) -> str:{RETURN}"),
+    )
+
+    def _judged_call(self, made: str, statement: str = "MovedTest = made(1)\n") -> tuple[tuple[int, list[str]], ...]:
+        """The verdicts on the copy and the re-point of a constant that calls support_z's made."""
+        text = {self.Z: f"{self.OTHER[self.Z]}\n\n{made}"}
+        head = self.IMPORT.replace("import BTest", "import BTest, made")
+        uses = STAYS.replace("self.assertTrue(2)", "self.assertTrue((MovedTest, BTest, made, contextlib))")
+        a = f"{head}{statement}\n\n{uses}"
+        both = {A: a, S: head + statement, B: T_B_BEFORE, **text}
+        after = {**both, A: head.replace("from gate", f"from {MS} import MovedTest\nfrom gate") + uses}
+        before = {path: both[path] for path in both if path != S}
+        copied = _verdict(before, both, _moves(_copy("MovedTest")))
+        return copied, _verdict(both, after, _moves(_repoint("MovedTest")))
+
+    def test_a_constant_a_function_declares_a_plain_value_for_is_copied_and_repointed(self) -> None:
+        for made in (f"def made(x) -> {kind}:{self.RETURN}" for kind in self.PLAIN):
+            for statement in ("MovedTest = made(1)\n", "MovedTest: object = made(1)\n"):
+                for step, (code, lines) in zip(("copy", "re-point"), self._judged_call(made, statement), strict=True):
+                    with self.subTest(made=made, statement=statement, step=step):
+                        self.assertEqual(code, 0, lines)
+
+    def test_a_constant_a_function_declares_nothing_plain_for_is_refused(self) -> None:
+        want = f"renamecheck: moves[0]: {MA}:MovedTest may hold a test, which unittest does not load from {MS}"
+        for what, made in self.UNTRUSTED:
+            for step, (code, lines) in zip(("copy", "re-point"), self._judged_call(made), strict=True):
+                with self.subTest(what=what, step=step):
+                    self.assertEqual((code, want in lines), (2, True), lines)
+
+    def test_a_constant_of_a_function_its_module_binds_twice_is_refused(self) -> None:
+        """The reach rule does not follow such a call, so the ground refuses it before the constant is judged."""
+        declared = f"def made(x) -> str:{self.RETURN}"
+        for again in ("\n\ndef made(x):\n    return BTest\n", "\n\nmade = dict(a=BTest).get\n"):
+            for step, (code, lines) in zip(("copy", "re-point"), self._judged_call(declared + again), strict=True):
+                with self.subTest(again=again, step=step):
+                    self.assertEqual(code, 2, lines)
+
+    def test_a_constant_that_is_more_than_the_declared_call_is_refused(self) -> None:
+        want = f"renamecheck: moves[0]: {MA}:MovedTest may hold a test, which unittest does not load from {MS}"
+        made = f"def made(x) -> str:{self.RETURN}"
+        for statement in ("MovedTest = made(1) and BTest\n", "MovedTest = made(1).join\n", "MovedTest, = made(1)\n"):
+            for step, (code, lines) in zip(("copy", "re-point"), self._judged_call(made, statement), strict=True):
+                with self.subTest(statement=statement, step=step):
+                    self.assertEqual((code, want in lines), (2, True), lines)
+
+    def test_a_time_stamped_by_another_test_modules_helper_is_copied_with_it_and_repointed(self) -> None:
+        """The constant's module imports the helper from a second test module, and one support module takes both."""
+        clock = "import datetime\n\n"
+        stamp = "NOW = datetime.datetime(2026, 1, 1)\n\n\ndef stamp(moment: datetime.datetime) -> str:\n"
+        stamp += '    return moment.strftime("%Y")\n'
+        made = "MODIFIED = stamp(NOW - datetime.timedelta(days=3))\n"
+        reads = STAYS.replace("self.assertTrue(2)", "self.assertTrue((MODIFIED, datetime))")
+        own = B_ONLY.replace("self.assertTrue(3)", "self.assertTrue((stamp(NOW), datetime))")
+        a = f"{clock}{HEAD[:-2]}\nfrom {MB} import NOW, stamp\n\n{made}\n\n{reads}"
+        before = {A: a, B: f"{clock}{HEAD}{stamp}\n\n{own}"}
+        both = {**before, S: f"{clock}{stamp}\n\n{made}"}
+        after = {
+            A: f"{clock}{HEAD[:-2]}\nfrom {MS} import MODIFIED\n\n\n{reads}",
+            B: f"{clock}{HEAD[:-2]}\nfrom {MS} import NOW, stamp\n\n\n{own}",
+            S: both[S],
+        }
+        names = {MB: ["NOW", "stamp"], MA: ["MODIFIED"]}
+        copies = (
+            {"from": m, "to": MS, "decls": [], "copies": [{"from": f"{m}:{n}", "to": f"{MS}:{n}"} for n in held]}
+            for m, held in names.items()
+        )
+        for sides, entries in (
+            ((before, both), copies),
+            ((both, after), (_repoint(*held, frm=m) for m, held in names.items())),
+        ):
+            code, lines = _verdict(*sides, _moves(*entries))
+            self.assertEqual(code, 0, lines)
+
+    def test_what_holds_no_test_is_copied_and_repointed(self) -> None:
+        for what, text in self.HOLDS_NONE:
+            for step, (code, lines) in zip(("copy", "re-point"), self._judged(text), strict=True):
+                with self.subTest(what=what, step=step):
+                    self.assertEqual(code, 0, lines)
+
+
 if __name__ == "__main__":
     unittest.main()
 

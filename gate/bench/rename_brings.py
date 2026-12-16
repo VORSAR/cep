@@ -7,6 +7,7 @@ resolved counts as a test."""
 import ast
 import builtins
 import collections
+import contextlib
 import os.path
 import re
 import unittest
@@ -68,6 +69,11 @@ PATH_FUNCTIONS = ("abspath", "basename", "dirname", "join", "normpath", "realpat
 DISPLAYS = (ast.Constant, ast.JoinedStr, ast.Tuple, ast.List, ast.Set, ast.Dict)
 # Methods that give text or bytes on every standard value that has them.
 TEXT_METHODS = ("decode", "encode", "format", "getvalue", "hexdigest", "join", "lower", "replace", "strip", "upper")
+OPERATOR_METHOD = re.compile(
+    r"__[ri]?(add|and|divmod|eq|floordiv|ge|gt|invert|le|lshift|lt|matmul|mod|mul|ne|neg|or|pos|pow|rshift|sub|truediv"
+    r"|xor)__"
+)
+DECLARED = frozenset({"str", "bytes", "int", "float", "bool"})  # and None, whose annotation is a constant
 UNKNOWN, INSTANCE, STANDARD = 0, 1, 2  # what a value is: see Brings._value_kind
 
 
@@ -121,6 +127,7 @@ class Brings:
         self.index = index
         self.hierarchy = rename_scopes.Hierarchy(index)
         self._judged: dict[tuple[str, str], bool] = {}
+        self._operators: bool | None = None  # whether a module binds an operator's method
         self._returns: dict[tuple[str, str], int] = {}  # (module, function) -> what it gives
 
     def no_test(self, importer: str, node: ast.Import | ast.ImportFrom, alias: ast.alias) -> bool:
@@ -155,6 +162,56 @@ class Brings:
     def bringing(self, module: str) -> list[str]:
         """The imported names that may bring a module a test, in order."""
         return [name for name in self.imported(module) if not self.name_is_free(module, name)]
+
+    def operators_give_values(self) -> bool:
+        """Whether no module binds an operator's method, so that an operator gives what the standard types give."""
+        if self._operators is None:
+            bound = (
+                node.name if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) else node.id
+                for module in self.index.values()
+                for node in ast.walk(module.tree)
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                or (isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store))
+            )
+            self._operators = any(OPERATOR_METHOD.fullmatch(name) for name in bound)
+        return not self._operators
+
+    def is_declared_value(self, module: str, statement: ast.stmt) -> bool:
+        """Whether a statement gives one name the result of a call of one plain def of the repository that declares a
+        str, bytes, int, float, bool or None. The declaration is trusted and not checked: a def that returns a class
+        all the same is not found out."""
+        match statement:
+            case ast.Assign(targets=[ast.Name()], value=ast.Call(func=func)):
+                pass
+            case ast.AnnAssign(target=ast.Name(), value=ast.Call(func=func)):
+                pass
+            case _:
+                return False
+        root = func.value if isinstance(func, ast.Attribute) else func
+        own = module_bindings(self.index[module].tree)
+        if not isinstance(root, ast.Name) or own.count(root.id) != 1 or "*" in own:
+            return False
+        found = rename_scopes.references(self.index, module, self.hierarchy).get(func)
+        if not isinstance(found, rename_scopes.Binding) or found.scope or found.module not in self.index:
+            return False
+        tree = self.index[found.module].tree
+        bound = module_bindings(tree)
+        defs = [s for s in tree.body if isinstance(s, ast.FunctionDef) and s.name == found.name]
+        if len(defs) != 1 or bound.count(found.name) != 1 or "*" in bound:
+            return False
+        made = defs[0]
+        if (
+            made.decorator_list
+            or made.type_params
+            or any(isinstance(n, ast.Yield | ast.YieldFrom) for n in ast.walk(made))
+        ):
+            return False
+        match made.returns:
+            case ast.Constant(value=None):
+                return True
+            case ast.Name(id=name):
+                return name in DECLARED and name not in bound
+        return False
 
     def name_brings_no_test(self, source: str, name: str) -> bool:
         """Whether `from source import name` binds no test: a name a module imported itself is followed to where it
@@ -269,14 +326,20 @@ class Brings:
 
     def _is_function_or_constant(self, module: str, name: str) -> bool:
         """Whether a module binds name once, at its top level, to a function or a value that is no class, never to what
-        may be a class. A function is an undecorated def. Everything _value_kind does not know may be a class. So is
-        every name of a module that imports *, which may bind any of them again."""
+        may be a class. A function is a def that no decorator may replace. Everything _value_kind does not know may be a
+        class. So is every name of a module that imports *, which may bind any of them again."""
         tree = self.index[module].tree
         scope = _Scope(module, tree.body)
         if "*" in scope.bound or scope.bound[name] != 1:
             return False
         defs = [s for s in tree.body if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef)) and s.name == name]
-        return any(not d.decorator_list for d in defs) or self._name_kind(scope, name) != UNKNOWN
+        functions = [d for d in defs if all(self._keeps_a_function(module, part) for part in d.decorator_list)]
+        return bool(functions) or self._name_kind(scope, name) != UNKNOWN
+
+    def _keeps_a_function(self, module: str, decorator: ast.expr) -> bool:
+        """The decorator of a context manager gives a function that makes one."""
+        found = self._named_outside(module, decorator)
+        return found is not None and found[0] is contextlib.contextmanager
 
     def _name_kind(self, scope: _Scope, name: str) -> int:
         """What the one value a scope binds name to is; a name being judged is unknown: one read in its own value."""
