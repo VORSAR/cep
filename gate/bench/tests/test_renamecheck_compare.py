@@ -411,11 +411,17 @@ class ImportedNamesOfAMove(unittest.TestCase):
         code, lines = _moved(text, text, "edit", from_head=from_head, to_head=to_head)
         self.assertEqual((code, lines), (1, [_not_a_copy("edit")[1][0].removesuffix("edit") + "statement 1"]))
 
-    def test_a_moved_name_two_imports_bind_is_unequal_when_one_differs(self) -> None:
+    def test_a_moved_name_two_imports_bind_is_refused(self) -> None:
         shape = IMPORTS + "from json import dumps as f\nfrom json import {} as f\n"
         from_head, to_head = shape.format("loads"), shape.format("dump")
         text = "EDITS = [f]\n"
-        self.assertEqual(_moved(text, text, "EDITS", from_head=from_head, to_head=to_head), _not_a_copy("EDITS"))
+        twice = (
+            f"moves[0]: {module}:f, which EDITS reads, is bound 2 times {side} the move; the proof compares a name its "
+            "module binds once"
+            for module, side in ((M_FROM, "before"), (M_TO, "after"))
+        )
+        got = _moved(text, text, "EDITS", from_head=from_head, to_head=to_head)
+        self.assertEqual(got, (2, [f"renamecheck: {line}" for line in (*twice, "refused")]))
 
     def test_a_moved_name_imported_in_another_form_is_equal(self) -> None:
         heads = {"from_head": "from unittest import mock\n", "to_head": "import unittest.mock as mock\n"}
