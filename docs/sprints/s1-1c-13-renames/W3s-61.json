@@ -1,0 +1,29 @@
+{
+  "schema": 2,
+  "commit": "test(bench): the token rule's file-move pairing tests move to a new test_rename_pairing",
+  "moves": [
+    {
+      "from": "gate.bench.tests.test_renamecheck_fixround",
+      "to": "gate.bench.tests.test_rename_pairing",
+      "decls": [
+        "GoFileMovePairsTest"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/25/min_wants",
+      "from": 38,
+      "to": 39
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/24/min_wants",
+      "from": 38,
+      "to": 39
+    }
+  ]
+}
