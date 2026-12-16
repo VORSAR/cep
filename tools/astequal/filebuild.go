@@ -1,0 +1,104 @@
+package main
+
+import (
+	"cmp"
+	"fmt"
+	"go/ast"
+	"go/build"
+	"go/build/constraint"
+	"io"
+	"io/fs"
+	"path"
+	"strings"
+	"testing/fstest"
+)
+
+// A Go file's name alone decides whether go compiles it, for which platforms, and whether it holds tests. A commit that
+// changes that stops the file's tests, or starts them, though every token of it stays.
+
+// fileBuild is what a Go file's name tells go: the words for it, one text for every name go treats alike.
+type fileBuild string
+
+// fileBuildOf reads the base name of file. The platforms are go/build's own: it lists the GOOS and GOARCH names it
+// finds in a name among the tags that decide whether a file is built, and the file it is given here has no other.
+func fileBuildOf(file string) fileBuild {
+	name := path.Base(file)
+	if strings.HasPrefix(name, "_") || strings.HasPrefix(name, ".") {
+		return "a file no package holds"
+	}
+	const source = "package p\n"
+	dir := fstest.MapFS{name: {Data: []byte(source)}}
+	ctx := build.Context{
+		IsDir: func(string) bool { return true },
+		ReadDir: func(string) ([]fs.FileInfo, error) {
+			info, err := dir.Stat(name)
+			return []fs.FileInfo{info}, err
+		},
+		OpenFile: func(string) (io.ReadCloser, error) { return io.NopCloser(strings.NewReader(source)), nil },
+	}
+	// The error says that this context, which is for no platform, builds no file of the directory: the tags are listed.
+	pkg, _ := ctx.ImportDir("/p", 0)
+	kind := "a file of the package"
+	if strings.HasSuffix(name, "_test.go") {
+		kind = "a test file"
+	}
+	if len(pkg.AllTags) > 0 {
+		kind += " for " + strings.Join(pkg.AllTags, " ")
+	}
+	return fileBuild(kind)
+}
+
+// fileBuildRefusal refuses a declaration or a file that goes from the Go file from to the Go file to when go builds the
+// two differently; "" when it builds them alike.
+func fileBuildRefusal(from, to string) string {
+	b, a := fileBuildOf(from), fileBuildOf(to)
+	if b == a {
+		return ""
+	}
+	return fmt.Sprintf("go reads %s as %s and %s as %s", from, b, to, a)
+}
+
+// splitNamesRefusal refuses a file of a reshapes entry whose name has a second dot: go reads a name up to its first dot
+// (a_darwin.x_test.go is darwin's), and the compare of the entry's files reads it whole.
+func splitNamesRefusal(reshapes []testReshape) string {
+	for i, r := range reshapes {
+		for _, f := range r.to {
+			if stem, isTest := strings.CutSuffix(f, "_test.go"); isTest && strings.LastIndex(stem, ".") > 0 {
+				return fmt.Sprintf("reshapes[%d]: %s has a second dot, and go reads a name up to its first", i,
+					path.Join(r.dir, f))
+			}
+		}
+	}
+	return ""
+}
+
+// moveBuildRefusals refuse each declaration of move i that lands, at the after side ac, in a file go builds differently
+// from the one it leaves, by the files' names or by a // +build line of either. A //go:build line is buildDiffer's.
+func moveBuildRefusals(bc, ac *typeCheckedSide, i int, mv testMove) []string {
+	var refused []string
+	for _, p := range resolvedMovePairs(bc, ac, i, mv) {
+		if p.before == nil || p.after == nil {
+			continue
+		}
+		from, to := bc.fset.Position(p.before.Pos()).Filename, ac.fset.Position(p.after.Pos()).Filename
+		msg := cmp.Or(fileBuildRefusal(from, to), plusBuildRefusal(from, bc.files[from]),
+			plusBuildRefusal(to, ac.files[to]))
+		if msg != "" {
+			refused = append(refused, p.at+" "+msg)
+		}
+	}
+	return refused
+}
+
+// plusBuildRefusal refuses a file with a // +build line, which go obeys in a file without a //go:build one; "" for any
+// other.
+func plusBuildRefusal(name string, file *ast.File) string {
+	for _, group := range file.Comments {
+		for _, comment := range group.List {
+			if constraint.IsPlusBuild(comment.Text) {
+				return name + " has a // +build line, which the proof does not compare; write it as //go:build"
+			}
+		}
+	}
+	return ""
+}
