@@ -528,19 +528,21 @@ class _Users:
                         return user.key, line
         return None
 
-    def by_name(self, element: _Element) -> tuple[str, int] | None:
-        """The first element that may read a class's member by its name alone, with the line: a test or a helper of the
-        class or of one that derives from it holds an instance, and hands it to what it calls."""
+    def by_name(self, element: _Element, *computed: str) -> tuple[str, int] | None:
+        """The first element that may read a class's member by its name alone, or by a computed name when ANY_NAME is
+        given, with the line: a test or a helper of the class or of one that derives from it holds an instance, as does
+        one that names the class, and each hands it to what it calls."""
         if not element.owner:
             return None
         if element.owner not in self._by_name:
             self._by_name[element.owner] = self._names_read_by_family(element.owner)
         read = self._by_name[element.owner]
         names = [key.rpartition(".")[2] for key in element.names]
-        return next((read[name] for name in (*names, ANY_NAME) if name in read), None)
+        return next((read[name] for name in (*names, *computed) if name in read), None)
 
     def _names_read_by_family(self, owner: str) -> dict[str, tuple[str, int]]:
-        """Each name that the others of a class's family, and all they reach, may read -> its first reader."""
+        """Each name that the others of a class's family, those that name the class, and all they reach, may read -> its
+        first reader."""
         hierarchy = self.reach.hierarchy
         module, _, name = owner.partition(":")
         cls = rename_scopes.Binding(module, (), name)
@@ -549,7 +551,10 @@ class _Users:
             own_module, _, own_name = key.partition(":")
             return cls in hierarchy.mro(rename_scopes.Binding(own_module, (), own_name))
 
-        holders = [e for e in self.others if (e.owner or e.kind == "class") and is_family(e.owner or e.key)]
+        def names_class(element: _Element) -> bool:
+            return any(target == owner for p in element.parts() for target, _ in self.reach.direct(element.module, p))
+
+        holders = [e for e in self.others if is_family(e.owner or e.key) or names_class(e)]
         parts = [(e.key, part) for e in holders for part in e.parts()]
         # a reached class's members are reached too: what one of them reads is named by it, not by the class
         reached = [(key, node) for key in sorted(self._reached(holders)) for node in self.reach.nodes(key)]
@@ -609,6 +614,17 @@ class _Judge:
                 self._differs(key, f"{_dotted(key)} differs and binds {', '.join(beside)} beside its own name")
             elif (old or key not in self.exempt[1]) and (new or key not in self.exempt[0]):
                 self._changed(key, old, new)
+        for key in sorted(self.listed[0] | self.listed[1]):
+            self._listed_changed(key, *(self.keyed[side].get(key, []) for side in (0, 1)))
+
+    def _listed_changed(self, key: str, old: list[_Element], new: list[_Element]) -> None:
+        """A listed test is a helper of each test that runs it: one that is not listed changes with it."""
+        if [_dump(e.node) for e in old] == [_dump(e.node) for e in new]:
+            return
+        for side, at in enumerate((old, new)):
+            if at and (found := self.users[side].by_name(at[-1])) is not None:
+                self.differ.append(f"{_dotted(key)} changes and {self._use(side, found)}")
+                return
 
     def helpers(self) -> list[str]:
         """The line of each helper a body change takes with its listed tests, which a reviewer reads."""
@@ -710,18 +726,19 @@ class _Judge:
             base = self.sides.reach[side].nodes(overridden[0])[-1]
             over = _Element(overridden[0], "", "", base, "member", (overridden[0],), overridden[0].rpartition(".")[0])
             found = users.reader(over)
-        elif (found := users.by_name(element)) is None:
+        elif (found := users.by_name(element, ANY_NAME)) is None:
             return ""
         if found is None:
             return f"{element.module}: {element.label} differs"
+        return f"{key} differs and {self._use(side, found)}"
+
+    def _use(self, side: int, found: tuple[str, int]) -> str:
         user, line = found
         owner, _, member = user.rpartition(".")
         run = self.sides.unlisted_run(side, owner if member in SET_UP else user, self.listed[side])
         path = self.sides.paths[user.partition(":")[0]]
-        return (
-            f"{key} differs and is used by {_dotted(user)} ({path}:{line}){f', which {run} runs' if run else ''}; "
-            "list every test it changes"
-        )
+        runs = f", which {run} runs" if run else ""
+        return f"is used by {_dotted(user)} ({path}:{line}){runs}; list every test it changes"
 
 
 def _import_names(statement: ast.Import | ast.ImportFrom) -> list[str]:
