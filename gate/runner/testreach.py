@@ -17,11 +17,29 @@ clauses 1e and 3 judge. One clause each:
 5. the values, decorators, defaults and base classes evaluated as the module loads have no effect;
 6. a test does not read its own module's name or a docstring;
 7. a function changes no value the module's tests share;
-8. no string holds an import of a test or support module that exists: the text of a program a child process runs.
+8. no string holds an import of a test or support module that exists: the text of a program a child process runs; and
+   no child process is given a test module to run, by its name or its file.
 
 A name is resolved through the file's imports, then through the bindings of each module of gate/ it names. An import
 anywhere in a file counts for all of it, so a shadowed name is refused, never missed. Whatever the rule cannot resolve
 it refuses: `Reach.uses` gives each occurrence of a test module as a Read or as a Finding, and as nothing else.
+
+What the rule does not see. Of a program (8):
+- text joined from parts (`" ".join`), filled in by `.format` on a name, or holding a local name's value;
+- a test file's path made with pathlib, taken from an attribute or a call, or given to multiprocessing.spawn;
+- a support module run with `-m`: a program of the tests' own belongs in one.
+Of shared values (7):
+- a class's list or dict filled through an instance: `self.seen.append(1)`;
+- `cls.n = 1` in a classmethod, which is how setUpClass sets a class up;
+- a mutable default argument that its function fills;
+- a part of a shared value taken out by a call, `DATA.get("a").append(1)`, or handed on by a second function;
+- a module-level iterator that a `for` or a `list` uses up;
+- a patch that is started and never stopped;
+- the process's own state: `os.chdir`, `unittest.installHandler`.
+Of look-ups (3):
+- another test file opened and read as text;
+- a module reached through a traceback's or a task's stack, or by xmlrpc.server.resolve_dotted_attribute;
+- `getattr(self, name)` with a computed name, which finds a member of the test's own class.
 
 This module is the rule's face. testreach_files.py reads the files, and the clauses are in testreach_reads.py (1, 2,
 3, 6 and 8), testreach_loading.py (1d, 4 and 5) and testreach_shared.py (7).
@@ -93,6 +111,7 @@ class Code:
                 found |= set(setup.package())
             elif reach.file.test:
                 found |= {*reach.given_to_finders(finders), *reach.own_names(), *reach.strings()}
+                found |= set(reach.programs())
                 found |= {
                     *setup.module_names(),
                     *setup.statements(reach.file.tree.body),

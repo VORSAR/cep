@@ -143,6 +143,23 @@ class TestReachPlanted(support.DriverTest):
         want = f"{program!r} imports the test module {TESTS}.test_y; a moved name would break the program it holds"
         self.assertNamed(in_test(f'self.run_python("{program}")'), 6, want)
 
+    def test_a_child_process_given_a_test_module_is_red(self):
+        module = f"{TESTS}.test_y"
+        text = "import subprocess\nimport sys\n" + in_test(
+            f"subprocess.run([sys.executable, '-m', 'unittest', '{module}'])"
+        )
+        want = f"{module!r} has a child process run the test module {module}; what it reads there is not in sight"
+        self.assertNamed(text, 8, want)
+
+    def test_a_class_set_through_its_instance_is_red(self):
+        want = "Z is shared by the module's tests; each test owns its world (testing.md rule 3)"
+        self.assertNamed(in_test("type(self).seen = 1"), 6, want)
+
+    def test_an_exception_asked_for_another_name_is_red(self):
+        text = "from gate.bench import rename_scopes\n" + in_test("rename_scopes.import_isolated(self.name)")
+        name, covers = "gate.bench.rename_scopes.import_isolated", "standard-library names only"
+        self.assertNamed(text, 7, f"{name} is given self.name, which its exception does not cover: {covers}")
+
     def test_an_unused_exception_is_red(self):
         entry = {**self.allowed["entries"][0], "target": f"{PLANT}::Z.test_z sys.modules"}
         self.world.track(LIST, json.dumps({**self.allowed, "entries": [*self.allowed["entries"], entry]}) + "\n")

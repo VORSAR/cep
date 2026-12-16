@@ -1065,6 +1065,55 @@ class SharedValues(Rule):
         )
         self.assertAllowed({"what it does not change": fill + method("fill(ROWS, [])\nfill(1, list(ROWS))")})
 
+    def test_a_class_changed_through_one_of_its_instances_is_refused(self):
+        """The class is every test's: what one sets on it through its own instance the next one finds."""
+        case = "class K(unittest.TestCase):\n    n = 0\n    rows = []\n\n    def test(self):\n        {}\n"
+        self.assertEach(
+            {
+                body: (case.format(body), 6 + body.count("\n"), shared("K"))
+                for body in (
+                    "self.__class__.n = 1",
+                    "type(self).n = 1",
+                    "type(self).n += 1",
+                    "del type(self).n",
+                    "type(self).rows[0] = 1",
+                    "type(self).rows.append(1)",
+                    "self.__class__.rows.append(1)",
+                    "setattr(type(self), 'n', 1)",
+                    "type.__setattr__(type(self), 'n', 1)",
+                    "__class__.n = 1",
+                    "me = type(self)\n        me.n = 1",
+                    "self.__class__.n, other = 1, 2",
+                )
+            }
+            | {
+                "in a fake every test builds": (
+                    "class Fake:\n    made = 0\n\n    def __init__(self):\n        type(self).made += 1\n",
+                    5,
+                    shared("Fake"),
+                ),
+                "by a method that names itself otherwise": (
+                    "class K:\n    n = 0\n\n    def f(this):\n        type(this).n = 1\n",
+                    5,
+                    shared("K"),
+                ),
+                "in a nested class": (
+                    "class K:\n    class L:\n        n = 0\n\n        def f(self):\n            type(self).n = 1\n",
+                    6,
+                    shared("L"),
+                ),
+            }
+        )
+        self.assertAllowed(
+            {
+                "the instance's own": case.format("self.n = type(self).n + 1"),
+                "a class the test makes": method(
+                    "class Fake:\n    made = 0\n    def __init__(self):\n        type(self).made += 1\nFake()"
+                ),
+                "another object's type": case.format("self.assertIs(type(self.n), int)"),
+            }
+        )
+
     def test_a_chain_of_names_given_twice_is_followed_once(self):
         """Each name of the chain is given the one before it twice: a walk that forgets a name it has followed takes
         twice as long for each line, and the cap ends it with its traceback."""
@@ -1177,6 +1226,78 @@ class ProgramText(Rule):
                     1,
                     self.imports(repr(f"from {PACKAGE} import (  # why")),
                 ),
+            }
+        )
+
+    def test_a_child_process_given_a_test_module_is_refused(self):
+        """By its name after `-m`, or by its file: what the child reads of the module is in no statement here."""
+        module, path = f"{PACKAGE}.test_a", "gate/x/tests/test_a.py"
+        run = "import os\nimport subprocess\nimport sys\n"
+
+        def runs(shown: str) -> str:
+            return f"{shown} has a child process run the test module {module}; what it reads there is not in sight"
+
+        self.assertEach(
+            {
+                text: (run + method(text), 5, runs(shown))
+                for text, shown in {
+                    f"subprocess.run([sys.executable, '-m', 'unittest', '{module}'])": repr(module),
+                    f"subprocess.run([sys.executable, '-m', 'unittest', '-v', '{module}.K.test'])": repr(
+                        f"{module}.K.test"
+                    ),
+                    f"subprocess.run([sys.executable, '-B', '-m', '{module}'])": repr(module),
+                    f"self.run_python('-m', 'unittest', '{module}')": repr(module),
+                    f"subprocess.run([sys.executable, '-munittest', '{module}'])": repr(module),
+                    f"subprocess.run([sys.executable, *['-m', 'unittest'], '{module}'])": repr(module),
+                    f"subprocess.run([sys.executable, *self.flags, '{path}'])": repr(path),
+                    f"subprocess.run(('python3', '-m', 'unittest', '{path}'))": repr(path),
+                    f"subprocess.run([sys.executable, '{path}'])": repr(path),
+                    f"subprocess.run([sys.executable, '-I', '/r/{path}'])": repr(f"/r/{path}"),
+                    "subprocess.run([sys.executable, os.path.join(self.repo, 'gate/x/tests', 'test_a.py')])": (
+                        "os.path.join(self.repo, 'gate/x/tests', 'test_a.py')"
+                    ),
+                    "subprocess.run([sys.executable, f'{self.repo}/gate/x/tests/test_a.py'])": (
+                        "f'{self.repo}/gate/x/tests/test_a.py'"
+                    ),
+                }.items()
+            }
+            | {
+                "a constant of the module's own": (
+                    run + f"NAME = '{module}'\n" + method("subprocess.run([sys.executable, '-m', 'unittest', NAME])"),
+                    6,
+                    runs("NAME"),
+                ),
+                "a package of them": (
+                    run + method(f"subprocess.run([sys.executable, '-m', 'unittest', '{PACKAGE}'])"),
+                    5,
+                    runs(repr(PACKAGE)).replace(module, PACKAGE, 2).replace(f"{PACKAGE}.test_a", PACKAGE),
+                ),
+                "a local name": (
+                    run + method(f"path = '{path}'\nsubprocess.run([sys.executable, path])"),
+                    6,
+                    runs("path"),
+                ),
+                "an interpreter under another name": (
+                    run + method(f"python = sys.executable\nsubprocess.run([python, '{path}'])"),
+                    6,
+                    runs(repr(path)),
+                ),
+                "a shell's line": (
+                    run + method(f"subprocess.run('python3 -m unittest {module}', shell=True)"),
+                    5,
+                    self.imports(repr(f"python3 -m unittest {module}")),
+                ),
+            }
+        )
+        self.assertAllowed(
+            {
+                "an invented module": run + method("subprocess.run([sys.executable, '-m', 'unittest', 'zz.test_q'])"),
+                "a support module": run
+                + method("subprocess.run([sys.executable, '-m', 'unittest', 'gate.x.tests.support_b.K'])"),
+                "a product module": run + method("subprocess.run([sys.executable, '-m', 'gate.x.prod'])"),
+                "a program of the tests' own": run
+                + method("subprocess.run([sys.executable, 'gate/x/tests/support_a.py'])"),
+                "an id as data": method(f"self.assertEqual(['{module}', '{path}'], self.ids)"),
             }
         )
 
