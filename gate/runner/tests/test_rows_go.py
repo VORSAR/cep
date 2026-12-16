@@ -21,9 +21,8 @@ from gate.runner import records, registry
 from gate.runner.rows import cpu as cpu_row
 from gate.runner.rows import race as race_row
 from gate.runner.tests import support
-from gate.runner.tests.support_rows import unsound
+from gate.runner.tests.support_rows import ROWS, unsound
 
-ROWS = os.path.join(support.GATE, "runner", "rows")
 MOD = "module ex.com/m\n\ngo 1.27.0\n"
 # A `go` that logs its arguments, one JSON line per call, then becomes the pinned go (Race.go_test_argv).
 LOGGED_GO = """\
