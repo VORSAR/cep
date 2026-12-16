@@ -352,7 +352,7 @@ class Hogs(support.GateTest):
         # a program started with SIGINT ignored, as a shell's background job is, has no handler of its own
         self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.default_int_handler))
         module = stress.os if at == "killpg" else stress.signal
-        real, sent = getattr(module, at), []
+        real, sent = {"killpg": os.killpg, "pthread_sigmask": signal.pthread_sigmask}[at], []
 
         def with_the_stop(*args):
             if sent or args[1:] == ((),):  # sent once, and not by the call that only reads the mask
