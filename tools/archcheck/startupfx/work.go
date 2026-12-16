@@ -44,8 +44,14 @@ func (t *Tree) StartupWork(pkgPath string) string {
 	return p.effectfulVariable(k)
 }
 
-// effectfulVariable names k's first variable whose initialiser has an effect.
+// effectfulVariable names k's first variable whose initialiser has an effect. A body that reads a library's own
+// variables is judged otherwise here than for another package that calls it, so no verdict is kept across the two.
 func (p *program) effectfulVariable(k *pkg) string {
+	if !k.entry.isMain() {
+		judged := p.memo
+		p.memo, p.starting = map[ast.Node]string{}, k.entry.path()
+		defer func() { p.memo, p.starting = judged, "" }()
+	}
 	for _, f := range k.files {
 		s := source{prog: p}
 		for _, spec := range packageVars(f) {

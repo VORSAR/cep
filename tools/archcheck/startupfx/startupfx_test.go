@@ -214,6 +214,18 @@ func TestStartupEffectsPlantedGodebug(t *testing.T) {
 		msg: "//go:debug directive; cep's Go code has no go:debug"})
 }
 
+// A library's variable is read at start-up only when no library changes it after its own start-up: crypto's table of
+// hashes fills as the packages that register one start, so what it holds depends on the binary and on the order.
+func TestStartupEffectsPlantedLibraryVariable(t *testing.T) {
+	t.Parallel()
+	const changes = ", which a library may change after it is set"
+	checkFixture(t, "plantedlibraryvar",
+		want{file: "p/p.go", line: 14,
+			msg: "registered has a start-up effect: calls (crypto.Hash).Available: reads crypto.hashes" + changes},
+		want{file: "p/p.go", line: 16, msg: "client has a start-up effect: reads net/http.DefaultClient" + changes},
+		want{file: "p/p.go", line: 18, msg: "encoding has a start-up effect: reads encoding/base64.StdEncoding" + changes})
+}
+
 // A write through a parameter is an effect even when the caller hands it fresh memory: stricter than needed, never
 // a false pass.
 func TestStartupEffectsPlantedFreshParam(t *testing.T) {

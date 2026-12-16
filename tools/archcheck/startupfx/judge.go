@@ -163,24 +163,30 @@ func unsafeObject(obj types.Object) bool {
 	return obj != nil && obj.Pkg() != nil && obj.Pkg().Path() == "unsafe"
 }
 
-// named is the effect of naming obj: none, but for an object of package unsafe and for flag.CommandLine. A flag's
-// registration is the one effect a start-up may have (allowed.go), so no start-up may read what is registered.
-func named(obj types.Object) string {
+// named is the effect of naming obj: none, but for an object of package unsafe, for flag.CommandLine and for a
+// library's variable that a library may change after it is set (rebound.go). A flag's registration is the one effect a
+// start-up may have (allowed.go), so no start-up may read what is registered.
+func (w *walker) named(obj types.Object) string {
 	if unsafeObject(obj) {
 		return "uses unsafe"
 	}
-	if v, ok := obj.(*types.Var); ok && isPackageLevel(v) && varKey(v) == "flag.CommandLine" {
+	v, ok := obj.(*types.Var)
+	switch {
+	case !ok || !isPackageLevel(v):
+	case varKey(v) == "flag.CommandLine":
 		return "reads flag.CommandLine"
+	case w.p.mayChange(v):
+		return "reads " + varKey(v) + ", which a library may change after it is set"
 	}
 	return ""
 }
 
 // ident is a name's read.
-func (w *walker) ident(id *ast.Ident) string { return named(w.k.info.Uses[id]) }
+func (w *walker) ident(id *ast.Ident) string { return w.named(w.k.info.Uses[id]) }
 
 // selector is a qualified name, a field read or a method value.
 func (w *walker) selector(sel *ast.SelectorExpr) string {
-	if r := named(w.k.info.Uses[sel.Sel]); r != "" {
+	if r := w.named(w.k.info.Uses[sel.Sel]); r != "" {
 		return r
 	}
 	if id, ok := sel.X.(*ast.Ident); ok {
@@ -276,8 +282,8 @@ func (w *walker) literal(lit *ast.FuncLit) string {
 	return r
 }
 
-// function judges a call of a declared function or method: its receiver and arguments, then the allowed list or its
-// body.
+// function judges a call of a declared function or method: the time zone it may load, its receiver and arguments, then
+// the allowed list or its body.
 func (w *walker) function(fn *types.Func, c *ast.CallExpr) string {
 	recv := w.receiver(c.Fun)
 	if w.isDescriptorElem(fn, c) {
@@ -286,13 +292,14 @@ func (w *walker) function(fn *types.Func, c *ast.CallExpr) string {
 	if isInterfaceMethod(fn) {
 		return "calls the interface method " + fn.FullName()
 	}
-	if r := w.exprs(append([]ast.Expr{recv}, c.Args...)...); r != "" {
+	name := fn.Origin().FullName()
+	if r := cmp.Or(w.zoneFault(allowed[name], c), w.exprs(append([]ast.Expr{recv}, c.Args...)...)); r != "" {
 		return r
 	}
 	if w.p.builtElsewhere(fn, w.k.info.Types[recv].Type) {
-		return "calls " + fn.Origin().FullName() + ", which another build declares"
+		return "calls " + name + ", which another build declares"
 	}
-	if rule, ok := allowed[fn.Origin().FullName()]; ok {
+	if rule, ok := allowed[name]; ok {
 		return w.allowedCall(rule, fn, c)
 	}
 	return cmp.Or(flagFault(fn), w.declared(fn.Origin()))
