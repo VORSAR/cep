@@ -7,7 +7,9 @@ with a package whose tests stand alone. Planted beside them, one package a run:
 - one that needs an environment variable an earlier test sets, in gate/proofs, the module the runner's own scope
   cannot see;
 - one that fails when another test ran before it, which only a shuffled run shows;
-- one that skips itself when no test ran before it.
+- one that skips itself when no test ran before it;
+- one that leaves a file in the package's directory, which a later test could need;
+- one that runs a subtest for each entry an earlier test writes, so none when it runs alone.
 Every planted package passes `go test` in its own order, shown in each run by the `unit` row beside it: the red is the
 row's own.
 """
@@ -32,6 +34,16 @@ AFTER = HEAD + (
     "var spoiled bool\n\n"
     'func TestAFirst(t *testing.T) {\n\tif spoiled {\n\t\tt.Fatal("planted: another test ran first")\n\t}\n}\n\n'
     + "\n".join(f"func TestSpoils{i}(t *testing.T) {{ spoiled = true }}\n" for i in range(4))
+)
+LEAVES = HEAD + (
+    'func TestAWrites(t *testing.T) {\n\tif err := os.WriteFile("left.txt", nil, 0o600); err != nil {\n'
+    "\t\tt.Fatal(err)\n\t}\n}\n"
+)
+FILLS = HEAD + (
+    "var entries = map[string]bool{}\n\n"
+    'func TestAFills(t *testing.T) { entries["one"], entries["two"] = true, true }\n\n'
+    "func TestBReads(t *testing.T) {\n\tfor name := range entries {\n"
+    "\t\tt.Run(name, func(t *testing.T) {})\n\t}\n}\n"
 )
 ALONE = f"{MODULE}/{PLANTED}: TestBReads"
 
@@ -93,6 +105,28 @@ class TestOrderPlanted(support.DriverTest):
 
         self.assertSuitePassed(run, 2)
         self.assertRed(run, ROW, ROW, f"exit 1: {ALONE} skips when it runs alone, and runs in the suite")
+
+    def test_the_row_catches_a_test_that_leaves_a_file_in_its_packages_directory(self):
+        run = self.run_over(LEAVES)
+
+        self.assertSuitePassed(run, 2)
+        package = f"{MODULE}/{PLANTED}"
+        self.assertRed(
+            run,
+            ROW,
+            ROW,
+            f"exit 1: {package}: TestAWrites changes its package's directory: {PLANTED}/left.txt appeared",
+        )
+
+    def test_the_row_catches_a_test_that_runs_fewer_subtests_when_it_runs_alone(self):
+        run = self.run_over(FILLS)
+
+        self.assertSuitePassed(run, 2)
+        out = run.row_stdout(ROW, ROW)
+        line = f"{ALONE} runs other subtests alone than shuffled with seed "
+        self.assertIn(line, out)
+        seed = out.partition(line)[2].partition(":")[0]
+        self.assertRed(run, ROW, ROW, f"exit 1: {line}{seed}: not alone: TestBReads/one, TestBReads/two")
 
     def test_the_row_passes_packages_whose_tests_stand_alone(self):
         run = self.run_over()

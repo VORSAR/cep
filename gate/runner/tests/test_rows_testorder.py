@@ -57,6 +57,13 @@ LEAVES = HEAD + (
 )
 LEAVES_IN_PLACE = LEAVES.replace("LEFT", '"left.txt"')
 LEAVES_IN_TEMP = LEAVES.replace("LEFT", 'os.TempDir()+"/left.txt"')
+# The second checks one subtest for each entry the first writes: two in the suite's order, none when it runs alone.
+FILLS = HEAD + (
+    "var entries = map[string]bool{}\n\n"
+    'func TestAFills(t *testing.T) { entries["one"], entries["two"] = true, true }\n\n'
+    "func TestBChecks(t *testing.T) {\n\tfor name := range entries {\n"
+    "\t\tt.Run(name, func(t *testing.T) {})\n\t}\n}\n"
+)
 
 
 class TestOrder(GoRows):
@@ -167,6 +174,16 @@ class TestOrder(GoRows):
         self.package("a", LEAVES_IN_TEMP)
         self.assertEqual(self.order(), "exit 1: ex.com/m/a: TestBReads fails when it runs alone: exit 1")
         self.assertIn("no file was left", self.out())
+
+    def test_a_test_that_runs_fewer_subtests_when_alone_is_red_naming_them(self):
+        self.package("a", FILLS)
+        self.assertRegex(
+            self.order(),
+            r"^exit 1: ex\.com/m/a: TestBChecks runs other subtests alone than shuffled with seed [0-9]+: "
+            r"not alone: TestBChecks/one, TestBChecks/two$",
+        )
+        self.assertIn("\n    repeat: CGO_ENABLED=0 go test -count=1 -v -run '^TestBChecks$' ./a\n", self.out())
+        self.assertNotIn("TestAFills runs", self.out())
 
     def test_the_second_modules_packages_run_too_and_their_commands_name_the_module(self):
         self.package("a", CLEAN)
