@@ -18,7 +18,7 @@ const (
 )
 
 // pragmaPattern is the version pragma's id (SPEC §3.1): a lowercase name, "/", digits "." digits. It is
-// grammar.lark's PRAGMA_ID; vsc_known_issues_test.go pins the two equal.
+// grammar.lark's PRAGMA_ID; grammar_lark_test.go pins the two equal.
 const pragmaPattern = `[a-z][a-z0-9_]*/[0-9]+\.[0-9]+`
 
 var pragmaPrefix = regexp.MustCompile(`^` + pragmaPattern)

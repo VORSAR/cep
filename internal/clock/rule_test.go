@@ -39,10 +39,10 @@ func TestRuleClock_KeyBornLateStartsAtTheRuleClock(t *testing.T) {
 	}
 }
 
-// TestRuleClock_D1_NoSealedInstant: no key seals an instant. Construct-late is Ts < clock, nothing else: with the clock
-// ON instant 100 and K0's Completion due 100 pending, K0's events at 100 — before and after a walk at clock 100 — and
-// K1's are all kept; once the clock passes 100 they are released in event.Compare order, BEFORE K0's timer at 100. Only
-// then is an event at 100 construct-late, for every key alike (100 < 101).
+// TestRuleClockConstructLateIsOnlyBehindTheClock: no key seals an instant. Construct-late is Ts < clock, nothing else:
+// with the clock ON instant 100 and K0's Completion due 100 pending, K0's events at 100 — before and after a walk at
+// clock 100 — and K1's are all kept; once the clock passes 100 they are released in event.Compare order, BEFORE K0's
+// timer at 100. Only then is an event at 100 construct-late, for every key alike (100 < 101).
 func TestRuleClockConstructLateIsOnlyBehindTheClock(t *testing.T) {
 	t.Parallel()
 	rc := clock.NewRuleClock([]int{0})

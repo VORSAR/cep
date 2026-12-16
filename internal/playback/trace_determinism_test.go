@@ -1,6 +1,6 @@
 package playback_test
 
-// Replay's determinism and a table record's visibility, through the router double of helpers_log_test.go: one
+// Replay's determinism and a table record's visibility, through the router double of replay_helpers_test.go: one
 // fixture replayed twice gives byte-identical traces, a body that ranges over a map makes them differ, and a table
 // record is visible from the next event.
 
