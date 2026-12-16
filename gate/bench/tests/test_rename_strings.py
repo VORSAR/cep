@@ -997,6 +997,25 @@ class LiteralsOnlyMap(unittest.TestCase):
                 got = _strings_only({LABELS: CHECKS}, {LABELS: text}, SECTION)
                 self.assertEqual(got, ((), (f"pkg.test_labels: {label} differs",)))
 
+    def test_each_listed_edit_is_printed_for_the_reviewers(self) -> None:
+        data = {"schema": 2, "commit": "test: labels", "literals": [{"file": LABELS, **e} for e in (SECTION, JOINED)]}
+        rmap = rename_map.load_map("test", json.dumps(data).encode())
+        after = {LABELS: _edited(CHECKS, SECTION, JOINED)}
+        code, lines = renamecheck.verdict_lines(
+            renamecheck.compare_group({LABELS: CHECKS}, after, rmap, frozenset((LABELS,)))
+        )
+        late = "the delayed event is NOT late downstream"
+        want = [
+            f'renamecheck: label {LABELS}:14: "2.1 · RT-09" → "2.1 · derived stream"',
+            f'renamecheck: label {LABELS}:14: "{late} (D3)" → "{late}"',
+        ]
+        self.assertEqual((code, lines[:-1]), (0, want))
+
+    def test_an_edit_of_as_many_words_is_equal(self) -> None:
+        """No scan for an old name judges the words of a label: the map renames nothing."""
+        literal = {"line": 1, "from": "RT-18", "to": "completion"}
+        self.assertEqual(self.verdict('print("6.4 · RT-18")\n', literal), ((), ()))
+
     def test_a_second_changed_module_is_unequal(self) -> None:
         before = {LABELS: CHECKS, "pkg/work.py": "LIMIT = 1\n"}
         after = {LABELS: _edited(CHECKS, SECTION), "pkg/work.py": "LIMIT = 2\n"}
