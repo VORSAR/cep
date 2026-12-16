@@ -276,13 +276,17 @@ func compareUnderExemptions(bc, ac *typeCheckedSide, before, after side, ex exem
 }
 
 // remapKeys sets each rewritten identifier of r, and each key its keyer gives (which the run orders read), to
-// beforeKey of its key; a nil beforeKey is the identity.
+// beforeKey of its key, or of each when it names several objects; a nil beforeKey is the identity.
 func remapKeys(r *rewrittenSide, beforeKey func(string) string) {
 	if beforeKey == nil {
 		return
 	}
 	for id := range r.oldSpellings {
-		id.Name = beforeKey(id.Name)
+		keys := strings.Split(id.Name, keySeparator)
+		for i := range keys {
+			keys[i] = beforeKey(keys[i])
+		}
+		id.Name = strings.Join(keys, keySeparator)
 	}
 	for obj, key := range r.keyer.keys {
 		r.keyer.keys[obj] = beforeKey(key)

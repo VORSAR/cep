@@ -24,7 +24,7 @@ type symbolicKeyer struct {
 	side      *typeCheckedSide
 	spellings map[string]string
 	keys      map[string]string     // objectID → key, for every object declared in a module file
-	symbols   map[*ast.Ident]string // a type switch's symbol → its clause objects' keys, sorted, joined by |
+	symbols   map[*ast.Ident]string // a type switch's symbol → its clause objects' keys, sorted, joined by keySeparator
 }
 
 // newSymbolicKeyer keys every object the side's module files declare, file by file in name order, each top-level
@@ -60,7 +60,7 @@ func (k *symbolicKeyer) key(obj types.Object) string {
 }
 
 // typeSwitchSymbolKey is the key of a type switch's symbol (v in switch v := x.(type)), which has no object of its
-// own: its clause objects' keys, sorted, joined by |. "" for an identifier that is no type switch's symbol.
+// own: its clause objects' keys, sorted, joined by keySeparator. "" for an identifier that is no type switch's symbol.
 func (k *symbolicKeyer) typeSwitchSymbolKey(ident *ast.Ident) string {
 	return k.symbols[ident]
 }
@@ -263,7 +263,7 @@ func (w *declWalk) keySwitchSymbol(sw *ast.TypeSwitchStmt) {
 		}
 	}
 	slices.Sort(keys)
-	w.keyer.symbols[assign.Lhs[0].(*ast.Ident)] = strings.Join(keys, "|")
+	w.keyer.symbols[assign.Lhs[0].(*ast.Ident)] = strings.Join(keys, keySeparator)
 }
 
 // baseTypeIdent is the identifier naming the type in a receiver or embedded field type: T in T, *T, T[P], *T[P, Q],

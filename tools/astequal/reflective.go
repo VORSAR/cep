@@ -283,10 +283,8 @@ func sortedObjects(cu typeCheckedUnit) []types.Object {
 	idents = slices.AppendSeq(idents, maps.Keys(cu.info.Uses))
 	slices.SortFunc(idents, func(a, b *ast.Ident) int { return cmp.Compare(a.Pos(), b.Pos()) })
 	objs := make([]types.Object, 0, len(idents))
-	for _, id := range idents {
-		if obj := cmp.Or(cu.info.Defs[id], cu.info.Uses[id]); obj != nil {
-			objs = append(objs, obj)
-		}
+	for _, id := range slices.Compact(idents) { // an embedded field's is in both
+		objs = append(objs, namedObjects(cu.info, id)...)
 	}
 	return objs
 }

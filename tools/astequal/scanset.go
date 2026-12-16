@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"go/types"
 	"maps"
 	"path"
 	"slices"
@@ -89,13 +90,9 @@ func referencingFiles(before *typeCheckedSide, id string) map[string]bool {
 			if !ok || files[name] {
 				return !files[name]
 			}
-			obj := info.Defs[ident]
-			if obj == nil {
-				obj = info.Uses[ident]
-			}
-			if obj != nil && before.objectID(originOf(obj)) == id {
-				files[name] = true
-			}
+			files[name] = slices.ContainsFunc(namedObjects(info, ident), func(obj types.Object) bool {
+				return before.objectID(originOf(obj)) == id
+			})
 			return true
 		})
 	}

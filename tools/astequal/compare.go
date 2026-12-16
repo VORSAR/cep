@@ -101,9 +101,14 @@ type rewrittenSide struct {
 	decls        map[string]ast.Node   // a canonical declaration key → its declaration or spec
 }
 
-// rewriteToSymbolicKeys sets each identifier of the files in dirs to its object's key (Defs, else Uses, of the first
-// unit compiling the file), a type switch's symbol to typeSwitchSymbolKey; one with no object (the package clause,
-// _) and the predeclared iota (decls.go's usesIota reads it) keep their spelling. Keys are computed before any change.
+// keySeparator joins the keys of an identifier that names several objects: an embedded field and its type, the clause
+// objects of a type switch's symbol. No key holds it.
+const keySeparator = "|"
+
+// rewriteToSymbolicKeys sets each identifier of the files in dirs to the key of the object it names (namedObjects, by
+// the first unit compiling the file), or their keys joined by keySeparator, and a type switch's symbol to
+// typeSwitchSymbolKey; one with no object (the package clause, _) and the predeclared iota (decls.go's usesIota reads
+// it) keep their spelling. Keys are computed before any change.
 func rewriteToSymbolicKeys(c *typeCheckedSide, k *symbolicKeyer, dirs map[string]bool) *rewrittenSide {
 	r := &rewrittenSide{side: c, keyer: k, oldSpellings: map[*ast.Ident]string{}, decls: map[string]ast.Node{}}
 	iota := types.Universe.Lookup("iota")
@@ -119,17 +124,15 @@ func rewriteToSymbolicKeys(c *typeCheckedSide, k *symbolicKeyer, dirs map[string
 			if !ok || id.Name == "_" {
 				return true
 			}
-			obj := info.Defs[id]
-			if obj == nil {
-				obj = info.Uses[id]
-			}
-			switch {
-			case obj == nil:
-				if key := k.typeSwitchSymbolKey(id); key != "" {
-					keyed[id] = key
+			var keys []string
+			for _, obj := range namedObjects(info, id) {
+				if obj == iota {
+					return true
 				}
-			case obj != iota:
-				keyed[id] = k.key(obj)
+				keys = append(keys, k.key(obj))
+			}
+			if key := cmp.Or(strings.Join(keys, keySeparator), k.typeSwitchSymbolKey(id)); key != "" {
+				keyed[id] = key
 			}
 			return true
 		})
