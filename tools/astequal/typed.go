@@ -118,7 +118,7 @@ func listRevisionSide(tree, revName string, fset *token.FileSet) (side, error) {
 	if err != nil {
 		return side{}, err
 	}
-	s := side{files: map[string][]byte{}, module: mainModulePath(entries), sources: map[string][]string{}}
+	s := side{files: map[string][]byte{}, module: mainModulePath(entries)}
 	exports := map[string]string{}
 	listed := &listedImporter{imports: map[string][]string{},
 		ignored:   map[string][]string{},
@@ -129,7 +129,6 @@ func listRevisionSide(tree, revName string, fset *token.FileSet) (side, error) {
 		listed.ignored[path] = inDir(e.Dir, e.IgnoredGoFiles)
 		if !isInModule(path, s.module) {
 			exports[e.ImportPath] = e.Export
-			s.sources[e.ImportPath] = inDir(e.Dir, e.GoFiles)
 			continue
 		}
 		if e.Name == "main" && strings.HasSuffix(path, ".test") {
