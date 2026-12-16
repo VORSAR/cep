@@ -113,15 +113,21 @@ func qualifiedName(v *types.Var) string { return v.Pkg().Name() + "." + v.Name()
 // sides: those that came from one directory's test binary initialise in the destination's binary in the order they
 // did in the source's, across both test packages of each; "order <from> -> <to>: the arriving variables initialise
 // in another order: before [<pkg>.<name> …]; after [<pkg>.<name> …]" per pair of directories, sorted. A variable no
-// initialiser sets has no place in either order.
+// initialiser sets has no place in either order, and one whose place at both sides matters to nothing (placeFree) may
+// land anywhere.
 func (mp *moveProof) arrivalOrderRefusals(arrivals []arrival) []string {
 	beforePlaces, afterPlaces := initPlaces(mp.bc), initPlaces(mp.ac)
+	fromDirs, toDirs := map[string]bool{}, map[string]bool{}
+	for _, mv := range mp.m.moves {
+		fromDirs[mv.from], toDirs[mv.to] = true, true
+	}
+	freeBefore, freeAfter := placeFree(mp.bc, fromDirs), placeFree(mp.ac, toDirs)
 	type dirPair struct{ from, to string }
 	groups := map[dirPair][]arrival{}
 	for _, a := range arrivals {
 		b, inBefore := beforePlaces[a.before]
 		to, inAfter := afterPlaces[a.after]
-		if inBefore && inAfter {
+		if inBefore && inAfter && !(freeBefore(a.before, b) && freeAfter(a.after, to)) {
 			pair := dirPair{from: b.dir, to: to.dir}
 			groups[pair] = append(groups[pair], a)
 		}
@@ -141,6 +147,16 @@ func (mp *moveProof) arrivalOrderRefusals(arrivals []arrival) []string {
 	}
 	slices.Sort(refused)
 	return refused
+}
+
+// placeFree reports, for a test-file variable of dirs at the side c, an order-free value (initialiserReads.orderFree)
+// that no method of their test files reads: a call through an interface, which the reads do not follow, would see
+// whether the variable is set yet (initRoles).
+func placeFree(c *typeCheckedSide, dirs map[string]bool) func(v *types.Var, at binaryVar) bool {
+	reached, k := methodReached(c, dirs)
+	return func(v *types.Var, at binaryVar) bool {
+		return readsOf(c, at.info, v.Pkg(), at.value).orderFree() && !reached[k.key(v)]
+	}
 }
 
 // beforeVar and afterVar are an arrival's variable at one side.

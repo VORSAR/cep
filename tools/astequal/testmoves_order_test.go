@@ -133,45 +133,87 @@ func TestMovedVarWithASwapAtItsSourceIsRefused(t *testing.T) {
 const reversedArrivals = "order p -> q: the arriving variables initialise in another order: " +
 	"before [p_test.t0 p_test.t1]; after [q_test.t1 q_test.t0]"
 
+// placed are TestA and the variables t0 and t1 in the order given, each initialised by init, in a test file of pkg.
+func placed(pkg, init, first, second, funcs string) string {
+	return counterFile(pkg, []string{first + " = " + init, second + " = " + init}, funcs)
+}
+
 func TestArrivalsInReversedOrderInAnExistingUnitAreRefused(t *testing.T) {
 	t.Parallel()
+	const seven = "c.Seven()"
 	o := varMoveOutcome(t, varCopy("t0", "t1"),
-		[]string{"p/a_test.go", pBefore, "q/b_test.go", qQ0Q1},
-		[]string{"p/a_test.go", pAfter, "q/b_test.go", qQ0Q1, "q/z_test.go", reversed})
+		[]string{"c/c.go", counterProd, "p/a_test.go", placed("p_test", seven, "t0", "t1", testA+testB), "q/b_test.go", qQ0Q1},
+		[]string{"c/c.go", counterProd, "p/a_test.go", placed("p_test", seven, "t0", "t1", testB), "q/b_test.go", qQ0Q1,
+			"q/z_test.go", placed("q_test", seven, "t1", "t0", testA)})
 	refusedOnly(t, o, reversedArrivals)
 }
 
 func TestArrivalsInReversedOrderInANewUnitAreRefused(t *testing.T) {
 	t.Parallel()
+	const seven = "c.Seven()"
 	o := varMoveOutcome(t, varCopy("t0", "t1"),
-		[]string{"p/a_test.go", pBefore},
-		[]string{"p/a_test.go", pAfter, "q/a_test.go", reversed})
+		[]string{"c/c.go", counterProd, "p/a_test.go", placed("p_test", seven, "t0", "t1", testA+testB)},
+		[]string{"c/c.go", counterProd, "p/a_test.go", placed("p_test", seven, "t0", "t1", testB),
+			"q/a_test.go", placed("q_test", seven, "t1", "t0", testA)})
 	refusedOnly(t, o, reversedArrivals)
+}
+
+// Arrivals whose values depend on no variable and no call the order check cannot follow give them at any place.
+func TestOrderFreeArrivalsInAnotherOrderAreEqual(t *testing.T) {
+	t.Parallel()
+	for _, destination := range [][]string{nil, {"q/b_test.go", qQ0Q1}} {
+		noOutcome(t, varMoveOutcome(t, varCopy("t0", "t1"),
+			append([]string{"p/a_test.go", pBefore}, destination...),
+			append([]string{"p/a_test.go", pAfter, "q/a_test.go", reversed}, destination...)))
+	}
+}
+
+// An arrival a moved method reads keeps its place: an arrival that calls the method through an interface reads it with
+// no initialisation dependency. Run with go test, TestA reads y as 7 before such a move and as 0 after it.
+func TestArrivalAMethodReadsMovedPastAnInterfaceCallIsRefused(t *testing.T) {
+	t.Parallel()
+	const types = "\ntype getter interface{ get() int }\n\ntype impl struct{}\n\nfunc (impl) get() int { return x }\n\n" +
+		"var g getter = impl{}\n"
+	const x, y, test = "\nvar x = int(7)\n", "\nvar y = g.get()\n", "\nfunc TestA(t *testing.T) {\n\tif y != 7 {\n" +
+		"\t\tt.Fatal(y)\n\t}\n}\n"
+	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q"}}}
+	for _, name := range []string{"TestA", "x", "y", "g", "getter", "impl", "impl.get"} {
+		m.moves[0].decls = append(m.moves[0].decls, "p/p_test."+name)
+	}
+	header := func(pkg string) string { return "package " + pkg + "\n\nimport \"testing\"\n" }
+	refusedOnly(t, varMoveOutcome(t, m,
+		[]string{"p/a_test.go", header("p_test") + types + x + y + test, "p/b_test.go", emptyTest("p_test", "TestB")},
+		[]string{"q/a_test.go", header("q_test") + types + y + x + test, "p/b_test.go", emptyTest("p_test", "TestB")}),
+		"order p -> q: the arriving variables initialise in another order: "+
+			"before [p_test.x p_test.y]; after [q_test.y q_test.x]")
 }
 
 func TestArrivalsFromTwoSourcesKeepEachSourcesOrder(t *testing.T) {
 	t.Parallel()
-	rVars := []string{"r0 = int64(20)", "r1 = int64(21)"}
+	rVars := []string{"r0 = c.Seven()", "r1 = c.Seven()"}
 	testR, testS := "\nfunc TestR(t *testing.T) { _, _ = r0, r1 }\n", "\nfunc TestS(t *testing.T) { _, _ = r0, r1 }\n"
 	m := varCopy("t0", "t1")
 	m.moves = append(m.moves, testMove{from: "r", to: "q", decls: []string{"r/r_test.TestR"},
 		copies: []pathMove{{from: "r/r_test.r0", to: "q/q_test.r0"}, {from: "r/r_test.r1", to: "q/q_test.r1"}}})
 	interleaved := func(vars ...string) []string {
-		return []string{"p/a_test.go", pAfter, "r/a_test.go", varFile("r_test", rVars, testS),
-			"q/z_test.go", varFile("q_test", vars, testA+testR)}
+		return []string{"c/c.go", counterProd, "p/a_test.go", pAfter, "r/a_test.go", counterFile("r_test", rVars, testS),
+			"q/z_test.go", counterFile("q_test", vars, testA+testR)}
 	}
-	before := []string{"p/a_test.go", pBefore, "r/a_test.go", varFile("r_test", rVars, testR+testS)}
+	before := []string{"c/c.go", counterProd, "p/a_test.go", pBefore, "r/a_test.go",
+		counterFile("r_test", rVars, testR+testS)}
 	noOutcome(t, varMoveOutcome(t, m, before,
-		interleaved("r0 = int64(20)", "t0 = int64(0)", "r1 = int64(21)", "t1 = int64(1)")))
+		interleaved(rVars[0], "t0 = int64(0)", rVars[1], "t1 = int64(1)")))
 	refusedOnly(t, varMoveOutcome(t, m, before,
-		interleaved("t0 = int64(0)", "r1 = int64(21)", "t1 = int64(1)", "r0 = int64(20)")),
+		interleaved("t0 = int64(0)", rVars[1], "t1 = int64(1)", rVars[0])),
 		"order r -> q: the arriving variables initialise in another order: "+
 			"before [r_test.r0 r_test.r1]; after [q_test.r1 q_test.r0]")
 }
 
 // counterProd is package c's production file: Next counts its calls, so the order of the variables it initialises
-// decides their values.
-const counterProd = "package c\n\nvar n int\n\n// Next counts its calls.\nfunc Next() int {\n\tn++\n\treturn n\n}\n"
+// decides their values. Seven has no effect, but the order check does not follow a call into production code, so a
+// variable it initialises is not known to be free of its place.
+const counterProd = "package c\n\nvar n int\n\n// Next counts its calls.\nfunc Next() int {\n\tn++\n\treturn n\n}\n\n" +
+	"// Seven is 7.\nfunc Seven() int { return 7 }\n"
 
 // counterFile is a test file of package pkg declaring each of vars ("t0 = c.Next()") in order, then funcs; it imports
 // testing when it holds funcs and c when a variable reads it.
@@ -200,7 +242,7 @@ func orderedArrivals(t *testing.T, m *renameMap, sidesOf func(init string) (befo
 	t.Helper()
 	before, after := sidesOf("c.Next()")
 	wantStartupRefused(t, startupCase{"c.Next()", src(before...), src(after...), effects})
-	before, after = sidesOf("int(7)")
+	before, after = sidesOf("c.Seven()")
 	return varMoveOutcome(t, m, before, after)
 }
 
