@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-63#0",
+      "assertion": "gate/proofs/drivers/test_docsync_planted.py:34",
+      "file": "gate/runner/rows/docsync.py",
+      "find": "f\"docsync: {pkg} is a Go package and ARCHITECTURE §3 does not list it\"",
+      "replace": "f\"docsync: {pkg} is a Go package and ARCHITECTURE §3 does not list\"",
+      "before": {
+        "py": "gate.proofs.drivers.test_docsync_planted.DocsyncPlanted.test_a_package_section_3_does_not_list_is_red"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_docsync_planted.DocsyncPlanted.test_a_package_section_3_does_not_list_is_red"
+      }
+    },
+    {
+      "id": "W3s-63#1",
+      "assertion": "gate/proofs/drivers/test_docsync_planted.py:37",
+      "file": "gate/runner/rows/docsync.py",
+      "find": "for pkg in docsync.missing(found, names)",
+      "replace": "for pkg in docsync.missing(found, names) * 2",
+      "before": {
+        "py": "gate.proofs.drivers.test_docsync_planted.DocsyncPlanted.test_a_package_section_3_does_not_list_is_red"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_docsync_planted.DocsyncPlanted.test_a_package_section_3_does_not_list_is_red"
+      }
+    },
+    {
+      "id": "W3s-63#2",
+      "assertion": "gate/proofs/drivers/test_docsync_planted.py:42",
+      "file": "gate/runner/rows/docsync.py",
+      "find": "rows.covered(len(found))",
+      "replace": "rows.covered(len(found) + 1)",
+      "before": {
+        "py": "gate.proofs.drivers.test_docsync_planted.DocsyncPlanted.test_a_listed_package_is_green"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_docsync_planted.DocsyncPlanted.test_a_listed_package_is_green"
+      }
+    },
+    {
+      "id": "W3s-63#3",
+      "assertion": "gate/proofs/drivers/test_docsync_planted.py:43",
+      "file": "gate/runner/summary.py",
+      "find": "f\"exit: {exit_code}\",",
+      "replace": "f\"exit:  {exit_code}\",",
+      "before": {
+        "py": "gate.proofs.drivers.test_docsync_planted.DocsyncPlanted.test_a_listed_package_is_green"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_docsync_planted.DocsyncPlanted.test_a_listed_package_is_green"
+      }
+    }
+  ]
+}
