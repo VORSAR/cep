@@ -23,14 +23,10 @@ class DocsyncPlanted(support.DriverTest):
             self.world.copy(rel)
         self.assertIn(f"\n{LISTED}/ ", support.read_text(f"{support.REPO}/{ARCHITECTURE}"), "the control moved")
 
-    def run_row(self) -> support.Run:
-        self.world.commit()
-        return self.world.run(registry=self.world.registry(support.registry_row(ROW)))
-
     def test_a_package_section_3_does_not_list_is_red(self):
         self.world.write(f"{LISTED}/x.go", "package event\n")
         self.world.write(f"{NEWPKG}/x.go", "package newpkg\n")
-        run = self.run_row()
+        run = support.commit_and_run(self.world, ROW)
         self.assertRed(run, JOB, ROW, f"exit 1: {NEWPKG_RED}")
         out = run.row_stdout(JOB, ROW)
         failed = [x.removeprefix("failed: ") for x in out.split("\n") if x.startswith("failed: ")]
@@ -38,6 +34,6 @@ class DocsyncPlanted(support.DriverTest):
 
     def test_a_listed_package_is_green(self):
         self.world.write(f"{LISTED}/x.go", "package event\n")
-        run = self.run_row()
+        run = support.commit_and_run(self.world, ROW)
         self.assertRow(run, "lint", "docsync", True, "covered 1")
         self.assertEqual(run.tail(), ["GATE PASSED", "exit: 0"], run.stdout)
