@@ -5,7 +5,6 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
-	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -70,55 +69,31 @@ func (r *rewrittenSide) initialiserKeys() map[ast.Expr]string {
 	return initialisers
 }
 
-// initRoles are the roles of the compared units' initialisation-order entries, by key, given a start-up with no
-// effects. free are the order-free ones (initialiserReads.orderFree): with no variable of its package read, the
-// initialiser gives the same value at any place in the order, and no initialiser whose reads Go's order follows can
-// observe where it ran. dynamic are those that make a call the walk does not follow. dispatched are the free ones such
-// a call may read with no initialisation dependency: Go's order follows every reference but a method called through an
-// interface (a function value comes from a reference some initialiser makes), so only a method can read a variable
-// unseen, and only a test-file method can name a test-file variable. A free entry setting a variable of a
-// production file, or one a test-file method reaches (methodReached), is dispatched.
-type initRoles struct {
-	free, dynamic, dispatched map[string]bool
-}
-
-// orderFreeEntries are the initRoles of the compared units' initialisation-order entries.
-func (r *rewrittenSide) orderFreeEntries(dirs map[string]bool) initRoles {
-	initialisers := r.initialiserKeys()
-	reached, k := methodReached(r.side, dirs)
-	roles := initRoles{free: map[string]bool{}, dynamic: map[string]bool{}, dispatched: map[string]bool{}}
+// orderFreeEntries are the compared units' initialisation-order entries that may stand anywhere, by key, given a
+// start-up with no effects: those that set variables of test files alone, with a value that depends on no variable of
+// the package and no call the walk does not follow (initialiserReads.orderFree). No other initialiser sees where one
+// ran: Go's order follows every reference, so one that reads the variable comes after it, and the one thing it does not
+// follow, a method called through an interface, no start-up calls but a parser its definition's, which read no
+// variable of a test file (startupfx refuses both). A production file's variables keep their places, as a definition's
+// method may read them.
+func (r *rewrittenSide) orderFreeEntries(dirs map[string]bool) map[string]bool {
+	initialisers, free := r.initialiserKeys(), map[string]bool{}
 	for _, cu := range r.side.units {
 		if len(cu.unit.files) == 0 || !dirs[path.Dir(cu.unit.files[0])] {
 			continue
 		}
 		for _, initializer := range cu.info.InitOrder {
-			key, reads := r.initializerKey(initializer, initialisers), readsOf(r.side, cu.info, cu.pkg, initializer.Rhs)
-			roles.free[key], roles.dynamic[key] = reads.orderFree(), reads.unfollowed
-			roles.dispatched[key] = reads.orderFree() && slices.ContainsFunc(initializer.Lhs, func(v *types.Var) bool {
-				return !isTestFileObject(r.side, v) || reached[k.key(v)]
-			})
+			free[r.initializerKey(initializer, initialisers)] = isOrderFree(r.side, cu.info, initializer)
 		}
 	}
-	return roles
+	return free
 }
 
-// methodReached are the test-file declarations of dirs at the side c that a test-file method reaches in the
-// reference graph, by the keys of the keyer it returns.
-func methodReached(c *typeCheckedSide, dirs map[string]bool) (map[string]bool, *symbolicKeyer) {
-	k := newSymbolicKeyer(c, map[string]string{})
-	var methods []string
-	for _, name := range slices.Sorted(maps.Keys(c.files)) {
-		if !strings.HasSuffix(name, "_test.go") || !dirs[path.Dir(name)] {
-			continue
-		}
-		info := c.typeInfoOfFile(name)
-		for _, decl := range c.files[name].Decls {
-			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv != nil && info.Defs[fn.Name] != nil {
-				methods = append(methods, k.key(info.Defs[fn.Name]))
-			}
-		}
-	}
-	return newReferenceGraph(c, dirs).reached(methods...), k
+// isOrderFree reports an initialiser of the side c, whose unit's syntax info describes, that orderFreeEntries names.
+func isOrderFree(c *typeCheckedSide, info *types.Info, initializer *types.Initializer) bool {
+	inProduction := func(v *types.Var) bool { return !isTestFileObject(c, v) }
+	return !slices.ContainsFunc(initializer.Lhs, inProduction) &&
+		readsOf(c, info, initializer.Lhs[0].Pkg(), initializer.Rhs).orderFree()
 }
 
 // ordersOf is one unit's orders.

@@ -168,24 +168,21 @@ func TestOrderFreeArrivalsInAnotherOrderAreEqual(t *testing.T) {
 	}
 }
 
-// An arrival a moved method reads keeps its place: an arrival that calls the method through an interface reads it with
-// no initialisation dependency. Run with go test, TestA reads y as 7 before such a move and as 0 after it.
+// An arrival that calls a moved method through an interface reads what the method does with no initialisation
+// dependency. Run with go test, TestA reads y as 7 before such a move and as 0 after it.
 func TestArrivalAMethodReadsMovedPastAnInterfaceCallIsRefused(t *testing.T) {
 	t.Parallel()
 	const types = "\ntype getter interface{ get() int }\n\ntype impl struct{}\n\nfunc (impl) get() int { return x }\n\n" +
 		"var g getter = impl{}\n"
 	const x, y, test = "\nvar x = int(7)\n", "\nvar y = g.get()\n", "\nfunc TestA(t *testing.T) {\n\tif y != 7 {\n" +
 		"\t\tt.Fatal(y)\n\t}\n}\n"
-	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q"}}}
-	for _, name := range []string{"TestA", "x", "y", "g", "getter", "impl", "impl.get"} {
-		m.moves[0].decls = append(m.moves[0].decls, "p/p_test."+name)
-	}
 	header := func(pkg string) string { return "package " + pkg + "\n\nimport \"testing\"\n" }
-	refusedOnly(t, varMoveOutcome(t, m,
-		[]string{"p/a_test.go", header("p_test") + types + x + y + test, "p/b_test.go", emptyTest("p_test", "TestB")},
-		[]string{"q/a_test.go", header("q_test") + types + y + x + test, "p/b_test.go", emptyTest("p_test", "TestB")}),
-		"order p -> q: the arriving variables initialise in another order: "+
-			"before [p_test.x p_test.y]; after [q_test.y q_test.x]")
+	const call = "calls the interface method (example.com/m/%s_test.getter).get"
+	wantStartupRefused(t, startupCase{"the move",
+		src("p/a_test.go", header("p_test")+types+x+y+test, "p/b_test.go", emptyTest("p_test", "TestB")),
+		src("q/a_test.go", header("q_test")+types+y+x+test, "p/b_test.go", emptyTest("p_test", "TestB")),
+		[]string{effectOf("before", "p/a_test.go", "y", strings.Replace(call, "%s", "p", 1)),
+			effectOf("after", "q/a_test.go", "y", strings.Replace(call, "%s", "q", 1))}})
 }
 
 func TestArrivalsFromTwoSourcesKeepEachSourcesOrder(t *testing.T) {
