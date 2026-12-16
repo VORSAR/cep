@@ -73,7 +73,8 @@ var allowed = map[string]argRule{
 	"(*flag.FlagSet).Uint64":   flagCommand,
 }
 
-// allowedCall judges a call of an allowed function whose receiver and arguments are pure.
+// allowedCall judges a call of an allowed function whose receiver and arguments are pure and that loads no time zone
+// (zoneFault).
 func (w *walker) allowedCall(rule argRule, fn *types.Func, c *ast.CallExpr) string {
 	name := fn.Origin().FullName()
 	switch rule {
@@ -85,8 +86,6 @@ func (w *walker) allowedCall(rule argRule, fn *types.Func, c *ast.CallExpr) stri
 		if a := firstNot(c.Args, w.fmtSafe); a != nil {
 			return "calls " + name + " with an argument whose methods fmt may call (" + types.ExprString(a) + ")"
 		}
-	case utcDate, utcFormat:
-		return w.zoneFault(rule, c)
 	case definitionArgs:
 		return w.constantDefinition(name, c.Args)
 	case flagCommand:
@@ -112,7 +111,8 @@ func (w *walker) isDescriptorElem(fn *types.Func, c *ast.CallExpr) bool {
 	return fn.FullName() == "(reflect.Type).Elem" && w.isTypeDescriptor(w.receiver(c.Fun))
 }
 
-// zoneFault is why a call of time.Date or (time.Time).Format may load the process time zone, or "".
+// zoneFault is why a call of time.Date or (time.Time).Format may load the process time zone, or "" (for any other rule
+// too).
 func (w *walker) zoneFault(rule argRule, c *ast.CallExpr) string {
 	switch {
 	case rule == utcDate && !w.isUTC(c.Args[len(c.Args)-1]):

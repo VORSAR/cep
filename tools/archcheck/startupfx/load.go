@@ -54,6 +54,9 @@ type pkg struct {
 	info    *types.Info // the bodies' too, once bodies is set
 	bodies  bool
 	fault   string // why the bodies do not type-check, or ""
+	// changed are the names of a library's variables its own code may change after its start-up (changedAtHome), once
+	// gathered
+	changed map[string]bool
 }
 
 // fileAt is the syntax of k's file at the absolute path abs.
@@ -89,7 +92,10 @@ type program struct {
 	other   elsewhere           // what the module's files that no loaded package holds declare
 	rebound map[string]bool     // the variables the module's code rebinds (rebound.go), once gathered
 	library map[string]bool     // the names the libraries' code rebinds, once gathered
-	untyped map[string]bool     // the names the module's files that no loaded package holds rebind or declare
+	abroad  map[string]varUse   // what the libraries do with each other's names (usesAbroad), once gathered
+	// starting is the import path of the library whose own start-up is being judged (StartupWork), else ""
+	starting string
+	untyped  map[string]bool // the names the module's files that no loaded package holds rebind or declare
 }
 
 // listCommand is `go list` over the module at dir under the gate's Go environment: cgo off, so every package is read
