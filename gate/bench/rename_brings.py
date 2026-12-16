@@ -1,0 +1,332 @@
+"""Whether an import brings a test to the module it stands in. unittest's loader runs every TestCase class a test
+module holds, one it imported too, so an import that is added, dropped, or moved with a test may change which tests a
+module runs, and no test's own text shows it. An import passes only when what it binds is known to hold no test: a
+module, a function, a constant, or a class with no test method anywhere in its resolution order. What cannot be
+resolved counts as a test."""
+
+import ast
+import builtins
+import collections
+import os.path
+import re
+import unittest
+from collections.abc import Mapping
+
+from gate.bench import rename_map, rename_scopes
+
+
+def module_bindings(tree: ast.Module) -> list[str]:
+    """Each binding of a name in a module's own scope, once per binding: what a statement outside every function and
+    class body binds (a def's or class's name, an assignment's, an import's, a loop's, a with's, an except's, a
+    pattern's), and each name a global statement anywhere declares. A comprehension's names count too, which only
+    makes the rules reading this stricter."""
+    names = [name for node in ast.walk(tree) if isinstance(node, ast.Global) for name in node.names]
+    stack: list[ast.AST] = [tree]
+    while stack:
+        node = stack.pop()
+        for child in ast.iter_child_nodes(node):
+            match child:
+                case ast.FunctionDef() | ast.AsyncFunctionDef() | ast.ClassDef():
+                    names.append(child.name)
+                    # its decorators, defaults, annotations and bases run in the module's scope; its body does not
+                    stack += [part for part in ast.iter_child_nodes(child) if not any(part is s for s in child.body)]
+                case ast.Lambda():
+                    stack.append(child.args)
+                case ast.Name(ctx=ast.Store() | ast.Del()):
+                    names.append(child.id)
+                case ast.alias():
+                    names.append((child.asname or child.name).partition(".")[0])
+                case ast.ExceptHandler(name=str()) | ast.MatchAs(name=str()) | ast.MatchStar(name=str()):
+                    names.append(child.name)
+                    stack.append(child)
+                case ast.MatchMapping(rest=str()):
+                    names.append(child.rest)
+                    stack.append(child)
+                case _:
+                    stack.append(child)
+    return names
+
+
+# The functions that give a plain value whatever their arguments are, never a class. Any other may hand on a class.
+PLAIN_BUILTINS = ("len", "sorted")
+PATH_FUNCTIONS = ("abspath", "basename", "dirname", "join", "normpath", "realpath", "relpath")
+DISPLAYS = (ast.Constant, ast.JoinedStr, ast.Tuple, ast.List, ast.Set, ast.Dict)
+UNKNOWN, INSTANCE, STANDARD = 0, 1, 2  # what a value is: see Brings._value_kind
+
+
+def _bound_value(target: ast.expr, value: ast.expr, name: str) -> ast.expr | None:
+    """The expression an assignment's target gives name: the value itself, or, when both sides are displays of one
+    length with no starred item, the item at the name's place; None when the target does not bind name so."""
+    match target, value:
+        case ast.Name(id=found), _ if found == name:
+            return value
+        case ((ast.Tuple(elts=targets) | ast.List(elts=targets)), (ast.Tuple(elts=values) | ast.List(elts=values))):
+            if len(targets) == len(values) and not any(isinstance(e, ast.Starred) for e in (*targets, *values)):
+                pairs = zip(targets, values, strict=True)
+                return next((v for t, item in pairs if (v := _bound_value(t, item, name)) is not None), None)
+    return None
+
+
+def _is_test_name(name: str) -> bool:
+    """A name unittest's loader takes for a test method's on a TestCase class."""
+    return name.startswith("test") or name == "runTest"
+
+
+def _deleted(tree: ast.Module) -> set[str]:
+    """The names a module deletes at its top level: unittest, which loads the module whole, never sees them."""
+    targets = [t for s in tree.body if isinstance(s, ast.Delete) for t in s.targets]
+    return {t.id for t in targets if isinstance(t, ast.Name)}
+
+
+class Brings:
+    """What the imports of one side's modules bring."""
+
+    def __init__(self, index: dict[str, rename_scopes.PyModule]) -> None:
+        self.index = index
+        self.hierarchy = rename_scopes.Hierarchy(index)
+        self._judged: dict[tuple[str, str], bool] = {}
+
+    def no_test(self, importer: str, node: ast.Import | ast.ImportFrom, alias: ast.alias) -> bool:
+        """Whether an import's alias brings no test to the module importer."""
+        if isinstance(node, ast.Import) and not alias.asname:
+            return True  # the name of a top-level package, always a module
+        if (alias.asname or alias.name) in _deleted(self.index[importer].tree):
+            return True
+        if isinstance(node, ast.Import):
+            source, _, name = alias.name.rpartition(".")
+            return self._is_module(source, name)
+        return not node.level and self.name_brings_no_test(node.module or "", alias.name)
+
+    def name_is_free(self, module: str, name: str) -> bool:
+        """Whether an import of a module's top level that binds name may come or go without a test coming or going with
+        it. unittest loads test modules alone, so a support module's import brings it nothing."""
+        if not rename_map.is_test_module(module):
+            return True
+        return all(
+            self.no_test(module, statement, alias)
+            for statement in self.index[module].tree.body
+            if isinstance(statement, (ast.Import, ast.ImportFrom))
+            for alias in statement.names
+            if (alias.asname or alias.name.partition(".")[0]) == name
+        )
+
+    def bringing(self, module: str) -> str:
+        """The first name an import of a module's top level binds that may bring it a test, "" when there is none."""
+        imports = [s for s in self.index[module].tree.body if isinstance(s, (ast.Import, ast.ImportFrom))]
+        names = [alias.asname or alias.name.partition(".")[0] for s in imports for alias in s.names]
+        return next((name for name in names if not self.name_is_free(module, name)), "")
+
+    def name_brings_no_test(self, source: str, name: str) -> bool:
+        """Whether `from source import name` binds no test: a name a module imported itself is followed to where it
+        comes from."""
+        key = (source, name)
+        if key not in self._judged:
+            self._judged[key] = False  # a name that is followed back to itself is never resolved
+            self._judged[key] = self._name(source, name)
+        return self._judged[key]
+
+    def _is_module(self, source: str, name: str) -> bool:
+        """A submodule is one only when its package leaves the name alone: an import reads the package's own attribute,
+        or asks its __getattr__, before it takes the submodule."""
+        return source not in self.index or not {name, "__getattr__", "*"} & set(
+            module_bindings(self.index[source].tree)
+        )
+
+    def is_standard_test_class(self, node: ast.Import | ast.ImportFrom, alias: ast.alias) -> bool:
+        """Whether an alias brings one of unittest's own test classes, or one a standard module derives from them."""
+        found = self._outside(node.module or "", alias.name) if isinstance(node, ast.ImportFrom) else None
+        return found is not None and isinstance(found[0], type) and issubclass(found[0], unittest.TestCase)
+
+    def _name(self, source: str, name: str) -> bool:
+        if f"{source}.{name}" in self.index:
+            return self._is_module(source, name)
+        if source not in self.index:
+            found = self._outside(source, name)
+            return found is not None and _has_no_test(found[0])
+        tree = self.index[source].tree
+        if self.hierarchy.is_class(cls := rename_scopes.Binding(source, (), name)):
+            return module_bindings(tree).count(name) == 1 and self._is_testless(cls)
+        bound = module_bindings(tree)
+        for statement in tree.body if bound.count(name) == 1 and "*" not in bound else []:
+            for alias in statement.names if isinstance(statement, (ast.Import, ast.ImportFrom)) else []:
+                if (alias.asname or alias.name.partition(".")[0]) == name:
+                    return self.no_test(source, statement, alias)
+        return self._is_function_or_constant(source, name)
+
+    def _is_testless(self, cls: rename_scopes.Binding) -> bool:
+        """Whether a repository class holds no test: no name a test has in a class of its resolution order, each base
+        known, and nothing that makes it another class than its text shows."""
+        for owner in self.hierarchy.mro(cls):
+            node = self.hierarchy.node(owner)
+            if (
+                node is None
+                or node.keywords
+                or not all(self._keeps_the_class(owner.module, d) for d in node.decorator_list)
+            ):
+                return False
+            if any(self._may_bind_a_test(owner.module, statement) for statement in node.body):
+                return False
+            for base in node.bases:
+                base = base.value if isinstance(base, ast.Subscript) else base
+                if self.hierarchy.base_class(owner.module, base) is None:
+                    found = self._named_outside(owner.module, base)
+                    if found is None or not isinstance(found[0], type) or _holds_a_test(found[0]):
+                        return False
+        return True
+
+    def _keeps_the_class(self, module: str, decorator: ast.expr) -> bool:
+        """A dataclass decorator gives the class back."""
+        func = decorator.func if isinstance(decorator, ast.Call) else decorator
+        found = self._named_outside(module, func)
+        return found is not None and getattr(found[0], "__qualname__", "") == "dataclass"
+
+    def _may_bind_a_test(self, module: str, statement: ast.stmt) -> bool:
+        """Whether a statement of a class body gives the class a test: a field that is only annotated gives it nothing,
+        and a literal is no method."""
+        if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            return _is_test_name(statement.name) or statement.name == "__init_subclass__"
+        if isinstance(statement, ast.AnnAssign) and statement.value is None:
+            return False
+        names = [name for name in module_bindings(ast.Module([statement], [])) if _is_test_name(name)]
+        value = statement.value if isinstance(statement, (ast.Assign, ast.AnnAssign)) else None
+        return bool(names) and (value is None or not isinstance(value, DISPLAYS))
+
+    def _named_outside(self, module: str, node: ast.expr) -> tuple[object] | None:
+        """The standard library's or a builtin's object an expression of a module names; None when it names none."""
+        spelled = ast.unparse(node) if isinstance(node, (ast.Name, ast.Attribute)) else ""
+        root, _, rest = spelled.partition(".")
+        bound = module_bindings(self.index[module].tree)
+        if root not in bound:
+            return (getattr(builtins, root),) if root and not rest and hasattr(builtins, root) else None
+        for statement in self.index[module].tree.body if bound.count(root) == 1 else []:
+            for alias in statement.names if isinstance(statement, (ast.Import, ast.ImportFrom)) else []:
+                if (alias.asname or alias.name.partition(".")[0]) != root:
+                    continue
+                if isinstance(statement, ast.ImportFrom):
+                    dotted = f"{statement.module}.{alias.name}"
+                else:
+                    dotted = alias.name if alias.asname else root
+                source, _, name = f"{dotted}.{rest}".rstrip(".").rpartition(".")
+                return self._outside(source, name) if source else None
+        return None
+
+    def _outside(self, source: str, name: str) -> tuple[object] | None:
+        """The object a from-import of name from source, a module outside the repository, binds, looked up in the pinned
+        interpreter's standard library: the module's attribute before its submodule, as the import does. None for a
+        name of any other module, or one the lookup does not find, and for __future__: its import changes how the whole
+        module compiles."""
+        if source == "__future__" or rename_scopes.is_repo_module(self.index, source.partition(".")[0]):
+            return None
+        for module, attribute in ((source, name), (f"{source}.{name}", "")):
+            if not rename_scopes.importable_stdlib(module):
+                return None
+            try:
+                found: object = rename_scopes.import_isolated(module)
+                return (getattr(found, attribute) if attribute else found,)
+            except ImportError, AttributeError, Warning:
+                continue
+        return None
+
+    def _is_function_or_constant(self, module: str, name: str) -> bool:
+        """Whether a module binds name once, at its top level, to a function or a value that is no class, never to what
+        may be a class. A function is an undecorated def. Everything _value_kind does not know may be a class. So is
+        every name of a module that imports *, which may bind any of them again."""
+        tree = self.index[module].tree
+        bound = collections.Counter(module_bindings(tree))
+        if "*" in bound or bound[name] != 1:
+            return False
+        defs = [s for s in tree.body if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef)) and s.name == name]
+        return any(not d.decorator_list for d in defs) or self._name_kind(module, name, bound, {}) != UNKNOWN
+
+    def _name_kind(self, module: str, name: str, bound: Mapping[str, int], judged: dict[str, int]) -> int:
+        """What the one value a module binds name to is; a name being judged is unknown: one read in its own value."""
+        if name not in judged:
+            judged[name] = UNKNOWN
+            values = [
+                value
+                for statement in self.index[module].tree.body
+                if isinstance(statement, (ast.Assign, ast.AnnAssign)) and statement.value is not None
+                for target in (statement.targets if isinstance(statement, ast.Assign) else [statement.target])
+                if (value := _bound_value(target, statement.value, name)) is not None
+            ]
+            if bound[name] == 1 and len(values) == 1:
+                judged[name] = self._value_kind(module, values[0], bound, judged)
+        return judged[name]
+
+    def _value_kind(self, module: str, value: ast.expr, bound: Mapping[str, int], judged: dict[str, int]) -> int:
+        """STANDARD for a value of the standard library's types: a literal, an f-string, a container display or
+        comprehension, a call of PLAIN_BUILTINS, PLAIN_FUNCTIONS or a standard class, an operator or comparison on
+        such values. INSTANCE for an instance of a repository class, whose operators may give anything. UNKNOWN for
+        everything else: another call's result, a name, an attribute, a subscript, a conditional, a boolean operator."""
+
+        def operand(part: ast.expr) -> bool:
+            if isinstance(part, ast.Name):
+                return self._name_kind(module, part.id, bound, judged) == STANDARD
+            return self._value_kind(module, part, bound, judged) == STANDARD
+
+        match value:
+            case ast.Constant() | ast.JoinedStr() | ast.Tuple() | ast.List() | ast.Set() | ast.Dict():
+                return STANDARD
+            case ast.ListComp() | ast.SetComp() | ast.DictComp() | ast.GeneratorExp():
+                return STANDARD
+            case ast.Call(func=func):
+                return self._call_kind(module, func)
+            case ast.BinOp(left=left, right=right):
+                return STANDARD if operand(left) and operand(right) else UNKNOWN
+            case ast.UnaryOp(operand=only):
+                return STANDARD if operand(only) else UNKNOWN
+            case ast.Compare(left=left, comparators=others):
+                return STANDARD if all(map(operand, (left, *others))) else UNKNOWN
+        return UNKNOWN
+
+    def _call_kind(self, module: str, func: ast.expr) -> int:
+        """What a call gives: an instance, when it is of a repository class whose text shows how it is made, or of a
+        standard class that is no metaclass; a plain value, when it is of a function listed above."""
+        cls = self.hierarchy.base_class(module, func)
+        if cls is not None:
+            return INSTANCE if all(map(self._makes_instances, self.hierarchy.mro(cls))) else UNKNOWN
+        found = self._named_outside(module, func)
+        if found is None:
+            return UNKNOWN
+        if isinstance(found[0], type):
+            return UNKNOWN if issubclass(found[0], type) else STANDARD
+        known = (
+            *(getattr(builtins, name) for name in PLAIN_BUILTINS),
+            re.compile,
+            *map(_path_function, PATH_FUNCTIONS),
+        )
+        return STANDARD if any(found[0] is one for one in known) else UNKNOWN
+
+    def _makes_instances(self, owner: rename_scopes.Binding) -> bool:
+        """Whether a class leaves the making of an instance to Python: no __new__, no metaclass, no decorator that may
+        give another object back, and each base from outside the repository a standard class."""
+        node = self.hierarchy.node(owner)
+        if (
+            node is None
+            or node.keywords
+            or not all(self._keeps_the_class(owner.module, d) for d in node.decorator_list)
+        ):
+            return False
+        if any(isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef)) and s.name == "__new__" for s in node.body):
+            return False
+        outside = [b for b in node.bases if self.hierarchy.base_class(owner.module, b) is None]
+        found = [self._named_outside(owner.module, b) for b in outside]
+        return all(f is not None and isinstance(f[0], type) and not issubclass(f[0], type) for f in found)
+
+
+def _path_function(name: str) -> object:
+    return getattr(os.path, name)
+
+
+def _holds_a_test(cls: type) -> bool:
+    return any(_is_test_name(name) and callable(getattr(cls, name, None)) for name in dir(cls))
+
+
+def _has_no_test(found: object) -> bool:
+    """Whether a standard library object, imported by name, gives a module no test. The loader leaves unittest's own
+    two bases out by identity."""
+    return (
+        not isinstance(found, type)
+        or found in (unittest.TestCase, unittest.FunctionTestCase)
+        or not _holds_a_test(found)
+    )

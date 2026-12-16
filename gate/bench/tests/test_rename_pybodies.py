@@ -423,6 +423,52 @@ class DropReadByNameTest(unittest.TestCase):
         found = f"{B}:2: globals finds a module or its names at run time; import what is read"
         self.assertEqual(self._dropping_os(b), _ground(("before", found), ("after", found)))
 
+    def test_dropping_an_import_its_own_module_spells_in_a_string_is_equal_and_printed(self) -> None:
+        """A string is data: the calls that could turn one into a name are refused."""
+        code, lines = self._dropping_os("", note="os")
+        self.assertEqual(code, 0, lines)
+        self.assertIn(f"renamecheck: {MA}: import os dropped; nothing uses it after", lines)
+
+    def test_dropping_an_import_of_a_class_with_tests_is_unequal(self) -> None:
+        for name, code in (("ExtraTest", 1), ("KIND", 1), ("alive", 0)):
+            with self.subTest(name):
+                before = _with_import(BODY, f"from {MS} import {name}").replace(TWO_READS, f"self.assertTrue({name})")
+                got = _verdict({A: before, S: S_NAMES}, {A: BODY, S: S_NAMES}, _changed(f"py:{MA}.OneTest.test_two"))
+                self.assertEqual(got[0], code, got[1])
+                two = "    def test_two(self):\n        self.assertTrue(" + name + ")\n\n"
+                got = _verdict(
+                    {A: before, S: S_NAMES},
+                    {A: _without(_without(before, two), f"from {MS} import {name}\n"), S: S_NAMES},
+                    _removed(f"py:{MA}.OneTest.test_two"),
+                )
+                self.assertEqual(got[0], code, got[1])
+
+    def test_dropping_an_import_of_a_module_the_rule_does_not_judge_is_unequal(self) -> None:
+        """Who reads a product module's names is not in sight, so a removal takes none out of one."""
+        product = "gate/zz/work.py"
+        after = _without(_without(BODY, TEST_ONE), ONLY_ONE)
+        code, lines = _verdict(
+            {A: BODY, product: "import os\n\nX = 1\n"},
+            {A: after, product: "X = 1\n"},
+            _removed(f"py:{MA}.OneTest.test_one"),
+        )
+        self.assertEqual((code, lines), (1, ["renamecheck: gate.zz.work: X differs"]))
+
+    def test_a_split_off_module_that_imports_a_class_with_tests_is_unequal(self) -> None:
+        for name, code in (("ExtraTest", 1), ("alive", 0)):
+            with self.subTest(name):
+                two = f"class TwoTest(unittest.TestCase):\n    def test_two(self):\n        self.assertTrue({name})\n"
+                new = f"import unittest\n\nfrom {MS} import {name}\n\n\n{two}"
+                gone = "    def test_two(self):\n        self.assertEqual(shared(2), 4)\n\n"
+                got = _verdict(
+                    {A: BODY, S: S_NAMES},
+                    {A: _without(BODY, gone), B: new, S: S_NAMES},
+                    _changed(f"py:{MA}.OneTest.test_two", f"py:{MB}.TwoTest.test_two"),
+                )
+                self.assertEqual(got[0], code, got[1])
+                if code:
+                    self.assertIn(f"renamecheck: {MB}: import ExtraTest may bring tests", got[1])
+
     def test_dropping_an_import_a_message_only_mentions_is_equal_and_printed(self) -> None:
         b = 'from gate.zz.tests import test_a\n\nNOTE = test_a.shared, "the os path"\n'
         code, lines = self._dropping_os(b, note="os-release is read")

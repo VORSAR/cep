@@ -46,8 +46,13 @@ def module_of(path: str) -> str:
     return testreach.module_name(path)
 
 
+def is_judged(module: str) -> bool:
+    """Whether the rule judges a module as test code, so that every reader of its names is in sight."""
+    return testreach.is_test_code(module.replace(".", "/") + ".py")
+
+
 class Ground:
-    """Both sides of a commit read once: why the proof cannot stand on them, and who reads a name at the after side."""
+    """Both sides of a commit read once: why the proof cannot stand on them."""
 
     def __init__(self, before: Mapping[str, str], after: Mapping[str, str]) -> None:
         self.texts = (before, after)
@@ -64,7 +69,7 @@ class Ground:
         if self.unparsed:
             return self.unparsed
         sites = _allowed_sites()
-        refused = self._out_of_scope(rmap)
+        refused = self._out_of_scope(rmap, changed)
         hidden: dict[str, str] = {}
         for side, code in zip(SIDES, self.code, strict=True):
             live, _ = testreach.waived(code.findings(), sites)
@@ -85,15 +90,19 @@ class Ground:
                 refused.append(f"{site} is an exception of testreach and changes")
         return refused
 
-    def _out_of_scope(self, rmap: rename_map.RenameMap) -> list[str]:
-        """The test modules the map names that the rule does not judge: who reads one of their names is not known."""
+    def _out_of_scope(self, rmap: rename_map.RenameMap, changed: Collection[str]) -> list[str]:
+        """The test modules the map names or the commit changes that the rule does not judge: who reads one of their
+        names, and what one does as it loads, is not known."""
         named: list[tuple[str, str]] = []
         for i, move in enumerate(rmap.moves):
             named += [(f"moves[{i}]", move.from_), (f"moves[{i}]", move.to)]
         for key, entries in (("removed", rmap.removed), ("changed", rmap.changed)):
             for i, entry in enumerate(entries):
                 named += [(f"{key}[{i}]", module) for module in self._module_in(entry.id.removeprefix("py:"))]
-        outside = {(at, m) for at, m in named if not testreach.is_test_code(m.replace(".", "/") + ".py")}
+        modules = [module_of(path) for path in changed if path.endswith(".py")]
+        mapped = {module for _, module in named}
+        named += [("changed", m) for m in modules if rename_map.is_test_module(m) and m not in mapped]
+        outside = {(at, module) for at, module in named if not is_judged(module)}
         return [f"{at}: {m} is no test code the testreach rule judges; {RELIES}" for at, m in sorted(outside)]
 
     def _module_in(self, dotted: str) -> list[str]:
@@ -115,14 +124,6 @@ class Ground:
     def _text_of(self, side: int, path: str, qualname: str) -> str:
         node = self.code[side].function(path, qualname)
         return "" if node is None else ast.unparse(node)
-
-    def reader(self, module: str, name: str) -> str:
-        """`<path>:<line>` of the first read of a module's name at the after side, "" when nothing reads it there. A
-        module the rule does not judge may be read in ways it does not list, so each of its names counts as read."""
-        if not testreach.is_test_code(module.replace(".", "/") + ".py"):
-            return f"code outside the rule's scope, which {module} is not in,"
-        places = self.code[1].visible_reads().get((module, name), [])
-        return "{}:{}".format(*places[0]) if places else ""
 
 
 def _allowed_sites() -> list[str]:
