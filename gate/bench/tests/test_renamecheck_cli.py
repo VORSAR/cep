@@ -498,6 +498,58 @@ class RunnerRowsCommandLineTest(RowsRepoCase):
         self.assertNotIn("renamecheck: floors", result.stdout)
 
 
+class EncodingCommandLineTest(RowsRepoCase):
+    """The proof reads every file as UTF-8, and Python reads a file that names another encoding as that one."""
+
+    TEXT = (
+        "# -*- coding: {} -*-\nimport unittest\n\n\nclass XTest(unittest.TestCase):\n    def test_one(self):\n"
+        "        self.assertTrue({})\n\n    def test_two(self):\n        self.assertEqual(chr(233), '{}')\n"
+    )
+
+    def judged(self, before: bytes, after: bytes) -> gorun.Result:
+        """The verdict on a change of test_x.py under a map that lists XTest.test_one alone."""
+        changed = {
+            "id": "py:gate.runner.tests.test_x.XTest.test_one",
+            "finding": "G8-1",
+            "proof": {"plants": ["docs/sprints/s1-1c-13-plants/TR-1.json"]},
+        }
+        map_path = "docs/sprints/s1-1c-13-renames/TR-1.json"
+        revisions = []
+        for data, files in (
+            (before, ROWS_BASE),
+            (after, {map_path: json.dumps({"schema": 2, "commit": "test: a change", "changed": [changed]}) + "\n"}),
+        ):
+            self.write(files)
+            with open(os.path.join(self.repo, MOVED_FROM), "wb") as f:
+                f.write(data)
+            revisions.append(self.commit({}))
+        return self.run_tool(map_path, *revisions)
+
+    def test_a_file_that_is_not_utf_8_is_refused(self) -> None:
+        """Two bytes that are not UTF-8 decode to one replacement character, so the unlisted test's edit is not seen."""
+        got = self.judged(*(self.TEXT.format("latin-1", *values).encode("latin-1") for values in ((1, "é"), (2, "è"))))
+        self.assertEqual(got.exit, 2, got.stdout + got.stderr)
+        for side in ("before", "after"):
+            self.assertIn(f"renamecheck: {side}: {MOVED_FROM} holds bytes that are not UTF-8\n", got.stdout)
+
+    def assertNamesAnother(self, encoding: str, comment: str) -> None:
+        one, two = (self.TEXT.format(encoding, value, "e") for value in (1, 2))
+        got = self.judged(one.encode(), (two + comment).encode())
+        self.assertEqual(got.exit, 2, got.stdout + got.stderr)
+        self.assertIn(f"renamecheck: after: {MOVED_FROM} names an encoding that is not UTF-8\n", got.stdout)
+
+    def test_a_file_that_names_another_encoding_is_refused(self) -> None:
+        self.assertNamesAnother("latin-1", "")
+
+    def test_a_comment_that_is_code_in_the_named_encoding_is_refused(self) -> None:
+        """In UTF-7 the comment holds a line break and a statement; the proof reads a comment."""
+        self.assertNamesAnother("utf-7", "# +AAo-del XTest.test_two")
+
+    def test_a_utf_8_file_is_compared(self) -> None:
+        got = self.judged(*(self.TEXT.format("utf-8", value, "é").encode() for value in (1, 2)))
+        self.assertEqual((got.exit, got.stderr), (0, ""), got.stdout)
+
+
 FLOOR_EDITS = [
     {"file": "gate/registry.json", "pointer": "/rows/0/min_wants", "from": 2, "to": 1},
     {"file": "gate/law.json", "pointer": "/instruments/0/min_wants", "from": 2, "to": 1},

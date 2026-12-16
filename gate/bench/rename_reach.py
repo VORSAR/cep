@@ -8,7 +8,9 @@ cannot waive its own. A commit that changes a function holding one is refused, s
 
 import ast
 import collections
+import io
 import os
+import tokenize
 from collections.abc import Collection, Mapping
 
 from gate.bench import rename_map
@@ -128,6 +130,8 @@ class Ground:
                 self.code.append(None)
 
     def refusals(self, rmap: rename_map.RenameMap, changed: Collection[str]) -> list[str]:
+        if unread := [line for side, t in zip(SIDES, self.texts, strict=True) for line in _not_utf_8(side, t, changed)]:
+            return unread
         if self.unparsed:
             return self.unparsed
         sites = _allowed_sites()
@@ -225,6 +229,23 @@ def _binds(statement: ast.stmt) -> set[str]:
         elif isinstance(node, ast.alias):
             names.add(node.asname or node.name.partition(".")[0])
     return names
+
+
+def _not_utf_8(side: str, texts: Mapping[str, str], changed: Collection[str]) -> list[str]:
+    """The Python files the proof does not read as Python does: a changed one whose bytes are not UTF-8, which git's
+    output shows as U+FFFD, so two of them compare equal, and any that names another encoding."""
+    found: list[str] = []
+    for path in sorted(p for p in texts if p.endswith(".py")):
+        if path in changed and "\ufffd" in texts[path]:
+            found.append(f"{side}: {path} holds bytes that are not UTF-8")
+            continue
+        try:
+            encoding, _ = tokenize.detect_encoding(io.BytesIO(texts[path].encode()).readline)
+        except SyntaxError:  # an encoding Python does not know
+            encoding = ""
+        if encoding not in ("utf-8", "utf-8-sig"):
+            found.append(f"{side}: {path} names an encoding that is not UTF-8")
+    return found
 
 
 def _holder(text: str, line: int) -> tuple[str, str]:
