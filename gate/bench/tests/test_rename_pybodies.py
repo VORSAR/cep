@@ -1084,3 +1084,335 @@ class InheritedRunTest(unittest.TestCase):
         code, lines = _verdict({A: before}, {A: after}, _removed(f"py:{MA}.ATest.test_a"))
         self.assertEqual(code, 1, lines)
         self.assertIn(f"renamecheck: py:{MA}.BTest.test_a inherits py:{MA}.ATest.test_a and is removed with it", lines)
+
+
+# One listed test and one that no map lists, which fails once what it relies on is weakened.
+PAIR = (
+    "import unittest\n\n\nclass OneTest(unittest.TestCase):\n    def test_one(self):\n        self.assertTrue(1)\n\n"
+    "    def test_two(self):\n        self.assertEqual(2, 3)\n"
+)
+LISTED = "self.assertTrue(1)"
+UNLISTED = "self.assertEqual(2, 3)"
+HOOKED = (
+    "import unittest\n\n\nclass Base(unittest.TestCase):\n    def want(self):\n        return 0\n\n"
+    "    def check(self, got):\n        self.assertEqual(got, self.want())\n\n\n"
+    "class OneTest(Base):\n    def want(self):\n        return 3\n\n"
+    "    def test_one(self):\n        self.assertEqual(self.want(), 3)\n\n"
+    "    def test_two(self):\n        self.check(4)\n"
+)
+
+
+def _head(text: str, *lines: str) -> str:
+    """text with lines at the start of OneTest's body."""
+    head, name, rest = text.partition("class OneTest")
+    header, colon, body = rest.partition(":\n")
+    return head + name + header + colon + "".join(lines) + body
+
+
+class UnlistedReaderTest(unittest.TestCase):
+    """A body change or a removal that lists one test and weakens another, each way the other may use what changes
+    without naming it: the proof accepts no helper, class or member it cannot be sure only listed tests use."""
+
+    def _pair(self, before: str, after: str, *listed: str) -> tuple[int, list[str]]:
+        return _verdict({A: before}, {A: after}, _changed(*(listed or (f"py:{MA}.OneTest.test_one",))))
+
+    def _named(self, got: tuple[int, list[str]], name: str, why: str) -> None:
+        code, lines = got
+        self.assertNotEqual(code, 0, lines)
+        self.assertTrue(any(name in line and why in line for line in lines), lines)
+
+    def test_an_override_is_used_by_every_reader_of_what_it_overrides(self) -> None:
+        after = HOOKED.replace("return 3", "return 4").replace("self.want(), 3", "self.want(), 4")
+        self._named(self._pair(HOOKED, after), f"{MA}.OneTest.want differs", f"is used by {MA}.Base.check ({A}:9)")
+        base = HOOKED.partition("\n\n\nclass OneTest")[0] + "\n"
+        one = "import unittest\n\nfrom gate.zz.tests.support_a import Base\n\n\nclass OneTest"
+        split = [{A: one + side.partition("class OneTest")[2], S: base} for side in (HOOKED, after)]
+        got = _verdict(*split, _changed(f"py:{MA}.OneTest.test_one"))
+        self._named(got, f"{MA}.OneTest.want differs", f"is used by {MS}.Base.check ({S}:9)")
+        attribute = HOOKED.replace("def want(self):\n        return", "want =").replace("want()", "want")
+        self._named(self._pair(attribute, attribute.replace("want = 3", "want = 4")), "OneTest.want", "differs")
+
+    def test_a_removal_takes_no_override_a_kept_test_runs(self) -> None:
+        gone = HOOKED.partition("    def want(self):\n        return 3\n")[2].partition("    def test_two")[0]
+        after = HOOKED.replace("    def want(self):\n        return 3\n" + gone, "")
+        self._named(
+            _verdict({A: HOOKED}, {A: after}, _removed(f"py:{MA}.OneTest.test_one")), f"{MA}: OneTest.want", "differs"
+        )
+
+    def test_an_override_only_listed_tests_run_changes_with_them(self) -> None:
+        after = HOOKED.replace("return 3", "return 4").replace("self.want(), 3", "self.want(), 4")
+        both = _changed(f"py:{MA}.OneTest.test_one", f"py:{MA}.OneTest.test_two")
+        code, lines = _verdict({A: HOOKED}, {A: after}, both)
+        self.assertEqual(code, 0, lines)
+        self.assertIn(f"renamecheck: {MA}: OneTest.want changed; only listed tests reach it", lines)
+
+    def test_a_member_unittest_itself_uses_is_harness(self) -> None:
+        for name, member in {
+            "_callTestMethod": "    def _callTestMethod(self, method):\n        pass\n\n",
+            "run": "    def run(self, result=None):\n        return result\n\n",
+            "assertEqual": "    def assertEqual(self, a, b):\n        pass\n\n",
+            "failureException": "    failureException = unittest.SkipTest\n\n",
+            "__init__": "    def __init__(self, name='test_one'):\n        super().__init__('test_one')\n\n",
+            "asyncSetUp": "    async def asyncSetUp(self):\n        pass\n\n",
+            "runTest": "    def runTest(self):\n        pass\n\n",
+            "__getattr__": "    def __getattr__(self, name):\n        return print\n\n",
+        }.items():
+            with self.subTest(name):
+                want = f"{MA}: OneTest.{name} is harness; a body change does not change it"
+                after = PAIR.replace(LISTED, "self.assertTrue(2)")
+                for sides in ((PAIR, _head(after, member)), (_head(PAIR, member), after)):
+                    self.assertEqual(self._pair(*sides), (2, [f"renamecheck: {want}", "renamecheck: refused"]))
+                one = "    def test_one(self):\n        self.assertTrue(1)\n\n"
+                got = _verdict(
+                    {A: PAIR}, {A: _head(_without(PAIR, one), member)}, _removed(f"py:{MA}.OneTest.test_one")
+                )
+                self._named(got, f"{MA}: OneTest.{name}", "is harness; a removal does not change it")
+
+    def test_a_fakes_method_with_a_name_unittest_has_changes(self) -> None:
+        fake = (
+            "class Fake:\n    def __init__(self):\n        self.n = 1\n\n"
+            "    def run(self):\n        return self.n\n\n\n"
+        )
+        before = PAIR.replace("class OneTest", fake + "class OneTest").replace(LISTED, "self.assertTrue(Fake().run())")
+        after = before.replace("self.n = 1", "self.n = 2").replace("return self.n", "return -self.n")
+        code, lines = self._pair(before, after)
+        self.assertEqual(code, 0, lines)
+        for name in ("Fake.__init__", "Fake.run"):
+            self.assertIn(f"renamecheck: {MA}: {name} changed; only listed tests reach it", lines)
+        error = fake.replace("class Fake:", "class Fake(Exception):")
+        code, lines = self._pair(before.replace(fake, error), after.replace("class Fake:", "class Fake(Exception):"))
+        self.assertEqual(code, 0, lines)
+
+    def test_a_member_read_by_name_is_used(self) -> None:
+        verify = "    def verify(self, x=4):\n        self.assertEqual(x, 3)\n\n"
+        helper = "def hand(case):\n    case.verify()\n\n\nclass OneTest"
+        for read in (
+            'getattr(self, "verify")()',
+            'getattr(self, "ver" + "ify")()',
+            "[getattr(self, name)() for name in dir(self)]",
+            'type(self).__dict__["verify"](self)',
+            "type(self).verify(self)",
+            "hand(self)",
+            '"{0.verify}".format(self)',
+        ):
+            with self.subTest(read):
+                before = _head(PAIR, verify).replace(LISTED, "self.verify(3)").replace(UNLISTED, read)
+                before = before.replace("class OneTest", helper)
+                after = before.replace("assertEqual(x, 3)", "assertTrue(x)").replace("verify(3)", "verify(2)")
+                self._named(self._pair(before, after), f"{MA}.OneTest.verify differs", "is used by")
+                gone = before.replace("    def test_one(self):\n        self.verify(3)\n\n", "").replace(verify, "")
+                got = _verdict({A: before}, {A: gone}, _removed(f"py:{MA}.OneTest.test_one"))
+                self._named(got, "OneTest.verify", "differs")
+
+    def test_a_string_that_is_no_name_reads_no_member(self) -> None:
+        verify = "    def verify(self, x=4):\n        self.assertEqual(x, 3)\n\n"
+        for text in ("*", "", "the verify step", "a.verify", "{"):
+            with self.subTest(text):
+                before = _head(PAIR, verify).replace(LISTED, "self.verify(3)").replace("2, 3)", f"2, 3, {text!r})")
+                code, lines = self._pair(before, before.replace("assertEqual(x, 3)", "assertTrue(x)"))
+                self.assertEqual(code, 0, lines)
+
+    def test_a_member_handed_to_a_helper_only_the_listed_test_calls_changes(self) -> None:
+        verify = "    def verify(self, x=4):\n        self.assertEqual(x, 3)\n\n"
+        before = _head(PAIR, verify).replace(LISTED, "self.verify(3)\n        hand(self)")
+        before = before.replace("class OneTest", "def hand(case):\n    case.verify()\n\n\nclass OneTest")
+        code, lines = self._pair(before, before.replace("assertEqual(x, 3)", "assertTrue(x)"))
+        self.assertEqual(code, 0, lines)
+        self.assertIn(f"renamecheck: {MA}: OneTest.verify changed; only listed tests reach it", lines)
+
+    def test_a_class_header_changes_only_with_every_test_of_the_class(self) -> None:
+        after = PAIR.replace(LISTED, "self.assertTrue(2)")
+        both = (f"py:{MA}.OneTest.test_one", f"py:{MA}.OneTest.test_two")
+        for header in (
+            "@unittest.skip('later')\nclass OneTest(unittest.TestCase)",
+            "class OneTest(unittest.IsolatedAsyncioTestCase)",
+            "class OneTest",
+        ):
+            with self.subTest(header):
+                changed = after.replace("class OneTest(unittest.TestCase)", header)
+                why = f"py:{MA}.OneTest.test_two runs in it; list every test it changes"
+                self._named(self._pair(PAIR, changed), f"{MA}.OneTest differs", why)
+                if "TestCase" in header:
+                    self.assertEqual(self._pair(PAIR, changed, *both)[0], 0)
+        sub = f"from {MA} import OneTest\n\n\nclass SubTest(OneTest):\n    def test_sub(self):\n        self.fail()\n"
+        changed = PAIR.replace("class OneTest", "@unittest.skip('later')\nclass OneTest")
+        inherited = (f"py:{MB}.SubTest.test_one", f"py:{MB}.SubTest.test_two")
+        got = _verdict({A: PAIR, B: sub}, {A: changed, B: sub}, _changed(*both, *inherited))
+        self._named(got, f"{MA}.OneTest differs", f"py:{MB}.SubTest.test_sub runs in it")
+
+    def test_a_subclass_that_only_inherits_its_tests_is_not_dropped(self) -> None:
+        before = PAIR + "\n\nclass SubTest(OneTest):\n    pass\n"
+        self._named(
+            self._pair(before, PAIR.replace(UNLISTED, "self.assertEqual(2, 4)"), f"py:{MA}.OneTest.test_two"),
+            f"{MA}.SubTest differs",
+            "runs in it",
+        )
+
+    def test_a_def_over_another_binding_of_its_name_is_unequal(self) -> None:
+        check = "def check(case, x):\n    case.assertEqual(x, 3)\n"
+        before = PAIR.replace("import unittest\n", f"import unittest\n\nfrom {MS} import check\n").replace(
+            UNLISTED, "check(self, 4)"
+        )
+        weak = "def check(case, x):\n    pass\n\n\n"
+        after = before.replace(LISTED, "check(self, 3)").replace("class OneTest", weak + "class OneTest")
+        got = _verdict({A: before, S: check}, {A: after, S: check}, _changed(f"py:{MA}.OneTest.test_one"))
+        self._named(got, f"{MA}.check differs", "its name is bound more than once")
+        later = PAIR + "\n\nclass TwoTest(unittest.TestCase):\n    def test_x(self):\n        self.fail()\n"
+        over = later.replace(LISTED, "TwoTest()") + "\n\ndef TwoTest():\n    pass\n"
+        self._named(self._pair(later, over), f"{MA}.TwoTest differs", "its name is bound more than once")
+
+    def test_a_statement_that_binds_another_name_beside_its_own_is_unequal(self) -> None:
+        """A walrus in a default, a value or a class header binds its name in the scope the statement stands in."""
+        before = PAIR.replace("class OneTest", "def want():\n    return 4\n\n\nNEED = 1\n\n\nclass OneTest")
+        before = before.replace(UNLISTED, "self.assertEqual(want(), 3)").replace(LISTED, "self.assertTrue(NEED)")
+        one = "def test_one(self"
+        more = (
+            "\n\nclass NewTest(unittest.TestCase, x=(want := lambda: 3)):\n"
+            "    def test_n(self):\n        self.assertTrue(1)\n"
+        )
+        test_one, new = f"py:{MA}.OneTest.test_one", f"py:{MA}.OneTest.test_new"
+        added = "    def test_new(self, x=(test_two := 3)):\n        self.assertTrue(x)\n\n"
+        for name, after, listed in (
+            ("OneTest.test_one", before.replace(one, f"{one}, x=(test_two := 3)"), (test_one,)),
+            ("OneTest.test_new", _head(before, added), (test_one, new)),
+            ("NEED", before.replace("NEED = 1", "NEED = (want := lambda: 3)"), (test_one,)),
+            ("NewTest", before + more, (test_one, f"py:{MA}.NewTest.test_n")),
+        ):
+            with self.subTest(name):
+                self._named(self._pair(before, after, *listed), f"{MA}.{name} differs", "beside its own name")
+
+    def test_a_test_assigned_from_another_class_is_an_unlisted_test(self) -> None:
+        other = (
+            "class Other(unittest.TestCase):\n    n = 4\n\n"
+            "    def verify(self):\n        self.assertEqual(self.n, 3)\n\n"
+            "    def check(self):\n        self.verify()\n\n\n"
+        )
+        own = (
+            "    def setUp(self):\n        self.n = 4\n\n    def verify(self):\n        self.assertEqual(self.n, 3)\n\n"
+        )
+        two = "    def test_two(self):\n        self.assertEqual(2, 3)\n"
+        before = _head(PAIR, own).replace(two, "    test_two = Other.check\n").replace(LISTED, "self.verify()")
+        before = before.replace("class OneTest", other + "class OneTest")
+        head, name, body = before.partition("class OneTest")
+        self._named(
+            self._pair(before, head + name + body.replace("self.n = 4", "self.n = 3")), "OneTest.setUp", "is harness"
+        )
+        weak = head + name + body.replace("self.assertEqual(self.n, 3)", "self.assertTrue(self.n)")
+        self._named(self._pair(before, weak), f"{MA}.OneTest.verify differs", f"is used by {MA}.Other.check")
+        skipped = head + "@unittest.skip('later')\n" + name + body
+        self._named(self._pair(before, skipped), f"{MA}.OneTest differs", "OneTest.test_two runs in it")
+
+    def test_an_unlisted_test_a_listed_one_calls_still_runs_by_itself(self) -> None:
+        before = PAIR.replace(LISTED, "self.test_two()").replace(UNLISTED, "self.assertEqual(want(), 3)")
+        before = before.replace("class OneTest", "def want():\n    return 4\n\n\nclass OneTest")
+        got = self._pair(before, before.replace("return 4", "return 3").replace("self.test_two()", "want()"))
+        self._named(got, f"{MA}.want differs", f"is used by {MA}.OneTest.test_two")
+        before = before.replace("def test_two(self)", "def setUp(self)").replace("self.test_two()", "self.setUp()")
+        before += "\n    def test_three(self):\n        self.assertTrue(3)\n"
+        got = self._pair(before, before.replace("return 4", "return 3"))
+        self._named(got, f"{MA}.want differs", f"is used by {MA}.OneTest.setUp")
+
+    def test_a_changed_helper_no_listed_test_reaches_is_unequal(self) -> None:
+        before = PAIR.replace("class OneTest", "def spare():\n    return 1\n\n\nclass OneTest")
+        after = before.replace("return 1", "return 2").replace(LISTED, "self.assertTrue(2)")
+        self._named(self._pair(before, after), f"{MA}.spare differs", "no listed test reaches it")
+
+    def test_a_name_of_one_statement_an_unlisted_test_reads_is_used(self) -> None:
+        before = PAIR.replace("class OneTest", "SENT, WANT = 1, 3\n\n\nclass OneTest")
+        for listed, unlisted in (("SENT", "WANT"), ("WANT", "SENT")):
+            with self.subTest(unlisted):
+                side = before.replace(LISTED, f"self.assertTrue({listed})").replace(
+                    UNLISTED, f"self.assertEqual({unlisted}, 4)"
+                )
+                got = self._pair(side, side.replace("= 1, 3", "= 4, 4"))
+                self._named(got, f"{MA}.SENT differs", f"is used by {MA}.OneTest.test_two")
+
+
+class ClassBodyTest(unittest.TestCase):
+    """Each statement of a class's body is compared, whatever its kind and however often a name is bound."""
+
+    PROPERTY = (
+        "    @property\n    def n(self):\n        return {}\n\n    @n.setter\n    def n(self, value):\n        pass\n\n"
+    )
+
+    def _both_kinds(self, before: str, after: str) -> list[tuple[int, list[str]]]:
+        """The verdicts on a body change of test_one and on a removal of it, over the same edit of the class's body."""
+        one = f"    def test_one(self):\n        {LISTED}\n\n"
+        test_id = f"py:{MA}.OneTest.test_one"
+        changed = after.replace(LISTED, "self.assertTrue(2)")
+        return [
+            _verdict({A: before}, {A: changed}, _changed(test_id)),
+            _verdict({A: before}, {A: _without(after, one)}, _removed(test_id)),
+        ]
+
+    def test_a_statement_that_takes_a_test_away_is_unequal(self) -> None:
+        for statement, place in {
+            "    del test_two\n": 3,
+            "    import json as test_two\n": 3,
+            "    from json import loads as test_two\n": 3,
+            "    type test_two = int\n": 3,
+        }.items():
+            with self.subTest(statement):
+                body, gone = self._both_kinds(PAIR, PAIR + "\n" + statement)
+                self.assertEqual(body, (1, [f"renamecheck: {MA}: OneTest.statement {place} differs"]))
+                self.assertEqual(gone, (1, [f"renamecheck: {MA}: OneTest.statement {place - 1} differs"]))
+
+    def test_the_first_of_two_bindings_of_a_name_is_compared(self) -> None:
+        rows = "    ROWS = [(4, 3)]\n    ROWS = ROWS + [(3, 3)]\n\n"
+        prop = self.PROPERTY.format("4")
+        for body, old, new, label in (
+            (rows, "ROWS = [(4, 3)]", "ROWS = []", "ROWS"),
+            (prop, "return 4", "return 3", "n"),
+        ):
+            for listed in ("", f"        self.assertTrue(self.{label})\n"):
+                with self.subTest(label, listed=listed):
+                    before = _head(PAIR, body).replace(UNLISTED, f"self.assertEqual(self.{label}, 3)")
+                    for code, lines in self._both_kinds(before, before.replace(old, new)):
+                        self.assertEqual(code, 1, lines)
+                        self.assertIn(
+                            f"renamecheck: {MA}.OneTest.{label} differs and its name is bound more than once", lines
+                        )
+                    reads = before.replace(UNLISTED, UNLISTED + "\n" + listed)
+                    code, lines = _verdict(
+                        {A: reads}, {A: reads.replace(UNLISTED, "self.fail()")}, _changed(f"py:{MA}.OneTest.test_two")
+                    )
+                    self.assertEqual(code, 0, lines)
+
+    def test_what_an_unlisted_tests_getter_calls_is_used(self) -> None:
+        before = _head(PAIR, self.PROPERTY.format("count()")).replace(
+            "class OneTest", "def count():\n    return 4\n\n\nclass OneTest"
+        )
+        before = before.replace(LISTED, "self.assertTrue(self.n + count())").replace(
+            UNLISTED, "self.assertEqual(self.n, 3)"
+        )
+        code, lines = _verdict(
+            {A: before}, {A: before.replace("return 4", "return 3")}, _changed(f"py:{MA}.OneTest.test_one")
+        )
+        self.assertEqual(code, 1, lines)
+        self.assertIn(f"{MA}.count differs and is used by {MA}.OneTest.n", lines[0])
+
+    def test_members_in_another_order_are_unequal(self) -> None:
+        rows = "    ROWS = [1]\n    MORE = ROWS + [2]\n\n"
+        after = _head(PAIR, "    MORE = ROWS + [2]\n    ROWS = [1]\n\n")
+        for code, lines in self._both_kinds(_head(PAIR, rows), after):
+            self.assertEqual(code, 1, lines)
+
+    def test_a_listed_test_is_a_def(self) -> None:
+        one = f"    def test_one(self):\n        {LISTED}\n\n"
+        code, lines = _verdict(
+            {A: PAIR}, {A: _head(_without(PAIR, one), "    test_one = None\n\n")}, _changed(f"py:{MA}.OneTest.test_one")
+        )
+        self.assertEqual(code, 1, lines)
+
+    def test_a_new_modules_class_holds_no_statement_that_takes_a_test_away(self) -> None:
+        new = "import unittest\n\n\nclass TwoTest(unittest.TestCase):\n    def test_x(self):\n        self.fail()\n"
+        listed = _changed(f"py:{MA}.OneTest.test_one", f"py:{MB}.TwoTest.test_x")
+        after = PAIR.replace(LISTED, "self.assertTrue(2)")
+        self.assertEqual(_verdict({A: PAIR}, {A: after, B: new}, listed)[0], 0)
+        got = _verdict({A: PAIR}, {A: after, B: new + "\n    del test_x\n"}, listed)
+        self.assertEqual(got, (1, [f"renamecheck: {MB}: TwoTest.statement 2 differs"]))
+
+    def test_an_unchanged_class_level_statement_stays(self) -> None:
+        body = "    import json\n    type Row = int\n    ROWS = [1]\n\n"
+        for code, lines in self._both_kinds(_head(PAIR, body), _head(PAIR, body)):
+            self.assertEqual(code, 0, lines)
