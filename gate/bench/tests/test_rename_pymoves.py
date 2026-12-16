@@ -63,6 +63,13 @@ def _whole_module(name: str) -> str:
     return f"{name} is set-up for the whole module; put it in the test's class"
 
 
+def _bound_twice(entry: int, where: str, side: str, times: int = 2) -> str:
+    return (
+        f"renamecheck: moves[{entry}]: {where} is bound {times} times {side} the move; the proof compares a name "
+        "its module binds once"
+    )
+
+
 STATEMENT = "this statement runs as the module loads; move it into a test or a class's setUp"
 AS_VALUE = f"test_a is the test module {MA} used as a value; read its names as test_a.<attribute>"
 
@@ -892,13 +899,16 @@ class TestMoveTest(unittest.TestCase):
         got = _verdict(before, {B: f"{statement}\n{HEAD}{uses}", S: self.S_CLASSES}, _moves(_test_move("MovedTest")))
         self.assertEqual(got, (1, [f"renamecheck: {MB}: import ExtraTest may bring tests"]))
 
-    def test_a_test_move_whose_class_is_deleted_at_either_side_is_unequal(self) -> None:
+    def test_a_test_move_whose_class_is_deleted_at_either_side_is_refused(self) -> None:
         """unittest never sees a class its module deletes, so the move would lose its tests, or start to run them."""
         gone = "\n\ndel MovedTest\n"
-        for a, b, module in ((HEAD + MOVED, HEAD + MOVED + gone, MB), (HEAD + MOVED + gone, HEAD + MOVED, MA)):
+        for a, b, module, side in (
+            (HEAD + MOVED, HEAD + MOVED + gone, MB, "after"),
+            (HEAD + MOVED + gone, HEAD + MOVED, MA, "before"),
+        ):
             with self.subTest(module):
                 got = _verdict({A: a}, {B: b}, _moves(_test_move("MovedTest")))
-                self.assertEqual(got, (1, [f"renamecheck: {module}: statement 3 differs"]))
+                self.assertEqual(got, (2, [_bound_twice(0, f"{module}:MovedTest", side), "renamecheck: refused"]))
 
     def test_a_test_move_with_a_del_of_another_name_is_unequal(self) -> None:
         after = {A: T_A_AFTER, B: HEAD + MOVED + "\n\ndel helper\n"}
@@ -981,6 +991,118 @@ class TestMoveTest(unittest.TestCase):
         moves = _moves(_test_move("MovedTest"), _copy("helper"))
         after = {A: T_A_AFTER + "\n\n" + HELPER, B: T_B_AFTER, S: S_TEXT}
         code, lines = _verdict({A: a_before, B: T_B_BEFORE}, after, moves)
+        self.assertEqual(code, 0, lines)
+
+
+CASES = "CASES = [(1, 1), (2, 2)]\n"
+CASES_TEST = (
+    "class MovedTest(unittest.TestCase):\n    def test_m(self):\n        for got, want in CASES:\n"
+    "            self.assertEqual(got, want)\n"
+)
+
+
+class BoundOnceTest(unittest.TestCase):
+    """A moved or copied name is compared by the one statement that binds it, so a module that binds it again, in any
+    form and at either side, is refused: the other binding is the one its readers get."""
+
+    AGAIN = (
+        ("def", "def CASES():\n    return []\n"),
+        ("class", "class CASES:\n    pass\n"),
+        ("=", "CASES = CASES[:1]\n"),
+        ("a tuple", "CASES, REST = CASES[:1], 0\n"),
+        ("a starred tuple", "[_, *CASES] = CASES\n"),
+        ("a walrus", "REST = (CASES := CASES[:1])\n"),
+        ("an annotation", "CASES: list = []\n"),
+        ("+=", "CASES += [(3, 3)]\n"),
+        ("import", "import json as CASES\n"),
+        ("from-import", "from os import sep as CASES\n"),
+        ("type", "type CASES = int\n"),
+        ("del", "del CASES\n"),
+    )
+
+    def test_a_moved_name_bound_again_in_its_new_module_is_refused(self) -> None:
+        moves = _moves(_test_move("CASES", "MovedTest"))
+        before = HEAD + CASES + "\n\n" + CASES_TEST + "\n\n" + STAYS
+        for form, again in self.AGAIN:
+            for what, b_before in (("a new module", None), ("an existing module", T_B_BEFORE)):
+                with self.subTest(form=form, what=what):
+                    start = b_before + "\n\n" if b_before else HEAD
+                    sides = {A: before, **({B: b_before} if b_before else {})}
+                    moved = f"{start}{CASES}\n\n{CASES_TEST}"
+                    code, lines = _verdict(sides, {A: T_A_AFTER, B: f"{moved}\n\n{again}"}, moves)
+                    self.assertEqual((code, lines[0]), (2, _bound_twice(0, f"{MB}:CASES", "after")))
+                    code, lines = _verdict(sides, {A: T_A_AFTER, B: moved}, moves)
+                    self.assertEqual(code, 0, lines)
+
+    def test_a_moved_name_bound_again_in_its_old_module_is_refused(self) -> None:
+        moves = _moves(_test_move("CASES", "MovedTest"))
+        after = {A: T_A_AFTER, B: f"{HEAD}{CASES}\n\n{CASES_TEST}"}
+        for form, again in self.AGAIN:
+            with self.subTest(form=form):
+                before = f"{HEAD}{CASES}{again}\n\n{CASES_TEST}\n\n{STAYS}"
+                code, lines = _verdict({A: before}, after, moves)
+                self.assertEqual((code, lines[0]), (2, _bound_twice(0, f"{MA}:CASES", "before")))
+
+    def test_a_moved_class_a_late_import_binds_again_is_refused(self) -> None:
+        """unittest would load the imported class, which holds no test, under the moved one's name."""
+        support = {S: "import unittest\n\n\nclass MovedTest(unittest.TestCase):\n    pass\n"}
+        late = f"\n\nfrom {MS} import MovedTest\n"
+        for b_before, b_after in ((None, HEAD + MOVED + late), (T_B_BEFORE, T_B_AFTER + late)):
+            with self.subTest(b_before):
+                before = {A: T_A_BEFORE, **support, **({B: b_before} if b_before else {})}
+                code, lines = _verdict(before, {A: T_A_AFTER, B: b_after, **support}, _moves(_test_move("MovedTest")))
+                self.assertEqual((code, lines[0]), (2, _bound_twice(0, f"{MB}:MovedTest", "after")))
+
+    def test_a_copied_name_bound_twice_is_refused_as_it_is_copied_and_as_it_is_repointed(self) -> None:
+        twice = S_TEXT + "\n\n" + WEAK_HELPER
+        code, lines = _verdict({A: A_TEXT}, {A: A_TEXT, S: twice}, _moves(_copy("helper")))
+        self.assertEqual((code, lines[0]), (2, _bound_twice(0, f"{MS}:helper", "after")))
+        before = {A: A_NOT_USING, S: twice, B: B_FROM_A}
+        code, lines = _verdict(before, {A: A_WITHOUT_HELPER, S: twice, B: B_FROM_S}, _moves(_repoint("helper")))
+        self.assertEqual((code, lines[0]), (2, _bound_twice(0, f"{MS}:helper", "after")))
+        a_twice = A_TEXT.replace(HELPER, HELPER + "\n\n" + WEAK_HELPER)
+        code, lines = _verdict({A: a_twice}, {A: a_twice, S: S_TEXT}, _moves(_copy("helper")))
+        self.assertEqual((code, lines[0]), (2, _bound_twice(0, f"{MA}:helper", "before")))
+
+    def test_a_statement_that_binds_a_name_that_stays_is_refused(self) -> None:
+        """Its module loses the name, and the new module's own name of that spelling is bound again."""
+        for statement in ("CASES = (LIMIT := [(1, 1)])\n", "CASES, LIMIT = [(1, 1)], 3\n"):
+            with self.subTest(statement):
+                before = {A: f"{HEAD}{statement}\n\n{CASES_TEST}\n\n{STAYS}", B: HEAD + "LIMIT = 4\n\n\n" + B_ONLY}
+                after = {A: T_A_AFTER, B: f"{before[B]}\n\n{statement}\n\n{CASES_TEST}"}
+                code, lines = _verdict(before, after, _moves(_test_move("CASES", "MovedTest")))
+                want = (
+                    f"renamecheck: moves[0]: the statement that binds {MA}:CASES also binds LIMIT, which does not move"
+                )
+                self.assertEqual((code, lines[0]), (2, want))
+
+    def test_moved_names_declared_in_another_order_are_refused(self) -> None:
+        """A value made as the module loads may read a name, or change one, that another moved statement binds."""
+        for (first, second), test in (
+            (("LAST = CASES.pop()\n", "KEPT = list(CASES)\n"), "LAST, KEPT"),
+            (("KEPT = len([1, 2])\n", "def len(x):\n    return 1\n"), "KEPT, 2"),
+        ):
+            with self.subTest(first):
+                names = ("CASES", first.partition(" ")[0], "len" if "def" in second else "KEPT", "MovedTest")
+                uses = CASES_TEST.replace("in CASES", f"in ({test})")
+                before = {A: f"{HEAD}{CASES}{first}{second}\n\n{uses}\n\n{STAYS}"}
+                moves = _moves(_test_move(*names))
+                code, lines = _verdict(before, {A: T_A_AFTER, B: f"{HEAD}{CASES}{first}{second}\n\n{uses}"}, moves)
+                self.assertEqual(code, 0, lines)
+                code, lines = _verdict(before, {A: T_A_AFTER, B: f"{HEAD}{CASES}{second}{first}\n\n{uses}"}, moves)
+                want = (
+                    f"renamecheck: moves[0]: {MB} declares {names[2]} before {names[1]}, {MA} after it; what a module "
+                    "makes as it loads depends on the order"
+                )
+                self.assertEqual((code, lines), (2, [want, "renamecheck: refused"]))
+
+    def test_another_name_bound_twice_is_no_concern_of_the_move(self) -> None:
+        """Names that stay may be bound twice at both sides, and a comprehension's variable is its own."""
+        stays = "LEFT = [1]\nLEFT += [2]\n\n\n" + STAYS
+        cases = "CASES = [(x, x) for x in (1, 2)]\n"
+        before = {A: f"{HEAD}{cases}\n\n{CASES_TEST}\n\n{stays}", B: f"{HEAD}x = 1\nx += 1\n\n\n{B_ONLY}"}
+        after = {A: HEAD + stays, B: f"{before[B]}\n\n{cases}\n\n{CASES_TEST}"}
+        code, lines = _verdict(before, after, _moves(_test_move("CASES", "MovedTest")))
         self.assertEqual(code, 0, lines)
 
 

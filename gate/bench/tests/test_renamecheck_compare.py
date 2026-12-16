@@ -485,11 +485,13 @@ class ScopesOfAModuleLevelStatementMove(unittest.TestCase):
     def test_a_moved_comprehension_reading_a_name_of_the_module_is_unequal(self) -> None:
         """The first iterable is read outside the comprehension; a := in it binds a name of the module."""
         before = IMPORTS + "\nFIRST = (lambda t: t, lambda t: -t)\n"
-        for text in ("EDITS = [len for len in len]\n", "EDITS = [(u := t) for t in (1, 2)]\n"):
-            with self.subTest(text):
-                to_head = SCOPES_AFTER + "\n\ndef len(x):\n    return 1\n"
-                got = _moved(text, text, "EDITS", from_head=before, to_head=to_head)
-                self.assertEqual(got, _not_a_copy("EDITS"))
+        to_head = SCOPES_AFTER + "\n\ndef len(x):\n    return 1\n"
+        text = "EDITS = [len for len in len]\n"
+        self.assertEqual(_moved(text, text, "EDITS", from_head=before, to_head=to_head), _not_a_copy("EDITS"))
+        text = "EDITS = [(u := t) for t in (1, 2)]\n"
+        along = f"moves[0]: the statement that binds {M_FROM}:EDITS also binds u, which does not move"
+        got = _moved(text, text, "EDITS", from_head=before, to_head=to_head)
+        self.assertEqual(got, (2, [f"renamecheck: {along}", "renamecheck: refused"]))
 
     def test_a_moved_comprehension_storing_into_an_object_of_the_module_is_unequal(self) -> None:
         heads = (IMPORTS + f"\nif KEEPS:\n    d = {held}\n" for held in ("{}", "{1: 1}"))

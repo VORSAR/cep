@@ -112,6 +112,59 @@ def _entry_refusals(
     return refused
 
 
+def _moved_names(move: rename_map.Move) -> list[str]:
+    """The names an entry moves, re-points or copies, in the map's order."""
+    return [*move.decls, *(copy.from_.partition(":")[2] for copy in move.copies)]
+
+
+def _binding_counts(tree: ast.Module) -> collections.Counter[str]:
+    """How often an import of a module binds each name: the main block, which does nothing as it loads, left out."""
+    body = [statement for statement in tree.body if not rename_reach.does_nothing(statement, ())]
+    return rename_brings.binding_counts(ast.Module(body, []))
+
+
+def _binding_refusals(
+    i: int,
+    move: rename_map.Move,
+    before: dict[str, rename_scopes.PyModule],
+    after: dict[str, rename_scopes.PyModule],
+    plan: _Plan,
+) -> list[str]:
+    """The names of an entry that one statement does not show whole. A name is compared by the statement that declares
+    it, and a module that binds it again gives its readers the other binding; a statement that binds a second name
+    takes that name along; and one that reads or changes another moved name as the module loads needs their order."""
+    refused: list[str] = []
+    for side, module, index in (("before", move.from_, before), ("after", move.to, after)):
+        counts = _binding_counts(index[module].tree)
+        for name in _moved_names(move):
+            if counts[name] > 1:
+                refused.append(
+                    f"moves[{i}]: {module}:{name} is bound {counts[name]} times {side} the move; the proof compares a "
+                    "name its module binds once"
+                )
+    moving = {x for (m, x) in (*plan.leaves, *plan.copied) if m == move.from_}
+    declared = _declared(before, move.from_)
+    for name in _moved_names(move):
+        along = set(rename_brings.module_bindings(ast.Module([declared[name]], []), comprehensions=False)) - moving
+        if along:
+            refused.append(
+                f"moves[{i}]: the statement that binds {move.from_}:{name} also binds {', '.join(sorted(along))}, "
+                "which does not move"
+            )
+    lines = [
+        {name: s.lineno for name, s in _declared(index, m).items()}
+        for index, m in ((before, move.from_), (after, move.to))
+    ]
+    kept = [name for name in _moved_names(move) if name in lines[1]]
+    was, now = (sorted(kept, key=lambda name: (at[name], name)) for at in lines)
+    if swapped := next(((x, y) for x, y in zip(was, now, strict=True) if x != y), None):
+        refused.append(
+            f"moves[{i}]: {move.to} declares {swapped[1]} before {swapped[0]}, {move.from_} after it; what a module "
+            "makes as it loads depends on the order"
+        )
+    return refused
+
+
 def _closure_refusals(
     i: int, move: rename_map.Move, index: dict[str, rename_scopes.PyModule], plan: _Plan
 ) -> list[str]:
@@ -533,6 +586,7 @@ def compare_moves(
     for i, move in enumerate(rmap.moves):
         entry = _entry_refusals(i, move, before_index, after_index)
         refused += entry or [
+            *_binding_refusals(i, move, before_index, after_index, plan),
             *_closure_refusals(i, move, before_index, plan),
             *_support_import_refusals(i, move, after_index),
         ]
@@ -564,7 +618,7 @@ def compare_moves(
                     if test_move
                     else f"moves[{i}]: a re-point leaves {move.from_}:{name} in place"
                 )
-        for name in (*move.decls, *(c.from_.partition(":")[2] for c in move.copies)):
+        for name in _moved_names(move):
             source = _statement_at(copies, move.from_, name)
             target = _statement_at(homes, move.to, name)
             assert source is not None
