@@ -11,7 +11,6 @@ digests the module's text, which an edited comment changes too. An entry in a fi
 import ast
 import dataclasses
 import functools
-import inspect
 import io
 import json
 import re
@@ -920,7 +919,8 @@ class _LabelReads:
             or self.runs_itself(receiver)
         ):
             return False
-        parameters = list(inspect.signature(getattr(unittest.TestCase, name)).parameters)[1:]
+        code = getattr(unittest.TestCase, name).__code__
+        parameters = code.co_varnames[1 : code.co_argcount]  # what a call may give by place, after self
         if "msg" not in parameters or any(isinstance(a, ast.Starred) for a in call.args):
             return False  # assertRaises hands every other argument to the function it calls, one named msg too
         return keyword == "msg" if keyword else call.args.index(node) == parameters.index("msg")
