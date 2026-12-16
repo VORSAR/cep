@@ -158,6 +158,22 @@ def _support_import_refusals(i: int, move: rename_map.Move, after: dict[str, ren
     return [f"moves[{i}]: {move.to} imports the test module {m}" for m in tests]
 
 
+class _AliasReads(ast.NodeTransformer):
+    """In the rewritten forms, an attribute of a test or support module's alias written as the object it names. Such a
+    module is never a value, and nothing sets a name on it, so `rows.Base` and an imported `Base` are one object. A
+    product module's names are patched through the module, so a read of one stays as it is written."""
+
+    def visit_Attribute(self, node: ast.Attribute) -> ast.expr:
+        # the forms write a module reference as its dotted name, and an attribute of it as <module>:<object>
+        self.generic_visit(node)
+        match node:
+            case ast.Attribute(value=ast.Name(id=module), attr=attr, ctx=ast.Load()) if (
+                ":" in attr and ":" not in module
+            ):
+                return ast.Name(attr, ast.Load()) if rename_reach.is_judged(module) else node
+        return node
+
+
 @dataclasses.dataclass
 class _Side:
     """One side's forms of a set of modules, each statement with the names it binds and its rewritten node."""
@@ -196,6 +212,10 @@ def _side(
         m: [(bound_names(s), _imports_moved(s, moved), _names_read(s)) for s in index[m].tree.body] for m in present
     }
     computed = forms(index, present, objects, paths)
+    for m in present:
+        index[m].tree.body = [_AliasReads().visit(statement) for statement in index[m].tree.body]
+        dumps = (ast.dump(statement, include_attributes=False) for statement in index[m].tree.body)
+        computed[m] = [(label, dump) for (label, _), dump in zip(computed[m], dumps, strict=True)]
     names: dict[str, list[frozenset[str]]] = {}
     imports: dict[str, list[bool]] = {}
     uses: dict[str, list[frozenset[str]]] = {}

@@ -748,6 +748,49 @@ class TestMoveTest(unittest.TestCase):
                 if code:
                     self.assertEqual(got[1], [f"renamecheck: {MB}: import ExtraTest may bring tests"])
 
+    def _moving_an_alias_read(
+        self, read: str, after: str, b: str, imports: str = "from gate.zz.tests import test_b as tb\n"
+    ) -> tuple[int, list[str]]:
+        """The verdict on a move of a class that reads a module by an alias: before and after its move, beside b, the
+        statements of test_b that stay."""
+        uses = MOVED.replace("assertTrue(1)", f"assertTrue({read})")
+        before = {A: f"{imports}{HEAD}{uses}\n\n{STAYS}", B: HEAD + b, S: S_ROOT}
+        moved = MOVED.replace("assertTrue(1)", f"assertTrue({after})")
+        return _verdict(
+            before, {A: HEAD + STAYS, B: f"{HEAD}{b}\n\n{moved}", S: S_ROOT}, _moves(_test_move("MovedTest"))
+        )
+
+    def test_a_moved_class_reading_its_new_module_by_alias_is_equal(self) -> None:
+        b = "LIMIT = 3\n\n\n" + B_ONLY
+        code, lines = self._moving_an_alias_read("tb.LIMIT", "LIMIT", b)
+        self.assertEqual(code, 0, lines)
+        # in a nested scope, and beside an attribute of what it names
+        code, lines = self._moving_an_alias_read("[tb.BTest.test_b for _ in 'a']", "[BTest.test_b for _ in 'a']", b)
+        self.assertEqual(code, 0, lines)
+
+    def test_a_moved_class_reading_another_modules_name_by_alias_is_unequal(self) -> None:
+        b = 'LIMIT = 3\nROOT = "/q"\n\n\n' + B_ONLY
+        differs = [f"renamecheck: moves[0]: {MB}:MovedTest is not a copy of {MA}:MovedTest: test_m"]
+        support = "from gate.zz.tests import support_a as s\n"
+        for read, after, imports in (
+            ("s.ROOT", "ROOT", support),  # test_b's own ROOT is another object
+            ("tb.LIMIT", "ROOT", "from gate.zz.tests import test_b as tb\n"),
+            ("tb.BTest.test_b", "test_b", "from gate.zz.tests import test_b as tb\n"),
+        ):
+            with self.subTest(read=read, after=after):
+                self.assertEqual(self._moving_an_alias_read(read, after, b, imports), (1, differs))
+
+    def test_a_product_modules_name_read_another_way_is_unequal(self) -> None:
+        """A product module is patched by its name, so a read through the module is not a read of the object."""
+        product = {"gate/zz/work.py": "LIMIT = 3\n"}
+        uses = MOVED.replace("assertTrue(1)", "assertTrue(work.LIMIT)")
+        before = {A: f"from gate.zz import work\n{HEAD}{uses}\n\n{STAYS}", B: T_B_BEFORE, **product}
+        moved = uses.replace("work.LIMIT", "LIMIT")
+        after = {A: HEAD + STAYS, B: f"from gate.zz.work import LIMIT\n{T_B_BEFORE}\n\n{moved}", **product}
+        code, lines = _verdict(before, after, _moves(_test_move("MovedTest")))
+        self.assertEqual(code, 1, lines)
+        self.assertIn(f"renamecheck: moves[0]: {MB}:MovedTest is not a copy of {MA}:MovedTest: test_m", lines)
+
     MAIN = '\n\nif __name__ == "__main__":\n    unittest.main()\n'
 
     def test_a_test_move_emptying_a_module_with_a_main_block_is_equal(self) -> None:
