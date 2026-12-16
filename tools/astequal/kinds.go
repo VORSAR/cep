@@ -151,8 +151,8 @@ func compareKindSides(before, after side, m *renameMap, fset *token.FileSet) (re
 }
 
 // proveKind is compareKindSides once both sides type-check: a Go literal refused, the kind's own steps, the other
-// changed files, and the compare under the kind's exemptions, whose differing run order is a refusal only when nothing
-// differs.
+// changed files, and the compare under the kind's exemptions, whose differing run order, and a change of what a test
+// binary links that its tests may observe (binaries.importRefusals), is a refusal only when nothing differs.
 func proveKind(bc, ac *typeCheckedSide, before, after side, m *renameMap) renameOutcome {
 	k := m.kind()
 	if refused := goLiteralKindRefusals(m); len(refused) > 0 {
@@ -167,6 +167,7 @@ func proveKind(bc, ac *typeCheckedSide, before, after side, m *renameMap) rename
 	if len(refused) > 0 {
 		return renameOutcome{refused: refused, kind: k}
 	}
+	ex.orderRefused = append(ex.orderRefused, binaries{k, before, after}.importRefusals()...)
 	compareDiffer, orderRefused := compareUnderExemptions(bc, ac, before, after, ex)
 	differ = slices.Concat(differ, compareDiffer, others.differ, directives)
 	if len(differ) == 0 && len(orderRefused) > 0 {
