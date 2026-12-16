@@ -1284,6 +1284,170 @@ def occurrences(path: str, text: str) -> set[tuple[str, int]]:
     return {(path, line) for line in lines}
 
 
+class AskedFor(Rule):
+    """An allowed lookup is waived in its function for what the list's reason names: each call of the function, from any
+    file, is judged by what it is given, and the function is no value."""
+
+    SCOPES = "gate/bench/rename_scopes.py"
+    LAUNCHER = "gate/hooks/tests/test_launcher.py"
+    TIMING = "gate/runner/tests/test_timing.py"
+    WORLD = {
+        SCOPES: (
+            "import importlib\nimport sys\n\n\n"
+            "def importable_stdlib(name):\n    return name in sys.stdlib_module_names\n\n\n"
+            "def import_isolated(name):\n    return importlib.import_module(name)\n"
+        ),
+        LAUNCHER: (
+            "import importlib.machinery\nimport os\nimport unittest\n\nREPO = '/r'\n"
+            "HOOK = os.path.join(REPO, '.githooks', 'pre-commit')\n"
+            "OTHER = os.path.join(REPO, 'gate/runner/tests', 'test_timing.py')\n\n\n"
+            "def load(path, name):\n    return importlib.machinery.SourceFileLoader(name, path)\n\n\n"
+            "class K(unittest.TestCase):\n    maxDiff = None\n\n"
+        ),
+        "gate/runner/timing.py": "PATH = 'gate/timing.json'\n\n\ndef load(path):\n    return path\n",
+        TIMING: (
+            "import importlib\nimport os\nimport types\nimport unittest\nfrom unittest import mock\n\n"
+            "from gate.runner import timing\n"
+            "support = types.SimpleNamespace(REPO='/r')\n"
+            "IDS = [types.SimpleNamespace(id='gate.x.tests.support_b')]\n\n\n"
+            "def _resolves(dotted):\n    return importlib.import_module(dotted)\n\n\n"
+            "class K(unittest.TestCase):\n    def committed(self):\n"
+            "        return timing.load(os.path.join(support.REPO, timing.PATH))\n\n"
+            "    def other(self):\n        return timing.load('/p')\n\n"
+        ),
+    }
+    SITES = (
+        f"{SCOPES}::import_isolated importlib.import_module",
+        f"{LAUNCHER}::load importlib.machinery.SourceFileLoader",
+        f"{TIMING}::_resolves importlib.import_module",
+    )
+
+    def judged(self, path: str, text: str) -> list[str]:
+        """What the sites leave of the findings over the world with text at the end of a file's."""
+        files = {**WORLD, **self.WORLD}
+        files[path] = files.get(path, HEAD) + text
+        live, unused = testreach.waived(testreach.findings(files), self.SITES)
+        self.assertEqual(unused, [])
+        return [str(f).partition(": ")[2] for f in live]
+
+    @staticmethod
+    def last(body: str) -> str:
+        """A test method around body, as the last of the file's last class."""
+        return "    " + method(body).replace("\n    ", "\n        ")
+
+    def assertAsked(self, path: str, name: str, covers: str, cases: dict[str, str], fits: tuple[str, ...]) -> None:
+        for text, given in cases.items():
+            with self.subTest(text):
+                want = f"{name} is given {given}, which its exception does not cover: {covers}"
+                self.assertEqual(self.judged(path, text), [want])
+        for text in fits:
+            with self.subTest(fits=text):
+                self.assertEqual(self.judged(path, text), [])
+
+    def test_a_loader_is_given_only_the_files_its_reason_names(self):
+        self.assertAsked(
+            self.LAUNCHER,
+            "gate.hooks.tests.test_launcher.load",
+            ".githooks/pre-commit and gate/run.py only",
+            {
+                self.last(body): given
+                for body, given in {
+                    "load(OTHER, 'x')": "OTHER",
+                    "load('gate/runner/tests/test_timing.py', 'x')": "'gate/runner/tests/test_timing.py'",
+                    "load(os.path.join(REPO, 'gate/x.py'), 'x')": "os.path.join(REPO, 'gate/x.py')",
+                    "load(os.path.join(REPO, 'gate', self.n), 'x')": "os.path.join(REPO, 'gate', self.n)",
+                    "load(name='x', path=self.path)": "self.path",
+                    "load(*self.both)": "no name in sight",
+                    "run = load\nrun(OTHER, 'x')": "no name in sight",
+                    "list(map(load, [OTHER]))": "no name in sight",
+                    "HOOK = OTHER\nload(HOOK, 'x')": "HOOK",
+                    "from gate.x.tests.support_b import PATH as HOOK\nload(HOOK, 'x')": "HOOK",
+                    "match OTHER:\n    case HOOK:\n        load(HOOK, 'x')": "HOOK",
+                    "load.__call__(OTHER, 'x')": "no name in sight",
+                }.items()
+            },
+            tuple(
+                self.last(body)
+                for body in (
+                    "load(HOOK, 'x')",
+                    "load(os.path.join(REPO, 'gate', 'run.py'), 'x')",
+                    "load(path=HOOK, name='x')",
+                )
+            ),
+        )
+
+    def test_a_resolver_is_given_only_the_ids_of_the_timing_list(self):
+        ids = "[_resolves(entry.id) for entry in {}]"
+        self.assertAsked(
+            self.TIMING,
+            "gate.runner.tests.test_timing._resolves",
+            "the ids of gate/timing.json only",
+            {
+                self.last(body): given
+                for body, given in {
+                    "_resolves('gate.x.tests.support_b.PATH')": "'gate.x.tests.support_b.PATH'",
+                    "_resolves('json')": "'json'",
+                    ids.format("IDS"): "entry.id",
+                    ids.format("self.other().py"): "entry.id",
+                    ids.format("self.committed().go"): "entry.id",
+                    "for entry in self.committed().py:\n    entry = IDS[0]\n    _resolves(entry.id)": "entry.id",
+                    f"[{ids.format('IDS')} for entry in self.committed().py]": "entry.id",
+                    f"self.committed = self.other\n{ids.format('self.committed().py')}": "entry.id",
+                    f"mock.patch.object(self, 'committed').start()\n{ids.format('self.committed().py')}": "entry.id",
+                }.items()
+            },
+            tuple(
+                self.last(body)
+                for body in (
+                    ids.format("self.committed().py"),
+                    "for entry in self.committed().py:\n    _resolves(entry.id)",
+                    ids.format("timing.load(os.path.join(support.REPO, timing.PATH)).py"),
+                )
+            ),
+        )
+
+    def test_an_isolated_import_is_given_only_names_outside_the_repository(self):
+        name, covers = "gate.bench.rename_scopes.import_isolated", "standard-library names only"
+        top = "from gate.bench import rename_scopes\n"
+        self.assertAsked(
+            T,
+            name,
+            covers,
+            {
+                top + method("rename_scopes.import_isolated('gate.x.tests.' + self.n)"): "'gate.x.tests.' + self.n",
+                top + method("n = 'json'\nrename_scopes.import_isolated(n)"): "n",
+                top + method("rename_scopes.import_isolated('gate.x.prod')"): "'gate.x.prod'",
+                top + method("getattr(rename_scopes, 'import_isolated')('json')"): "no name in sight",
+                "from gate.bench.rename_scopes import import_isolated as i\n" + method("i(self.n)"): "self.n",
+            },
+            (
+                top + method("rename_scopes.import_isolated('json')"),
+                top + method("rename_scopes.import_isolated('zz')"),
+            ),
+        )
+        guarded = (
+            "from gate.bench import rename_scopes\n\n\ndef find(dotted, other):\n    if {}:\n        return None\n"
+            "{}    parts = dotted.split('.')\n    return rename_scopes.import_isolated(parts[0])\n"
+        )
+        guard = "not rename_scopes.importable_stdlib(dotted)"
+        self.assertAsked(
+            "gate/x/find.py",
+            name,
+            covers,
+            {
+                guarded.format(test, then): "parts[0]"
+                for test, then in (
+                    ("not dotted", ""),
+                    ("not rename_scopes.importable_stdlib(other)", ""),
+                    (guard.removeprefix("not "), ""),
+                    (f"{guard} and other", ""),
+                    (guard, "    dotted = other\n"),
+                )
+            },
+            (guarded.format(guard, ""), guarded.format(f"not dotted or {guard}", "")),
+        )
+
+
 class VisibleReads(Rule):
     """visible_reads names every read of a test module's name; what it cannot name, `findings` refuses."""
 

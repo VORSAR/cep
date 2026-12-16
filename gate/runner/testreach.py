@@ -26,7 +26,9 @@ it refuses: `Reach.uses` gives each occurrence of a test module as a Read or as 
 This module is the rule's face. testreach_files.py reads the files, and the clauses are in testreach_reads.py (1, 2,
 3, 6 and 8), testreach_loading.py (1d, 4 and 5) and testreach_shared.py (7).
 
-A listed site (tools/allowlists/testreach.json) waives one lookup of clause 3 in one function, and nothing more.
+A listed site (tools/allowlists/testreach.json) waives one lookup of clause 3 in one function, and nothing more. Three
+of the listed functions look up what they are given: each call of one is judged by what its reason names
+(testreach_reads.ASKED).
 """
 
 import ast
@@ -80,7 +82,8 @@ class Code:
         found: set[Finding] = set()
         for reach in self._reaches.values():
             found |= {use for use in reach.uses() if isinstance(use, Finding)} | set(reach.lookups())
-        sites = (f.site.partition(" ")[0].partition("::") for f in found)
+            found |= set(reach.asked())
+        sites = (f.site.partition(" ")[0].partition("::") for f in found if f.site)
         finders = {f"{module_name(path)}.{name}" for path, _, name in sites}
         changers = Changers(self._reaches)
         effects = Effects(self._tree, self._reaches)
