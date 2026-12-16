@@ -10,7 +10,6 @@ import collections
 import os.path
 import re
 import unittest
-from collections.abc import Mapping
 
 from gate.bench import rename_map, rename_scopes
 
@@ -51,6 +50,8 @@ def module_bindings(tree: ast.Module) -> list[str]:
 PLAIN_BUILTINS = ("len", "sorted")
 PATH_FUNCTIONS = ("abspath", "basename", "dirname", "join", "normpath", "realpath", "relpath")
 DISPLAYS = (ast.Constant, ast.JoinedStr, ast.Tuple, ast.List, ast.Set, ast.Dict)
+# Methods that give text or bytes on every standard value that has them.
+TEXT_METHODS = ("decode", "encode", "format", "getvalue", "hexdigest", "join", "lower", "replace", "strip", "upper")
 UNKNOWN, INSTANCE, STANDARD = 0, 1, 2  # what a value is: see Brings._value_kind
 
 
@@ -84,6 +85,19 @@ def _deleted(tree: ast.Module) -> set[str]:
     return gone
 
 
+class _Scope:
+    """Where a value is judged: a module's top level, or a function's body inside it."""
+
+    def __init__(
+        self, module: str, body: list[ast.stmt], outer: _Scope | None = None, args: ast.arguments | None = None
+    ) -> None:
+        self.module, self.body, self.outer = module, body, outer
+        self.bound = collections.Counter(module_bindings(ast.Module(body, [])))
+        self.judged: dict[str, int] = {}
+        for argument in (a for a in ast.walk(args) if isinstance(a, ast.arg)) if args is not None else ():
+            self.bound[argument.arg] += 2  # whatever the call gives it
+
+
 class Brings:
     """What the imports of one side's modules bring."""
 
@@ -91,6 +105,7 @@ class Brings:
         self.index = index
         self.hierarchy = rename_scopes.Hierarchy(index)
         self._judged: dict[tuple[str, str], bool] = {}
+        self._returns: dict[tuple[str, str], int] = {}  # (module, function) -> what it gives
 
     def no_test(self, importer: str, node: ast.Import | ast.ImportFrom, alias: ast.alias) -> bool:
         """Whether an import's alias brings no test to the module importer."""
@@ -241,62 +256,70 @@ class Brings:
         may be a class. A function is an undecorated def. Everything _value_kind does not know may be a class. So is
         every name of a module that imports *, which may bind any of them again."""
         tree = self.index[module].tree
-        bound = collections.Counter(module_bindings(tree))
-        if "*" in bound or bound[name] != 1:
+        scope = _Scope(module, tree.body)
+        if "*" in scope.bound or scope.bound[name] != 1:
             return False
         defs = [s for s in tree.body if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef)) and s.name == name]
-        return any(not d.decorator_list for d in defs) or self._name_kind(module, name, bound, {}) != UNKNOWN
+        return any(not d.decorator_list for d in defs) or self._name_kind(scope, name) != UNKNOWN
 
-    def _name_kind(self, module: str, name: str, bound: Mapping[str, int], judged: dict[str, int]) -> int:
-        """What the one value a module binds name to is; a name being judged is unknown: one read in its own value."""
-        if name not in judged:
-            judged[name] = UNKNOWN
+    def _name_kind(self, scope: _Scope, name: str) -> int:
+        """What the one value a scope binds name to is; a name being judged is unknown: one read in its own value."""
+        if name not in scope.bound and scope.outer is not None:
+            return self._name_kind(scope.outer, name)
+        if name not in scope.judged:
+            scope.judged[name] = UNKNOWN
             values = [
                 value
-                for statement in self.index[module].tree.body
+                for statement in (s for top in scope.body for s in ast.walk(top))
                 if isinstance(statement, (ast.Assign, ast.AnnAssign)) and statement.value is not None
                 for target in (statement.targets if isinstance(statement, ast.Assign) else [statement.target])
                 if (value := _bound_value(target, statement.value, name)) is not None
             ]
-            if bound[name] == 1 and len(values) == 1:
-                judged[name] = self._value_kind(module, values[0], bound, judged)
-        return judged[name]
+            if scope.bound[name] == 1 and len(values) == 1:
+                scope.judged[name] = self._value_kind(scope, values[0])
+        return scope.judged[name]
 
-    def _value_kind(self, module: str, value: ast.expr, bound: Mapping[str, int], judged: dict[str, int]) -> int:
+    def _operand_kind(self, scope: _Scope, value: ast.expr) -> int:
+        return self._name_kind(scope, value.id) if isinstance(value, ast.Name) else self._value_kind(scope, value)
+
+    def _value_kind(self, scope: _Scope, value: ast.expr) -> int:
         """STANDARD for a value of the standard library's types: a literal, an f-string, a container display or
-        comprehension, a call of PLAIN_BUILTINS, PLAIN_FUNCTIONS or a standard class, an operator or comparison on
-        such values. INSTANCE for an instance of a repository class, whose operators may give anything. UNKNOWN for
-        everything else: another call's result, a name, an attribute, a subscript, a conditional, a boolean operator."""
-
-        def operand(part: ast.expr) -> bool:
-            if isinstance(part, ast.Name):
-                return self._name_kind(module, part.id, bound, judged) == STANDARD
-            return self._value_kind(module, part, bound, judged) == STANDARD
-
+        comprehension, a call that makes one, an operator or comparison on such values. INSTANCE for an instance of a
+        repository class, whose operators may give anything. UNKNOWN for everything else: another call's result, a
+        name, an attribute, a subscript, a boolean operator."""
         match value:
             case ast.Constant() | ast.JoinedStr() | ast.Tuple() | ast.List() | ast.Set() | ast.Dict():
                 return STANDARD
             case ast.ListComp() | ast.SetComp() | ast.DictComp() | ast.GeneratorExp():
                 return STANDARD
             case ast.Call(func=func):
-                return self._call_kind(module, func)
+                return self._call_kind(scope, func)
             case ast.BinOp(left=left, right=right):
-                return STANDARD if operand(left) and operand(right) else UNKNOWN
+                parts = [left, right]
             case ast.UnaryOp(operand=only):
-                return STANDARD if operand(only) else UNKNOWN
+                parts = [only]
             case ast.Compare(left=left, comparators=others):
-                return STANDARD if all(map(operand, (left, *others))) else UNKNOWN
-        return UNKNOWN
+                parts = [left, *others]
+            case _:
+                return UNKNOWN
+        return STANDARD if all(self._operand_kind(scope, part) == STANDARD for part in parts) else UNKNOWN
 
-    def _call_kind(self, module: str, func: ast.expr) -> int:
+    def _call_kind(self, scope: _Scope, func: ast.expr) -> int:
         """What a call gives: an instance, when it is of a repository class whose text shows how it is made, or of a
-        standard class that is no metaclass; a plain value, when it is of a function listed above."""
-        cls = self.hierarchy.base_class(module, func)
+        standard class that is no metaclass; text, of a method of a plain value; what a repository function returns; a
+        plain value, when it is of a function listed above."""
+        is_text = isinstance(func, ast.Attribute) and func.attr in TEXT_METHODS
+        if is_text and self._operand_kind(scope, func.value) == STANDARD:
+            return STANDARD
+        root = next((n.id for n in ast.walk(func) if isinstance(n, ast.Name)), "")
+        if scope.outer is not None and root in scope.bound:
+            return UNKNOWN  # a function's own name: nothing below knows it
+        cls = self.hierarchy.base_class(scope.module, func)
         if cls is not None:
             return INSTANCE if all(map(self._makes_instances, self.hierarchy.mro(cls))) else UNKNOWN
-        found = self._named_outside(module, func)
+        found = self._named_outside(scope.module, func)
         if found is None:
-            return UNKNOWN
+            return self._returned(scope.module, func)
         if isinstance(found[0], type):
             return UNKNOWN if issubclass(found[0], type) else STANDARD
         known = (
@@ -305,6 +328,35 @@ class Brings:
             *map(_path_function, PATH_FUNCTIONS),
         )
         return STANDARD if any(found[0] is one for one in known) else UNKNOWN
+
+    def _returned(self, module: str, func: ast.expr) -> int:
+        """What a repository function gives, the least known of what it returns; UNKNOWN for a decorated one, one bound
+        twice, and one that calls itself."""
+        reference = self.hierarchy.names(module).get(func)
+        if not isinstance(reference, rename_scopes.Binding) or reference.scope or reference.holder >= 0:
+            return UNKNOWN
+        module, name = reference.module, reference.name
+        if (module, name) not in self._returns:
+            self._returns[module, name] = UNKNOWN
+            body = self.index[module].tree.body if module in self.index else []
+            defs = [s for s in body if isinstance(s, ast.FunctionDef) and s.name == name]
+            outer = _Scope(module, body)
+            if len(defs) == 1 and outer.bound[name] == 1 and "*" not in outer.bound and not defs[0].decorator_list:
+                self._returns[module, name] = self._least_returned(_Scope(module, defs[0].body, outer, defs[0].args))
+        return self._returns[module, name]
+
+    def _least_returned(self, scope: _Scope) -> int:
+        own: list[ast.AST] = list(scope.body)
+        kinds = [STANDARD]  # None, where the function ends without a return
+        while own:
+            node = own.pop()
+            if isinstance(node, (ast.Yield, ast.YieldFrom)):
+                return STANDARD  # a generator
+            if isinstance(node, ast.Return) and node.value is not None:
+                kinds.append(self._operand_kind(scope, node.value))
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+                own += ast.iter_child_nodes(node)
+        return min(kinds)
 
     def _makes_instances(self, owner: rename_scopes.Binding) -> bool:
         """Whether a class leaves the making of an instance to Python: no __new__, no metaclass, no decorator that may
