@@ -216,7 +216,12 @@ class Shared:
 
     def _owner(self, node: ast.expr) -> str | None:
         """The shared name an object is reached from, when the code is in a function and no scope of it binds the
-        name; None for an object of the function's own."""
+        name; None for an object of the function's own. Each name on the way is followed once: what it was given has
+        been looked at whole, whoever asks again."""
+        self.seen: set[tuple[ast.AST, str]] = set()
+        return self._reached_from(node)
+
+    def _reached_from(self, node: ast.expr) -> str | None:
         root = root_of(node)
         if root is None:
             return self._result(node)
@@ -259,10 +264,8 @@ class Shared:
             for one in _alternatives(value):
                 if isinstance(one, ast.Call) and isinstance(one.func, ast.Attribute) and one.func.attr in PARTS:
                     one = one.func.value
-                if self._holds_values(one) and (owner := self._owner(one)) is not None:
-                    self.seen.discard((scope, root.id))
+                if self._holds_values(one) and (owner := self._reached_from(one)) is not None:
                     return owner
-        self.seen.discard((scope, root.id))
         return None
 
     def _given_values(self, scope: ast.AST, name: str) -> Iterator[ast.expr]:
@@ -282,7 +285,6 @@ class Shared:
 
     def _kept(self) -> dict[str, str]:
         """An attribute of a class or its instances -> the shared value it was given: `self.rows = ROWS`."""
-        self.seen: set[tuple[ast.AST, str]] = set()
         self.kept = {}
         kept = {}
         for node in self.file.nodes:
