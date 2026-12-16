@@ -934,6 +934,113 @@ BASE = (
 )
 
 
+class SetUpHelperTest(unittest.TestCase):
+    """A helper that set-up alone calls is changed for every test that runs the set-up: the class's own, and each
+    subclass's in any module. A map lists tests, never a setUp, so a setUp is listed when all of those are."""
+
+    SETS_UP = (
+        "import unittest\n\n\ndef start():\n    return 1\n\n\nclass OneTest(unittest.TestCase):\n"
+        "    def setUp(self):\n        self.build()\n\n    def build(self):\n        self.n = start()\n\n"
+        "    def test_one(self):\n        self.assertTrue(self.n)\n\n"
+        "    def test_two(self):\n        self.assertTrue(self.n)\n"
+    )
+    BASE_S = (
+        "import unittest\n\n\nclass Base(unittest.TestCase):\n    def setUp(self):\n        self.build()\n\n"
+        "    def build(self):\n        self.n = 1\n"
+    )
+    SUB = (
+        "import unittest\n\nfrom gate.zz.tests import support_a\n\n\nclass ATest(support_a.Base):\n"
+        "    def test_a(self):\n        self.assertTrue(self.n)\n"
+    )
+
+    def test_a_helper_only_setup_calls_changes_with_every_test_listed(self) -> None:
+        every = _changed(f"py:{MA}.OneTest.test_one", f"py:{MA}.OneTest.test_two")
+        for old, new in (
+            ("self.n = start()", "self.n = 2"),
+            ("return 1", "return 2"),
+            ("setUp(self):", "setUp(self):  #"),
+        ):
+            with self.subTest(old):
+                after = self.SETS_UP.replace(old, new)
+                code, lines = _verdict({A: self.SETS_UP}, {A: after}, every)
+                self.assertEqual(code, 0, lines)
+        for harness in ("tearDown", "setUpClass", "tearDownClass"):
+            with self.subTest(harness):
+                before = self.SETS_UP.replace("def setUp(self)", f"def {harness}(self)")
+                if harness.endswith("Class"):
+                    before = before.replace(f"    def {harness}", f"    @classmethod\n    def {harness}")
+                after = before.replace("self.n = start()", "self.n = 2")
+                code, lines = _verdict({A: before}, {A: after}, every)
+                self.assertEqual(code, 0, lines)
+
+    def test_a_helper_only_setup_calls_with_a_test_unlisted_is_unequal_and_names_it(self) -> None:
+        after = self.SETS_UP.replace("self.n = start()", "self.n = 2")
+        got = _verdict({A: self.SETS_UP}, {A: after}, _changed(f"py:{MA}.OneTest.test_one"))
+        self.assertEqual(
+            got,
+            (
+                1,
+                [
+                    f"renamecheck: {MA}.OneTest.build differs and is used by {MA}.OneTest.setUp ({A}:10), which "
+                    f"py:{MA}.OneTest.test_two runs; list every test it changes"
+                ],
+            ),
+        )
+
+    def test_a_helper_of_a_bases_setup_changes_with_every_subclass_test_listed(self) -> None:
+        b = self.SUB.replace("ATest", "BTest").replace("test_a", "test_b")
+        before = {A: self.SUB, B: b, S: self.BASE_S}
+        after = {**before, S: self.BASE_S.replace("self.n = 1", "self.n = 2")}
+        both = (f"py:{MA}.ATest.test_a", f"py:{MB}.BTest.test_b")
+        code, lines = _verdict(before, after, _changed(*both))
+        self.assertEqual(code, 0, lines)
+        for listed, unlisted in (both, tuple(reversed(both))):
+            with self.subTest(unlisted):
+                got = _verdict(before, after, _changed(listed))
+                want = (
+                    f"renamecheck: {MS}.Base.build differs and is used by {MS}.Base.setUp ({S}:6), which {unlisted} "
+                    "runs; list every test it changes"
+                )
+                self.assertEqual(got, (1, [want]))
+
+    def test_an_unlisted_subclass_in_another_module_is_unequal(self) -> None:
+        sub = f"from {MA} import OneTest\n\n\nclass CTest(OneTest):\n    def test_c(self):\n        self.fail()\n"
+        before = {A: self.SETS_UP, B: sub}
+        after = {**before, A: self.SETS_UP.replace("self.n = start()", "self.n = 2")}
+        own = [f"py:{MA}.OneTest.test_one", f"py:{MA}.OneTest.test_two"]
+        inherited = [f"py:{MB}.CTest.test_one", f"py:{MB}.CTest.test_two"]
+        code, lines = _verdict(before, after, _changed(*own, *inherited))
+        self.assertEqual(code, 1, lines)
+        self.assertIn(f"which py:{MB}.CTest.test_c runs", lines[-1])
+        code, lines = _verdict(before, after, _changed(*own, *inherited, f"py:{MB}.CTest.test_c"))
+        self.assertEqual(code, 0, lines)
+
+    def test_a_helper_another_test_calls_too_is_unequal(self) -> None:
+        other = (
+            self.SETS_UP
+            + "\n\nclass TwoTest(unittest.TestCase):\n    def test_x(self):\n        self.assertTrue(start())\n"
+        )
+        every = _changed(f"py:{MA}.OneTest.test_one", f"py:{MA}.OneTest.test_two")
+        code, lines = _verdict({A: other}, {A: other.replace("return 1", "return 2")}, every)
+        self.assertEqual(code, 1, lines)
+        self.assertIn(f"{MA}.start differs and is used by {MA}.TwoTest.test_x", lines[-1])
+
+    def test_the_set_up_of_a_class_no_test_runs_is_unequal(self) -> None:
+        """Nothing is listed for it: no test shows what the change does."""
+        idle = self.SETS_UP + "\n\nclass Idle(unittest.TestCase):\n    def setUp(self):\n        start()\n"
+        every = _changed(f"py:{MA}.OneTest.test_one", f"py:{MA}.OneTest.test_two")
+        code, lines = _verdict({A: idle}, {A: idle.replace("return 1", "return 2")}, every)
+        self.assertEqual(code, 1, lines)
+        self.assertIn(f"{MA}.start differs and is used by {MA}.Idle.setUp", lines[-1])
+
+    def test_a_module_wide_set_up_stays_refused(self) -> None:
+        before = self.SETS_UP.replace("class OneTest", "def setUpModule():\n    start()\n\n\nclass OneTest")
+        every = _changed(f"py:{MA}.OneTest.test_one", f"py:{MA}.OneTest.test_two")
+        got = _verdict({A: before}, {A: before.replace("return 1", "return 2")}, every)
+        found = f"{A}:8: {_whole_module('setUpModule')}"
+        self.assertEqual(got, _ground(("before", found), ("after", found)))
+
+
 class InheritedRunTest(unittest.TestCase):
     """A test method a subclass inherits runs again under the subclass's id: changing it changes both."""
 
