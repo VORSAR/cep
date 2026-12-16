@@ -77,14 +77,17 @@ class Order(support.GateTest):
             ],
         )
 
-    def test_a_test_binary_that_lists_nothing_is_a_finding(self):
+    def test_a_package_whose_test_files_hold_no_test_has_nothing_to_run(self):
+        # A package set up for its tests before it has one: its one test file holds the leak step's TestMain.
+        report = self.check("func TestMain(m *testing.M) { os.Exit(m.Run()) }\n")
+        self.assertEqual((report.findings, report.alone, report.complete), ((), 0, frozenset({"ex.com/m/a"})))
+
+    def test_a_test_binary_that_lists_none_of_its_tests_is_a_finding(self):
         # What TestMain prints is not a listed test.
         report = self.check(
             'func TestMain(m *testing.M) {\n\tos.Stdout.WriteString("set up\\n")\n\tos.Exit(0)\n}\n\n' + OK
         )
-        self.assertEqual(
-            self.whats(report), ["ex.com/m/a: it has test files, and its test binary lists no test and no benchmark"]
-        )
+        self.assertEqual(self.whats(report), ["ex.com/m/a: its test files hold tests, and its test binary lists none"])
         self.assertEqual(report.complete, frozenset())
 
     def test_a_package_of_benchmarks_alone_has_nothing_to_run(self):
