@@ -748,13 +748,42 @@ class TestMoveTest(unittest.TestCase):
                 if code:
                     self.assertEqual(got[1], [f"renamecheck: {MB}: import ExtraTest may bring tests"])
 
-    def test_an_import_whose_name_the_module_deletes_brings_nothing(self) -> None:
+    MAIN = '\n\nif __name__ == "__main__":\n    unittest.main()\n'
+
+    def test_a_test_move_emptying_a_module_with_a_main_block_is_equal(self) -> None:
+        for main in (self.MAIN, self.MAIN.replace("unittest.main()", "import unittest\n\n    unittest.main()")):
+            with self.subTest(main):
+                before = {A: HEAD + MOVED + main, B: T_B_BEFORE}
+                code, lines = _verdict(before, {B: T_B_AFTER}, _moves(_test_move("MovedTest")))
+                self.assertEqual(code, 0, lines)
+
+    def test_a_test_move_into_a_new_module_with_a_main_block_is_equal(self) -> None:
+        after = {A: T_A_AFTER, B: HEAD + MOVED + self.MAIN}
+        code, lines = _verdict({A: T_A_BEFORE}, after, _moves(_test_move("MovedTest")))
+        self.assertEqual(code, 0, lines)
+
+    def test_a_test_move_with_a_del_of_a_borrowed_name_is_equal(self) -> None:
+        """A module that borrows a base with tests deletes its name, so that unittest does not run them there too."""
         statement, gone = f"from {MS} import ExtraTest", "\n\ndel ExtraTest\n"
         uses = MOVED.replace("(unittest.TestCase)", "(ExtraTest)")
         before = {A: f"{statement}\n{HEAD}{uses}{gone}", S: self.S_CLASSES}
-        after = {B: f"{statement}\n{HEAD}{uses}{gone}", S: self.S_CLASSES}
-        code, lines = _verdict(before, after, _moves(_test_move("MovedTest")))
-        self.assertNotIn("may bring tests", "".join(lines))
+        code, lines = _verdict(
+            before, {B: f"{statement}\n{HEAD}{uses}{gone}", S: self.S_CLASSES}, _moves(_test_move("MovedTest"))
+        )
+        self.assertEqual(code, 0, lines)
+        # without the del, the new module runs the base's own tests
+        got = _verdict(before, {B: f"{statement}\n{HEAD}{uses}", S: self.S_CLASSES}, _moves(_test_move("MovedTest")))
+        self.assertEqual(got, (1, [f"renamecheck: {MB}: import ExtraTest may bring tests"]))
+
+    def test_a_test_move_with_a_del_of_another_name_is_unequal(self) -> None:
+        after = {A: T_A_AFTER, B: HEAD + MOVED + "\n\ndel helper\n"}
+        got = _verdict({A: T_A_BEFORE}, after, _moves(_test_move("MovedTest")))
+        self.assertEqual(got, (1, [f"renamecheck: {MB}: statement 3 differs"]))
+
+    def test_a_main_block_that_does_more_is_refused(self) -> None:
+        main = self.MAIN.replace("unittest.main()", "print(1)\n    unittest.main()")
+        got = _verdict({A: T_A_BEFORE}, {A: T_A_AFTER, B: HEAD + MOVED + main}, _moves(_test_move("MovedTest")))
+        self.assertEqual(got, _ground(("after", f"{B}:10: {STATEMENT}")))
 
     def test_test_move_with_a_base_left_behind_is_refused(self) -> None:
         base = "class Base(unittest.TestCase):\n    pass\n\n\n"

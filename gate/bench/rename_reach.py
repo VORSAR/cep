@@ -51,6 +51,14 @@ def is_judged(module: str) -> bool:
     return testreach.is_test_code(module.replace(".", "/") + ".py")
 
 
+def does_nothing(statement: ast.stmt, bound: Collection[str]) -> bool:
+    """Whether a top-level statement of a test module leaves it as it is, so that a module that appears or goes may
+    hold it: the one main block the rule allows, which an import never runs, or a `del` of names in bound."""
+    if isinstance(statement, ast.Delete):
+        return all(isinstance(target, ast.Name) and target.id in bound for target in statement.targets)
+    return testreach.is_main_block(statement)
+
+
 class Ground:
     """Both sides of a commit read once: why the proof cannot stand on them."""
 

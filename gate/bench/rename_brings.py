@@ -116,11 +116,14 @@ class Brings:
             if (alias.asname or alias.name.partition(".")[0]) == name
         )
 
-    def bringing(self, module: str) -> list[str]:
-        """The names the imports of a module's top level bind that may bring it a test, in order."""
+    def imported(self, module: str) -> list[str]:
+        """The names the imports of a module's top level bind, in order."""
         imports = [s for s in self.index[module].tree.body if isinstance(s, (ast.Import, ast.ImportFrom))]
-        names = [alias.asname or alias.name.partition(".")[0] for s in imports for alias in s.names]
-        return [name for name in names if not self.name_is_free(module, name)]
+        return [alias.asname or alias.name.partition(".")[0] for s in imports for alias in s.names]
+
+    def bringing(self, module: str) -> list[str]:
+        """The imported names that may bring a module a test, in order."""
+        return [name for name in self.imported(module) if not self.name_is_free(module, name)]
 
     def name_brings_no_test(self, source: str, name: str) -> bool:
         """Whether `from source import name` binds no test: a name a module imported itself is followed to where it
