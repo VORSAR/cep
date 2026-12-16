@@ -196,20 +196,18 @@ class GroundTest(unittest.TestCase):
                     self.assertEqual(code, 0, lines)
 
     def test_a_past_site_that_hides_a_changed_modules_readers_is_refused(self) -> None:
+        """What a module had may not change while a reader of it is out of sight; what is added has no reader yet."""
         text = "sys.modules finds a module or its names at run time; import what is read"
         with mock.patch.object(rename_reach, "PAST_SITES", {(C, text): MA}):
-            for group in ("move", "removal", "body change"):
+            for group in COMMITS:
                 with self.subTest(group=group):
-                    want = f"before: {C}:7 hides who reads {MA}, and this commit takes names out of it; {RELIES}"
+                    want = f"before: {C}:7 hides who reads {MA}, which this commit changes; {RELIES}"
                     self.assertRefused(self.judged(group, {C: BROKEN}, {C: BROKEN}), want)
-            code, lines = self.judged("split", {C: BROKEN}, {C: BROKEN})
-            self.assertEqual(code, 0, lines)  # the split class keeps its name
             before, _, _ = COMMITS["move"]
-            copied = {S: HEAD + ONE}
-            copy = [{"from": f"{MA}:OneTest", "to": f"{MS}:OneTest"}]
-            rmap = _map(moves=[{"from": MA, "to": MS, "decls": [], "copies": copy}])
-            code, lines = _verdict({**before, C: BROKEN}, {**before, **copied, C: BROKEN}, rmap)
-            self.assertEqual(code, 0, lines)  # a copy takes nothing out
+            added = {A: HEAD + ONE + "\n\n" + TWO + "\n\n" + TWO.replace("TwoTest", "MoreTest")}
+            rmap = _map(changed=[_entry(f"py:{MA}.MoreTest.test_two", finding="G8-1")])
+            code, lines = _verdict({**before, C: BROKEN}, {**before, **added, C: BROKEN}, rmap)
+            self.assertEqual(code, 0, lines)
 
     def test_the_rename_group_is_judged_as_before(self) -> None:
         """A rename has its own lookup rules, pinned by the replay of the schema-1 maps."""

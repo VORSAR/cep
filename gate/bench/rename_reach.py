@@ -24,21 +24,22 @@ _FROM_BENCH = PROGRAM.format("from gate.bench.tests import support", BENCH)
 _FROM_DRIVERS = PROGRAM.format("from gate.proofs.drivers import support", DRIVERS)
 _FROM_RUNNER = PROGRAM.format("from gate.runner.tests import support", RUNNER)
 _FROM_RUNNER_TOO = PROGRAM.format("from gate.runner.tests import support, test_y as ty", RUNNER)
-# The findings of commits older than the rule, (path, the finding's text) -> the module whose readers it hides, "" for
-# none. The sprint proves each of its commits again at its end, and those before the rule carry what was rewritten when
-# it came. A commit that takes a name out of a hidden module on such a side is refused. The sprint's close-out deletes
-# this table.
+# The findings of commits older than the rule, (path, the finding's text) -> the module a reader of which it hides, ""
+# for none: most of the strings are sample sources a tool parses, and only test_stop_children's are programs that run.
+# The sprint proves each of its commits again at its end, and those before the rule carry what was rewritten when it
+# came. A commit that changes what a hidden module holds on such a side is refused. The sprint's close-out deletes this
+# table.
 PAST_SITES: Mapping[tuple[str, str], str] = {
     ("gate/bench/tests/support.py", LOOKUP.format("sys.modules")): BENCH,
     ("gate/bench/tests/support.py", "__name__ is the module's own name; a moved test would read another"): "",
     ("gate/bench/tests/test_renamecheck.py", LOOKUP.format("importlib.import_module")): "",
-    ("gate/bench/tests/test_testledger.py", _FROM_BENCH): BENCH,
-    ("gate/runner/tests/test_breakit_s11c2.py", _FROM_DRIVERS): DRIVERS,
-    ("gate/runner/tests/test_rows_testimports.py", _FROM_DRIVERS): DRIVERS,
-    ("gate/runner/tests/test_rows_testimports.py", _FROM_RUNNER): RUNNER,
-    ("gate/runner/tests/test_rows_testimports.py", _FROM_RUNNER_TOO): RUNNER,
+    ("gate/bench/tests/test_testledger.py", _FROM_BENCH): "",
+    ("gate/runner/tests/test_breakit_s11c2.py", _FROM_DRIVERS): "",
+    ("gate/runner/tests/test_rows_testimports.py", _FROM_DRIVERS): "",
+    ("gate/runner/tests/test_rows_testimports.py", _FROM_RUNNER): "",
+    ("gate/runner/tests/test_rows_testimports.py", _FROM_RUNNER_TOO): "",
     ("gate/runner/tests/test_stop_children.py", _FROM_DRIVERS): DRIVERS,
-    ("gate/runner/tests/test_teeth.py", _FROM_DRIVERS): DRIVERS,
+    ("gate/runner/tests/test_teeth.py", _FROM_DRIVERS): "",
 }
 
 
@@ -87,10 +88,8 @@ class Ground:
                     refused.append(f"{side}: {finding}; {RELIES}")
                 elif module:
                     hidden.setdefault(module, f"{side}: {finding.path}:{finding.line}")
-        for module in sorted(self._losing(rmap, changed) & hidden.keys()):
-            refused.append(
-                f"{hidden[module]} hides who reads {module}, and this commit takes names out of it; {RELIES}"
-            )
+        for module in sorted(filter(self._changes, hidden)):
+            refused.append(f"{hidden[module]} hides who reads {module}, which this commit changes; {RELIES}")
         refused += [
             line for side, texts in zip(SIDES, self.texts, strict=True) for line in _readers_outside(side, texts)
         ]
@@ -125,12 +124,12 @@ class Ground:
                 return [".".join(parts[:cut])]
         return []
 
-    def _losing(self, rmap: rename_map.RenameMap, changed: Collection[str]) -> set[str]:
-        """The modules a commit may take a name out of: a moved name's, and, in a removal or a body change, each one
-        that changes."""
-        if rmap.moves:
-            return {move.from_ for move in rmap.moves if move.decls}
-        return {module_of(path) for path in changed if path.endswith(".py")}
+    def _changes(self, module: str) -> bool:
+        """Whether a statement a module holds before, its imports apart, is not in it after."""
+        path = module.replace(".", "/") + ".py"
+        held = [ast.parse(texts.get(path, "")).body for texts in self.texts]
+        old, new = ({ast.dump(s) for s in body if not isinstance(s, (ast.Import, ast.ImportFrom))} for body in held)
+        return not old <= new
 
     def _text_of(self, side: int, path: str, qualname: str) -> str:
         node = self.code[side].function(path, qualname)
