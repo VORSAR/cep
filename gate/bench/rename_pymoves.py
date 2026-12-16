@@ -6,7 +6,7 @@ import collections
 import dataclasses
 from collections.abc import Callable, Collection, Mapping
 
-from gate.bench import rename_brings, rename_map, rename_scopes
+from gate.bench import rename_brings, rename_map, rename_reach, rename_scopes
 
 # The canonical forms a move compares (renamecheck.object_forms): (index, modules, objects) → each module's top-level
 # statements as (label, dump), every reference to an object <module>:<name> of objects keyed as the object it maps to.
@@ -454,8 +454,8 @@ def _module_differences(
 ) -> list[str]:
     """One compared module's statements, as in a rename, with the move's exemptions taken out: what leaves it at the
     before side, what it gains at the after side, and every import of the moves' modules (judged by the import
-    clauses). A module on one side only is accounted when it holds nothing but the move's objects, imports, __all__ and
-    its docstring."""
+    clauses). A module on one side only is accounted when it holds nothing but the move's objects, imports, its
+    docstring, and statements that do nothing as it loads (rename_reach.does_nothing)."""
     leaving = {x for (m, x) in plan.leaves if m == module}
     gains = plan.gains.get(module, frozenset()) | {x for (m, x) in still if m == module}
 
@@ -476,14 +476,19 @@ def _module_differences(
         return forms
 
     if module not in before.forms or module not in after.forms:
-        # a module on one side only may hold any import that brings no test
-        if names := (after if module in after.forms else before).brings.bringing(module):
+        # a module on one side only may hold any import that brings no test, and what does nothing as it loads
+        side, exempt = (after, gains) if module in after.forms else (before, leaving)
+        if names := side.brings.bringing(module):
             return [f"{module}: import {name} may bring tests" for name in names]
-        side, exempt = (after, gains | {"__all__"}) if module in after.forms else (before, leaving)
+        bound = {*exempt, *side.brings.imported(module)}
+        written = side.brings.index[module].tree.body  # as its author wrote it; the forms rewrite side's own nodes
+        nodes = written[len(written) - len(side.nodes[module]) :]
         rest = [
             form
-            for form, names, node in zip(side.forms[module], side.names[module], side.nodes[module], strict=True)
-            if not (names and names <= exempt) and not isinstance(node, (ast.Import, ast.ImportFrom))
+            for form, names, node in zip(side.forms[module], side.names[module], nodes, strict=True)
+            if not (names and names <= exempt)
+            and not isinstance(node, (ast.Import, ast.ImportFrom))
+            and not rename_reach.does_nothing(node, bound)
         ]
         return [f"{module}: {rest[0][0]} differs"] if rest else []
     old = kept(before, leaving, _departing_imports(module, before, after, plan))

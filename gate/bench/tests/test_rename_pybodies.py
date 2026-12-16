@@ -469,6 +469,20 @@ class DropReadByNameTest(unittest.TestCase):
                 if code:
                     self.assertIn(f"renamecheck: {MB}: import ExtraTest may bring tests", got[1])
 
+    def test_a_split_off_module_with_a_main_block_is_equal(self) -> None:
+        two = "class TwoTest(unittest.TestCase):\n    def test_two(self):\n        self.assertTrue(2)\n"
+        main = '\n\nif __name__ == "__main__":\n    unittest.main()\n'
+        gone = "    def test_two(self):\n        self.assertEqual(shared(2), 4)\n\n"
+        listed = _changed(f"py:{MA}.OneTest.test_two", f"py:{MB}.TwoTest.test_two")
+        for tail, code in ((main, 0), ("\n\ndel unittest\n", 0), ("\n\ndel helper\n", 1)):
+            with self.subTest(tail):
+                after = {A: _without(BODY, gone), B: f"import unittest\n\n\n{two}{tail}"}
+                got = _verdict({A: BODY}, after, listed)
+                self.assertEqual(got[0], code, got[1])
+        before = {A: BODY, B: f"import unittest\n\n\n{two}{main}"}
+        code, lines = _verdict(before, {A: BODY}, _removed(f"py:{MB}.TwoTest.test_two"))
+        self.assertEqual(code, 0, lines)
+
     def test_dropping_an_import_a_message_only_mentions_is_equal_and_printed(self) -> None:
         b = 'from gate.zz.tests import test_a\n\nNOTE = test_a.shared, "the os path"\n'
         code, lines = self._dropping_os(b, note="os-release is read")

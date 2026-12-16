@@ -389,8 +389,10 @@ def _judge(
             continue
         if element.kind in ("import", "statement"):
             # keyed by position: in a module at both sides the order check judges them; a module on one side only may
-            # hold any import that brings no test and no other statement
-            if element.kind == "statement" and one_sided:
+            # hold any import that brings no test, and a statement that does nothing as it loads
+            side = 0 if module in sides.elements[0] else 1
+            names = {*sides.brings[side].imported(module), *(k.rpartition(":")[2] for k in keyed[side])}
+            if element.kind == "statement" and one_sided and not rename_reach.does_nothing(element.node, names):
                 differ.append(f"{module}: {element.label} differs")
                 reported.add(key)
             continue
