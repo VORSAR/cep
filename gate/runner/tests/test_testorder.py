@@ -240,6 +240,45 @@ class LeftBehind(OrderTest):
         self.assertEqual([f for f in folders if os.path.exists(f)], [])
 
 
+class Subtests(OrderTest):
+    """A test runs the same subtests alone as in the suite."""
+
+    FILL = "var entries = map[string]bool{}\n\n" + test_func("TestA", 'entries["1"], entries["2"] = true, true')
+    RANDOM = "fmt.Sprint(rand.Uint64())"
+
+    def subtests(self, body):
+        head = TESTS.replace('\t"os"\n', '\t"fmt"\n\t"math/rand/v2"\n\t"os"\n').replace(
+            "\t_ = os.Exit\n", "\t_ = os.Exit\n\t_ = fmt.Sprint\n\t_ = rand.Uint64\n"
+        )
+        self.write("go.mod", MOD)
+        self.write("a/a_test.go", head + self.FILL + test_func("TestB", body))
+        return self.whats(self.check_tree(["ex.com/m/a"]))
+
+    def run_one(self, name):
+        return f"t.Run({name}, func(t *testing.T) {{}})\n"
+
+    def test_names_that_change_from_run_to_run_are_compared_by_all_but_their_numbers(self):
+        names = ("t.TempDir()", self.RANDOM, '"pid "+fmt.Sprint(os.Getpid())', '"same"')
+        self.assertEqual(self.subtests("".join(map(self.run_one, names))), [])
+
+    def test_a_lost_subtest_whose_name_changes_from_run_to_run_is_red(self):
+        found = self.subtests(f"for range entries {{ {self.run_one(self.RANDOM)} }}")
+        self.assertEqual(len(found), 1, found)
+        self.assertRegex(
+            found[0], r": TestB runs other subtests alone than shuffled with seed \d+: not alone: TestB/\d+"
+        )
+
+    def test_a_number_that_holds_from_run_to_run_is_compared_beside_names_that_change(self):
+        found = self.subtests(self.run_one(self.RANDOM) + self.run_one('fmt.Sprint("entries ", len(entries))'))
+        self.assertEqual(len(found), 1, found)
+        self.assertRegex(found[0], r"seed \d+: not alone: TestB/entries_2; only alone: TestB/entries_0$")
+
+    def test_a_subtest_that_runs_only_alone_is_red(self):
+        found = self.subtests(f"if len(entries) == 0 {{ {self.run_one('"first"')} }}")
+        self.assertEqual(len(found), 1, found)
+        self.assertRegex(found[0], r"shuffled with seed \d+: only alone: TestB/first$")
+
+
 class Judging(unittest.TestCase):
     def test_a_failed_shuffled_run_names_each_failed_test_in_the_packages_order(self):
         out = "\x16--- FAIL: TestB (0.00s)\n\x16--- PASS: TestC (0.00s)\n\x16--- FAIL: TestA (0.00s)\n"

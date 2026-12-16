@@ -22,6 +22,13 @@ Runs of one package go side by side in its directory, as no `go test` runs them:
 fails here. Each run has a session of its own, and what is left of its process group is killed when the run ends, when
 its time is up and when this process is stopped, so nothing a test starts in its group outlives the run.
 
+A test must also finish the same subtests alone as in every seed's order, so one that ranges over what another test
+filled cannot check less, or other, when it runs alone and still pass. Where they differ the test runs alone once
+more: a name both runs alone have must be in the seed's run too, and the names that differ between those two (a
+temporary folder's, a process id) are compared with their numbers left out, each as often as it stands there. A run's
+temporary folder has a number for its name, so a path in it differs in numbers alone. Not seen: a test that checks
+less without a subtest for each check.
+
 A file is the other way one test leans on another, so nothing one run writes is there for the next:
 - every run has an empty temporary folder of its own (TMPDIR), removed when the run ends;
 - every run must leave its package's directory as it was. What stands there is read before the first run and again
@@ -39,6 +46,7 @@ directory git ignores that stood there before the first run is not read. Not see
 the tree, such as /tmp or the home directory, and an ignored file that a test makes only when it is not there.
 """
 
+import collections
 import concurrent.futures
 import contextlib
 import dataclasses
@@ -70,6 +78,7 @@ _DECLARED = re.compile(r"^func (?!TestMain\()(?:Test|Fuzz|Benchmark)(?![a-z])\w*
 # The end of a test or subtest under -test.v=test2json, which marks go's own lines with ^V: no text a test prints
 # reads as one.
 _END = re.compile(r"\x16--- (PASS|FAIL|SKIP): (\S+) \(")
+_NUMBER = re.compile(r"[0-9]+")
 _MARKS = re.compile(r"[\x0e\x0f\x16]")  # ^N and ^O stand around an error's text, ^V before go's own lines
 _CRASH = re.compile(r"^(?:panic: |fatal error: |SIGQUIT: )", re.M)
 _TIMED_OUT = re.compile(r"^panic: (test timed out after \S+)", re.M)
@@ -143,6 +152,10 @@ class Ended:
     def ends(self) -> dict[str, str]:
         """PASS, FAIL or SKIP of each test and subtest that came to its end."""
         return {m[2]: m[1] for m in _END.finditer(self.out)}
+
+    def subtests(self, name: str) -> set[str]:
+        """The subtests of the test that came to their end, at every depth."""
+        return {n for n in self.ends() if n.startswith(f"{name}/")}
 
     def timed_out(self) -> str:
         """Why the run counts as hung, or ""."""
@@ -332,6 +345,28 @@ def shuffled_problem(seed: int, names: Sequence[str], ended: Ended, skip_alone: 
     return ""
 
 
+def _beyond(names: Iterable[str], others: Iterable[str]) -> list[str]:
+    """The names that others have no match for, each of others matching one: a name with the same text once the numbers
+    are left out of both."""
+    matches = collections.Counter(_NUMBER.sub("#", n) for n in others)
+    left = []
+    for name in sorted(names):
+        text = _NUMBER.sub("#", name)
+        if matches[text] > 0:
+            matches[text] -= 1
+        else:
+            left.append(name)
+    return left
+
+
+def subtest_differences(alone: set[str], again: set[str], suite: set[str]) -> tuple[list[str], list[str]]:
+    """The subtests that only the suite's run has, and those that only the run alone has; again is a second run alone,
+    which shows the names that differ from run to run."""
+    fixed = alone & again
+    changing, rest = alone - fixed, suite - fixed
+    return _beyond(rest, changing), [*sorted(fixed - suite), *_beyond(changing, rest)]
+
+
 def _some(names: Collection[str]) -> str:
     """The names, sorted, the first NAMES_SHOWN of them in full."""
     shown = sorted(names)
@@ -451,7 +486,9 @@ class _Check:
         self._lock = threading.Lock()
         self._going: set[str] = set()  # the flag of each run that has not been read after
         self._seen: dict[str, list[str]] = {}  # each changed path: the runs going when it was first seen
-        self._again: dict[str, dict[str, str]] = {}  # each run made again by itself: what it changes
+        self._again: dict[str, Ended] = {}  # the runs made again by themselves
+        self._changes: dict[str, dict[str, str]] = {}  # what each of those changes in the directory
+        self._subtests: dict[str, str] = {}  # by test: how its subtests alone differ from a seed's
         self._left: dict[str, str] = {}  # the changes that stand at the end and that no run makes again
 
     def build(self, runs: Runs, root: str) -> None:
@@ -509,27 +546,50 @@ class _Check:
         if ended is not None:
             self.shuffled[seed] = ended
 
-    def _run_again(self, runs: Runs, flag: str) -> None:
-        """The run by itself, and what it changes."""
-        before = self.directory.read()
-        if self._run(runs, flag) is None:
-            return
-        now = self.directory.read()
-        changes = self.directory.changes(now)
-        self._again[flag] = {path: how for path, how in changes.items() if before.get(path) != now.get(path)}
+    def _run_again(self, runs: Runs, flag: str) -> Ended | None:
+        """The run by itself, once, and what it changes; None once a run of this package hung."""
+        if flag not in self._again:
+            before = self.directory.read()
+            ended = self._run(runs, flag)
+            if ended is None:
+                return None
+            now = self.directory.read()
+            changes = self.directory.changes(now)
+            self._again[flag] = ended
+            self._changes[flag] = {path: how for path, how in changes.items() if before.get(path) != now.get(path)}
+        return self._again[flag]
 
     def settle(self, runs: Runs, tree: _Tree) -> None:
-        """Once no other run is going: make again the runs a change was put down to, until one makes it."""
+        """Once no other run is going: make again the runs a change was put down to, until one makes it, and the runs
+        alone whose subtests are not the suite's."""
         left = self.directory.changes(self.directory.read())
         for path, flags in self._seen.items():
             for flag in flags:
-                if flag not in self._again:
-                    self._run_again(runs, flag)
-                if path in self._again.get(flag, {}):
+                self._run_again(runs, flag)
+                if path in self._changes.get(flag, {}):
                     left.pop(path, None)
                     break
         ignored = tree.ignored(left)
         self._left = {path: how for path, how in left.items() if path not in ignored}
+        for name, alone in self.alone.items():
+            if not alone_problem(name, alone):
+                self._compare_subtests(runs, name, alone)
+
+    def _compare_subtests(self, runs: Runs, name: str, alone: Ended) -> None:
+        """Against the first seed's run that has others; a run with a problem of its own may have stopped early."""
+        ours = alone.subtests(name)
+        for seed, shuffled in sorted(self.shuffled.items()):
+            theirs = shuffled.subtests(name)
+            if ours == theirs or shuffled_problem(seed, self.names, shuffled):
+                continue
+            again = self._run_again(runs, _alone(name))
+            lost, extra = subtest_differences(ours, again.subtests(name) if again else ours, theirs)
+            if lost or extra:
+                sides = [
+                    f"{side}: {_some(names)}" for side, names in (("not alone", lost), ("only alone", extra)) if names
+                ]
+                self._subtests[name] = f"runs other subtests alone than shuffled with seed {seed}: {'; '.join(sides)}"
+                return
 
     def findings(self) -> list[Finding]:
         if self.broken is not None:
@@ -550,13 +610,16 @@ class _Check:
             if problem := shuffled_problem(seed, self.names, ended, skip_alone):
                 repeat = _repeat(self.package, f"-shuffle={seed}")
                 found.append(Finding(path, f"{path}: {problem}", repeat, ended.tail()))
+        for name, differ in sorted(self._subtests.items()):
+            repeat = _repeat(self.package, "-run", f"'^{name}$'")
+            found.append(Finding(path, f"{path}: {name} {differ}", repeat, ()))
         return found + self._left_behind()
 
     def _left_behind(self) -> list[Finding]:
         """A finding for each run that changes the package's directory, and one for the changes no run makes again."""
         path = self.package.path
         found = []
-        for flag, changes in self._again.items():
+        for flag, changes in self._changes.items():
             if changes:
                 what = f"{path}: {_label(flag)} changes its package's directory: {_changed(changes)}"
                 found.append(Finding(path, what, self._repeat_of(flag), ()))
