@@ -223,3 +223,28 @@ func TestMovePrintsItsCountsWhenNothingDiffers(t *testing.T) {
 		t.Fatalf("printed %q, differ %q, refused %q; want printed %q", printed, differ, refused, want)
 	}
 }
+
+// shadowingLog is package pkg's test file with TestA and the type log, whose own methods override takes the place of
+// those bytes.Buffer gives it.
+func shadowingLog(pkg, override string) string {
+	return "package " + pkg + "\n\nimport (\n\t\"bytes\"\n\t\"fmt\"\n\t\"testing\"\n)\n\ntype log struct{ bytes.Buffer }\n\n" + override +
+		"\nfunc TestA(t *testing.T) {\n\tif fmt.Sprint(&log{}) == \"mine\" {\n\t\tt.Fatal(\"ran\")\n\t}\n}\n"
+}
+
+// The destination's log has no String method of its own: the name is found, promoted from bytes.Buffer, which no file
+// of the module declares.
+func TestMoveLosingAMethodAnEmbeddedTypeGivesTooIsRefused(t *testing.T) {
+	t.Parallel()
+	const override = "func (*log) String() string { return \"mine\" }\n"
+	both := []string{"p/p.go", "package p\n", "q/q.go", "package q\n"}
+	move := func(after string) renameOutcome {
+		return runMoveOutcome(t, append([]string{"p/a_test.go", shadowingLog("p_test", override)}, both...),
+			append([]string{"q/a_test.go", shadowingLog("q_test", after)}, both...), testMove{from: "p", to: "q",
+				decls: []string{"p/p_test.TestA", "p/p_test.log", "p/p_test.log.String"}})
+	}
+	const want = "moves[0]: decls[2]: q/q_test.log.String is declared in no file of the module after the move"
+	if o := move(""); !slices.Contains(o.refused, want) {
+		t.Errorf("differ %q, refused %q; want refused to hold %q", o.differ, o.refused, want)
+	}
+	noOutcome(t, move(override))
+}

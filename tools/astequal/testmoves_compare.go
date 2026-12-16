@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"go/ast"
 	"go/token"
@@ -11,7 +12,7 @@ import (
 )
 
 // movedPair is one moved or copied declaration of a move: the map's path for it, its after path, and its object at
-// each side (nil where the side does not declare it).
+// each side, which proveTestMoves refuses where the side does not declare it (unfoundRefusals).
 type movedPair struct {
 	at              string // the refusal prefix, "moves[<i>]: decls[<j>]:" or "moves[<i>]: copies[<j>]:"
 	path, afterPath string
@@ -98,9 +99,13 @@ func proveTestMoves(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 		mp.pairs = append(mp.pairs, resolvedMovePairs(bc, ac, i, mv)...)
 	}
 	for _, p := range mp.pairs {
-		if p.before != nil && p.after != nil {
-			mp.kappa[mp.kb.key(p.before)] = mp.ka.key(p.after)
-		}
+		refused = append(refused, unfoundRefusals(bc, ac, p)...)
+	}
+	if len(refused) > 0 {
+		return exemptions{}, nil, nil, refused
+	}
+	for _, p := range mp.pairs {
+		mp.kappa[mp.kb.key(p.before)] = mp.ka.key(p.after)
 	}
 	movedNodes, copied := declNodes(bc, mp.pairs), copiedFroms(m)
 	for _, p := range mp.pairs {
@@ -137,6 +142,21 @@ func (mp *moveProof) harnessAndRowLines() (printed, differ, refused []string) {
 	}
 	rowPrinted, rowDiffer, rowRefused := moveRowLines(mp.bc, mp.ac, mp.before, mp.after, mp.m)
 	return slices.Concat(printed, rowPrinted), slices.Concat(differ, rowDiffer), rowRefused
+}
+
+// unfoundRefusals refuse a pair a side of which has no declaration to compare: the side has no such object, or one
+// that no file of the module declares, as a method that a type of a library, embedded in the moved one, gives it once
+// its own is gone.
+func unfoundRefusals(bc, ac *typeCheckedSide, p movedPair) []string {
+	var refused []string
+	if declNodeOf(bc, p.before) == nil {
+		refused = append(refused, fmt.Sprintf("%s %s is declared in no file of the module before the move", p.at, p.path))
+	}
+	if declNodeOf(ac, p.after) == nil {
+		refused = append(refused, fmt.Sprintf("%s %s is declared in no file of the module after the move", p.at,
+			cmp.Or(p.afterPath, p.path)))
+	}
+	return refused
 }
 
 // movedOnly is κ without the copies: the whole compare reads the moved declarations at their after keys, while a
@@ -300,9 +320,6 @@ func (mp *moveProof) pairwiseDiffer() []string {
 	var differ []string
 	for _, p := range mp.pairs {
 		bNode, aNode := declNodeOf(bc, p.before), declNodeOf(ac, p.after)
-		if bNode == nil || aNode == nil {
-			continue
-		}
 		bForm := &pathForm{dir: mustTestObject(p.path).dir, tracked: mp.before.tracked, byName: byName}
 		aForm := &pathForm{dir: mustTestObject(p.afterPath).dir, tracked: mp.after.tracked, byName: byName}
 		bText, aText := unqualifiedText(bc, bNode, bForm), unqualifiedText(ac, aNode, aForm)
