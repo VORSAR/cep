@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"strings"
 )
 
 // The parser builders of github.com/alecthomas/participle/v2 are allowed (allowed.go) though their bodies call
@@ -17,12 +18,14 @@ import (
 //   - participle.MustBuild runs those closures on its new parser, asks the lexer definition for its symbols and reads
 //     the grammar's types by reflection, calling none of their methods.
 //
-// A definition may be of a type of the module's own, whose methods the library calls: each of them is judged.
+// A definition may be of a type of the module's own, whose methods the library calls: each of them is judged, and so is
+// the order it needs. Go's initialisation order follows no method called through an interface, so a variable such a
+// method reads may start after the parser (lateVariable).
 
 // constantDefinition is why the arguments of the builder fn are no constant definition, or "". An argument is one when
 // it is a constant, a composite literal (or its address) of such parts, a call of a builder, or a package-level
 // variable declared with a call of a builder and never rebound; the methods the type of a constant or a composite
-// literal declares must have no effect.
+// literal declares must have no effect and read no variable that may start after the parser.
 func (w *walker) constantDefinition(name string, args []ast.Expr) string {
 	for _, a := range args {
 		if r := w.definitionFault(name, a); r != "" {
@@ -83,8 +86,47 @@ func (w *walker) methodFault(name string, t types.Type) string {
 		if r := w.body(fn); r != "" {
 			return "calls " + name + " with a definition whose method " + fn.FullName() + " has an effect: " + r
 		}
+		if v := w.p.lateVariable(fn, w.k.entry.path(), map[*types.Func]bool{}); v != "" {
+			return "calls " + name + " with a definition whose method " + fn.FullName() + " reads " + v +
+				", which a test file declares: it may start after the parser"
+		}
 	}
 	return ""
+}
+
+// lateVariable is a variable the function fn, or a function of the module it names, reads that may start after another
+// variable of its package pkgPath, or "": one a test file of that package declares. The go command hands the compiler a
+// package's own files before its test files, which it orders by name, so a variable of the former starts before every
+// one of the latter; and a package starts after all it imports. seen are the functions read already.
+func (p *program) lateVariable(fn *types.Func, pkgPath string, seen map[*types.Func]bool) string {
+	fd := p.decls[fn.Origin()]
+	if fd == nil || seen[fn.Origin()] || !p.isModules(fn.Pkg()) {
+		return ""
+	}
+	seen[fn.Origin()] = true
+	late := ""
+	ast.Inspect(fd, func(n ast.Node) bool {
+		id, ok := n.(*ast.Ident)
+		if !ok || late != "" {
+			return late == ""
+		}
+		switch obj := p.owner[fd].info.Uses[id].(type) {
+		case *types.Func:
+			late = p.lateVariable(obj, pkgPath, seen)
+		case *types.Var:
+			if p.isTestVariable(obj, pkgPath) {
+				late = varKey(obj)
+			}
+		}
+		return true
+	})
+	return late
+}
+
+// isTestVariable reports a package-level variable a test file of the package pkgPath declares.
+func (p *program) isTestVariable(v *types.Var, pkgPath string) bool {
+	return isPackageLevel(v) && v.Pkg().Path() == pkgPath &&
+		strings.HasSuffix(p.fset.Position(v.Pos()).Filename, "_test.go")
 }
 
 // isBuilderCall reports a call of a parser builder, whose own arguments are judged with the call.

@@ -268,6 +268,32 @@ func TestStartupEffectsPlantedParticiple(t *testing.T) {
 	checkFixture(t, "plantedparticiple", wants...)
 }
 
+// A parser calls its definition's methods as it is built, and Go's initialisation order follows no method called through
+// an interface: a variable such a method reads may start after the parser when both are in the package's test files,
+// whose order is that of their names.
+func TestStartupEffectsPlantedParserOrder(t *testing.T) {
+	t.Parallel()
+	reads := func(definition string) string {
+		return " has a start-up effect: calls github.com/alecthomas/participle/v2.Lexer with a definition whose method " +
+			"(example.com/m/p." + definition + ").Symbols reads example.com/m/p.extra, which a test file declares: it may " +
+			"start after the parser"
+	}
+	var wants []want
+	for name, definition := range map[string]string{"parser": "definition", "embedding": "direct"} {
+		wants = append(wants, want{file: "p/c_test.go", line: lineOf(t, "plantedparserorder", "p/c_test.go", name),
+			msg: name + reads(definition)})
+	}
+	sortWants(wants)
+	checkFixture(t, "plantedparserorder", wants...)
+}
+
+// The go command hands a package's own files to the compiler before its test files, so a variable of one has started
+// before any parser of a test file; and so has every variable of an imported package.
+func TestStartupEffectsCleanParserOrder(t *testing.T) {
+	t.Parallel()
+	checkFixture(t, "cleanparserorder")
+}
+
 func TestStartupEffectsCleanParticiple(t *testing.T) {
 	t.Parallel()
 	checkFixture(t, "cleanparticiple")
