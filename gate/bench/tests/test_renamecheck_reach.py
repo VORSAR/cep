@@ -187,18 +187,62 @@ class GroundTest(unittest.TestCase):
         found = [f"{side}: docs/x/read.py names test code and does not parse; {RELIES}" for side in ("before", "after")]
         self.assertRefused(self.judged("move", broken, broken), *found)
 
-    def test_a_past_site_is_accepted_at_a_side(self) -> None:
-        text = "sys.modules finds a module or its names at run time; import what is read"
+    SYS = "sys.modules finds a module or its names at run time; import what is read"
+    SITE_C = (C, "CTest.test_c", SYS)
+
+    def test_a_past_site_is_accepted_at_both_sides(self) -> None:
         for hides in ("", "gate.zz.tests.test_other"):
-            with self.subTest(hides=hides), mock.patch.object(rename_reach, "PAST_SITES", {(C, text): hides}):
+            with self.subTest(hides=hides), mock.patch.object(rename_reach, "PAST_SITES", {self.SITE_C: (1, hides)}):
                 for group in COMMITS:
                     code, lines = self.judged(group, {C: BROKEN}, {C: BROKEN})
                     self.assertEqual(code, 0, lines)
 
+    def test_a_past_site_only_the_after_side_has_is_refused(self) -> None:
+        """The table is for commits older than the rule: a commit may keep such a lookup, never add or change one."""
+        more = BROKEN + "        self.assertTrue(5)\n"
+        with mock.patch.object(rename_reach, "PAST_SITES", {self.SITE_C: (1, "")}):
+            for group in COMMITS:
+                for what, before in (("added", CLEAN), ("its function changed", more)):
+                    with self.subTest(group=group, what=what):
+                        got = self.judged(group, {C: before}, {C: BROKEN})
+                        self.assertRefused(got, f"after: {FOUND}; {RELIES}")
+
+    def test_a_past_site_is_one_functions_and_as_often_as_listed(self) -> None:
+        twice = BROKEN + '        self.assertTrue(sys.modules["y"])\n'
+        other = BROKEN.replace("test_c", "test_d")
+        again = f"{C}:8: {self.SYS}"
+        with mock.patch.object(rename_reach, "PAST_SITES", {self.SITE_C: (1, "")}):
+            for what, text, found in (("twice", twice, (FOUND, again)), ("another function", other, (FOUND,))):
+                with self.subTest(what):
+                    got = self.judged("move", {C: text}, {C: text})
+                    sides = ("before", "after")
+                    self.assertRefused(got, *(f"{side}: {line}; {RELIES}" for side in sides for line in found))
+
+    def test_a_new_lookup_in_a_file_with_past_sites_is_refused(self) -> None:
+        """The proof's own table, not a test's: a file it names is open to the sites it names alone."""
+        imports = "importlib.import_module finds a module or its names at run time; import what is read"
+        for path, head, body, line, finding in (
+            (
+                "gate/bench/tests/test_renamecheck.py",
+                "import importlib\n",
+                'self.assertTrue(importlib.import_module("gate.bench.tests." + "test_" + "a"))',
+                7,
+                imports,
+            ),
+            ("gate/bench/tests/support.py", "import sys\n", 'self.assertTrue(sys.modules["x"])', 7, self.SYS),
+        ):
+            clean = head + CLEAN
+            broken = clean.replace("self.assertTrue(4)", body)
+            want = f"{path}:{line}: {finding}; {RELIES}"
+            with self.subTest(path=path, what="added"):
+                self.assertRefused(self.judged("body change", {path: clean}, {path: broken}), f"after: {want}")
+            with self.subTest(path=path, what="at both sides"):
+                got = self.judged("body change", {path: broken}, {path: broken})
+                self.assertRefused(got, f"before: {want}", f"after: {want}")
+
     def test_a_past_site_that_hides_a_changed_modules_readers_is_refused(self) -> None:
         """What a module had may not change while a reader of it is out of sight; what is added has no reader yet."""
-        text = "sys.modules finds a module or its names at run time; import what is read"
-        with mock.patch.object(rename_reach, "PAST_SITES", {(C, text): MA}):
+        with mock.patch.object(rename_reach, "PAST_SITES", {self.SITE_C: (1, MA)}):
             for group in COMMITS:
                 with self.subTest(group=group):
                     want = f"before: {C}:7 hides who reads {MA}, which this commit changes; {RELIES}"
@@ -208,6 +252,44 @@ class GroundTest(unittest.TestCase):
             rmap = _map(changed=[_entry(f"py:{MA}.MoreTest.test_two", finding="G8-1")])
             code, lines = _verdict({**before, C: BROKEN}, {**before, **added, C: BROKEN}, rmap)
             self.assertEqual(code, 0, lines)
+
+    SUPPORT = "gate/bench/tests/support.py"
+    SELF_READ = (
+        "import sys\n\nfrom gate.bench.tests.support_x import other, want\n\nsupport = sys.modules[__name__]\n\n\n"
+        "def got():\n    return support.want()\n"
+    )
+    WORLD = {
+        "gate/bench/tests/support_x.py": "def want():\n    return 3\n\n\ndef other():\n    return 5\n",
+        "gate/bench/tests/support_y.py": "def want():\n    return 4\n",
+    }
+
+    def test_an_import_a_hidden_reader_may_read_is_held_as_it_was(self) -> None:
+        """The support module reads its own names through sys.modules, its imported ones too."""
+        text, drop = self.SELF_READ, "import other, want"
+        from_y = "\nfrom gate.bench.tests.support_y import want\n"
+        for what, after in (
+            ("dropped", text.replace(drop, "import other")),
+            ("re-pointed", text.replace(drop, "import other").replace("\n\nsupport", from_y + "\nsupport", 1)),
+            ("bound again by an import", text.replace("\n\nsupport", from_y + "\nsupport", 1)),
+            ("bound again by a def", text + "\n\ndef want():\n    return 4\n"),
+        ):
+            with self.subTest(what):
+                got = self.judged(
+                    "body change", {self.SUPPORT: text, **self.WORLD}, {self.SUPPORT: after, **self.WORLD}
+                )
+                where = f"before: {self.SUPPORT}:5 hides who reads gate.bench.tests.support, which this commit changes"
+                self.assertRefused(got, f"{where}; {RELIES}")
+
+    def test_a_move_into_a_module_that_reads_itself_is_equal(self) -> None:
+        """What a module gains has no reader yet, an import it gains for it too."""
+        head = "import unittest\n\nfrom os import sep\n\n\n"
+        helper = "def joined(case):\n    case.assertEqual(sep, sep)\n"
+        before = {A: f"{head}{helper}\n\n{ONE}", self.SUPPORT: self.SELF_READ, **self.WORLD}
+        after = self.SELF_READ.replace("import sys\n", "import sys\nfrom os import sep\n") + "\n\n" + helper
+        copies = [{"from": f"{MA}:joined", "to": "gate.bench.tests.support:joined"}]
+        rmap = _map(moves=[{"from": MA, "to": "gate.bench.tests.support", "decls": [], "copies": copies}])
+        code, lines = _verdict(before, {**before, self.SUPPORT: after}, rmap)
+        self.assertEqual(code, 0, lines)
 
     def test_the_rename_group_is_judged_as_before(self) -> None:
         """A rename has its own lookup rules, pinned by the replay of the schema-1 maps."""
