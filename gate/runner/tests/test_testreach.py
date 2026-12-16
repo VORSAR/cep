@@ -1166,6 +1166,7 @@ class Allowed(Rule):
                     'if __name__ == "__main__":\n    import unittest\n\n    unittest.main()\n'
                 ),
                 "a name deleted": "X = 1\ndel X\n",
+                "an imported module's name deleted": "import sys\ndel sys, unittest\n",
                 "the file's directory": "import os\nR = os.path.dirname(os.path.abspath(__file__))\n",
                 "the file's directory by pathlib": "import pathlib\nR = pathlib.Path(__file__).resolve().parents[2]\n",
                 "constants": "A, B = 1, 2\nA += 1\nX: int = 3\nY: int\nR = frozenset({1})\ntype Z = int\n",
