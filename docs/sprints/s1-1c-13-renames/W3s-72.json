@@ -1,0 +1,22 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the Go rows' and the race row's tests take their worlds from support_go_rows, so no race test module imports test_rows_go",
+  "moves": [
+    {
+      "from": "gate.runner.tests.test_rows_go",
+      "to": "gate.runner.tests.support_go_rows",
+      "decls": [
+        "MOD",
+        "LOGGED_GO",
+        "RACE_WRAPPER",
+        "wrapper",
+        "race_patterns",
+        "GoRows",
+        "Unit",
+        "RaceRow"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ]
+}
