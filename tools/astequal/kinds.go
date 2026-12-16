@@ -367,24 +367,20 @@ func onlyAccounted(dir string, lines, other map[string]bool, heads map[string]st
 }
 
 // kindOrderRefusals is orderRefusals with the keys of skip (test functions, arriving variables) left out of both
-// sides' orders, and each side's order-free variables (orderFreeEntries) out of its initialisation order but for their
-// place against the entries that make a call the judge does not follow (relaxedOrder): "package <p>: <kind> order
-// differs" per package and kind, sorted.
+// sides' orders, and each side's order-free variables (orderFreeEntries) out of its initialisation order: "package <p>:
+// <kind> order differs" per package and kind, sorted.
 func kindOrderRefusals(b, a *rewrittenSide, dirs, skip map[string]bool) []string {
 	before, after := b.packageOrders(dirs), a.packageOrders(dirs)
-	rolesBefore, rolesAfter := b.orderFreeEntries(dirs), a.orderFreeEntries(dirs)
+	freeBefore, freeAfter := b.orderFreeEntries(dirs), a.orderFreeEntries(dirs)
 	var refused []string
 	for _, cu := range b.side.units {
 		afterOrders, held := after[cu.unit.variant]
 		if !held {
 			continue
 		}
-		for i, kind := range orderedKinds {
-			rb, ra := rolesBefore, rolesAfter
-			if i > 0 {
-				rb, ra = initRoles{}, initRoles{} // only the initialisation order holds variables
-			}
-			if !slices.Equal(relaxedOrder(before[cu.unit.variant][i], skip, rb), relaxedOrder(afterOrders[i], skip, ra)) {
+		for i, kind := range orderedKinds { // no test function's key is a variable's
+			if !slices.Equal(relaxedOrder(before[cu.unit.variant][i], skip, freeBefore),
+				relaxedOrder(afterOrders[i], skip, freeAfter)) {
 				refused = append(refused, fmt.Sprintf("package %s: %s order differs", cu.unit.path, kind))
 			}
 		}
@@ -393,25 +389,9 @@ func kindOrderRefusals(b, a *rewrittenSide, dirs, skip map[string]bool) []string
 	return slices.Compact(refused)
 }
 
-// relaxedOrder is an order with the entries of skip and the order-free ones left out, each dynamic entry naming the
-// dispatched order-free entries before it: an initialiser that calls what the judge does not follow may read such a
-// variable with no initialisation dependency, so it must see the same ones set (initRoles).
-func relaxedOrder(keys []string, skip map[string]bool, roles initRoles) []string {
-	var kept, freeSoFar []string
-	for _, key := range keys {
-		switch {
-		case skippedEntry(key, skip):
-		case roles.free[key]:
-			if roles.dispatched[key] {
-				freeSoFar = append(freeSoFar, key)
-			}
-		case roles.dynamic[key]:
-			kept = append(kept, key+" after {"+strings.Join(slices.Sorted(slices.Values(freeSoFar)), ", ")+"}")
-		default:
-			kept = append(kept, key)
-		}
-	}
-	return kept
+// relaxedOrder is an order with the entries of skip and the order-free ones left out.
+func relaxedOrder(keys []string, skip, free map[string]bool) []string {
+	return slices.DeleteFunc(slices.Clone(keys), func(key string) bool { return free[key] || skippedEntry(key, skip) })
 }
 
 // skippedEntry reports whether skip holds an order entry, or every key of an initialisation-order entry, which joins
