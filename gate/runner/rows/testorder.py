@@ -60,8 +60,8 @@ def main(argv: list[str]) -> int:
             failures.append(f"{path}: fails by design, and no run of it failed: take it out of RED_BY_DESIGN")
     seeds = " ".join(map(str, testorder.SEEDS))
     print(
-        f"{report.alone} tests ran alone; {len(packages)} packages in {len(MODULES)} modules, each shuffled with seeds "
-        f"{seeds}"
+        f"{report.alone} tests ran alone; {len(packages)} packages in {len(MODULES)} modules, those with tests "
+        f"shuffled with seeds {seeds}"
     )
     rows.covered(sum(p.module == ROOT and p.path in report.complete for p in packages))
     return rows.finish(failures)
