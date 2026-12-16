@@ -23,7 +23,7 @@ from gate.runner.testreach_reads import Reach
 # The same of a stream, a queue and an event: of a value the module itself made by a call.
 STREAMS = frozenset({"put", "seek", "set", "truncate", "write", "writelines"})
 # Calls that set an attribute of their first argument, and calls that change it.
-SETTERS = frozenset({"delattr", "object.__delattr__", "object.__setattr__", "setattr"})
+SETTERS = words("delattr object.__delattr__ object.__setattr__ setattr type.__delattr__ type.__setattr__")
 CHANGERS = words(
     "heapq.heapify heapq.heappop heapq.heappush heapq.heappushpop heapq.heapreplace next operator.delitem "
     "operator.iadd operator.ior operator.setitem random.shuffle"
@@ -203,6 +203,8 @@ class Shared:
 
     def _holds_values(self, node: ast.expr) -> bool:
         """A value of test code, or the process's environment: a product module's own state is not this clause's."""
+        if self._own_class(node):
+            return True
         root = root_of(node)
         if root is None:
             return self._result(node) is not None
@@ -222,6 +224,8 @@ class Shared:
         return self._reached_from(node)
 
     def _reached_from(self, node: ast.expr) -> str | None:
+        if own := self._own_class(node):
+            return own
         root = root_of(node)
         if root is None:
             return self._result(node)
@@ -240,6 +244,35 @@ class Shared:
         if root.id in self.reach.modules and isinstance(node, ast.Name):
             return None  # a store on the module itself is clause 2's
         return root.id if root.id not in self.reach.modules else ".".join(chain_of(node).split(".")[:2]) or root.id
+
+    def _own_class(self, node: ast.expr) -> str:
+        """The class of the method's own instance, when an object is reached through it: `type(self)`,
+        `self.__class__` or `__class__`. Every test shares it, unless a function makes the class; "" then, and for any
+        other object."""
+        while True:
+            match node:
+                case ast.Attribute(value=ast.Name(id=instance), attr="__class__"):
+                    break
+                case ast.Call(func=ast.Name(id="type"), args=[ast.Name(id=instance)]):
+                    break
+                case ast.Name(id="__class__" as instance):
+                    break
+                case ast.Attribute(value=value) | ast.Subscript(value=value):
+                    node = value
+                case _:
+                    return ""
+        around, scope = [], self.file.parent.get(node)
+        while scope is not None:
+            around.append(scope)
+            scope = self.file.parent.get(scope)
+        place = next((k for k, s in enumerate(around) if isinstance(s, ast.ClassDef)), None)
+        if not place or any(isinstance(s, FUNCTIONS) for s in around[place + 1 :]):
+            return ""
+        method = around[place - 1]
+        first = (
+            [a.arg for a in (*method.args.posonlyargs, *method.args.args)][:1] if isinstance(method, FUNCTIONS) else []
+        )
+        return around[place].name if instance in ("self", "cls", "__class__", *first) else ""
 
     def _result(self, node: ast.expr) -> str | None:
         """The shared value the function called gives out: its module's own, or one value for every call."""

@@ -92,6 +92,7 @@ _CONTINUED = re.compile(r"\\\n|#[^\n]*")  # a line continued, and a comment
 _AS = r"(?:\s+as\s+\w+)?"
 _TEXT_FROM = re.compile(rf"\bfrom\s+([\w.\0]+)\s+import\s+\(?\s*(\*|[\w\0]+{_AS}(?:\s*,\s*[\w\0]+{_AS})*)")
 _TEXT_IMPORT = re.compile(rf"\bimport\s+([\w.\0]+{_AS}(?:\s*,\s*[\w.\0]+{_AS})*)")
+_TEXT_RUN = re.compile(r"(?:^|\s)-m\s+(?:unittest\s+(?:-\S+\s+)*)?([\w.\0]+)")
 _TEXT_CALL = re.compile(r"\b(?:import_module|__import__|run_module)\(\s*[\"']([\w.\0]+)")
 
 
@@ -117,6 +118,11 @@ def _filled(node: ast.AST) -> tuple[ast.expr, list[ast.expr]] | None:
 
 def _is_read(node: ast.Name | ast.Attribute) -> bool:
     return isinstance(node.ctx, ast.Load)
+
+
+def _is_spread_display(node: ast.expr) -> bool:
+    """`*[a, b]` in a call or a display: its items stand where it does."""
+    return isinstance(node, ast.Starred) and isinstance(node.value, (ast.List, ast.Tuple))
 
 
 class Reach:
@@ -554,6 +560,47 @@ class Reach:
                 text = f"{self._shown(node, module)} imports the test module {module}; {why}"
                 yield self.finding(node, "8", text)
 
+    def programs(self) -> Iterator[Finding]:
+        """A child process given a test module to run: its dotted name or its file after `-m`, or its file after the
+        interpreter."""
+        for node in self.file.nodes:
+            match node:
+                case ast.List(elts=parts) | ast.Tuple(elts=parts) | ast.Call(args=parts):
+                    spread = [p.value.elts if _is_spread_display(p) else [p] for p in parts]
+                    items = [item for display in spread for item in display]
+                case _:
+                    continue
+            by_name = any((constant_text(item) or "").startswith("-m") for item in items)
+            if not by_name and not any(map(self._is_interpreter, items)):
+                continue
+            for item in items:
+                if module := next((m for text in self._texts(item) if (m := self._run_module(text, by_name))), ""):
+                    what = f"has a child process run the test module {module}; what it reads there is not in sight"
+                    yield self.finding(item, "8", f"{ast.unparse(item)[:80]} {what}")
+
+    def _is_interpreter(self, node: ast.expr) -> bool:
+        values = self.file.assigned.get(node.id, []) if isinstance(node, ast.Name) else []
+        return any("sys.executable" in self.stands_for(value) for value in (node, *values))
+
+    def _texts(self, node: ast.expr) -> list[str]:
+        """The texts an argument may be, a computed part a HOLE: a name's are what any scope of the file gives it."""
+        values = self.file.assigned.get(node.id, []) if isinstance(node, ast.Name) else []
+        return [f"{HOLE}/{self._path_end(v)}" if self._path_end(v) else self._text(v) for v in (node, *values)]
+
+    def _run_module(self, text: str, by_name: bool) -> str:
+        """The test module, or the package of them, that a child process given the text runs; "" for none, and for a
+        support module, which may hold a program of the tests' own."""
+        named = text.lstrip(HOLE).lstrip("/")
+        found = within(named, self.tree.tests | self.tree.packages) if by_name else ""
+        if found in self.tree.packages or found.rpartition(".")[2].startswith("test_"):
+            return found
+        name = named.rpartition("/")[2]
+        if not name.endswith(".py") or not name.startswith("test_"):
+            return ""
+        ends = sorted(m for m in self.tree.tests if m.rpartition(".")[2] == name.removesuffix(".py"))
+        whole = named.removesuffix(".py").replace("/", ".")
+        return next((m for m in ends if whole.endswith(m)), ends[0] if ends else "")
+
     @staticmethod
     def _is_sum(node: ast.AST | None) -> bool:
         return isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add)
@@ -589,10 +636,10 @@ class Reach:
         return HOLE
 
     def _imports_in(self, text: str) -> set[str]:
-        if "import" not in text and "run_module" not in text:
+        if "import" not in text and "run_module" not in text and "-m " not in text:
             return set()
         text = _CONTINUED.sub(" ", text)
-        named = [m.group(1) for m in _TEXT_CALL.finditer(text)]
+        named = [m.group(1) for pattern in (_TEXT_CALL, _TEXT_RUN) for m in pattern.finditer(text)]
         for found in _TEXT_IMPORT.finditer(text):
             named += [item.split()[0] for item in found.group(1).split(",") if item.split()]
         for found in _TEXT_FROM.finditer(text):
