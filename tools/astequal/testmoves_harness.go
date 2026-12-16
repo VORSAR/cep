@@ -9,7 +9,8 @@ import (
 )
 
 // harnessLines are K5's harness checks over H of each move's from and to at both sides: check 1, from's testmain,
-// init and blank vars before equal to's after, adding goleak's VerifyTestMain allowed (stricter); check 2, each flag
+// init and blank vars before equal to's after, each production object by its full name (markProduction), adding
+// goleak's VerifyTestMain allowed (stricter); check 2, each flag
 // the moved code reads keeps its flag call and is registered once at to; check 3, a move commit changes no harness,
 // the moved and copied flag variables left out.
 func (mp *moveProof) harnessLines() (printed, differ, refused []string) {
@@ -21,6 +22,8 @@ func (mp *moveProof) harnessLines() (printed, differ, refused []string) {
 	rb, ra := rewriteToSymbolicKeys(mp.bc, kb, dirs), rewriteToSymbolicKeys(mp.ac, ka, dirs)
 	defer restoreSpellings(rb)
 	defer restoreSpellings(ra)
+	markProduction(rb)
+	markProduction(ra)
 	hb, ha := map[string]harness{}, map[string]harness{}
 	for dir := range dirs {
 		hb[dir], ha[dir] = harnessOf(rb, dir), harnessOf(ra, dir)
@@ -37,6 +40,7 @@ func (mp *moveProof) harnessLines() (printed, differ, refused []string) {
 		e := entryHarness{b: hb[mv.from], a: ha[mv.to]}
 		if mv.from != mv.to {
 			e.bh, e.ah = entryHelpers(rb, mv.from, movedBefore), entryHelpers(ra, mv.to, movedAfter)
+			differ = append(differ, mp.mainReadLines(mv)...)
 		}
 		p, d, r := entryHarnessLines(mv, e, moved)
 		printed, differ, refused = append(printed, p...), append(differ, d...), append(refused, r...)
@@ -74,8 +78,8 @@ func entryHarnessLines(mv testMove, e entryHarness, moved map[string]string) (pr
 		case b.testmain == "absent" && a.goleakOnly:
 			printed = append(printed, at+"adds goleak's VerifyTestMain (stricter)")
 		default:
-			differ = append(differ, fmt.Sprintf("%stestmain: before %s; after %s", at, b.testmainSource,
-				a.testmainSource))
+			differ = append(differ, fmt.Sprintf("%stestmain: before %s; after %s%s", at, b.testmainSource,
+				a.testmainSource, otherProduction(b.testmain, a.testmain)))
 		}
 		if !slices.Equal(b.inits, a.inits) {
 			differ = append(differ, fmt.Sprintf("%sinit: before %s; after %s", at, listSource(b.initSources),
@@ -105,8 +109,9 @@ func helperLines(at string, b, a entryHelperSet) []string {
 		if b.texts[key] == a.texts[key] {
 			continue
 		}
-		differ = append(differ, fmt.Sprintf("%shelper %s: before %s; after %s", at, strings.TrimPrefix(key, "§."),
-			cmp.Or(b.sources[key], "absent"), cmp.Or(a.sources[key], "absent")))
+		differ = append(differ, fmt.Sprintf("%shelper %s: before %s; after %s%s", at, strings.TrimPrefix(key, "§."),
+			cmp.Or(b.sources[key], "absent"), cmp.Or(a.sources[key], "absent"),
+			otherProduction(b.texts[key], a.texts[key])))
 	}
 	return differ
 }
