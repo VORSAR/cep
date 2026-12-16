@@ -1122,6 +1122,30 @@ class LiteralsOnlyMap(unittest.TestCase):
                 "a print the module captures",
                 'import contextlib\nwith contextlib.redirect_stdout(None):\n    print("RT-1")\n',
             ),
+            ("a name Python reads", '__all__ = ["RT-1"]\n'),
+            ("a name read through the module", 'import sys\n\nX = "RT-1"\nprint(sys.modules[__name__].X == "a")\n'),
+            (
+                "a name read through its own import",
+                'import pkg.test_labels\n\nX = "RT-1"\nprint(pkg.test_labels.X == "a")\n',
+            ),
+            ("a text joined to an object", 'import sys\nprint(sys.argv[0] + "RT-1")\n'),
+            (
+                "a print patched under an alias",
+                'from unittest.mock import patch as p\nprint("RT-1")\np("builtins.print")\n',
+            ),
+            (
+                "a print of a script run under an alias",
+                'import subprocess as sp\nprint("RT-1")\nsp.run(["python3", "x"])\n',
+            ),
+            ("a print run under another name", 'from subprocess import run as r\nprint("RT-1")\nr(["python3", "x"])\n'),
+            ("a print to a stream set by name", 'import sys\nsetattr(sys, "stdout", None)\nprint("RT-1")\n'),
+            (
+                "a namespace read under an alias",
+                'from builtins import globals as g\nX = "RT-1"\nprint(X)\nprint(len(g()))\n',
+            ),
+            ("its own text", 'print("RT-1")\nprint(len(open(__file__).read()))\n'),
+            ("its own text by name", 'print("RT-1")\nprint(len(open("pkg/test_labels.py").read()))\n'),
+            ("its own text by inspect", 'import inspect as i\nprint("RT-1")\nprint(len(i.getsource(i)))\n'),
             ("a replaced print", 'import builtins\nbuiltins.print = len\nprint("RT-1")\n'),
             ("a print to a replaced stream", 'import sys\nsys.stdout = None\nprint("RT-1")\n'),
             (
@@ -1139,8 +1163,16 @@ class LiteralsOnlyMap(unittest.TestCase):
     def test_a_string_only_shown_is_equal(self) -> None:
         for what, text in (
             ("printed", 'print("late", "RT-1")\n'),
+            (
+                "printed in a module that finds its directory",
+                'import os\nprint(os.path.dirname(os.path.abspath(__file__)), "RT-1")\n',
+            ),
+            (
+                "printed in one that finds it by pathlib",
+                'import pathlib\nprint(pathlib.Path(__file__).resolve().parents[1], "RT-1")\n',
+            ),
             ("printed to a standard stream", 'import sys\nprint("RT-1", file=sys.stdout)\n'),
-            ("joined", 'import sys\nprint("late" + "RT-1" + sys.argv[0])\n'),
+            ("joined", 'import sys\nprint("late" + "RT-1" + f"{sys.argv}")\n'),
             ("formatted into a text", 'print("%s: %d" % ("RT-1", 1))\n'),
             ("part of an f-string", 'X = 1\nprint(f"RT-1 {X} {X!r}")\n'),
             ("a table's first column", 'for label, n in (("RT-1", 1), ("b", 2)):\n    print(label, n + 1)\n'),
@@ -1188,6 +1220,16 @@ class LiteralsOnlyMap(unittest.TestCase):
                 CLASS + fails + "\n\nclass U(T):\n    def run(self, result=None):\n        return 1\n",
             ),
             (
+                "a type's own comparison's",
+                test + '        self.addTypeEqualityFunc(int, print)\n        self.assertEqual(1, 1, "RT-1")\n',
+            ),
+            (
+                "one raised later",
+                test + '        later = (self.fail("RT-1") for _ in (1,))\n        self.assertIsNone(next(later))\n',
+            ),
+            ("unittest's own, replaced", test + '        self.fail("RT-1")\n\n\nunittest.TestCase.fail = print\n'),
+            ("a test its class names", test + '        self.fail("RT-1")\n\n    both = (test_a,)\n'),
+            (
                 "a test another test calls",
                 test + '        self.fail("RT-1")\n\n    def test_b(self):\n        self.test_a()\n',
             ),
@@ -1209,7 +1251,7 @@ class LiteralsOnlyMap(unittest.TestCase):
         text = CLASS + '    def test_a(self):\n        self.fail("RT-1")\n'
         literal = {"line": 6, "from": "RT-1", "to": "by one now"}
         self.assertEqual(self.verdict(text, literal), ((), ()))
-        self.assert_refused(text, literal, "passes it to self.fail", pkg__reader="from pkg.test_labels import T\n")
+        self.assert_refused(text, literal, "pkg/reader.py imports", pkg__reader="from pkg.test_labels import T\n")
 
     def test_a_print_in_a_module_another_imports_is_refused(self) -> None:
         text = 'def main():\n    print("RT-1")\n'
@@ -1231,6 +1273,50 @@ class LiteralsOnlyMap(unittest.TestCase):
         for text in ("from pkg.test_labels import CHECKS\n", "from pkg import test_labels\n", "import test_labels\n"):
             with self.subTest(text):
                 self.assert_refused(CHECKS, SECTION, other, pkg__reader=text)
+
+    def test_a_print_a_helper_of_the_module_can_read_is_refused(self) -> None:
+        """The helper may stand in a module the one imported imports, or beside the script on its sys.path."""
+        text = '{}\n\ndef main():\n    print("RT-1")\n\n\nh.run(main)\n'
+        captures = "import contextlib\n\n\ndef run(f):\n    with contextlib.redirect_stdout(None):\n        f()\n"
+        literal = {"line": 5, "from": "RT-1", "to": "by one now"}
+        for what, imports, others in (
+            ("imported", "import pkg.helper as h\n", {"pkg__helper": captures}),
+            ("a sibling", "import helper as h\n", {"pkg__helper": captures}),
+            (
+                "through another",
+                "from pkg import h\n",
+                {"pkg__h": "from pkg.helper import run\n", "pkg__helper": captures},
+            ),
+        ):
+            with self.subTest(what):
+                reason = "pkg/helper.py:5 may read what is printed (redirect_stdout)"
+                self.assert_refused(text.format(imports), literal, reason, **others)
+                quiet = {name: body.replace("redirect_stdout", "nullcontext") for name, body in others.items()}
+                self.assertEqual(self.verdict(text.format(imports), literal, **quiet), ((), ()))
+
+    def test_a_label_a_module_that_loads_by_an_alias_can_read_is_refused(self) -> None:
+        loader = 'from importlib import import_module as load\n\nload("pkg.test_labels").CHECKS.clear()\n'
+        self.assert_refused(CHECKS, SECTION, "pkg/reader.py names the module and loads", pkg__reader=loader)
+
+    def test_a_label_a_row_looks_for_is_refused(self) -> None:
+        """A row names the modules it runs by a pattern in gate/registry.json, and its script reads what they print."""
+        command = ["python3.15", "gate/runner/rows/labels.py", "{files}"]
+        row = {"id": "labels", "command": command, "expected_scope": ["git", ":(glob)pkg/**/test_*.py"]}
+        script = 'import sys\n\nprint([line for line in sys.stdin if "{}" in line])\n'
+        for scope, want, refused in (
+            (row["expected_scope"], "RT-09", 1),
+            (row["expected_scope"], " · OK", 0),
+            (["git", ":(glob)other/**/test_*.py"], "RT-09", 0),
+        ):
+            with self.subTest(scope=scope, want=want):
+                others = {
+                    "gate/registry.json": json.dumps({"rows": [{**row, "expected_scope": scope}]}),
+                    "gate/runner/rows/labels.py": script.format(want),
+                }
+                sides = ({LABELS: text, **others} for text in (CHECKS, _edited(CHECKS, SECTION)))
+                got, differ = _strings_only(*sides, SECTION)
+                self.assertEqual((len(got), differ), (refused, ()), got)
+                self.assertTrue(all("gate/runner/rows/labels.py names the module" in line for line in got), got)
 
     def test_a_label_a_driver_looks_for_is_refused(self) -> None:
         driver = 'PATH = "pkg/test_labels.py"\nWANT = "{}"\n'

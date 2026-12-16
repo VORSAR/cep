@@ -1,18 +1,25 @@
 """The Python rename proof's strings: the string constants that spell an old name, the literals entries the token rule
 (rename_pairing.py) judges or, in a map that holds nothing else, the labels they edit, and the kept strings a
-non-literal lookup could reach."""
+non-literal lookup could reach.
+
+A map of literals alone is refused wherever the proof cannot tell that a string is only shown to a reader. Two readers
+it does not see, so each edit is printed for the reviewers: a script that finds the module by a pattern of its own (a
+gate row's is read from gate/registry.json) and looks for the text it prints, and another file that counts, measures or
+digests the module's text, which an edited comment changes too. An entry in a file that is no Python is rule T's
+(rename_others.py), which takes renames only."""
 
 import ast
 import dataclasses
 import functools
 import inspect
 import io
+import json
 import re
 import tokenize
 import unittest
 import warnings
 
-from gate.bench import rename_map, rename_pairing, rename_repo, rename_scan, rename_scopes
+from gate.bench import rename_map, rename_pairing, rename_repo, rename_rows, rename_scan, rename_scopes
 from gate.bench.rename_lookups import GETTER_FACTORIES, LOOKUP_BUILTINS, argparse_cli_strings
 
 # The tokens that hold string text: a whole string or bytes token, or one constant part of an f-string or t-string.
@@ -504,13 +511,19 @@ def between_quotes(s: str) -> str:
 
 NOT_ONE_STRING = "is not an edit inside one string constant"
 MORE_THAN_A_LABEL = "may be more than a label"
-# The names and attributes through which code reads a namespace as data, where a name's readers do not show.
-NAMESPACE_READS = frozenset({"locals", "globals", "vars", "eval", "exec", "dir", "__dict__", "f_locals", "f_globals"})
+# The names through which code reads or writes a namespace as data, where a name's readers do not show.
+NAMESPACE_READS = frozenset({"locals", "globals", "vars", "eval", "exec", "dir", "setattr", "modules", "attrgetter"})
+NAMESPACE_READS |= frozenset({"__dict__", "__globals__", "f_locals", "f_globals", "_getframe"})
 # The names that load a module from its path or its name held in a string.
 MODULE_LOADERS = frozenset({"spec_from_file_location", "SourceFileLoader", "run_path", "run_module", "import_module"})
-MODULE_LOADERS |= frozenset({"__import__", "exec"})
+MODULE_LOADERS |= frozenset({"resolve_name", "loadTestsFromName", "loadTestsFromNames", "__import__", "exec"})
 # The names through which a module may read what it, or a script it runs, prints.
 OUTPUT_CAPTURES = frozenset({"redirect_stdout", "redirect_stderr", "StringIO", "dup2", "subprocess", "popen", "patch"})
+OUTPUT_CAPTURES |= frozenset({"setattr"})
+# The modules that read a module's own text.
+SOURCE_READERS = frozenset({"inspect", "linecache"})
+# The calls between __file__ and the directory a module may find by it.
+PATH_FORMS = frozenset({"abspath", "realpath", "normpath", "fspath", "str", "Path", "resolve", "absolute"})
 # The names through which Python code starts a process.
 PROCESS_STARTERS = frozenset({"subprocess", "popen", "system", "posix_spawn", "posix_spawnp", "execv", "execvp"})
 STANDARD_STREAMS = frozenset({"sys.stdout", "sys.stderr"})
@@ -672,9 +685,8 @@ class _LabelReads:
             for n in ast.walk(self.module.tree)
             if isinstance(n, ast.Constant) and (n.lineno, n.col_offset, n.end_lineno, n.end_col_offset) == place
         )
-        for statement in ast.walk(self.module.tree):
-            if isinstance(statement, ast.ImportFrom) and any(alias.name == "*" for alias in statement.names):
-                return self.at(statement, "imports every name of a module, which may bind any name the string goes to")
+        if self.module_reads:
+            return self.module_reads
         pending: list[tuple[ast.expr, Place]] = [(node, ())]
         seen: set[tuple[ast.expr, Place]] = set()
         while pending:
@@ -700,7 +712,9 @@ class _LabelReads:
                 return []
             case ast.FormattedValue(value=value) if value is node:
                 return self.holders_of_text(self.parents[parent], place)
-            case ast.JoinedStr() | ast.BinOp(op=ast.Add()):
+            case ast.JoinedStr():
+                return self.holders_of_text(parent, place)
+            case ast.BinOp(op=ast.Add(), left=left, right=right) if _is_text(left if right is node else right):
                 return self.holders_of_text(parent, place)
             case ast.BinOp(op=ast.Mod(), left=ast.Constant(value=str()), right=right) if right is node:
                 return [(parent, ())]  # an argument of a % format, shown in the text it makes
@@ -753,10 +767,8 @@ class _LabelReads:
         item has readers the proof does not see."""
         if not isinstance(name, rename_scopes.Binding) or (name.scope and name.holder < 0):
             return self.at(at, "binds it to what is no plain name")
-        if self.namespace_read:
-            return self.namespace_read
-        if not name.scope and name.holder < 0 and self.importer:
-            return self.importer
+        if name.name.startswith("__") and name.name.endswith("__"):
+            return self.at(at, f"binds it to {name.name}, which Python or a tool reads")
         return [
             (node, place)
             for node, found in self.references.items()
@@ -764,39 +776,58 @@ class _LabelReads:
         ]
 
     @functools.cached_property
-    def namespace_read(self) -> str:
-        """The first place where the module reads its names as data; "" when it has none."""
-        read = next((node for node in ast.walk(self.module.tree) if _spelling(node) in NAMESPACE_READS), None)
-        return self.at(read, f"reads names as data ({_spelling(read)})") if read else ""
+    def module_reads(self) -> str:
+        """Why any string of the module may be read unseen: it imports every name of a module, which may then bind any
+        name the string goes to, it reads its names or its own text as data, or another module may read it; "" for a
+        module that does none of these."""
+        named = _naming(self.module)
+        for node in ast.walk(self.module.tree):
+            if isinstance(node, ast.alias) and node.name == "*":
+                return self.at(node, "imports every name of a module")
+            if reads := _spelled(node) & NAMESPACE_READS:
+                return self.at(node, f"reads names as data ({min(reads)})")
+            names_itself = (
+                isinstance(node, ast.Constant) and isinstance(node.value, str) and named.fullmatch(node.value)
+            )
+            own_file = isinstance(node, ast.Name) and node.id == "__file__" and not self.finds_directory(node)
+            if names_itself or own_file or _spelled(node) & SOURCE_READERS:
+                return self.at(node, f"may read the module's own text (`{_first_line(node)}`)")
+        return self.importer
+
+    def finds_directory(self, node: ast.expr) -> bool:
+        """Whether the module's path in node goes only to the directory it names: dirname of it, or .parent."""
+        parent = self.parents[node]
+        while isinstance(parent, (ast.Call, ast.Attribute)) and _last_name(parent) in PATH_FORMS:
+            parent = self.parents[parent]
+        return _last_name(parent) in ("dirname", "parent", "parents")
 
     @functools.cached_property
     def capture(self) -> str:
-        """Why what the module prints may be read in a process of its own or another module's; "" when nothing does."""
-        found = next((node for node in ast.walk(self.module.tree) if _captures_output(node)), None)
-        return self.at(found, f"may read what is printed ({_spelling(found)})") if found else self.importer
+        """The first place in the module, or in one it imports through any number of modules, that may read what is
+        printed; "" when there is none."""
+        pending, seen = [self.module], {self.module.module}
+        while pending:
+            module = pending.pop(0)
+            for node in ast.walk(module.tree):
+                if reads := _output_captures(node):
+                    return f"{module.path}:{getattr(node, 'lineno', 0)} may read what is printed ({min(reads)})"
+            for name in sorted(_imported_names(module) & self.index.keys() - seen):
+                seen.add(name)
+                pending.append(self.index[name])
+        return ""
 
     @functools.cached_property
     def importer(self) -> str:
         """The first module that imports this one, under any package (a script's directory may be on sys.path), or that
-        names it and loads modules from strings: it may read the module's names."""
+        names it and loads modules from strings: it may read the module's names, as the module itself may that way."""
         own = self.module.module.rpartition(".")[2]
         spelled = re.compile(rf"(?<!\w){re.escape(own)}(?!\w)")
         for _, other in sorted(self.index.items()):
-            if other.path == self.module.path:
-                continue
-            names, strings = [], []
-            for node in ast.walk(other.tree):
-                match node:
-                    case ast.Import(names=aliases):
-                        names += [a.name for a in aliases]
-                    case ast.ImportFrom(module=source, names=aliases):
-                        names += [source or "", *(a.name for a in aliases)]
-                    case ast.Constant(value=str(value)):
-                        strings.append(value)
-            if any(own in name.split(".") for name in names):
+            nodes = list(ast.walk(other.tree))
+            if any(own in name.split(".") for name in _imported_names(other)):
                 return f"{other.path} imports the module"
-            loads = any(_spelling(node) in MODULE_LOADERS for node in ast.walk(other.tree))
-            if loads and any(spelled.search(value) for value in strings):
+            strings = [n.value for n in nodes if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+            if any(map(spelled.search, strings)) and any(_spelled(node) & MODULE_LOADERS for node in nodes):
                 return f"{other.path} names the module and loads modules from strings"
         return ""
 
@@ -868,7 +899,7 @@ class _LabelReads:
         self_name = self.references.get(call.func.value)
         receiver = self.hierarchy.receiver_class(self_name)
         if (
-            any(isinstance(n, (ast.With, ast.AsyncWith, ast.Try, ast.TryStar)) for n in around)
+            any(isinstance(n, (ast.With, ast.AsyncWith, ast.Try, ast.TryStar, ast.GeneratorExp)) for n in around)
             or not (isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)) and method.name.startswith("test"))
             or method.decorator_list
             or not (isinstance(owner, ast.ClassDef) and self.parents[owner] is self.module.tree)
@@ -877,7 +908,8 @@ class _LabelReads:
             or not hasattr(unittest.TestCase, name)
             or not all(self.is_test_case(cls) and self.keeps(cls, name) for cls in self.family(receiver))
             or any(r == self_name and isinstance(n.ctx, (ast.Store, ast.Del)) for n, r in self.references.items())
-            or any(isinstance(n, ast.Attribute) and n.attr == method.name for n in self.references)
+            or any(method.name in _spelled(n) for n in self.parents)
+            or any(_last_name(n) in (name, *FAILURE_HOOKS) and _is_stored(n) for n in self.parents)
             or self.runs_itself(receiver)
         ):
             return False
@@ -896,8 +928,7 @@ class _LabelReads:
         return not any(self.hierarchy.lookup(cls, hook) for hook in (assertion, *FAILURE_HOOKS))
 
     def runs_itself(self, cls: rename_scopes.Binding) -> bool:
-        """Whether code may run the test class and read its failures: the module names it but as a base, reads names
-        as data, or is imported by another."""
+        """Whether code may run the test class and read its failures: the module names it but as a base."""
         reads = self.reads(cls, self.module.tree, ())
         return isinstance(reads, str) or any(not isinstance(self.parents[node], ast.ClassDef) for node, _ in reads)
 
@@ -915,10 +946,13 @@ class _LabelReads:
         return ""
 
     def is_test_case(self, cls: rename_scopes.Binding) -> bool:
-        """Whether every class the test class derives from is a repo class or unittest's TestCase itself."""
+        """Whether every class the test class derives from is a repo class or unittest's TestCase itself, and none
+        compares a type its own way, by a function the message is handed to."""
         for owner in self.hierarchy.mro(cls):
             node = self.hierarchy.node(owner)
             if node is None or node.keywords or node.decorator_list:
+                return False
+            if any("addTypeEqualityFunc" in _spelled(part) for part in ast.walk(node)):
                 return False
             imports = rename_repo.external_imports(self.index, self.index[owner.module].tree)
             for base in node.bases:
@@ -933,32 +967,85 @@ def _first_line(node: ast.AST) -> str:
     return ast.unparse(node).partition("\n")[0][:60]
 
 
-def _spelling(node: ast.AST | None) -> str:
-    """The name a name or an attribute spells, "" for any other node."""
-    return node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else ""
+def _spelled(node: ast.AST) -> set[str]:
+    """Each name a name, an attribute or an import spells, so that an import's `as` hides none."""
+    match node:
+        case ast.Name(id=name) | ast.Attribute(attr=name):
+            return {name}
+        case ast.alias(name=name) | ast.ImportFrom(module=str(name)):
+            return set(name.split("."))
+    return set()
 
 
-def _captures_output(node: ast.AST) -> bool:
-    """Whether a node names what may read the printed text, or puts another object in print's or a stream's place."""
-    is_stored = isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store)
-    return (is_stored and _spelling(node) in ("stdout", "stderr", "print")) or _spelling(node) in OUTPUT_CAPTURES
+def _last_name(node: ast.AST) -> str:
+    """The name an attribute, or the function a call calls, ends on; "" for any other node."""
+    function = node.func if isinstance(node, ast.Call) else node
+    return function.id if isinstance(function, ast.Name) else getattr(function, "attr", "")
+
+
+def _is_stored(node: ast.AST) -> bool:
+    return isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store)
+
+
+def _is_text(node: ast.expr) -> bool:
+    """Whether an expression is a text as written: a string, an f-string or a + of them."""
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return _is_text(node.left) and _is_text(node.right)
+    return isinstance(node, ast.JoinedStr) or (isinstance(node, ast.Constant) and isinstance(node.value, str))
+
+
+def _output_captures(node: ast.AST) -> set[str]:
+    """The names by which a node may read the printed text, or put another object in print's or a stream's place."""
+    return _spelled(node) & (OUTPUT_CAPTURES | ({"stdout", "stderr", "print"} if _is_stored(node) else set()))
+
+
+def _imported_names(module: rename_scopes.PyModule) -> set[str]:
+    """Each dotted name the module's imports may load: a module, a name of one, the packages around it, and each of
+    them beside the module, where a script or a relative import finds it."""
+    names: set[str] = set()
+    for node in ast.walk(module.tree):
+        if isinstance(node, ast.Import):
+            names |= {alias.name for alias in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            source = f"{node.module}." if node.module else ""
+            names |= {node.module or "", *(source + alias.name for alias in node.names)}
+    parts = [name.split(".") for name in names if name]
+    names = {".".join(p[:k]) for p in parts for k in range(1, len(p) + 1)}
+    package = module.module.rpartition(".")[0]
+    return names | {f"{package}.{name}" for name in names if package}
+
+
+def _naming(module: rename_scopes.PyModule) -> re.Pattern[str]:
+    """A path or a dotted name that ends on the module's name, or on a name in it, as one word of a string."""
+    name = re.escape(module.module.rpartition(".")[2])
+    return re.compile(rf"(?<!\S)[\w./-]*(?<!\w){name}(?:\.\w+)*(?!\S)")
 
 
 def _runners(module: rename_scopes.PyModule, after: _SourceSide) -> list[tuple[str, list[str]]]:
-    """Each file that can run the module and read what it prints, with its strings: the module's path or dotted name
-    is one of them, or a word of one in a file that starts processes or holds no Python."""
-    name = module.module.rpartition(".")[2]
-    named = re.compile(rf"(?<!\S)[\w./-]*(?<!\w){re.escape(name)}(?:\.\w+)*(?!\S)")
+    """Each file that can run the module and read what it prints, with its strings: the script of a gate row whose
+    scope lists the module, and a file one of whose strings is the module's path or dotted name, or has it as a word
+    where the file starts processes or holds no Python."""
+    name, named = module.module.rpartition(".")[2], _naming(module)
     trees = {other.path: other.tree for other in after.index.values()}
+    rows = _row_scripts(module.path, after.texts.get(rename_map.REGISTRY_FILE, ""))
     found: list[tuple[str, list[str]]] = []
     for path, text in sorted(after.texts.items()):
-        if path == module.path or PROSE.search(path) or name not in text:
+        if path == module.path or PROSE.search(path) or not (name in text or path in rows):
             continue
         strings = _strings_of(path, text, trees.get(path))
-        runs = path not in trees or any(_spelling(node) in PROCESS_STARTERS for node in ast.walk(trees[path]))
-        if any(named.search(string) if runs else named.fullmatch(string) for string in strings):
+        runs = path not in trees or any(_spelled(node) & PROCESS_STARTERS for node in ast.walk(trees[path]))
+        if path in rows or any(named.search(string) if runs else named.fullmatch(string) for string in strings):
             found.append((path, strings))
     return found
+
+
+def _row_scripts(path: str, registry: str) -> frozenset[str]:
+    """The words of the commands of the gate rows whose scope lists a path, the scripts that run it among them."""
+    if not registry:
+        return frozenset()
+    rows = [row for row in rename_rows.registry_rows(registry) if rename_rows.holds(row, path)]
+    commands = [row.get("command") or [] for row in json.loads(registry)["rows"]]
+    return frozenset(word for row in rows for word in commands[row.index])
 
 
 def _strings_of(path: str, text: str, tree: ast.Module | None) -> list[str]:
