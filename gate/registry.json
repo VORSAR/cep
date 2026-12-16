@@ -1297,7 +1297,7 @@
         ":(glob,exclude)gate/proofs/drivers/test_shim_forged_pass.py",
         ":(glob,exclude)gate/proofs/drivers/test_tripwire_planted.py"
       ],
-      "min_wants": 18,
+      "min_wants": 19,
       "lands_in": "S1.1a-1",
       "exclusive": true,
       "command": [
