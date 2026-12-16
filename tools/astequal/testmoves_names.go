@@ -7,6 +7,8 @@ import (
 	"go/types"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // A test binary and a package have names a test can read: os.Args[0] is the binary's path, a stack names functions by
@@ -38,7 +40,7 @@ var typeNamingObjects = map[string]bool{
 // does a registration on flag.CommandLine. A failure's text, which the testing package's methods format, is no read: no
 // passing test sees it.
 func nameRefusals(c *typeCheckedSide, p movedPair, node ast.Node, info *types.Info) []string {
-	r := nameReader{c: c, info: info, unread: unreadArgs(info, node), testTypes: declaresTestType(c, node)}
+	r := nameReader{c: c, info: info, unread: unreadArgs(info, node), testTypes: testTypeNames(c, node)}
 	ast.Inspect(node, func(n ast.Node) bool {
 		if call, ok := n.(*ast.CallExpr); ok && isFlagCall(call, info) {
 			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && isCommandLine(sel.X, info) {
@@ -58,32 +60,74 @@ func nameRefusals(c *typeCheckedSide, p movedPair, node ast.Node, info *types.In
 	return refused
 }
 
-// nameReader finds the reads of one declaration: unread are the names that read nothing, and testTypes reports that the
-// declaration's package has a type of a test file, which a value of an interface type may then hold.
+// nameReader finds the reads of one declaration: unread are the names that read nothing, and testTypes the types the
+// test files of the declaration's package declare, as %T spells each, which a value of an interface type may then hold.
 type nameReader struct {
 	c         *typeCheckedSide
 	info      *types.Info
 	unread    map[*ast.Ident]bool
-	testTypes bool
+	testTypes []string
 }
 
-// reads is what the node itself reads of nameRefusals' names, as <package>.<Name>; "" for nothing.
+// reads is what the node itself reads of nameRefusals' names, as <package>.<Name> or in words; "" for nothing.
 func (r nameReader) reads(n ast.Node) string {
-	switch n := n.(type) {
+	e, ok := n.(ast.Expr)
+	if !ok {
+		return ""
+	}
+	if text, isConst := constantText(r.info, e); isConst {
+		return r.namesTestType(text)
+	}
+	switch e := e.(type) {
 	case *ast.Ident:
-		obj := r.info.Uses[n]
-		if obj == nil || obj.Pkg() == nil || r.unread[n] {
-			return ""
-		}
-		if namingObjects[[2]string{obj.Pkg().Path(), memberName(obj)}] || r.testTypes && spellsType(obj) {
-			return obj.Pkg().Name() + "." + obj.Name()
-		}
+		return r.readsObject(e)
 	case *ast.CallExpr:
-		if r.printsTestType(n) {
-			return "fmt." + calledFunc(r.info, n).Name()
+		if r.printsTestType(e) {
+			return "fmt." + calledFunc(r.info, e).Name()
 		}
 	}
 	return ""
+}
+
+// readsObject is reads for a name: one of namingObjects, or what of package reflect spells a type.
+func (r nameReader) readsObject(id *ast.Ident) string {
+	obj := r.info.Uses[id]
+	if obj == nil || obj.Pkg() == nil || r.unread[id] {
+		return ""
+	}
+	if namingObjects[[2]string{obj.Pkg().Path(), memberName(obj)}] || len(r.testTypes) > 0 && spellsType(obj) {
+		return obj.Pkg().Name() + "." + obj.Name()
+	}
+	return ""
+}
+
+// namesTestType is how a constant of the code holds the name of a type a test file declares: it is a template that
+// prints a value's type, or it spells the name with its package, as an error or a panic about a value of the type does.
+// "" when it does neither. Text compared with such a message in another way (its length, a part without the package) is
+// not seen.
+func (r nameReader) namesTestType(text string) string {
+	printsType := strings.Contains(text, "%T") || strings.Contains(text, "%#v")
+	if len(r.testTypes) > 0 && printsType && strings.Contains(text, "{{") && strings.Contains(text, "printf") {
+		return "a template's printf of a type"
+	}
+	for _, name := range r.testTypes {
+		for rest := text; ; {
+			_, after, found := strings.Cut(rest, name)
+			if !found {
+				break
+			}
+			if next, _ := utf8.DecodeRuneInString(after); !isIdentifierRune(next) {
+				return "the name " + name
+			}
+			rest = after
+		}
+	}
+	return ""
+}
+
+// isIdentifierRune reports a rune that continues an identifier.
+func isIdentifierRune(r rune) bool {
+	return r == '_' || r != utf8.RuneError && (unicode.IsLetter(r) || unicode.IsDigit(r))
 }
 
 // memberName is an object's name, after a dot when it is a method or a field.
@@ -115,7 +159,7 @@ func spellsType(obj types.Object) bool {
 // the type it describes.
 func (r nameReader) printsTestType(call *ast.CallExpr) bool {
 	fn := calledFunc(r.info, call)
-	if !r.testTypes || fn == nil || fn.Pkg() == nil || fn.Pkg().Path() != "fmt" {
+	if len(r.testTypes) == 0 || fn == nil || fn.Pkg() == nil || fn.Pkg().Path() != "fmt" {
 		return false
 	}
 	return slices.ContainsFunc(fmtPrintedArgs(r.info, call), func(arg printedArg) bool {
@@ -156,10 +200,11 @@ func spelledParts(t types.Type) []types.Type {
 	return innerTypes(t)
 }
 
-// declaresTestType reports whether some test file of the package holding node declares a type, at package level or in a
-// function.
-func declaresTestType(c *typeCheckedSide, node ast.Node) bool {
+// testTypeNames are the types the test files of the package holding node declare, at package level or in a function, as
+// <package>.<Name>, sorted.
+func testTypeNames(c *typeCheckedSide, node ast.Node) []string {
 	file := c.fset.Position(node.Pos()).Filename
+	var names []string
 	for _, cu := range c.units {
 		if !slices.Contains(cu.unit.files, file) {
 			continue
@@ -167,11 +212,12 @@ func declaresTestType(c *typeCheckedSide, node ast.Node) bool {
 		for id, obj := range cu.info.Defs {
 			if _, isType := obj.(*types.TypeName); isType &&
 				strings.HasSuffix(c.fset.Position(id.Pos()).Filename, "_test.go") {
-				return true
+				names = append(names, cu.pkg.Name()+"."+obj.Name())
 			}
 		}
 	}
-	return false
+	slices.Sort(names)
+	return slices.Compact(names)
 }
 
 // unreadArgs are the names of os.Args in node that read nothing of it: the whole variable assigned a new value, or

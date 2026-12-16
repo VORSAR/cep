@@ -23,8 +23,8 @@ import (
 // is not here fails its type check with exportImporter's "no export data for <path>", which names this list.
 func fixtureImports() []string {
 	return []string{
-		"container/list", "embed", "encoding/gob", "encoding/json", "encoding/xml", "errors", "fmt", "image", "io",
-		"iter", "log", "log/slog", "reflect", "runtime/pprof", "strings", "testing", "text/template", "time",
+		"container/list", "embed", "encoding/gob", "encoding/json", "encoding/xml", "errors", "fmt", "go/parser", "image", "io",
+		"iter", "log", "log/slog", "os/exec", "reflect", "runtime/pprof", "strings", "testing", "text/template", "time",
 		"go.uber.org/goleak",
 	}
 }

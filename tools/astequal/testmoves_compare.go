@@ -296,14 +296,15 @@ func (mp *moveProof) pairwiseDiffer() []string {
 	defer restoreSpellings(rb)
 	defer restoreSpellings(ra)
 	remapKeys(rb, mp.kappa.apply)
+	byName := opensByName(bc, declNodes(bc, mp.pairs))
 	var differ []string
 	for _, p := range mp.pairs {
 		bNode, aNode := declNodeOf(bc, p.before), declNodeOf(ac, p.after)
 		if bNode == nil || aNode == nil {
 			continue
 		}
-		bForm := &pathForm{dir: mustTestObject(p.path).dir, tracked: mp.before.tracked}
-		aForm := &pathForm{dir: mustTestObject(p.afterPath).dir, tracked: mp.after.tracked}
+		bForm := &pathForm{dir: mustTestObject(p.path).dir, tracked: mp.before.tracked, byName: byName}
+		aForm := &pathForm{dir: mustTestObject(p.afterPath).dir, tracked: mp.after.tracked, byName: byName}
 		bText, aText := unqualifiedText(bc, bNode, bForm), unqualifiedText(ac, aNode, aForm)
 		if bText != aText {
 			differ = append(differ, fmt.Sprintf("%s differs from %s moved", p.afterPath, p.path))
@@ -322,25 +323,27 @@ func restoreSpellings(r *rewrittenSide) {
 
 // unqualifiedText prints a declaration node as one token per line: each node's type with its identifier name,
 // literal value or operator, a selector on an imported package name as its object alone, a path-shaped string literal
-// as form reads it (when form is set), comments left out, and a closing line after each node's children; an Example's
-// output comment, which go test checks, follows as the canonical form prints it.
+// as form reads it (when form is set) and any other constant the code opens after its path, comments left out, and a
+// closing line after each node's children; an Example's output comment, which go test checks, follows as the canonical
+// form prints it.
 func unqualifiedText(c *typeCheckedSide, node ast.Node, form *pathForm) string {
 	name := c.fset.Position(node.Pos()).Filename
 	info := c.typeInfoOfFile(name)
-	reads := fileReadArgs(info, node)
+	paths := opened(info, node)
 	var b strings.Builder
 	ast.Inspect(node, func(n ast.Node) bool {
+		if p, ok := form.pathOf(info, n, paths); ok {
+			fmt.Fprintf(&b, "%T path:%s\n", n, p)
+			if _, isLit := n.(*ast.BasicLit); isLit {
+				return true
+			}
+		}
 		switch x := n.(type) {
 		case nil:
 			b.WriteString(")\n")
 			return false
 		case *ast.CommentGroup, *ast.Comment:
 			return false
-		case *ast.BasicLit:
-			if p, ok := form.literal(x, reads[x]); ok {
-				fmt.Fprintf(&b, "%T path:%s\n", x, p)
-				return true
-			}
 		case *ast.SelectorExpr:
 			if id, ok := x.X.(*ast.Ident); ok && isPackageName(info, id) {
 				fmt.Fprintf(&b, "%T %s\n)\n", x.Sel, x.Sel.Name)
@@ -445,12 +448,6 @@ func (mp *moveProof) exemptions(moved closureMap) exemptions {
 		ex.accounted[f] = true
 	}
 	return ex
-}
-
-// mustTestObject parses a path the loader has accepted.
-func mustTestObject(p string) testObject {
-	o, _ := parseTestObject(p)
-	return o
 }
 
 // accountedFiles are the changed _test.go files of side s (type-checked as c) that the other side lacks and every

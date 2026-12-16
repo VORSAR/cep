@@ -132,3 +132,9 @@ func isPyModule(s string) bool { return pyModulePattern.MatchString(s) }
 func isPyTestModule(module string) bool {
 	return strings.HasPrefix(module[strings.LastIndex(module, ".")+1:], "test_")
 }
+
+// mustTestObject parses a path the loader has accepted.
+func mustTestObject(p string) testObject {
+	o, _ := parseTestObject(p)
+	return o
+}
