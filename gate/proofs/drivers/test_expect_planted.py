@@ -44,11 +44,6 @@ T2_1002 = "{tenantId: 't2', appId: 'rogue', ts: timestamp '2026-01-01T10:02:00Z'
 INDENT_07_36 = " " * 30  # 07's line 36, the second then-record of block 5
 
 
-def go() -> str:
-    tool = support.tool("go")
-    return os.path.join(support.home(support.real_cache(), "go"), tool.path_dir, tool.command)
-
-
 class ExpectPlanted(support.DriverTest):
     def setUp(self):
         super().setUp()
@@ -62,7 +57,7 @@ class ExpectPlanted(support.DriverTest):
         self.world.copy("go.mod")
         self.world.copy("go.sum")
         out, err = os.path.join(self.world.root, "list.stdout"), os.path.join(self.world.root, "list.stderr")
-        argv = [go(), "list", "-deps", "-test", "-f", MAIN_DIRS, "./conformance"]
+        argv = [support.tool_executable("go"), "list", "-deps", "-test", "-f", MAIN_DIRS, "./conformance"]
         env = {**self.world.env, **GO_ENV}
         code = support.run_process(argv, cwd=support.REPO, env=env, out=out, err=err, cap_s=support.RUN_CAP_S)
         self.assertEqual(code, 0, support.read_text(err))

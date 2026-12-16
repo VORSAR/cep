@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the expect driver runs go list through support.tool_executable(\"go\"); its copy, go(), is gone",
+  "changed": [
+    {
+      "id": "py:gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_the_clean_corpus_passes",
+      "finding": "ARCH-P-3",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-65.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_a_wrong_expected_value_is_red_naming_the_attribute",
+      "finding": "ARCH-P-3",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-65.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_an_expected_output_the_rule_never_emits_is_red",
+      "finding": "ARCH-P-3",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-65.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_an_output_the_then_list_lacks_is_red",
+      "finding": "ARCH-P-3",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-65.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_outputs_in_another_order_are_red",
+      "finding": "ARCH-P-3",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-65.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_an_output_under_an_empty_then_is_red",
+      "finding": "ARCH-P-3",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-65.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_a_wrong_expected_timestamp_is_red",
+      "finding": "ARCH-P-3",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-65.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_empty_corpus_is_red",
+      "finding": "ARCH-P-3",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-65.json"
+        ]
+      }
+    }
+  ]
+}
