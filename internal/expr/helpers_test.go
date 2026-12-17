@@ -61,7 +61,9 @@ func (r row) Table(id int) *table.Version {
 
 func attrRef(name string) model.Expr { return model.Expr{Kind: model.ExprAttr, Name: name} }
 
-func qa(q, name string) model.Expr { return model.Expr{Kind: model.ExprAttr, Qualifier: q, Name: name} }
+func qualifiedAttrRef(q, name string) model.Expr {
+	return model.Expr{Kind: model.ExprAttr, Qualifier: q, Name: name}
+}
 
 func lit(v any) model.Expr {
 	l := model.Literal{}
