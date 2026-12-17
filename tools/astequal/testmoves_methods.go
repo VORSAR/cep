@@ -92,13 +92,18 @@ func testMethods(s side, dir string) (methods []testMethod, asked map[string]boo
 	return slices.DeleteFunc(methods, func(m testMethod) bool { return m.typ == "" }), asked
 }
 
-// methodsOf are the methods a file declares, each with the name its receiver's type is written by.
+// methodsOf are the methods a file declares, each with the name its receiver's type is written by. A receiver that
+// names no type is left out: the compiler refuses it, the parser does not, and a file no build compiles may hold one.
 func methodsOf(f *ast.File, fset *token.FileSet) []testMethod {
 	var methods []testMethod
 	for _, decl := range f.Decls {
-		if d, ok := decl.(*ast.FuncDecl); ok && d.Recv != nil {
+		d, ok := decl.(*ast.FuncDecl)
+		if !ok || d.Recv == nil || len(d.Recv.List) == 0 {
+			continue
+		}
+		if typ := baseTypeIdent(d.Recv.List[0].Type); typ != nil {
 			at := fset.Position(d.Pos())
-			methods = append(methods, testMethod{typ: baseTypeIdent(d.Recv.List[0].Type).Name, name: d.Name.Name,
+			methods = append(methods, testMethod{typ: typ.Name, name: d.Name.Name,
 				at: fmt.Sprintf("%s:%d", at.Filename, at.Line)})
 		}
 	}

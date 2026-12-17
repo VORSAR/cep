@@ -84,6 +84,30 @@ func TestMoveOfCodeThatMaySeeATestFilesMethodIsRefused(t *testing.T) {
 	})
 }
 
+// A file no build compiles may give a method a receiver that only the parser takes: it names no type, so the method is
+// no type's.
+func TestMoveBesideAMethodOfNoTypeIsEqual(t *testing.T) {
+	t.Parallel()
+	testA := func(pkg string) string {
+		return emptyTest(pkg, "TestA") + "\ntype res struct{}\n\nfunc (res) Run() {}\n"
+	}
+	for _, receiver := range []string{"()", "([]int)", "(func())", "(struct{})"} {
+		t.Run(receiver, func(t *testing.T) {
+			t.Parallel()
+			before, after := fuzzSides(map[string]string{
+				"p/x_test.go": "//go:build never\n\npackage p\n\nfunc " + receiver + " Run() {}\n",
+				"q/x_test.go": "//go:build never\n\npackage q\n\nfunc " + receiver + " Run() {}\n"},
+				map[string]string{"p/a_test.go": testA("p")}, map[string]string{"q/a_test.go": testA("q")})
+			dir, from, to := kindRepo(t, before, after, `{"schema": 2, "commit": "test(q): TestA moves to q", "moves": `+
+				`[{"from": "p", "to": "q", "decls": ["p/p.TestA", "p/p.res", "p/p.res.Run"], "qualifiers": {}, "copies": []}]}`+
+				"\n")
+			if code, stdout, stderr := renamesIn(dir, kindMapPath, from, to); code != 0 || stderr != "" {
+				t.Fatalf("exit %d, stdout %q, stderr %q; want exit 0", code, stdout, stderr)
+			}
+		})
+	}
+}
+
 // What the moved code cannot see refuses nothing.
 func TestMoveOfCodeThatCannotSeeATestFilesMethodIsEqual(t *testing.T) {
 	t.Parallel()

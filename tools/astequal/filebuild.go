@@ -73,11 +73,16 @@ func splitNamesRefusal(reshapes []testReshape) string {
 }
 
 // moveBuildRefusals refuse each declaration of move i that lands, at the after side ac, in a file go builds differently
-// from the one it leaves, by the files' names or by a // +build line of either. A //go:build line is buildDiffer's.
+// from the one it leaves, by the files' names or by a // +build line of either, and each that lands in none: the name
+// is there, but a library's type gives it (unfoundRefusals). A //go:build line is buildDiffer's.
 func moveBuildRefusals(bc, ac *typeCheckedSide, i int, mv testMove) []string {
 	var refused []string
 	for _, p := range resolvedMovePairs(bc, ac, i, mv) {
 		if p.before == nil || p.after == nil {
+			continue
+		}
+		if declNodeOf(ac, p.after) == nil {
+			refused = append(refused, unfoundRefusals(bc, ac, p)...)
 			continue
 		}
 		from, to := bc.fset.Position(p.before.Pos()).Filename, ac.fset.Position(p.after.Pos()).Filename
