@@ -54,7 +54,7 @@ jobs:
           path: .gate/ci/lint/
           if-no-files-found: ignore
   test:
-    runs-on: macos-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CEP_MACOS_RUNNER || 'macos-latest' }}
     timeout-minutes: 46
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -88,7 +88,7 @@ jobs:
           path: .gate/ci/test/
           if-no-files-found: ignore
   pytests:
-    runs-on: macos-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CEP_MACOS_RUNNER || 'macos-latest' }}
     timeout-minutes: 38
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -122,7 +122,7 @@ jobs:
           path: .gate/ci/pytests/
           if-no-files-found: ignore
   pytests-runner:
-    runs-on: macos-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CEP_MACOS_RUNNER || 'macos-latest' }}
     timeout-minutes: 38
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -156,7 +156,7 @@ jobs:
           path: .gate/ci/pytests-runner/
           if-no-files-found: ignore
   pytests-bench:
-    runs-on: macos-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CEP_MACOS_RUNNER || 'macos-latest' }}
     timeout-minutes: 38
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
