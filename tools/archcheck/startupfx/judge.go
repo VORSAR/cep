@@ -329,11 +329,11 @@ func (w *walker) declared(fn *types.Func) string {
 
 // body is the first effect of the function fn's body, followed from source.
 func (w *walker) body(fn *types.Func) string {
-	fd := w.p.decls[fn]
-	if fd == nil {
+	src := w.p.funcSource(fn)
+	if src.decl == nil {
 		return "its source is not read"
 	}
-	return w.followed(code{k: w.p.owner[fd], node: fd, typ: fd.Type, body: fd.Body})
+	return w.followed(code{k: src.k, node: src.decl, typ: src.decl.Type, body: src.decl.Body})
 }
 
 // code is the body a call runs, the declaration or literal it is of, and the package whose syntax info describes it.

@@ -99,18 +99,18 @@ func (w *walker) methodFault(name string, t types.Type) string {
 // package's own files before its test files, which it orders by name, so a variable of the former starts before every
 // one of the latter; and a package starts after all it imports. seen are the functions read already.
 func (p *program) lateVariable(fn *types.Func, pkgPath string, seen map[*types.Func]bool) string {
-	fd := p.decls[fn.Origin()]
-	if fd == nil || seen[fn.Origin()] || !p.isModules(fn.Pkg()) {
+	src := p.funcSource(fn.Origin())
+	if src.decl == nil || seen[fn.Origin()] || !p.isModules(fn.Pkg()) {
 		return ""
 	}
 	seen[fn.Origin()] = true
 	late := ""
-	ast.Inspect(fd, func(n ast.Node) bool {
+	ast.Inspect(src.decl, func(n ast.Node) bool {
 		id, ok := n.(*ast.Ident)
 		if !ok || late != "" {
 			return late == ""
 		}
-		switch obj := p.owner[fd].info.Uses[id].(type) {
+		switch obj := src.k.info.Uses[id].(type) {
 		case *types.Func:
 			late = p.lateVariable(obj, pkgPath, seen)
 		case *types.Var:
@@ -147,8 +147,12 @@ func isBuilder(fn *types.Func) bool {
 // isBuilt reports a package-level variable declared with a call of a builder that no code rebinds.
 func (w *walker) isBuilt(e ast.Expr) bool {
 	v, ok := w.callee(e).(*types.Var)
-	if !ok || !isPackageLevel(v) || w.p.initial[v] == nil || w.p.isRebound(v) {
+	if !ok || !isPackageLevel(v) {
 		return false
 	}
-	return w.p.walker(w.p.withBodies(w.p.initPkg[v]), nil).isBuilderCall(ast.Unparen(w.p.initial[v]))
+	src := w.p.varSource(v)
+	if src.value == nil || w.p.isRebound(v) {
+		return false
+	}
+	return w.p.walker(w.p.withBodies(src.k), nil).isBuilderCall(ast.Unparen(src.value))
 }
