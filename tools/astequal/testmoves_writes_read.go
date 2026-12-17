@@ -24,6 +24,7 @@ type runCode struct {
 	settings []setting
 	reads    []string // the package-level variables among its uses, by name
 	calls    []*ast.CallExpr
+	named    []calledAt                 // the calls among them that name what they call
 	vars     map[string][]*ast.Ident    // a package-level variable → the names of it
 	locals   map[token.Pos][]*ast.Ident // a local or a parameter, by where it is declared → the names of it
 	params   map[token.Pos]bool         // the parameters, by where they are declared; false for a function literal's
@@ -31,6 +32,15 @@ type runCode struct {
 	// returns are what its return statements, its function literals' among them, and its named results give
 	returns []ast.Expr
 	parents map[ast.Node]ast.Node
+	fields  map[token.Pos][]ast.Expr // the values it gives each field, by where that is declared, once asked for
+	unread  map[token.Pos]bool       // the fields it may give others
+}
+
+// calledAt is a call in a function's code, and the function or method it names.
+type calledAt struct {
+	rc *runCode
+	x  *ast.CallExpr
+	fn *types.Func
 }
 
 // runReader reads the declarations of one side on demand.
@@ -46,7 +56,9 @@ type runReader struct {
 	fixed      map[string]bool            // the variables holding an error no code can change (isFixedVar)
 	varTypes   map[string]types.Type      // a package-level variable's type, by name
 	values     map[string]typedValue      // a package-level variable → the one value it is declared with
-	madeByCall map[string]bool            // the variables holding what a call in their initialiser gives
+	bindsState map[string]bool            // the variables whose initialiser itself may give a function that keeps state
+	bindsOnce  map[string]bool            // those whose initialiser gives one that runs once
+	functions  map[string]functionKind    // the functions a variable holds (functionsOf), once asked for
 	made       map[string][]string        // a function → the types its code names, once asked for
 	held       map[string]map[string]bool // a variable → those whose memory it may refer to, once asked for
 	imported   []*types.Package           // the packages the module's files import
@@ -66,9 +78,9 @@ func newRunReader(c *typeCheckedSide) *runReader {
 	r := &runReader{c: c, k: newSymbolicKeyer(c, map[string]string{}), parts: map[string]func() *runCode{},
 		code: map[string]*runCode{}, types: map[string][]string{}, named: map[string][]*types.Func{},
 		initial: map[string][]string{}, makes: map[string][]string{}, fixed: map[string]bool{},
-		varTypes: map[string]types.Type{}, values: map[string]typedValue{}, madeByCall: map[string]bool{},
-		made: map[string][]string{}, held: map[string]map[string]bool{}, followed: map[valueAt]*valueUse{},
-		tests: map[string][]string{}}
+		varTypes: map[string]types.Type{}, values: map[string]typedValue{}, bindsState: map[string]bool{},
+		bindsOnce: map[string]bool{}, functions: map[string]functionKind{}, made: map[string][]string{},
+		held: map[string]map[string]bool{}, followed: map[valueAt]*valueUse{}, tests: map[string][]string{}}
 	for name, f := range c.files {
 		if info := c.typeInfoOfFile(name); info != nil {
 			r.file(name, f, info)
@@ -154,15 +166,19 @@ func (r *runReader) variable(file string, v *types.Var, part declPart, info *typ
 		for _, id := range uncalled(info, node) {
 			body.List = append(body.List, &ast.ExprStmt{X: id})
 		}
+		called := map[ast.Node]bool{}
 		inspectOutsideLiterals(node, func(n ast.Node) {
 			switch x := n.(type) {
 			case *ast.FuncLit:
 				body.List = append(body.List, &ast.ExprStmt{X: x})
 			case *ast.CallExpr:
-				r.madeByCall[name] = r.madeByCall[name] || makesMemory(info, x)
+				called[ast.Unparen(x.Fun)] = true
 				if fn := callee(info, x); fn != nil && r.inModule(fn) {
 					rc.makes = append(rc.makes, r.k.key(fn))
 				}
+			}
+			if !called[n] {
+				r.binds(name, info, n)
 			}
 		})
 	}
@@ -202,12 +218,6 @@ func heldByValue(nodes []ast.Node, info *types.Info) []string {
 	return held
 }
 
-// makesMemory reports a call, not of a conversion or a built-in function, whose result may hold a reference.
-func makesMemory(info *types.Info, x *ast.CallExpr) bool {
-	tv := info.Types[ast.Unparen(x.Fun)]
-	return !tv.IsType() && !tv.IsBuiltin() && holdsMemory(info.TypeOf(x))
-}
-
 // typesMade are the types named by the code the function key may run, which the values it returns may be of.
 func (r *runReader) typesMade(key string) []string {
 	if made, read := r.made[key]; read {
@@ -238,7 +248,7 @@ func (r *runReader) read(rc *runCode) *runCode {
 		case *ast.ReturnStmt:
 			rc.returns = append(rc.returns, x.Results...)
 		case *ast.CallExpr:
-			rc.calls = append(rc.calls, x)
+			rc.called(x)
 		case *ast.AssignStmt:
 			if x.Tok == token.ASSIGN {
 				for _, l := range x.Lhs {
@@ -254,6 +264,14 @@ func (r *runReader) read(rc *runCode) *runCode {
 		rc.valued = append(rc.valued, r.k.key(rc.info.Uses[id]))
 	}
 	return rc
+}
+
+// called records the call x.
+func (rc *runCode) called(x *ast.CallExpr) {
+	rc.calls = append(rc.calls, x)
+	if fn := callee(rc.info, x); fn != nil {
+		rc.named = append(rc.named, calledAt{rc, x, fn})
+	}
 }
 
 // literal records the parameters and the results of a function literal of rc's.

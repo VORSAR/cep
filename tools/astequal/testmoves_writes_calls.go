@@ -13,20 +13,40 @@ func (w *useWalk) called(e ast.Expr, x *ast.CallExpr) ast.Expr {
 	switch {
 	case i < 0:
 		return w.runs(e, x)
+	case i < receivers(w.rc, x) && len(w.rc.info.Selections[ast.Unparen(x.Fun).(*ast.SelectorExpr)].Index()) > 1:
+		w.use.refuses("calls " + types.ExprString(x.Fun) + ", a method of an embedded type")
 	case isTuple(w.rc.info.TypeOf(e)):
 		w.use.refuses("hands the results of " + types.ExprString(e) + " to " + types.ExprString(x.Fun))
 	case tv.IsType():
-		return x
+		return w.converted(e, x, tv.Type)
 	case tv.IsBuiltin():
 		return w.builtin(e, i, x)
 	case fn == nil:
 		w.give(e, x.Fun)
 	case w.r.inModule(fn):
-		w.pass(fn, e, i-receivers(w.rc, x))
+		w.pass(fn, e, i-receivers(w.rc, x), w.argument(fn, i-receivers(w.rc, x), x))
 	default:
 		return w.library(fn, e, i-receivers(w.rc, x), x)
 	}
 	return nil
+}
+
+// converted follows e to the conversion x of it to the type t: that of a slice to an array copies its elements.
+func (w *useWalk) converted(e ast.Expr, x *ast.CallExpr, t types.Type) ast.Expr {
+	if isArray(t) && !isArray(w.rc.info.TypeOf(e)) {
+		w.deref()
+		w.part = ""
+	}
+	return x
+}
+
+// argument is how the value lies in the parameter that gets it as the argument i of x, a call of fn: in a slice of its
+// own when it is one of a variable number.
+func (w *useWalk) argument(fn *types.Func, i int, x *ast.CallExpr) held {
+	if !fn.Signature().Variadic() || i < fn.Signature().Params().Len()-1 || x.Ellipsis.IsValid() {
+		return w.held
+	}
+	return held{depth: w.behind().depth, funcs: w.funcs}
 }
 
 // receivers are the arguments of rc's call x before the parameters of what it calls: the receiver of a method named by
@@ -48,65 +68,92 @@ func isTuple(t types.Type) bool {
 // runs follows the function e, which x calls. What one of sync's Once functions made gives every caller the same
 // result.
 func (w *useWalk) runs(e ast.Expr, x *ast.CallExpr) ast.Expr {
-	if id := rootIdent(w.rc.info, e); id != nil && w.r.isOnce(w.rc.info.ObjectOf(id)) {
+	if id := rootIdent(w.rc.info, e); w.funcs == runOnce || id != nil && w.r.isOnce(w.rc.info.ObjectOf(id)) {
+		w.held = w.anywhere()
 		return x
 	}
 	w.use.runs = true
 	return nil
 }
 
-// builtin follows the argument i of a call of a built-in function: len, cap and print read it, as delete does a key,
-// and append and copy what they take a copy of.
+// builtin follows the argument i of a call of a built-in function: append, copy and new put it in other memory.
 func (w *useWalk) builtin(e ast.Expr, i int, x *ast.CallExpr) ast.Expr {
 	switch name := types.ExprString(x.Fun); {
-	case slices.Contains([]string{"len", "cap", "print", "println"}, name), name == "delete" && i > 0:
-	case name == "append" && (i > 0 || w.made):
+	case name == "append" && (i > 0 || w.depth > 0):
 		return w.appended(e, i, x)
 	case name == "copy" && i > 0:
-		w.copied(e, x)
-	default:
+		w.copiedTo(e, x)
+	case name == "new":
+		w.held = w.behind()
+		return x
+	case !w.isKeptBy(name, i):
 		w.use.writes("calls " + name + " on " + types.ExprString(e))
 	}
 	return nil
 }
 
-// appended follows the argument i of x, a call of append, to what that gives: memory of its own, unless e's elements
-// are copied and hold no reference.
+// isKeptBy reports that the built-in function name leaves the value as it is in its argument i: len, cap and print
+// read it, as delete does a key, and what the others change is the argument's own memory, which the code may have made.
+func (w *useWalk) isKeptBy(name string, i int) bool {
+	return slices.Contains([]string{"len", "cap", "print", "println"}, name) || name == "delete" && i > 0 ||
+		w.depth > 0 && slices.Contains([]string{"clear", "copy", "delete"}, name)
+}
+
+// appended follows the argument i of x, a call of append, to what that gives: the list e, longer, or one whose elements
+// e is of, or whose elements are e's unless these hold no reference.
 func (w *useWalk) appended(e ast.Expr, i int, x *ast.CallExpr) ast.Expr {
-	if i > 0 && x.Ellipsis.IsValid() && w.isFlat(e) {
+	switch isSpread := i > 0 && x.Ellipsis.IsValid(); {
+	case isSpread && w.isFlat(e):
 		return nil
+	case isSpread:
+		w.held = w.copied()
+	case i > 0:
+		w.held = w.behind()
+		w.part = ""
 	}
-	w.made, w.part = true, ""
 	return x
 }
 
-// copied follows e, whose elements the call x of copy or maps.Copy puts in its first argument.
-func (w *useWalk) copied(e ast.Expr, x *ast.CallExpr) {
+// copiedTo follows e, whose elements the call x of copy or maps.Copy puts in its first argument.
+func (w *useWalk) copiedTo(e ast.Expr, x *ast.CallExpr) {
 	if !w.isFlat(e) {
-		w.use.refuses("puts " + types.ExprString(e) + " in " + types.ExprString(x.Args[0]))
+		w.put(w.copied(), e, x.Args[0], x.Args[0])
 	}
 }
 
 // isFlat reports that the elements of e hold no reference, so a copy of them shares nothing with e.
 func (w *useWalk) isFlat(e ast.Expr) bool {
-	return !slices.ContainsFunc(elementTypes(w.rc.info.TypeOf(e)), holdsMemory)
+	return !slices.ContainsFunc(elementTypes(w.rc.info.TypeOf(e)), w.in)
 }
 
 // pass follows e to the parameter i of the module function fn, -1 for its receiver, or of each method that a call of an
-// interface's may run.
-func (w *useWalk) pass(fn *types.Func, e ast.Expr, i int) {
+// interface's may run, where the value lies as in says.
+func (w *useWalk) pass(fn *types.Func, e ast.Expr, i int, in held) {
 	run := w.r.runBy(fn)
-	for _, fn := range run {
-		rc, param := w.r.codeOf(w.r.k.key(fn)), paramOf(fn, i)
+	for _, m := range run {
+		rc, param := w.r.codeOf(w.r.k.key(m)), paramOf(m, i)
 		if rc == nil {
 			run = nil
 		} else if param != nil {
-			w.use.to = append(w.use.to, holder{rc: rc, at: param.Pos(), part: w.part})
+			h := holder{rc: rc, at: param.Pos(), held: in}
+			if isInterfaceMethod(fn) && i < 0 {
+				h.held = in.received(param)
+			}
+			w.use.to = append(w.use.to, h)
 		}
 	}
 	if len(run) == 0 {
 		w.use.refuses("calls " + fn.FullName() + " on " + types.ExprString(e))
 	}
+}
+
+// received is h in the receiver param of a method that runs for an interface's: one that is no pointer may be a copy of
+// what the pointer in the interface leads to.
+func (h held) received(param *types.Var) held {
+	if !isPointer(param.Type()) {
+		h.depth = max(h.depth-1, 0)
+	}
+	return h
 }
 
 // runBy are the module functions a call of the module function fn may run: fn, or for an interface's method each that
@@ -159,12 +206,13 @@ func (r *runReader) libraryMethods() []map[string]bool {
 	return methods
 }
 
-// method follows e, a method of which the selector p names. A method of a value gets a copy of it, one of a pointer its
-// address.
-func (w *useWalk) method(e ast.Expr, p *ast.SelectorExpr) ast.Expr {
-	fn, t := w.rc.info.Uses[p.Sel].(*types.Func), w.rc.info.TypeOf(e)
-	byAddress := isPointer(fn.Signature().Recv().Type()) && !isPointer(t)
-	if w.copy || !byAddress && !holdsMemory(t) {
+// method follows e, a method of which, for a value of type t, the selector p names. A method of a value gets a copy of
+// it, one of a pointer its address.
+func (w *useWalk) method(e ast.Expr, p *ast.SelectorExpr, t types.Type) ast.Expr {
+	fn := w.rc.info.Uses[p.Sel].(*types.Func)
+	recv := fn.Signature().Recv().Type()
+	byAddress := isPointer(recv) && !isPointer(t)
+	if w.copy || !byAddress && !w.in(t) {
 		return nil
 	}
 	x := w.callOf(p)
@@ -172,11 +220,23 @@ func (w *useWalk) method(e ast.Expr, p *ast.SelectorExpr) ast.Expr {
 	case x == nil:
 		w.use.refuses("gives the method " + types.ExprString(p) + " as a value")
 		return nil
-	case fn.Pkg() != nil && w.r.inModule(fn):
-		w.pass(fn, e, -1)
+	case byAddress:
+		w.address()
+	case isPointer(t) && !isPointer(recv):
+		w.deref()
+	}
+	return w.methodCall(fn, e, x, t)
+}
+
+// methodCall follows e, of type t, to the receiver of the method fn that x calls.
+func (w *useWalk) methodCall(fn *types.Func, e ast.Expr, x *ast.CallExpr, t types.Type) ast.Expr {
+	if w.r.inModule(fn) {
+		w.pass(fn, e, -1, w.held)
 		return nil
-	case isInterfaceMethod(fn) && slices.Contains(calledMethods, fn.Name()):
+	}
+	if isInterfaceMethod(fn) && slices.Contains(calledMethods, fn.Name()) {
 		w.runMethods(t)
+		w.held = w.anywhere()
 		return x
 	}
 	w.runOwn(fn)
@@ -191,7 +251,8 @@ func (w *useWalk) runOwn(fn *types.Func) {
 	}
 	for _, m := range w.r.named[fn.Name()] {
 		if rc := w.r.codeOf(w.r.k.key(m)); rc != nil && mayImplement(m, fn) {
-			w.use.to = append(w.use.to, holder{rc: rc, at: m.Signature().Recv().Pos(), part: w.part})
+			recv := m.Signature().Recv()
+			w.use.to = append(w.use.to, holder{rc: rc, at: recv.Pos(), held: w.received(recv)})
 		}
 	}
 }
@@ -222,37 +283,51 @@ func (w *useWalk) library(fn *types.Func, e ast.Expr, i int, x *ast.CallExpr) as
 			return nil
 		}
 	}
-	if writes := libraryWrite(fn); writes == everything || writes == i {
+	ofElements := slices.Contains([]string{"maps", "slices"}, fn.Pkg().Path()) // it changes a list's or a map's alone
+	if libraryWritesTo(fn, i) && !(ofElements && w.depth > 0) {
 		w.use.writes("calls " + fn.FullName() + " on " + types.ExprString(e))
 		return nil
 	}
-	if !slices.Contains([]string{"maps", "slices"}, fn.Pkg().Path()) {
+	if !ofElements {
 		w.runMethods(w.rc.info.TypeOf(e))
 	}
+	was := w.held
+	w.held = w.anywhere()
 	for _, arg := range x.Args {
 		if arg != e {
 			w.give(e, arg)
 		}
 	}
+	w.held = was
 	return w.libraryResult(fn, e, x)
 }
 
 // libraryResult follows e from the call x of fn, which only reads it, to the call's result or to what fn puts it in.
 func (w *useWalk) libraryResult(fn *types.Func, e ast.Expr, x *ast.CallExpr) ast.Expr {
-	w.part = ""
-	name, path := fn.FullName(), fn.Pkg().Path()
+	name, was := fn.FullName(), w.held
+	w.held = held{} // a function it gives may hold the value
 	switch {
 	case name == "errors.As":
 		w.storeBehind(e, x.Args[1])
-	case name == "maps.Copy":
-		w.copied(e, x)
-	case name == "(context.Context).Done": // a channel that only tells the context is over
-	case slices.Contains(copyingFuncs, name) && w.isFlat(e), slices.Contains(encodingFuncs, name):
-	case isErrorType(w.rc.info.TypeOf(x)) && path != "errors" && path != "fmt": // it tells of e in text
+	case name == "maps.Copy" && e == x.Args[1]:
+		w.held = was
+		w.copiedTo(e, x)
+	case slices.Contains(copyingFuncs, name) && w.isFlat(e), onlyTells(fn, w.rc.info.TypeOf(x)):
+	case slices.Contains(copyingFuncs, name):
+		w.held = was.copied()
+		return x
 	default:
 		return x
 	}
 	return nil
+}
+
+// onlyTells reports that the result of type t of the library's function fn tells of what that is given, and holds none
+// of it: an encoding, the end of a context, or an error but for one that wraps another.
+func onlyTells(fn *types.Func, t types.Type) bool {
+	path := fn.Pkg().Path()
+	return slices.Contains(encodingFuncs, fn.FullName()) || fn.FullName() == "(context.Context).Done" ||
+		isErrorType(t) && path != "errors" && path != "fmt"
 }
 
 // isIterator reports a function that hands what it goes through to the function it is given.
@@ -284,11 +359,11 @@ func (w *useWalk) runMethods(t types.Type) {
 				continue
 			}
 			if held[anyType] || held[varName(receiverTypeName(m))] {
-				w.use.to = append(w.use.to, holder{rc: rc, at: m.Signature().Recv().Pos()})
+				w.use.to = append(w.use.to, holder{rc: rc, at: m.Signature().Recv().Pos(), held: w.anywhere()})
 			}
 			for param := range m.Signature().Params().Variables() {
 				if holdsMemory(param.Type()) && types.AssignableTo(t, param.Type()) {
-					w.use.to = append(w.use.to, holder{rc: rc, at: param.Pos()})
+					w.use.to = append(w.use.to, holder{rc: rc, at: param.Pos(), held: w.anywhere()})
 				}
 			}
 		}
@@ -308,7 +383,7 @@ func (w *useWalk) give(e, f ast.Expr) {
 		w.use.refuses("hands " + given(e, f) + " to the function " + fn.FullName())
 	default:
 		for i := range fn.Signature().Params().Len() {
-			w.pass(fn, e, i)
+			w.pass(fn, e, i, w.held)
 		}
 	}
 }
@@ -318,7 +393,7 @@ func (w *useWalk) giveValue(e, f ast.Expr) {
 	switch f := f.(type) {
 	case *ast.FuncLit:
 		for _, param := range fieldObjects(w.rc.info, f.Type.Params) {
-			w.use.to = append(w.use.to, holder{rc: w.rc, at: param.Pos()})
+			w.use.to = append(w.use.to, holder{rc: w.rc, at: param.Pos(), held: w.held})
 		}
 		return
 	case *ast.CallExpr:
@@ -328,7 +403,7 @@ func (w *useWalk) giveValue(e, f ast.Expr) {
 		}
 	case *ast.Ident:
 		if obj := w.rc.info.ObjectOf(f); isLocalVar(obj) {
-			w.use.to = append(w.use.to, holder{rc: w.rc, at: obj.Pos(), kind: heldByFunc})
+			w.use.to = append(w.use.to, holder{rc: w.rc, at: obj.Pos(), kind: heldByFunc, held: w.held})
 			return
 		}
 	}

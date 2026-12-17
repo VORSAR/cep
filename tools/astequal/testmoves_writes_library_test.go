@@ -64,7 +64,7 @@ func TestMoveOfATestWritingWhatALibraryHandsOnIsRefused(t *testing.T) {
 	const reads, cells = "_ = p.Shared.N", `map[string]*p.Cell{"a": p.Shared}`
 	wantLibraryCases(t, []libraryCase{
 		{"maps.Copy's destination", "maps", "c := map[string]*p.Cell{}\n\tmaps.Copy(c, " + cells + ")\n\tc[\"a\"].N = 2", "",
-			reads, "Shared", "puts map[string]*p.Cell{…} in c"},
+			reads, "Shared", `writes through c["a"]`},
 		{"errors.As's target", "errors", "var err error = &we{p.Shared}\n\tvar x *we\n\tif errors.As(err, &x) {\n\t\tx.c.N = 2\n\t}",
 			errType, reads, "Shared", "writes through x.c"},
 		{"errors.AsType's result", "errors", "var err error = &we{p.Shared}\n\tif x, ok := errors.AsType[*we](err); ok {\n\t\t" +
@@ -100,7 +100,7 @@ func TestMoveOfATestWhoseValueWritesInALibraryCallIsRefused(t *testing.T) {
 		{"an embedded type's method", "fmt", "var o outer\n\to.c = p.Shared\n\t_ = fmt.Sprint(o)",
 			textType + "\ntype outer struct{ wc }\n", reads, "Shared", "writes through w.c"},
 		{"a method of a value set later", "", "w := new(wc)\n\tw.c = p.Shared\n\tt.Log(p.Holder{V: w})", textType, reads, "Shared",
-			"puts p.Shared in w.c"},
+			"writes through w.c"},
 		{"a named function", "slices", "_ = slices.ContainsFunc([]*p.Cell{p.Shared}, set)", setBool, reads, "Shared",
 			"writes through c"},
 		{"a function's value", "", "f := set\n\tf(p.Shared)", setFunc, reads, "Shared", "writes through c"},
@@ -143,16 +143,16 @@ func TestMoveOfATestWritingWhatProductionHandsOnIsRefused(t *testing.T) {
 	t.Parallel()
 	const reads = "_ = p.Shared.N"
 	wantLibraryCases(t, []libraryCase{
-		{"a receiver's field", "", "var r p.Reg\n\tr.Add(p.Shared)\n\tr.All[0].N = 2", "", reads, "Shared", "runs (*example.com/m/p.Reg).Add, which puts append(r.All, c) in r.All"},
-		{"a method's result", "", "r := &p.Reg{}\n\tr.Add(p.Shared)\n\tr.Get().N = 2", "", reads, "Shared", "runs (*example.com/m/p.Reg).Add, which puts append(r.All, c) in r.All"},
+		{"a receiver's field", "", "var r p.Reg\n\tr.Add(p.Shared)\n\tr.All[0].N = 2", "", reads, "Shared", "writes through r.All[0]"},
+		{"a method's result", "", "r := &p.Reg{}\n\tr.Add(p.Shared)\n\tr.Get().N = 2", "", reads, "Shared", "writes through r.Get()"},
 		{"a map's element", "", "m := map[string]*p.Cell{}\n\tp.Put(m, p.Shared)\n\tm[\"a\"].N = 2", "", reads, "Shared",
-			`runs example.com/m/p.Put, which puts c in m["a"]`},
+			`writes through m["a"]`},
 		{"a channel's element", "", "c := make(chan *p.Cell, 1)\n\tp.SendOn(c, p.Shared)\n\t(<-c).N = 2", "", reads, "Shared",
 			"runs example.com/m/p.SendOn, which uses c in a way this check does not follow"},
 		{"a function's value", "", "f, m := p.Put, map[string]*p.Cell{}\n\tf(m, p.Shared)\n\tm[\"a\"].N = 2", "", reads, "Shared",
 			`runs example.com/m/p.Put, which puts c in m["a"]`},
 		{"what a constructor keeps", "", "p.NewReg(p.Shared).All[0].N = 2", "", reads, "Shared",
-			"runs example.com/m/p.NewReg, which puts append(r.All, c) in r.All"},
+			"writes through p.NewReg(p.Shared).All[0]"},
 		{"a function's result handed on", "", "p.Again().N = 2", "", reads, "Shared", "writes through p.Again()"},
 		{"a struct's field", "", "p.Bump(struct{ C *p.Cell }{p.Shared})", "", reads, "Shared",
 			"runs example.com/m/p.Bump, which writes through a.C"},

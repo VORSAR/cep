@@ -68,6 +68,13 @@ var (
 	encodingFuncs = []string{"encoding/json.Marshal", "encoding/json/v2.Marshal"}
 )
 
+// libraryWritesTo reports that the function fn, declared outside the module, may write its argument i, or for -1 its
+// receiver.
+func libraryWritesTo(fn *types.Func, i int) bool {
+	writes := libraryWrite(fn)
+	return writes == everything || writes == i
+}
+
 // libraryWrite is what the function fn, declared outside the module, writes of the memory it is given.
 func libraryWrite(fn *types.Func) int {
 	if writes, listed := libraryWrites[fn.FullName()]; listed {
