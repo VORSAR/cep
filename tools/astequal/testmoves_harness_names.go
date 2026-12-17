@@ -149,7 +149,8 @@ func mainDeclarations(c *typeCheckedSide, dir string) []types.Object {
 }
 
 // mainReadLines are the lines of a move between two directories that each have a TestMain, when what the two take from
-// where they run differs. A directory's own TestMain, added or missing at one side, is check 1's.
+// where they run differs, or when they ask for what their package decides: its directory, its name or its test
+// binary's, and its unexported names. A directory's own TestMain, added or missing at one side, is check 1's.
 func (mp *moveProof) mainReadLines(mv testMove) []string {
 	b, a := mainReadsOf(mp.bc, mv.from, mp.before.tracked), mainReadsOf(mp.ac, mv.to, mp.after.tracked)
 	if len(b.builds) == 0 || len(a.builds) == 0 {
@@ -170,5 +171,34 @@ func (mp *moveProof) mainReadLines(mv testMove) []string {
 	for _, use := range b.uses {
 		differ = append(differ, at+use+", whose result depends on the package's directory")
 	}
-	return differ
+	return append(differ, mp.mainNameLines(mv)...)
+}
+
+// mainNameLines are the reads of names in from's TestMain and in what it reaches: of the test binary's or the package's
+// (nameRefusals), which the TestMain of to reads as another, and of unexported ones, which are others in to's package.
+// The harness compare proves the two TestMains equal, so to's reads are the same. An interface of either package may
+// ask for an unexported method of a type that its own TestMain reaches.
+func (mp *moveProof) mainNameLines(mv testMove) []string {
+	at := fmt.Sprintf("harness %s -> %s:", mv.from, mv.to)
+	var lines []string
+	for _, obj := range mainDeclarations(mp.bc, mv.from) {
+		node := declNodeOf(mp.bc, obj)
+		info := mp.bc.typeInfoOfFile(mp.bc.fset.Position(node.Pos()).Filename)
+		lines = slices.Concat(lines, nameRefusals(mp.bc, movedPair{at: at, path: "testmain"}, node, info),
+			labelled(at+" testmain ", unexportedNameUses(mp.bc, node)))
+	}
+	for _, end := range []struct {
+		c   *typeCheckedSide
+		s   side
+		dir string
+	}{{mp.bc, mp.before, mv.from}, {mp.ac, mp.after, mv.to}} {
+		for _, obj := range mainDeclarations(end.c, end.dir) {
+			if isTypeName(obj) {
+				place := testObject{dir: end.dir, pkg: obj.Pkg().Name(), name: obj.Name()}
+				lines = append(lines, labelled(at+" testmain's "+obj.Name()+" ", askedMethods(end.c, obj, place, end.s))...)
+			}
+		}
+	}
+	slices.Sort(lines)
+	return slices.Compact(lines)
 }
