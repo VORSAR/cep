@@ -485,18 +485,8 @@ class EntriesReadUnderADecompressionBomb(unittest.TestCase):
         )
 
 
-class VulnsRowOnHostileCopies(support.GateTest):
-    scan = Scan.scan  # the row with gomods.load faked (support_rows_vulns' Scan), without re-running its cases
-
-    def setUp(self) -> None:
-        super().setUp()
-        self.copy = os.path.join(self.root, "vulndb")
-        os.makedirs(os.path.join(self.repo, "tools", "allowlists"))
-        os.mkdir(self.copy)
-        with open(os.path.join(self.repo, "tools", "deps-allowlist.json"), "w", encoding="utf-8") as f:
-            f.write(listing(entry("example.com/dep")))
-        with open(os.path.join(self.repo, vulns.WAIVERS), "w", encoding="utf-8") as f:
-            json.dump({"schema": 1, "note": "the vulns row's exemptions", "rule": "vulns", "entries": []}, f)
+class HostileCopyRow(_Row):
+    """A copy that is corrupt, replaced, withdrawn or old, through the row: each fault is named, none a crash."""
 
     def install(self, body: bytes, fetched: str | None = None) -> None:
         """`body` as the copy, with a stamp that matches it (as make vulndb would write after its validation)."""
