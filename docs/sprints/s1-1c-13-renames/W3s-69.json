@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the reach rule's scope test leaves out an invented docs test file, not the semantics checks' own path",
+  "changed": [
+    {
+      "id": "py:gate.runner.tests.test_testreach.Scope.test_the_scope_is_the_gates_python_without_its_fixtures",
+      "finding": "W3s-69",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-69.json"
+        ]
+      }
+    }
+  ]
+}
