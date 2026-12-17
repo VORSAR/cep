@@ -53,7 +53,7 @@ def stored(data: dict[str, bytes]) -> bytes:
 
 class StampWriteFailure(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory(prefix="breakit-")
+        tmp = tempfile.TemporaryDirectory(prefix="vulndb-")
         self.addCleanup(tmp.cleanup)
         self.root = tmp.name
         with open(os.path.join(self.root, vulndb_fetch.ZIP), "wb") as f:
