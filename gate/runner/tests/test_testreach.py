@@ -108,7 +108,7 @@ class Scope(unittest.TestCase):
 
     def test_the_scope_is_the_gates_python_without_its_fixtures(self):
         judged = ("gate/a.py", "gate/x/tests/test_a.py", "gate/proofs/drivers/support.py")
-        left_out = ("gate/x/testdata/a.py", "gate/a.json", "docs/language/checks/test_semantics.py", "tools/a.py")
+        left_out = ("gate/x/testdata/a.py", "gate/a.json", "docs/x/checks/test_a.py", "tools/a.py")
         self.assertEqual([p for p in (*judged, *left_out) if testreach.in_scope(p)], list(judged))
 
     def test_test_code_is_what_a_tests_directory_or_the_drivers_hold(self):
