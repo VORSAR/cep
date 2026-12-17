@@ -512,7 +512,7 @@ class Reach:
         fields = ("arg", "asname", "name", "rest")  # a parameter's, an import's, a def's and a pattern's
         return stored + sum(any(getattr(n, field, None) == name for field in fields) for n in self.file.nodes)
 
-    def _function_of(self, node: ast.AST) -> ast.AST | None:
+    def function_of(self, node: ast.AST) -> ast.AST | None:
         while node is not None and not isinstance(node, FUNCTIONS):
             node = self.file.parent.get(node)
         return node
@@ -520,7 +520,7 @@ class Reach:
     def _is_guarded(self, call: ast.Call, argument: ast.expr) -> bool:
         """Whether the function returned before the call, unless GUARD let a name through that the argument is, or is
         the beginning of. The guard is an `if` above the call in a block that holds it, so it ran if the call runs."""
-        function, above, node = self._function_of(call), [], call
+        function, above, node = self.function_of(call), [], call
         while function is not None and node is not function:
             if isinstance(node, (ast.Lambda, *COMPREHENSIONS)):
                 return False  # it may run later, and binds names of its own
@@ -549,7 +549,7 @@ class Reach:
     def _is_listed_id(self, call: ast.Call, argument: ast.expr) -> bool:
         """Whether the argument is the id of an entry that a loop takes from the list of gate/timing.json, read there
         or by a method of the class that does nothing else."""
-        function = self._function_of(call)
+        function = self.function_of(call)
         match argument:
             case ast.Attribute(value=ast.Name(id=name), attr="id") if function is not None:
                 given = self.scope(function).assigned.get(name, [])
@@ -667,7 +667,7 @@ class Reach:
         for item in items:
             if module := next((m for text in self._texts(item) if (m := self._run_module(text, by_name))), ""):
                 what = f"has a child process run the test module {module}; what it reads there is not in sight"
-                told |= {item, *ast.walk(item), *(place for place, _ in self._held(item, self._function_of(item)))}
+                told |= {item, *ast.walk(item), *(place for place, _ in self._held(item, self.function_of(item)))}
                 yield self.finding(item, "8", f"{ast.unparse(item)[:80]} {what}")
 
     @functools.cached_property
@@ -691,7 +691,7 @@ class Reach:
         given = [(node, [*items, *self._put_in(node)]) for node, items, _ in self._commands]
         found: Starters = defaultdict(set)
         for node, values in (*given, *self._handed_on(known)):
-            function = self._function_of(node)
+            function = self.function_of(node)
             if function is None:
                 continue
             method = isinstance(self.file.parent[function], ast.ClassDef)
@@ -761,7 +761,7 @@ class Reach:
             while isinstance(node, ast.expr):
                 node = self.file.parent[node]
             if isinstance(node, ast.Assign):
-                kept = [t for t in node.targets if isinstance(t, ast.Attribute) or self._function_of(node) is None]
+                kept = [t for t in node.targets if isinstance(t, ast.Attribute) or self.function_of(node) is None]
                 carried |= {chain_of(t).rpartition(".")[2] for t in kept}
         for node in self.file.nodes if carried else ():
             name = node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else ""
@@ -769,9 +769,9 @@ class Reach:
                 marks.append(node)
         found = {}
         for node in marks:
-            while (node := self._function_of(node)) is not None:
+            while (node := self.function_of(node)) is not None:
                 found[node], node = None, self.file.parent[node]
-        return [f for f in found if self._function_of(self.file.parent[f]) is None]
+        return [f for f in found if self.function_of(self.file.parent[f]) is None]
 
     def _is_python(self, node: ast.AST) -> bool:
         match node:
@@ -838,7 +838,7 @@ class Reach:
         parent = self.file.parent[node]
         if self._is_sum(parent) or isinstance(parent, ast.Starred):
             return [parent]
-        function = self._function_of(node)
+        function = self.function_of(node)
         if not isinstance(parent, ast.Assign) or function is None:
             return []
         names = {chain_of(target) for target in parent.targets}
@@ -861,7 +861,7 @@ class Reach:
         """The texts an argument may be, or be made from, a computed part a HOLE."""
         texts = [f"{HOLE}/{end}" if (end := self._path_end(node)) else self._text(node)]
         if isinstance(node, (ast.Name, ast.Attribute, ast.Subscript, ast.Starred)):
-            texts += [text for _, text in self._held(node, self._function_of(node))]
+            texts += [text for _, text in self._held(node, self.function_of(node))]
         return texts
 
     def _run_module(self, text: str, by_name: bool) -> str:
