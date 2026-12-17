@@ -20,9 +20,8 @@ from unittest import mock
 from gate.runner import registry
 from gate.runner.rows import cpu as cpu_row
 from gate.runner.rows import race as race_row
-from gate.runner.tests import support
+from gate.runner.tests import support, support_rows
 from gate.runner.tests.support_go_rows import LOGGED_GO, RACE_WRAPPER, GoRows, Unit, race_patterns, wrapper
-from gate.runner.tests.support_rows import unsound
 
 GO_KILL_MARGIN_S = 60  # cmd/go kills a test binary a minute after its -timeout (cmd/go/internal/test, testKillTimeout)
 # Chosen, not measured on CI: building the race-instrumented test binary comes before both of go's clocks start, and
@@ -384,7 +383,7 @@ class PlainRaceRowsPin(unittest.TestCase):
         self.rows = registry.load(os.path.join(support.GATE, "registry.json"))
 
     def faults(self, rows):
-        return unsound(plain_race_rows(rows), self.WHAT, "T4")
+        return support_rows.unsound(plain_race_rows(rows), self.WHAT, "T4")
 
     def replaced(self, row_ids, **fields):
         return [dataclasses.replace(r, **fields) if r.id in row_ids else r for r in self.rows]

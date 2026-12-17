@@ -20,9 +20,8 @@ from unittest import mock
 
 from gate.runner import vulndb
 from gate.runner.rows import gomods, vulns
-from gate.runner.tests import support
+from gate.runner.tests import support, support_vulndb
 from gate.runner.tests.support_deps import entry, listing
-from gate.runner.tests.support_vulndb import ROOT, SHA, member_db, stamp
 from gate.runner.tests.support_vulns import AFFECTED, ENTRY_ID, NOW, Scan, db_members, loaded, osv, stamp_time, zip_of
 from gate.toolchain import manifest
 
@@ -246,28 +245,42 @@ class MemberUnreadable(support.GateTest):
         self.assertIsNone(copy.read("ID/GO-2099-0200.json"))
 
     def test_check_db_names_an_unreadable_member(self):
-        members = member_db()
+        members = support_vulndb.member_db()
 
         def read(name: str) -> bytes | None:
             if name == "ID/GO-2099-0100.json":
                 raise vulndb.MemberUnreadable(name, "Bad CRC-32 for file 'ID/GO-2099-0100.json'")
             return members.get(name)
 
-        faults = vulndb.check_db(read, sorted(members), stamp(), root=ROOT, zip_sha256=SHA, now=NOW)
+        faults = vulndb.check_db(
+            read,
+            sorted(members),
+            support_vulndb.stamp(),
+            root=support_vulndb.ROOT,
+            zip_sha256=support_vulndb.SHA,
+            now=NOW,
+        )
         self.assertEqual(
             faults,
             ["vulns: member ID/GO-2099-0100.json cannot be read: Bad CRC-32 for file 'ID/GO-2099-0100.json'"],
         )
 
     def test_an_unreadable_db_json_is_named_once(self):
-        members = member_db()
+        members = support_vulndb.member_db()
 
         def read(name: str) -> bytes | None:
             if name == vulndb.DB_JSON:
                 raise vulndb.MemberUnreadable(name, "Error -3 while decompressing data")
             return members.get(name)
 
-        faults = vulndb.check_db(read, sorted(members), stamp(), root=ROOT, zip_sha256=SHA, now=NOW)
+        faults = vulndb.check_db(
+            read,
+            sorted(members),
+            support_vulndb.stamp(),
+            root=support_vulndb.ROOT,
+            zip_sha256=support_vulndb.SHA,
+            now=NOW,
+        )
         self.assertEqual(faults, ["vulns: member index/db.json cannot be read: Error -3 while decompressing data"])
 
     def test_entries_of_marks_the_scan_incomplete(self):
@@ -379,14 +392,16 @@ def _bulky(entries: int, size: int) -> bytes:
 class TotalCap(support.GateTest):
     """The decompressed bytes read across one copy are bounded, a named fault past the bound."""
 
-    STAMP = {"fetched": "2026-11-12T08:00:00Z", "sha256": SHA, "url": vulndb.CANONICAL_URL}
+    STAMP = {"fetched": "2026-11-12T08:00:00Z", "sha256": support_vulndb.SHA, "url": vulndb.CANONICAL_URL}
 
     def copy(self, body: bytes) -> vulns.VulndbCopy:
         return vulns.VulndbCopy("/x", zip=zipfile.ZipFile(io.BytesIO(body)))
 
     def check(self, copy: vulns.VulndbCopy) -> list[str]:
         names = sorted(copy.zip.namelist())
-        return vulndb.check_db(copy.read, names, self.STAMP, root=ROOT, zip_sha256=SHA, now=NOW)
+        return vulndb.check_db(
+            copy.read, names, self.STAMP, root=support_vulndb.ROOT, zip_sha256=support_vulndb.SHA, now=NOW
+        )
 
     def test_the_total_cap_is_eight_fetch_caps(self):
         self.assertEqual(vulndb.TOTAL_CAP, 8 * vulndb.FETCH_CAP)  # 512 MiB
