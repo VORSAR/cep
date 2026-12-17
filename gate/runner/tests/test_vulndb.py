@@ -34,7 +34,7 @@ from datetime import UTC, datetime
 
 from gate.runner import vulndb
 from gate.runner.tests import support
-from gate.runner.tests.support_vulndb import ROOT, SHA, entry, member_db, semver, stamp
+from gate.runner.tests.support_vulndb import ROOT, SHA, db_entry, member_db, semver, stamp
 from gate.runner.tests.support_vulns import NOW
 
 TESTDATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "testdata", "vulndb")
@@ -45,9 +45,9 @@ def real(entry_id: str) -> dict:
         return json.loads(f.read())
 
 
-PLANTED_XEXP = entry("GO-2099-0001", ("golang.org/x/exp", semver({"introduced": "0"})))
-PLANTED_OOO = entry("GO-2099-0002", ("example.com/ooo", semver({"fixed": "1.2.0"}, {"introduced": "1.0.0"})))
-PLANTED_MUT = entry("GO-2099-0003", ("github.com/mutagen-io/mutagen", semver({"introduced": "0"})))
+PLANTED_XEXP = db_entry("GO-2099-0001", ("golang.org/x/exp", semver({"introduced": "0"})))
+PLANTED_OOO = db_entry("GO-2099-0002", ("example.com/ooo", semver({"fixed": "1.2.0"}, {"introduced": "1.0.0"})))
+PLANTED_MUT = db_entry("GO-2099-0003", ("github.com/mutagen-io/mutagen", semver({"introduced": "0"})))
 XEXP_PSEUDO = "v0.0.0-20261106192419-47ce03d25ef0"  # gate/proofs' pinned x/exp
 
 
@@ -225,13 +225,13 @@ class Findings(unittest.TestCase):
     """findings(modules, never_built, go_version, entries) -> (findings, faults)."""
 
     def test_withdrawn_entries_are_skipped(self):
-        withdrawn = entry(
+        withdrawn = db_entry(
             "GO-2099-0010", ("example.com/a", semver({"introduced": "0"})), withdrawn="2026-01-01T00:00:00Z"
         )
         self.assertEqual(scan({"example.com/a": "v1.0.0"}, "go1.27.4", [withdrawn]), [])
 
     def test_two_blocks_for_one_module_give_one_finding(self):
-        e = entry(
+        e = db_entry(
             "GO-2099-0011",
             ("example.com/a", semver({"introduced": "0"}, {"fixed": "1.1.0"})),
             ("example.com/a", semver({"introduced": "0"}, {"fixed": "1.2.0"})),
@@ -240,7 +240,7 @@ class Findings(unittest.TestCase):
         self.assertEqual([(f.id, f.module) for f in got], [("GO-2099-0011", "example.com/a")])
 
     def test_one_entry_naming_two_modules_gives_a_finding_each(self):
-        e = entry(
+        e = db_entry(
             "GO-2099-0012",
             ("example.com/b", semver({"introduced": "0"}, {"fixed": "2.0.0"})),
             ("example.com/a", semver({"introduced": "0"}, {"fixed": "2.0.0"})),
@@ -255,12 +255,12 @@ class Findings(unittest.TestCase):
         )
 
     def test_a_never_built_module_gives_a_finding_not_built(self):
-        e = entry("GO-2099-0013", ("golang.org/x/net", semver({"introduced": "0"}, {"fixed": "0.62.0"})))
+        e = db_entry("GO-2099-0013", ("golang.org/x/net", semver({"introduced": "0"}, {"fixed": "0.62.0"})))
         got = scan({"golang.org/x/net": "v0.61.0"}, "go1.27.4", [e], frozenset({"golang.org/x/net"}))
         self.assertEqual(got, [vulndb.Finding("GO-2099-0013", "golang.org/x/net", "v0.61.0", "0.62.0", False)])
 
     def test_stdlib_and_toolchain_are_read_at_the_go_version(self):
-        e = entry(
+        e = db_entry(
             "GO-2099-0014",
             ("stdlib", semver({"introduced": "0"}, {"fixed": "1.27.5"})),
             ("toolchain", semver({"introduced": "0"}, {"fixed": "1.27.5"})),
@@ -276,7 +276,7 @@ class Findings(unittest.TestCase):
         self.assertEqual(scan({}, "go1.27.5", [e]), [])
 
     def test_fixed_is_the_smallest_fix_above_the_version_in_the_holding_range(self):
-        e = entry(
+        e = db_entry(
             "GO-2099-0015",
             (
                 "example.com/a",
@@ -285,14 +285,14 @@ class Findings(unittest.TestCase):
         )
         got = scan({"example.com/a": "v1.6.0"}, "go1.27.4", [e])
         self.assertEqual([f.fixed for f in got], ["1.7.0"])
-        open_ = entry("GO-2099-0016", ("example.com/a", semver({"introduced": "0"})))
+        open_ = db_entry("GO-2099-0016", ("example.com/a", semver({"introduced": "0"})))
         self.assertEqual([f.fixed for f in scan({"example.com/a": "v1.6.0"}, "go1.27.4", [open_])], [""])
 
     def test_findings_are_sorted_by_module_then_id(self):
         es = [
-            entry("GO-2099-0022", ("example.com/b", semver({"introduced": "0"}))),
-            entry("GO-2099-0021", ("example.com/b", semver({"introduced": "0"}))),
-            entry("GO-2099-0023", ("example.com/a", semver({"introduced": "0"}))),
+            db_entry("GO-2099-0022", ("example.com/b", semver({"introduced": "0"}))),
+            db_entry("GO-2099-0021", ("example.com/b", semver({"introduced": "0"}))),
+            db_entry("GO-2099-0023", ("example.com/a", semver({"introduced": "0"}))),
         ]
         got = scan({"example.com/a": "v1.0.0", "example.com/b": "v1.0.0"}, "go1.27.4", es)
         self.assertEqual(
@@ -301,13 +301,13 @@ class Findings(unittest.TestCase):
         )
 
     def test_a_module_not_read_and_another_ecosystem_are_ignored(self):
-        other = entry("GO-2099-0024", ("example.com/a", semver({"introduced": "0"})))
+        other = db_entry("GO-2099-0024", ("example.com/a", semver({"introduced": "0"})))
         other["affected"][0]["package"]["ecosystem"] = "npm"
-        absent = entry("GO-2099-0025", ("example.com/zzz", semver({"introduced": "0"})))
+        absent = db_entry("GO-2099-0025", ("example.com/zzz", semver({"introduced": "0"})))
         self.assertEqual(scan({"example.com/a": "v1.0.0"}, "go1.27.4", [other, absent]), [])
 
     def test_an_unknown_event_is_a_fault_naming_the_entry(self):
-        e = entry("GO-2099-0026", ("example.com/a", semver({"introduced": "0"}, {"last_affected": "1.0.0"})))
+        e = db_entry("GO-2099-0026", ("example.com/a", semver({"introduced": "0"}, {"last_affected": "1.0.0"})))
         found, faults = vulndb.findings({"example.com/a": "v1.0.0"}, frozenset(), "go1.27.4", [e])
         self.assertEqual(found, [])
         self.assertEqual(
@@ -315,14 +315,14 @@ class Findings(unittest.TestCase):
         )
 
     def test_an_invalid_version_is_a_fault_naming_the_entry_and_module(self):
-        e = entry("GO-2099-0027", ("example.com/a", semver({"introduced": "0"}, {"fixed": "1.0"})))
+        e = db_entry("GO-2099-0027", ("example.com/a", semver({"introduced": "0"}, {"fixed": "1.0"})))
         found, faults = vulndb.findings({"example.com/a": "v0.5.0"}, frozenset(), "go1.27.4", [e])
         self.assertEqual(found, [])
         self.assertEqual(
             faults,
             [("GO-2099-0027", "example.com/a", "vulns: GO-2099-0027 example.com/a: version 1.0 cannot be ordered")],
         )
-        ok = entry("GO-2099-0028", ("example.com/a", semver({"introduced": "0"})))
+        ok = db_entry("GO-2099-0028", ("example.com/a", semver({"introduced": "0"})))
         found, faults = vulndb.findings({"example.com/a": "banana"}, frozenset(), "go1.27.4", [ok])
         self.assertEqual(found, [])
         self.assertEqual(
@@ -332,9 +332,9 @@ class Findings(unittest.TestCase):
 
     def test_a_bad_entry_between_two_good_ones_never_stops_the_walk(self):
         # The walk goes on past a bad entry; both good entries give their findings, the bad one a fault.
-        first = entry("GO-2099-0031", ("example.com/a", semver({"introduced": "0"}, {"fixed": "2.0.0"})))
-        bad = entry("GO-2099-0032", ("example.com/a", semver({"introduced": "0"}, {"limit": "3.0.0"})))
-        last = entry("GO-2099-0033", ("example.com/b", semver({"introduced": "0"})))
+        first = db_entry("GO-2099-0031", ("example.com/a", semver({"introduced": "0"}, {"fixed": "2.0.0"})))
+        bad = db_entry("GO-2099-0032", ("example.com/a", semver({"introduced": "0"}, {"limit": "3.0.0"})))
+        last = db_entry("GO-2099-0033", ("example.com/b", semver({"introduced": "0"})))
         found, faults = vulndb.findings(
             {"example.com/a": "v1.0.0", "example.com/b": "v1.0.0"}, frozenset(), "go1.27.4", [first, bad, last]
         )
@@ -349,9 +349,9 @@ class Findings(unittest.TestCase):
 
     def test_faults_are_sorted_by_module_then_id(self):
         es = [
-            entry("GO-2099-0042", ("example.com/b", semver({"introduced": "0"}, {"fixed": "1"}))),
-            entry("GO-2099-0041", ("example.com/b", semver({"introduced": "0"}, {"fixed": "1"}))),
-            entry("GO-2099-0043", ("example.com/a", semver({"introduced": "0"}, {"fixed": "1"}))),
+            db_entry("GO-2099-0042", ("example.com/b", semver({"introduced": "0"}, {"fixed": "1"}))),
+            db_entry("GO-2099-0041", ("example.com/b", semver({"introduced": "0"}, {"fixed": "1"}))),
+            db_entry("GO-2099-0043", ("example.com/a", semver({"introduced": "0"}, {"fixed": "1"}))),
         ]
         found, faults = vulndb.findings(
             {"example.com/a": "v1.0.0", "example.com/b": "v1.0.0"}, frozenset(), "go1.27.4", es
@@ -365,8 +365,8 @@ class Findings(unittest.TestCase):
     def test_an_invalid_go_version_is_a_fault_never_a_finding_or_a_crash(self):
         # go_version() raises InvalidVersion for a tag it cannot convert; findings() converts it once, before the
         # walk, and collects one fault (the tag as given), the walk going on.
-        e = entry("GO-2099-0029", ("stdlib", semver({"introduced": "0"}, {"fixed": "1.27.5"})))
-        m = entry("GO-2099-0030", ("example.com/a", semver({"introduced": "0"}, {"fixed": "2.0.0"})))
+        e = db_entry("GO-2099-0029", ("stdlib", semver({"introduced": "0"}, {"fixed": "1.27.5"})))
+        m = db_entry("GO-2099-0030", ("example.com/a", semver({"introduced": "0"}, {"fixed": "2.0.0"})))
         found, faults = vulndb.findings({"example.com/a": "v1.0.0"}, frozenset(), "devel go1.28-0123abcd", [e, m])
         self.assertEqual(found, [vulndb.Finding("GO-2099-0030", "example.com/a", "v1.0.0", "2.0.0", True)])
         self.assertEqual(
@@ -460,7 +460,7 @@ BINARY = frozenset({"stdlib"})  # the binary scan's pseudo-modules
 
 
 def both_pseudo(entry_id: str) -> dict:
-    return entry(
+    return db_entry(
         entry_id,
         ("stdlib", semver({"introduced": "0"}, {"fixed": "1.27.5"})),
         ("toolchain", semver({"introduced": "0"}, {"fixed": "1.27.5"})),
@@ -472,7 +472,7 @@ class PseudoModules(unittest.TestCase):
     toolchain; the entry's shape check is never narrowed."""
 
     def test_a_binary_scan_never_judges_toolchain(self):
-        e = entry("GO-2099-0101", ("toolchain", semver({"introduced": "0"}, {"fixed": "1.27.5"})))
+        e = db_entry("GO-2099-0101", ("toolchain", semver({"introduced": "0"}, {"fixed": "1.27.5"})))
         self.assertEqual([f.module for f in scan({}, "go1.27.0", [e])], ["toolchain"])  # witness: it affects go1.27.0
         self.assertEqual(vulndb.findings({}, frozenset(), "go1.27.0", [e], pseudo=BINARY), ([], []))
 
@@ -487,7 +487,7 @@ class PseudoModules(unittest.TestCase):
         self.assertEqual(got, [vulndb.Finding("GO-2099-0103", "stdlib", "go1.27.0", "1.27.5", True)])
 
     def test_a_toolchain_entry_stays_well_formed_under_a_binary_scan(self):
-        toolchain_only = entry("GO-2099-0104", ("toolchain", semver({"introduced": "0"})))
+        toolchain_only = db_entry("GO-2099-0104", ("toolchain", semver({"introduced": "0"})))
         malformed = {"id": "GO-2099-0105", "affected": {"package": {"name": "toolchain", "ecosystem": "Go"}}}
         fault = ("GO-2099-0105", "", "vulns: GO-2099-0105: the entry is malformed")
         engine = vulndb.findings({}, frozenset(), "go1.27.0", [toolchain_only, malformed])
@@ -664,7 +664,7 @@ class CheckDb(unittest.TestCase):
             "vulns: index/modules.json and ID/GO-2099-0100.json disagree on golang.org/x/sys",
             self.check(member_db(**{"index/modules.json": extra}), stamp()),
         )
-        e = entry(
+        e = db_entry(
             "GO-2099-0100",
             ("golang.org/x/net", semver({"introduced": "0"}, {"fixed": "0.62.0"})),
             ("golang.org/x/text", semver({"introduced": "0"})),
@@ -707,7 +707,7 @@ class CheckDb(unittest.TestCase):
                 self.assertIn(f"vulns: member {name} is not in the database's layout", faults)
 
     def test_a_long_id_is_in_the_layout(self):
-        e = entry("GO-2099-12345", ("golang.org/x/net", semver({"introduced": "0"}, {"fixed": "0.62.0"})))
+        e = db_entry("GO-2099-12345", ("golang.org/x/net", semver({"introduced": "0"}, {"fixed": "0.62.0"})))
         db = member_db(
             **{
                 "index/modules.json": [
@@ -751,7 +751,7 @@ class CheckDb(unittest.TestCase):
 
 class FindingsEdgeCases(support.GateTest):
     def test_one_path_at_two_versions_gives_a_finding_each(self):
-        e = entry("GO-2099-0301", ("example.com/z", semver({"introduced": "0"}, {"fixed": "2.0.0"})))
+        e = db_entry("GO-2099-0301", ("example.com/z", semver({"introduced": "0"}, {"fixed": "2.0.0"})))
         found, faults = vulndb.findings({"example.com/z": {"v1.5.0", "v1.0.0"}}, frozenset(), "go1.27.4", [e])
         self.assertEqual(faults, [])
         self.assertEqual(
@@ -763,7 +763,7 @@ class FindingsEdgeCases(support.GateTest):
         )
 
     def test_withdrawn_is_skipped_only_as_an_rfc_3339_time(self):
-        live = entry("GO-2099-0302", ("example.com/a", semver({"introduced": "0"})))
+        live = db_entry("GO-2099-0302", ("example.com/a", semver({"introduced": "0"})))
         found, faults = vulndb.findings(
             {"example.com/a": "v1.0.0"}, frozenset(), "go1.27.4", [{**live, "withdrawn": None}]
         )
@@ -785,7 +785,7 @@ class FindingsEdgeCases(support.GateTest):
 
     def test_an_unparseable_go_version_is_one_fault(self):
         entries = [
-            entry(f"GO-2099-03{n}", (module, semver({"introduced": "0"})))
+            db_entry(f"GO-2099-03{n}", (module, semver({"introduced": "0"})))
             for n, module in (("10", "stdlib"), ("11", "toolchain"), ("12", "stdlib"))
         ]
         found, faults = vulndb.findings({}, frozenset(), "go1.27.4 X:nodwarf5", entries)

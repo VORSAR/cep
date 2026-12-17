@@ -9,7 +9,7 @@ SHA = "ab" * 32
 ROOT = "/home/dev/.cache/vorsar/cep/vulndb"  # the copy's directory, as the fault texts name it
 
 
-def entry(entry_id: str, *blocks: tuple[str, list | None], withdrawn: str | None = None) -> dict:
+def db_entry(entry_id: str, *blocks: tuple[str, list | None], withdrawn: str | None = None) -> dict:
     """A synthetic OSV entry: each block (package name, ranges or None for no `ranges` key)."""
     affected = []
     for name, ranges in blocks:
@@ -29,7 +29,7 @@ def semver(*events: dict) -> list[dict]:
 
 def member_db(**over: object) -> dict[str, bytes]:
     """A small clean database: one x/net entry, its index lines, db.json modified two days before NOW."""
-    e = entry("GO-2099-0100", ("golang.org/x/net", semver({"introduced": "0"}, {"fixed": "0.62.0"})))
+    e = db_entry("GO-2099-0100", ("golang.org/x/net", semver({"introduced": "0"}, {"fixed": "0.62.0"})))
     members: dict[str, object] = {
         "index/db.json": {"modified": "2026-11-11T02:51:11Z"},
         "index/modules.json": [
