@@ -257,3 +257,26 @@ func TestWorktreesHeldAtOnceLieApart(t *testing.T) {
 		t.Errorf("%d worktrees, want the repository's and the two", n)
 	}
 }
+
+// The main package of a test binary is compiled once for every commit that leaves it as it is: its archive would be
+// another for each if the go command stamped it with the commit, which it would also have to ask git for.
+func TestGoListStampsNoPackageWithTheCommit(t *testing.T) {
+	t.Parallel()
+	dir := gitRepo(t, src("go.mod", tinyModule, "p/p.go", "package p\n", "p/p_test.go", emptyTest("p", "TestA")))
+	archive := func() string {
+		entries, err := goListEntries(dir, "the fixture")
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(entries, func(e goListPackage) bool { return e.ImportPath == "example.com/m/p.test" })
+		if i < 0 || entries[i].Export == "" {
+			t.Fatal("go list names no archive of p's test binary")
+		}
+		return entries[i].Export
+	}
+	before := archive()
+	commitFiles(t, dir, src("README", "a file go does not read\n"))
+	if after := archive(); after != before {
+		t.Errorf("the test binary's main package is %s at one commit and %s at the next, want one archive", before, after)
+	}
+}
