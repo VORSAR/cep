@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(astequal): the tests of a moved file's stem left in a string are scanmoves_stem_test.go",
+  "reshapes": [
+    {
+      "dir": "tools/astequal",
+      "from": [
+        "scanstem_test.go"
+      ],
+      "to": [
+        "scanmoves_stem_test.go"
+      ]
+    }
+  ]
+}
