@@ -19,3 +19,22 @@ func TestMoveOfATestGivingSeveralTargetsASharedVariableIsRefused(t *testing.T) {
 		{"a field beside the one that holds it", box, "var h struct{ a, b *box }; h.a, h.b = tbl, &box{1}; h.b.n = 2", read, "", ""},
 	})
 }
+
+// A loop over an iterator runs it, as a call does and a library given it: one that a call made keeps where it is.
+func TestMoveOfATestRunningASharedIteratorIsRefused(t *testing.T) {
+	t.Parallel()
+	const iterators = "func counter() iter.Seq[int] { n := 0; return func(yield func(int) bool) { n++; yield(n) } }\n" +
+		"var next = counter()\n"
+	const read, how = "_ = next != nil; _ = counter()", "runs a function that a call made"
+	wantSharedCases(t, []sharedCase{
+		{"a loop", iterators, "for range next {}", read, "p.next", how},
+		{"a loop over its values", iterators, "for n := range next { _ = n }", read, "p.next", how},
+		{"a local", iterators, "it := next; for range it {}", read, "p.next", how},
+		{"a library's loop", iterators, "_ = slices.Collect(next)", read, "p.next", how},
+		{"iter.Pull", iterators, "pull, stop := iter.Pull(next); defer stop(); _, _ = pull()", read, "p.next",
+			"calls iter.Pull on next"},
+		{"one the test makes", iterators, "for range counter() {}", read, "", ""},
+		{"a function declared as one", "func three(yield func(int) bool) { _ = yield(1) && yield(2) }\nvar next = three\n",
+			"for range next {}; _ = slices.Collect(next)", "for range next {}; for range three {}", "", ""},
+	})
+}

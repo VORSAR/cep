@@ -216,9 +216,11 @@ func (w *useWalk) callOf(p ast.Expr) *ast.CallExpr {
 // library follows e, the argument i or for -1 the receiver of the call x of a function outside the module: to the
 // call's result, the functions it is given beside e, and the methods it may run, unless it writes e (libraryWrite).
 func (w *useWalk) library(fn *types.Func, e ast.Expr, i int, x *ast.CallExpr) ast.Expr {
-	if sig, isFunc := w.rc.info.TypeOf(e).Underlying().(*types.Signature); isFunc && i >= 0 && !isIterator(sig) {
+	if sig, isFunc := w.rc.info.TypeOf(e).Underlying().(*types.Signature); isFunc && i >= 0 {
 		w.use.runs = true
-		return nil
+		if !isIterator(sig) {
+			return nil
+		}
 	}
 	if writes := libraryWrite(fn); writes == everything || writes == i {
 		w.use.writes("calls " + fn.FullName() + " on " + types.ExprString(e))
