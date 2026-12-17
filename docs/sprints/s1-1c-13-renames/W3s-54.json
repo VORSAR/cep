@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(gate/canary/tests): test_commands reads the repository root from the canary tests' support module",
+  "moves": [
+    {
+      "from": "gate.canary.tests.test_commands",
+      "to": "gate.canary.tests.support",
+      "decls": [
+        "REPO"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ]
+}
