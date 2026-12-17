@@ -6,9 +6,12 @@ import (
 	"go/ast"
 	"go/build"
 	"go/build/constraint"
+	"go/token"
 	"io"
 	"io/fs"
+	"maps"
 	"path"
+	"slices"
 	"strings"
 	"testing/fstest"
 )
@@ -74,25 +77,67 @@ func splitNamesRefusal(reshapes []testReshape) string {
 
 // moveBuildRefusals refuse each declaration of move i that lands, at the after side ac, in a file go builds differently
 // from the one it leaves, by the files' names or by a // +build line of either, and each that lands in none: the name
-// is there, but a library's type gives it (unfoundRefusals). A //go:build line is buildDiffer's.
-func moveBuildRefusals(bc, ac *typeCheckedSide, i int, mv testMove) []string {
+// is there, but a library's type gives it (unfoundRefusals). A //go:build line is buildDiffer's. ac holds the files of
+// this platform alone, so a declaration it lacks is looked for in the other files of the destination in after.
+func moveBuildRefusals(bc, ac *typeCheckedSide, after side, i int, mv testMove) []string {
 	var refused []string
 	for _, p := range resolvedMovePairs(bc, ac, i, mv) {
-		if p.before == nil || p.after == nil {
+		if p.before == nil {
 			continue
 		}
-		if declNodeOf(ac, p.after) == nil {
+		from := bc.fset.Position(p.before.Pos()).Filename
+		landed := map[string]*ast.File{}
+		switch {
+		case p.after == nil:
+			landed = unbuiltFilesDeclaring(ac, after, mv.to, mustTestObject(cmp.Or(p.afterPath, p.path)))
+		case declNodeOf(ac, p.after) == nil:
 			refused = append(refused, unfoundRefusals(bc, ac, p)...)
-			continue
+		default:
+			to := ac.fset.Position(p.after.Pos()).Filename
+			landed[to] = ac.files[to]
 		}
-		from, to := bc.fset.Position(p.before.Pos()).Filename, ac.fset.Position(p.after.Pos()).Filename
-		msg := cmp.Or(fileBuildRefusal(from, to), plusBuildRefusal(from, bc.files[from]),
-			plusBuildRefusal(to, ac.files[to]))
-		if msg != "" {
-			refused = append(refused, p.at+" "+msg)
+		for _, to := range slices.Sorted(maps.Keys(landed)) {
+			msg := cmp.Or(fileBuildRefusal(from, to), plusBuildRefusal(from, bc.files[from]),
+				plusBuildRefusal(to, landed[to]))
+			if msg == "" && p.after == nil {
+				msg = fmt.Sprintf("%s declares %s after the move, and go does not build that file here", to, p.path)
+			}
+			if msg != "" {
+				refused = append(refused, p.at+" "+msg)
+			}
 		}
 	}
 	return refused
+}
+
+// unbuiltFilesDeclaring are the Go files of dir at the side s that declare o and that this platform does not build, so
+// that c lacks them.
+func unbuiltFilesDeclaring(c *typeCheckedSide, s side, dir string, o testObject) map[string]*ast.File {
+	files := map[string]*ast.File{}
+	for name, body := range s.files {
+		if path.Dir(name) != dir || !strings.HasSuffix(name, ".go") || c.files[name] != nil {
+			continue
+		}
+		if f, fset, err := parse(name, body); err == nil && declares(f, fset, o) {
+			files[name] = f
+		}
+	}
+	return files
+}
+
+// declares reports whether the file f declares the name of o at its top level, or its method when o has one.
+func declares(f *ast.File, fset *token.FileSet, o testObject) bool {
+	if o.member != "" {
+		return slices.ContainsFunc(methodsOf(f, fset), func(m testMethod) bool {
+			return m.typ == o.name && m.name == o.member
+		})
+	}
+	return slices.ContainsFunc(f.Decls, func(d ast.Decl) bool {
+		if fn, isFunc := d.(*ast.FuncDecl); isFunc && fn.Recv != nil {
+			return false
+		}
+		return slices.ContainsFunc(declaredNames(d), func(id *ast.Ident) bool { return id.Name == o.name })
+	})
 }
 
 // plusBuildRefusal refuses a file with a // +build line, which go obeys in a file without a //go:build one; "" for any
