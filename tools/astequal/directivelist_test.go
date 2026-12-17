@@ -15,7 +15,7 @@ import (
 func plainModeOver(t *testing.T, before, after string) (int, string) {
 	t.Helper()
 	dir := gitRepo(t, src("go.mod", tinyModule, "p/a.go", before))
-	first := gitIn(t, dir, "rev-parse", "HEAD")
+	first := headOf(t, dir)
 	second := commitFiles(t, dir, src("p/a.go", after))
 	var stdout, stderr bytes.Buffer
 	code := run(dir, []string{first, second}, &stdout, &stderr)
@@ -149,7 +149,7 @@ func TestSchemaTwoRenameJudgesTheDirectiveLists(t *testing.T) {
 func plainModeOverFile(t *testing.T, name, before, after string) (int, string) {
 	t.Helper()
 	dir := gitRepo(t, src("go.mod", tinyModule, "p/p.go", "package p\n", name, before))
-	first := gitIn(t, dir, "rev-parse", "HEAD")
+	first := headOf(t, dir)
 	second := commitFiles(t, dir, src(name, after))
 	var stdout, stderr bytes.Buffer
 	code := run(dir, []string{first, second}, &stdout, &stderr)
@@ -374,7 +374,7 @@ func TestReshapeMovingATestWithItsDirectivesIsEqualEndToEnd(t *testing.T) {
 	t.Parallel()
 	dir := gitRepo(t, src("go.mod", tinyModule, "p/p.go", "package p\n",
 		"p/a_test.go", reshapeFile(reshapeTestA(reshapeNolint)), "p/b_test.go", reshapeFile(reshapeB)))
-	before := gitIn(t, dir, "rev-parse", "HEAD")
+	before := headOf(t, dir)
 	after := commitFiles(t, dir, src("p/b_test.go", reshapeFile(reshapeB, reshapeTestA(reshapeNolint)), kindMapPath,
 		`{"schema": 2, "commit": "test(p): TestA joins b_test.go", "reshapes": [{"dir": "p", "from": ["a_test.go"], `+
 			`"to": ["b_test.go"]}]}`+"\n"), "p/a_test.go")

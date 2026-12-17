@@ -34,7 +34,7 @@ func reanchorRun(t *testing.T, tests string, nets string, commits []map[string][
 	for _, c := range commits {
 		commitFiles(t, dir, c)
 	}
-	before := gitIn(t, dir, "rev-parse", "HEAD")
+	before := headOf(t, dir)
 	mapPath := reanchorMaps + "X-9.json"
 	after := commitFiles(t, dir, src(netsFile, renets, mapPath,
 		`{"schema": 2, "commit": "chore(nets): re-anchor", "edits": [`+edits+"]}\n"))

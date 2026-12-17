@@ -246,7 +246,26 @@ func commitFiles(t *testing.T, dir string, files map[string][]byte, del ...strin
 	}
 	gitIn(t, dir, "add", "-A")
 	gitIn(t, dir, "commit", "-q", "--allow-empty", "-m", "c")
-	return gitIn(t, dir, "rev-parse", "HEAD")
+	return headOf(t, dir)
+}
+
+// headOf is the hash of the commit the repository at dir is at, read from the file of the branch it is on: a process
+// less for each of the suite's some 900 fixture commits than git rev-parse HEAD.
+func headOf(t *testing.T, dir string) string {
+	t.Helper()
+	head, err := os.ReadFile(filepath.Join(dir, ".git", "HEAD"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	branch, isBranch := strings.CutPrefix(strings.TrimSpace(string(head)), "ref: ")
+	if !isBranch {
+		t.Fatalf("the repository's HEAD is %q, want a branch", head)
+	}
+	hash, err := os.ReadFile(filepath.Join(dir, ".git", filepath.FromSlash(branch)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimSpace(string(hash))
 }
 
 func writeFiles(t *testing.T, dir string, files map[string][]byte) {
@@ -345,7 +364,7 @@ func TestPathAbsentOnBothSidesIsError(t *testing.T) {
 	t.Parallel()
 	dir := gitRepo(t, twoFiles)
 	wantExit(t, dir, 2, "", `astequal: "p/nope.go" names no file at HEAD or in the work tree`, "HEAD", "p/a.go", "p/nope.go")
-	before := gitIn(t, dir, "rev-parse", "HEAD")
+	before := headOf(t, dir)
 	after := commitFiles(t, dir, src("p/c.go", pkgHead+"func h() {}\n"))
 	wantExit(t, dir, 2, "", `astequal: "p/nope.go" names no file at `+before+" or "+after, before, after, "p/nope.go")
 }
@@ -456,7 +475,7 @@ func TestPlatformIsReadAsGoReadsIt(t *testing.T) {
 func TestTwoRevisionForm(t *testing.T) {
 	t.Parallel()
 	dir := gitRepo(t, src("p/a.go", pkgHead+"func f() int { return 1 }\n\nfunc g() {}\n"))
-	base := gitIn(t, dir, "rev-parse", "HEAD")
+	base := headOf(t, dir)
 	moved := commitFiles(t, dir, twoFiles)
 	changed := commitFiles(t, dir, src("p/b.go", pkgHead+"func g() { _ = 1 }\n"))
 	// The work tree differs from every revision, so a verdict that read it would differ.

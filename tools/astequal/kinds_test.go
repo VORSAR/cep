@@ -268,7 +268,7 @@ func reshapeRepo(t *testing.T, to string, extra ...string) (int, string) {
 	const header = "package p\n\nimport \"testing\"\n"
 	const testA, testB = "\nfunc TestA(t *testing.T) {}\n", "\nfunc TestB(t *testing.T) {}\n"
 	dir := gitRepo(t, src("go.mod", tinyModule, "p/p.go", "package p\n", "p/s_test.go", header+testA+testB))
-	before := gitIn(t, dir, "rev-parse", "HEAD")
+	before := headOf(t, dir)
 	mapBody := `{"schema": 2, "commit": "test(p): s_test.go splits", "reshapes": [{"dir": "p", ` +
 		`"from": ["s_test.go"], "to": [` + to + `]}]}` + "\n"
 	files := src(append([]string{"p/a_test.go", header + testA, "p/b_test.go", header + testB, kindMapPath, mapBody},

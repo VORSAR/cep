@@ -60,7 +60,7 @@ func abRepo(t *testing.T, extra ...string) (int, string) {
 	t.Helper()
 	dir := gitRepo(t, src("go.mod", tinyModule, "internal/a/a_test.go", testFileOf("a", "TestKeepA"),
 		"internal/a/moved_test.go", testFileOf("a", "TestMoved"), "internal/b/b_test.go", testFileOf("b", "TestKeepB")))
-	before := gitIn(t, dir, "rev-parse", "HEAD")
+	before := headOf(t, dir)
 	mapBody := `{"schema": 2, "commit": "test(b): TestMoved moves to internal/b", "moves": [{"from": "internal/a", ` +
 		`"to": "internal/b", "decls": ["internal/a/a.TestMoved"]}]}` + "\n"
 	after := commitFiles(t, dir, src(append([]string{"internal/b/moved_test.go", testFileOf("b", "TestMoved"),

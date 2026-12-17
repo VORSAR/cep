@@ -137,7 +137,7 @@ func TestRenamedReflectNameComparedThroughCLIRefused(t *testing.T) {
 	const z = "package z\n\ntype Z struct{ Name int }\n"
 	dir := gitRepo(t, src("go.mod", tinyModule, "q/q.go", reflectNameQ("Name"), "z/z.go", z,
 		"r/r_test.go", reflectNameTest("r", importsQ, comparesOldName)))
-	before := gitIn(t, dir, "rev-parse", "HEAD")
+	before := headOf(t, dir)
 	after := commitFiles(t, dir, src("q/q.go", reflectNameQ("Title"), renamesMapPath, `{"schema": 1, "commit": `+
 		`"refactor(q): Name -> Title", "go": [{"pkg": "example.com/m/q", "object": "T.Name", "to": "Title"}]}`+"\n"))
 	wantRenamesExit(t, dir, 2, "astequal: "+reflectNameRefused+"\nastequal: refused\n", "", renamesMapPath, before, after)
@@ -248,7 +248,7 @@ func TestRenamedGrammarTypeKeyMissedThroughCLIUnequal(t *testing.T) {
 	before := files(grammarSides("PosElem", "PosElem", "PosElem"))
 	before["go.mod"] = []byte(tinyModule)
 	dir := gitRepo(t, before)
-	base := gitIn(t, dir, "rev-parse", "HEAD")
+	base := headOf(t, dir)
 	after := files(grammarSides("PositiveElem", "PosElem", "PositiveElem"))
 	after[renamesMapPath] = []byte(`{"schema": 1, "commit": "refactor(parser): PosElem -> PositiveElem", "go": [{"pkg": ` +
 		`"example.com/m/internal/parser", "object": "PosElem", "to": "PositiveElem"}], "literals": [{"file": ` +

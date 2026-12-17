@@ -48,7 +48,7 @@ func renamesRenamed(op string) map[string][]byte {
 func renamesRepo(t *testing.T, after map[string][]byte) (dir, before, renamed string) {
 	t.Helper()
 	dir = gitRepo(t, renamesBase())
-	before = gitIn(t, dir, "rev-parse", "HEAD")
+	before = headOf(t, dir)
 	return dir, before, commitFiles(t, dir, after)
 }
 
@@ -308,7 +308,7 @@ func TestRenamesOtherFilesBothSidesFilled(t *testing.T) {
 			other = "gate/registry.json"
 		}
 		dir := gitRepo(t, renamesOtherFilesBase(other))
-		before := gitIn(t, dir, "rev-parse", "HEAD")
+		before := headOf(t, dir)
 		writeFiles(t, dir, tc.after)
 		if code, stdout, stderr := renamesIn(dir, renamesMapPath, "HEAD"); code != tc.code || stdout != tc.want ||
 			stderr != "" {
@@ -328,7 +328,7 @@ func TestRenamesOtherFilesBothSidesFilled(t *testing.T) {
 func TestRenamesReadByReviewersPrinted(t *testing.T) {
 	t.Parallel()
 	dir := gitRepo(t, renamesOtherFilesBase("docs/notes.md"))
-	before := gitIn(t, dir, "rev-parse", "HEAD")
+	before := headOf(t, dir)
 	after := commitFiles(t, dir, renamesWithOthers(renamesMapBody, "docs/notes.md", "New compares a and b.\n"))
 	wantRenamesExit(t, dir, 0, "astequal: read by the reviewers: docs/notes.md\n"+renamesConsistentLine, "",
 		renamesMapPath, before, after)
@@ -351,7 +351,7 @@ func textRenamesRepo(t *testing.T, afterGolden string) (dir, before, renamed str
 	files := renamesBase()
 	files["q/q_test.go"], files["q/testdata/case.golden"] = []byte(textTestSource("Old")), []byte("stale\n")
 	dir = gitRepo(t, files)
-	before = gitIn(t, dir, "rev-parse", "HEAD")
+	before = headOf(t, dir)
 	after := renamesRenamed("<")
 	after["q/q_test.go"], after["q/testdata/case.golden"] = []byte(textTestSource("New")), []byte(afterGolden)
 	after[renamesMapPath] = []byte(`{"schema": 1, "commit": "refactor(p): Old -> New", ` +
@@ -392,7 +392,7 @@ func TestRenamedGoldenNotRegeneratedThroughCLIRefused(t *testing.T) {
 		registryPath, regenerationRegistry,
 		"p/p.go", "package p\n\n"+mid+"\nfunc Old(a, b int) bool { return a < b }\n",
 		goldenPath, "p Mid func func Mid() int\np Old func func Old(a, b int) bool\n"))
-	before := gitIn(t, dir, "rev-parse", "HEAD")
+	before := headOf(t, dir)
 	after := commitFiles(t, dir, src("p/p.go", "package p\n\n"+mid+"\nfunc Top(a, b int) bool { return a < b }\n",
 		goldenPath, "p Top func func Top(a, b int) bool\np Mid func func Mid() int\n",
 		renamesMapPath, strings.Replace(renamesMapBody, `"to": "New"`, `"to": "Top"`, 1)))
@@ -407,7 +407,7 @@ func scanRenamesRepo(t *testing.T, extra, afterExtra map[string][]byte) (dir, be
 	files := renamesBase()
 	maps.Copy(files, extra)
 	dir = gitRepo(t, files)
-	before = gitIn(t, dir, "rev-parse", "HEAD")
+	before = headOf(t, dir)
 	after := renamesRenamed("<")
 	maps.Copy(after, afterExtra)
 	return dir, before, commitFiles(t, dir, after)

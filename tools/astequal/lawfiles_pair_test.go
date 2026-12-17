@@ -11,7 +11,7 @@ func TestRenameWithALoneRegistryFloorEditIsRefused(t *testing.T) {
 	base := renamesBase()
 	base["gate/registry.json"], base["gate/law.json"] = []byte(floorRegistry+"\n"), []byte(floorLaw+"\n")
 	dir := gitRepo(t, base)
-	before := gitIn(t, dir, "rev-parse", "HEAD")
+	before := headOf(t, dir)
 	after := renamesRenamed("<")
 	delete(after, renamesMapPath)
 	maps.Copy(after, src("gate/registry.json", strings.Replace(floorRegistry, `"min_wants": 86`, `"min_wants": 85`, 1)+
