@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(bench): three ledger tests are named for the row or the file they judge, not a finding group or a review",
+  "py": [
+    {
+      "module": "gate.bench.tests.test_testledger",
+      "object": "FindingIds.test_g7_id_in_tests_without_a_disposition_is_named",
+      "to": "test_comment_row_with_an_id_but_no_disposition_is_named"
+    },
+    {
+      "module": "gate.bench.tests.test_testledger",
+      "object": "FindingIds.test_comment_row_beyond_g7_with_no_ids_needs_no_disposition",
+      "to": "test_comment_row_with_no_ids_needs_no_disposition"
+    },
+    {
+      "module": "gate.bench.tests.test_testledger",
+      "object": "Names.test_breakit_test_go_named_for_no_file_or_topic_is_named",
+      "to": "test_go_file_named_for_no_file_or_topic_is_named"
+    }
+  ],
+  "checked": [
+    "docs/sprints/s1-1c-13-design.md"
+  ]
+}
