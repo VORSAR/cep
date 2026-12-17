@@ -87,6 +87,7 @@ class _Reach:
         self._bound: dict[int, dict[str, list[ast.stmt]]] = {}  # a module's or class's node, by id -> _bindings
         self._nodes: dict[str, list[ast.stmt]] = {}
         self._direct: dict[int, list[tuple[str, int]]] = {}  # a node, by id -> direct
+        self._handed: dict[int, list[tuple[str, int]]] = {}  # a node, by id -> handed
 
     def nodes(self, key: str) -> list[ast.stmt]:
         """Every statement that binds an object key, in source order: a property's getter and its setter bind one."""
@@ -110,16 +111,31 @@ class _Reach:
     def direct(self, module: str, node: ast.AST) -> list[tuple[str, int]]:
         """The objects the references inside a node resolve to, each with the line of its reference, in source order."""
         if id(node) not in self._direct:
-            found = self.references(module)
-            targets: list[tuple[str, int]] = []
-            for inner in ast.walk(node):
-                reference = found.get(inner) if isinstance(inner, ast.expr) else None
-                if isinstance(reference, rename_scopes.Binding) and reference.holder < 0:
-                    target = f"{reference.module}:{'.'.join((*reference.scope, reference.name))}"
-                    if self.nodes(target):
-                        targets.append((target, inner.lineno))
-            self._direct[id(node)] = sorted(targets, key=lambda t: t[1])
+            self._direct[id(node)] = [(target, inner.lineno) for inner, target in self._targets(module, node)]
         return self._direct[id(node)]
+
+    def handed(self, module: str, node: ast.AST) -> list[tuple[str, int]]:
+        """The same, without a class that a node only reads a member of: `Case.want` gives nobody the class, while
+        `Case` alone, or an attribute the repository does not define on it (`Case.mro`), may."""
+        if id(node) not in self._handed:
+            targets = self._targets(module, node)
+            resolved = {id(inner) for inner, _ in targets}
+            attributes = [n for n in ast.walk(node) if isinstance(n, ast.Attribute)]
+            read_on = {id(attribute.value) for attribute in attributes if id(attribute) in resolved}
+            self._handed[id(node)] = [(target, n.lineno) for n, target in targets if id(n) not in read_on]
+        return self._handed[id(node)]
+
+    def _targets(self, module: str, node: ast.AST) -> list[tuple[ast.expr, str]]:
+        """Each reference inside a node to an object of the index, with the object's key, in source order."""
+        found = self.references(module)
+        targets: list[tuple[ast.expr, str]] = []
+        for inner in ast.walk(node):
+            reference = found.get(inner) if isinstance(inner, ast.expr) else None
+            if isinstance(reference, rename_scopes.Binding) and reference.holder < 0:
+                target = f"{reference.module}:{'.'.join((*reference.scope, reference.name))}"
+                if self.nodes(target):
+                    targets.append((inner, target))
+        return sorted(targets, key=lambda t: t[0].lineno)
 
     def from_keys(self, keys: Collection[str], nodes: Collection[tuple[str, ast.AST]] = ()) -> set[str]:
         """Every object reached from the keys' statements and from the (module, node) statements, a reached class with
@@ -182,6 +198,15 @@ class _Element:
         """What it runs or holds itself: of a class, what runs as it is made, since its body's statements are elements
         of their own."""
         return _header(self.node) if isinstance(self.node, ast.ClassDef) and self.kind == "class" else [self.node]
+
+    def running(self) -> list[ast.AST]:
+        """Its parts that may run what they name, or hand it on: not the plain bases of a class, since an heir takes
+        what its base has under ids the map lists, and not a class's own `del`, import or type alias."""
+        if self.kind == "class statement":
+            return []
+        bases = self.node.bases if isinstance(self.node, ast.ClassDef) and self.kind == "class" else []
+        plain = [base for base in bases if isinstance(base, (ast.Name, ast.Attribute))]
+        return [part for part in self.parts() if not any(part is base for base in plain)]
 
 
 def _bound_beside(element: _Element) -> list[str]:
@@ -351,30 +376,87 @@ def _is_unittest_name(name: str) -> bool:
     return name in UNITTEST_NAMES or (name.startswith("__") and name.endswith("__"))
 
 
-ANY_NAME = ""  # no member has it, so no string in the source can be taken for it
+# No member has either name, so no string in the source can be taken for one: a name that test code computes, and one
+# that product code does, which holds a test's instance only when a test hands it over.
+ANY_NAME, ANY_IN_PRODUCT = "", "*"
 _WORD = re.compile(r"\w+")
 
 
-def _names_read(node: ast.AST) -> dict[str, int]:
+# What gives the class of an object, or every name it has, and what a case of unittest runs: whoever reads one may run
+# any test of the class.
+HANDS_OUT = frozenset(
+    {"__class__", "__dict__", "__init__", "__self__", "__self_class__", "__thisclass__", "_testMethodName"}
+)
+ABOVE = frozenset({"__base__", "__bases__", "__mro__", "mro"})  # read on a class, each gives classes
+TAKES_A_CLASS = frozenset({"assertEqual", "assertIn", "assertIs", "assertIsInstance", "assertIsNot", "assertNotEqual"})
+
+
+def _looked_at(node: ast.AST) -> set[int]:
+    """The expressions inside a node (by id) that go no further than their place: a class a name or a text is read on,
+    one that is compared, asserted on or put in a text, an annotation, and the `__init__` one `__init__` calls."""
+    found: set[int] = set()
+    for inner in ast.walk(node):
+        match inner:
+            case ast.Attribute(value=value, attr=attr) if attr not in ABOVE:
+                found.add(id(value))
+            case ast.FormattedValue(value=value):
+                found.add(id(value))
+            case ast.Compare(left=left, comparators=comparators):
+                found.update(map(id, (left, *comparators)))
+            case ast.Call(func=ast.Attribute(attr=name) | ast.Name(id=name), args=arguments) if (
+                name in TAKES_A_CLASS or name in ("isinstance", "issubclass")
+            ):
+                found.update(map(id, arguments))
+            case ast.Call(func=ast.Name(id="type") as function, args=[_]):
+                found.add(id(function))
+            case ast.arg(annotation=ast.expr() as note) | ast.AnnAssign(annotation=note):
+                found.update(map(id, ast.walk(note)))
+        if isinstance(inner, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            found.update(map(id, ast.walk(inner.returns)) if inner.returns is not None else ())
+            if inner.name == "__init__":
+                found |= {id(n) for n in ast.walk(inner) if isinstance(n, ast.Attribute) and n.attr == "__init__"}
+    return found
+
+
+def _class_names(node: ast.AST) -> set[str]:
+    """The names that hold the class itself in a member of it: `cls`, and a class method's first parameter."""
+    names = {"cls"}
+    for inner in ast.walk(node):
+        if isinstance(inner, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(
+            isinstance(decorator, ast.Name) and decorator.id == "classmethod" for decorator in inner.decorator_list
+        ):
+            names.update(argument.arg for argument in (*inner.args.posonlyargs, *inner.args.args)[:1])
+    return names
+
+
+def _names_read(node: ast.AST, is_test: bool, classes: Collection[str] = ()) -> dict[str, int]:
     """Each name a node may read on an object whose class the proof does not follow, with its line: an attribute's, a
     class pattern's, one that a string spells (`getattr(self, "verify")`, `"{0.want}".format(self)`), and ANY_NAME for
-    a name that is computed, or for a read of every name an object has."""
+    a name that is computed and for a read of every name an object has (ANY_IN_PRODUCT in product code). In test code
+    an object's class as a value is one too: called with a test's name, `type(self)(name)`, it makes the case that
+    runs that test. classes are the names that hold the class itself."""
     found: dict[str, int] = {}
+    looked_at = _looked_at(node) if is_test else set()
+    any_name = ANY_NAME if is_test else ANY_IN_PRODUCT
+    hands_out = HANDS_OUT if is_test else {"__dict__"}
     for inner in ast.walk(node):
         names: list[str] = []
         match inner:
             case ast.Attribute(attr=attr):
-                names = [ANY_NAME if attr == "__dict__" else attr]
+                is_kept = attr in ("__class__", "__init__") and id(inner) in looked_at
+                names = [any_name if attr in hands_out and not is_kept else attr]
             case ast.MatchClass(kwd_attrs=attributes):
                 names = attributes
             case ast.Constant(value=str() as text):
                 names = _WORD.findall(text) if "{" in text else [text] if text.isidentifier() else []
             case ast.Call(func=ast.Name(id="vars" | "dir")):
-                names = [ANY_NAME]
-            case ast.Call(func=ast.Name(id="getattr" | "hasattr"), args=[_, name, *_]) if not (
-                isinstance(name, ast.Constant)
-            ):
-                names = [ANY_NAME]
+                names = [any_name]
+            case ast.Call(func=ast.Name(id="getattr" | "hasattr" | "setattr"), args=[_, name, *_]):
+                names = [] if isinstance(name, ast.Constant) and name.value not in hands_out else [any_name]
+            case ast.Call(func=ast.Name(id="type"), args=[_]) if is_test and id(inner) not in looked_at:
+                names = [any_name]
+            case ast.Name(id=name, ctx=ast.Load()) if is_test and id(inner) not in looked_at:
+                names = [any_name] if name in ("type", "__class__", *classes) else []
         for name in names:
             found.setdefault(name, getattr(inner, "lineno", getattr(node, "lineno", 1)))
     return found
@@ -399,7 +481,7 @@ class _Sides:
             for side, index in enumerate(self.index)
         )
         self._runs: dict[int, dict[str, dict[str, str]]] = {}
-        self._kin: dict[int, dict[str, set[str]]] = {}
+        self._heirs: dict[int, dict[str, set[str]]] = {}
 
     def keyed(self, side: int) -> dict[str, list[_Element]]:
         """Each key's statements at a side, in source order: more than one where a name is bound more than once."""
@@ -439,20 +521,21 @@ class _Sides:
                     return True
         return False
 
-    def kin(self, side: int) -> dict[str, set[str]]:
-        """Each class at a side -> the classes whose methods run on its instances: itself, all that derive from it,
-        since an instance of one is an instance of it, and every class one of these inherits from."""
-        if side not in self._kin:
+    def heirs(self, side: int) -> dict[str, set[str]]:
+        """Each class at a side -> the classes whose instances are its own too: itself and all that derive from it."""
+        if side not in self._heirs:
             found: dict[str, set[str]] = {}
-            hierarchy = self.reach[side].hierarchy
             for element in self.everyone[side]:
-                if element.kind == "class":
-                    module, _, name = element.key.partition(":")
-                    bases = {f"{b.module}:{b.name}" for b in hierarchy.mro(rename_scopes.Binding(module, (), name))}
-                    for base in bases:
-                        found.setdefault(base, set()).update(bases)
-            self._kin[side] = found
-        return self._kin[side]
+                for base in self.bases(side, element.key) if element.kind == "class" else ():
+                    found.setdefault(base, set()).add(element.key)
+            self._heirs[side] = found
+        return self._heirs[side]
+
+    def bases(self, side: int, cls: str) -> list[str]:
+        """The key of each repository class of a class's resolution order, the class first."""
+        module, _, name = cls.partition(":")
+        order = self.reach[side].hierarchy.mro(rename_scopes.Binding(module, (), name))
+        return [f"{base.module}:{'.'.join((*base.scope, base.name))}" for base in order]
 
     def runs(self, side: int) -> dict[str, dict[str, str]]:
         """Each repository class at a side that unittest runs, or that one it runs derives from -> the tests that run
@@ -502,6 +585,7 @@ class _Users:
         self.others = [e for e in everyone if self._is_other(e)]
         self.of_others = self._reached(self.others)
         self._by_name: dict[str, dict[str, tuple[str, int]]] = {}
+        self._used: list[_Element] | None = None  # what users gives, until the others grow
         self.followed: dict[str, tuple[str, int]] = {}  # each member _follow_members finds -> its first reader
         self._follow_members()
 
@@ -524,6 +608,7 @@ class _Users:
             self.others += added
             self.of_others |= self._reached(added)
             self._by_name.clear()
+            self._used = None
 
     def _is_other(self, element: _Element) -> bool:
         """Whether an element runs without a listed test: one that no listed test reaches, and a test, a class or a
@@ -541,19 +626,15 @@ class _Users:
         """The key of each repository method or attribute a class's member overrides."""
         if not element.owner:
             return []
-        module, _, name = element.owner.partition(":")
-        bases = self.reach.hierarchy.mro(rename_scopes.Binding(module, (), name))[1:]
-        members = [key.rpartition(".")[2] for key in element.names]
-        keys = [f"{base.module}:{'.'.join((*base.scope, base.name, member))}" for base in bases for member in members]
+        bases = self.sides.bases(self.side, element.owner)[1:]
+        keys = [f"{base}.{key.rpartition('.')[2]}" for base in bases for key in element.names]
         return [key for key in keys if self.reach.nodes(key)]
 
     def reader(self, element: _Element) -> tuple[str, int] | None:
         """The first of the others, or of what they reach, that refers to what the element binds, or to its class, with
         the line of the reference; one of its own class counts when it refers to the member itself."""
         wanted = {*element.names, element.owner} - {""}
-        others = {id(e) for e in self.others}
-        users = [e for e in self.sides.everyone[self.side] if id(e) in others or self.of_others.intersection(e.names)]
-        for user in sorted(users, key=lambda e: (e.module, e.node.lineno)):
+        for user in self.users():
             if user.key in wanted:
                 continue
             refers = set(element.names) if element.owner and user.owner == element.owner else wanted
@@ -563,45 +644,94 @@ class _Users:
                         return user.key, line
         return None
 
-    def by_name(self, element: _Element, *computed: str) -> tuple[str, int] | None:
-        """The first element that may read a class's member by its name alone, or by a computed name when ANY_NAME is
-        given, with the line: a test or a helper of the class, of one that derives from it, or of one these inherit
-        from holds an instance, as does one that names the class, and each hands it to what it calls."""
+    def runner(self, test: _Element) -> tuple[str, int] | None:
+        """The first of the others, or of what they reach, that may run a listed test, with the line: one that refers
+        to it, one that hands out its class or an heir of it, and with the class every test it has, and one that may
+        look the test up by its name."""
+        wanted = {*test.names, *self.heirs(test.owner)}
+        for user in self.users():
+            for part in user.running() if user.key != test.key else ():
+                for target, line in self.reach.handed(user.module, part):
+                    if target in wanted:
+                        return user.key, line
+        return self.by_name(test)
+
+    def users(self) -> list[_Element]:
+        """The others and what they reach, in source order."""
+        if self._used is None:
+            others = {id(e) for e in self.others}
+            everyone = self.sides.everyone[self.side]
+            found = [e for e in everyone if id(e) in others or self.of_others.intersection(e.names)]
+            self._used = sorted(found, key=lambda e: (e.module, e.node.lineno))
+        return self._used
+
+    def heirs(self, cls: str) -> set[str]:
+        return self.sides.heirs(self.side).get(cls, {cls})
+
+    def by_name(self, element: _Element, *also: str) -> tuple[str, int] | None:
+        """The first element that may read a class's member by its name alone, or by a name it computes, with the line:
+        a test or a helper of the class, of one that derives from it, or of one these inherit from holds an instance,
+        and each hands it to what it calls. also is another name that counts, ANY_IN_PRODUCT where a changed member is
+        asked about."""
         if not element.owner:
             return None
         if element.owner not in self._by_name:
             self._by_name[element.owner] = self._names_read_by_kin(element.owner)
         read = self._by_name[element.owner]
         names = [key.rpartition(".")[2] for key in element.names]
-        return next((read[name] for name in (*names, *computed) if name in read), None)
+        return next((read[name] for name in (*names, ANY_NAME, *also) if name in read), None)
 
-    def unnamed_use(self, element: _Element) -> tuple[str, int] | None:
+    def unnamed_use(self, element: _Element, *also: str) -> tuple[str, int] | None:
         """The first of the others that may run or read a class's member without naming it, with the line: as the
         override of a member it reaches, or by its name alone."""
         for key in self.overridden(element):
             if key in self.of_others:
                 base = _Element(key, "", "", self.reach.nodes(key)[-1], "member", (key,), key.rpartition(".")[0])
                 return self.reader(base) or (key, base.node.lineno)
-        return self.by_name(element, ANY_NAME)
+        return self.by_name(element, *also)
 
     def _names_read_by_kin(self, owner: str) -> dict[str, tuple[str, int]]:
-        """Each name that the others of a class's kin, those that name the class, and all they reach, may read -> its
-        first reader."""
-        kin = self.sides.kin(self.side).get(owner, {owner})
-
-        def names_class(element: _Element) -> bool:
-            return any(target == owner for p in element.parts() for target, _ in self.reach.direct(element.module, p))
-
-        holders = [e for e in self.others if (e.owner or e.key) in kin or names_class(e)]
-        parts = [(e.key, part) for e in holders for part in e.parts()]
-        # a reached class's members are reached too: what one of them reads is named by it, not by the class
-        reached = [(key, node) for key in sorted(self._reached(holders)) for node in self.reach.nodes(key)]
-        parts += sorted(reached, key=lambda found: isinstance(found[1], ast.ClassDef))
+        """Each name that may be read on an instance of a class -> its first reader. A method of the class or of an
+        heir holds an instance, and so does a test it inherits and what unittest calls around that; each hands it to
+        all it reaches, and to the inherited methods whose names one of these reads. One that names the class is not
+        asked: every member of the class is reached by it."""
+        heirs = self.heirs(owner)
+        kin = {base for heir in heirs for base in self.sides.bases(self.side, heir)}
+        left = [e for e in self.users() if (e.owner or e.key) in kin]
         read: dict[str, tuple[str, int]] = {}
-        for key, part in parts:
-            for found, line in _names_read(part).items():
-                read.setdefault(found, (key, line))
+
+        def holds(element: _Element) -> bool:
+            names = {key.rpartition(".")[2] for key in element.names}
+            runs = element.kind in ("class", "test") or any(map(_is_unittest_name, names))
+            return runs or (element.owner or element.key) in heirs or not names.isdisjoint(read)
+
+        while holders := [e for e in left if holds(e)]:
+            left = [e for e in left if not holds(e)]
+            parts = [(e.key, part) for e in holders for part in e.parts()]
+            # a reached class's members are reached too: what one of them reads is named by it, not by the class
+            reached = [(key, node) for key in sorted(self._reached(holders)) for node in self.reach.nodes(key)]
+            parts += sorted(reached, key=lambda found: isinstance(found[1], ast.ClassDef))
+            for key, part in parts:
+                module, is_kin = key.partition(":")[0], key.rpartition(".")[0] in kin
+                is_test = rename_reach.is_judged(module)
+                for found, line in _names_read(part, is_test, _class_names(part) if is_kin else ()).items():
+                    read.setdefault(found, (key, line))
+                if is_kin and (line := self._handed_to_product(module, part)):
+                    read.setdefault(ANY_NAME, (key, line))
         return read
+
+    def _handed_to_product(self, module: str, part: ast.AST) -> int:
+        """The line of the first call of product code a method gives its instance or its class, which may look any
+        member of it up; 0 when it has none."""
+        found = self.reach.references(module)
+        receivers = {"self", *_class_names(part)}
+        for call in (inner for inner in ast.walk(part) if isinstance(inner, ast.Call)):
+            given = [*call.args, *(keyword.value for keyword in call.keywords)]
+            if any(isinstance(value, ast.Name) and value.id in receivers for value in given):
+                function = found.get(call.func)
+                if isinstance(function, rename_scopes.Binding) and not rename_reach.is_judged(function.module):
+                    return call.lineno
+        return 0
 
 
 def _header(node: ast.ClassDef) -> list[ast.AST]:
@@ -660,7 +790,7 @@ class _Judge:
         if [_dump(e.node) for e in old] == [_dump(e.node) for e in new]:
             return
         for side, at in enumerate((old, new)):
-            if at and (found := self.users[side].by_name(at[-1])) is not None:
+            if at and (found := self.users[side].runner(at[-1])) is not None:
                 self.differ.append(f"{_dotted(key)} changes and {self._use(side, found)}")
                 return
 
@@ -760,7 +890,7 @@ class _Judge:
         key, found = _dotted(element.key), None
         if not users.of_others.isdisjoint(element.names):
             found = users.reader(element)
-        elif (found := users.unnamed_use(element)) is None:
+        elif (found := users.unnamed_use(element, ANY_IN_PRODUCT)) is None:
             return ""
         if found is None:
             return f"{element.module}: {element.label} differs"
