@@ -25,7 +25,7 @@ const mapNotInCommitRefusal = "the map is not in the commit"
 // runRenames is the rename mode, astequal -renames <map.json> <before-rev> [<after-rev>]: the after side is
 // <after-rev>, or the work tree at dir when it is absent. The usage prints on stderr with exit 2; the verdict prints on
 // stdout as printRenameVerdict says, a broken run (a git failure, go list, a type error) as its one refusal.
-func runRenames(dir string, args []string, stdout, stderr io.Writer) int {
+func (p *prover) runRenames(dir string, args []string, stdout, stderr io.Writer) int {
 	if len(args) < 2 || len(args) > 3 {
 		_, _ = fmt.Fprintln(stderr, renamesUsage)
 		return 2
@@ -34,7 +34,7 @@ func runRenames(dir string, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 3 {
 		after = args[2]
 	}
-	o, err := renamesVerdict(dir, mapPath, before, after)
+	o, err := p.renamesVerdict(dir, mapPath, before, after)
 	if err != nil {
 		o = renameOutcome{refused: []string{err.Error()}}
 	}
@@ -43,7 +43,7 @@ func runRenames(dir string, args []string, stdout, stderr io.Writer) int {
 
 // renamesVerdict verifies both revisions, loads the map from the after side, and, when the map loads, the after side
 // adds it, no mode changes and no text entry needs the work tree (modes.go), compares the two sides under it.
-func renamesVerdict(dir, mapPath, before, after string) (renameOutcome, error) {
+func (p *prover) renamesVerdict(dir, mapPath, before, after string) (renameOutcome, error) {
 	for _, rev := range []string{before, after} {
 		if rev == "" {
 			continue // the work tree
@@ -65,7 +65,7 @@ func renamesVerdict(dir, mapPath, before, after string) (renameOutcome, error) {
 	if err != nil || len(refused) > 0 {
 		return renameOutcome{refused: refused}, err
 	}
-	return compareRevisionSides(dir, before, after, m, changed)
+	return p.compareRevisionSides(dir, before, after, m, changed)
 }
 
 // compareRevisionSides loads both sides with one file set, each with the changed paths, its tracked paths and the bytes
@@ -73,19 +73,20 @@ func renamesVerdict(dir, mapPath, before, after string) (renameOutcome, error) {
 // after side; when nothing is refused, rule G's check 1 and rule R run in the after side's tree, kept until they have
 // run. The nothing-compared refusal names the two revisions. A commit that changes a Go file is compared only when
 // neither tree has a start-up effect (startupRefusals).
-func compareRevisionSides(dir, before, after string, m *renameMap, changed []string) (renameOutcome, error) {
+func (p *prover) compareRevisionSides(dir, before, after string, m *renameMap, changed []string) (
+	renameOutcome, error) {
 	fset := token.NewFileSet()
-	b, beforeTree, cleanupBefore, err := loadChangedSide(dir, before, changed, fset)
+	b, beforeTree, cleanupBefore, err := p.loadChangedSide(dir, before, changed, fset)
 	if err != nil {
 		return renameOutcome{}, err
 	}
 	defer cleanupBefore()
-	a, afterTree, cleanupAfter, err := loadChangedSide(dir, after, changed, fset)
+	a, afterTree, cleanupAfter, err := p.loadChangedSide(dir, after, changed, fset)
 	if err != nil {
 		return renameOutcome{}, err
 	}
 	defer cleanupAfter()
-	if refused, err := startupRefusals(&b, &a, beforeTree, afterTree); err != nil || len(refused) > 0 {
+	if refused, err := p.startupRefusals(&b, &a, beforeTree, afterTree); err != nil || len(refused) > 0 {
 		return renameOutcome{refused: refused, kind: m.kind()}, err
 	}
 	if m.kind() != kindRename {
@@ -110,8 +111,9 @@ func compareRevisionSides(dir, before, after string, m *renameMap, changed []str
 
 // loadChangedSide is loadRevisionSide with the changed paths, the tracked paths and the bytes of the tracked files
 // (loadTrackedFiles).
-func loadChangedSide(dir, rev string, changed []string, fset *token.FileSet) (side, string, func(), error) {
-	s, tree, cleanup, err := loadRevisionSide(dir, rev, fset)
+func (p *prover) loadChangedSide(dir, rev string, changed []string, fset *token.FileSet) (
+	side, string, func(), error) {
+	s, tree, cleanup, err := p.loadRevisionSide(dir, rev, fset)
 	if err != nil {
 		return side{}, "", nil, err
 	}

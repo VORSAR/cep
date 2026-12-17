@@ -44,12 +44,13 @@ type goListPackage struct {
 // variants as go list -export -deps -test names them, its files their Go files' bytes, and its external importer reads
 // the export data go list built for every other package. tree is the directory that holds rev's files, where rules G
 // and R run. On an error nothing is left behind and the cleanup does nothing.
-func loadRevisionSide(repo, rev string, fset *token.FileSet) (s side, tree string, cleanup func(), err error) {
+func (p *prover) loadRevisionSide(repo, rev string, fset *token.FileSet) (
+	s side, tree string, cleanup func(), err error) {
 	tree, cleanup, err = revisionTree(repo, rev)
 	if err != nil {
 		return side{}, "", func() {}, err
 	}
-	if s, err = listRevisionSide(tree, revisionName(rev), fset); err != nil {
+	if s, err = p.listRevisionSide(tree, revisionName(rev), fset); err != nil {
 		cleanup()
 		return side{}, "", func() {}, err
 	}
@@ -113,7 +114,7 @@ func revisionTree(repo, rev string) (string, func(), error) {
 }
 
 // listRevisionSide runs go list -export -deps -test -json ./... in tree and builds the side from its entries.
-func listRevisionSide(tree, revName string, fset *token.FileSet) (side, error) {
+func (p *prover) listRevisionSide(tree, revName string, fset *token.FileSet) (side, error) {
 	entries, err := goListEntries(tree, revName)
 	if err != nil {
 		return side{}, err
@@ -122,7 +123,7 @@ func listRevisionSide(tree, revName string, fset *token.FileSet) (side, error) {
 	exports := map[string]string{}
 	listed := &listedImporter{imports: map[string][]string{},
 		ignored:   map[string][]string{},
-		initTasks: sync.OnceValues(func() (map[string]string, error) { return initTasks(tree, entries) })}
+		initTasks: sync.OnceValues(func() (map[string]string, error) { return p.initTasks(tree, entries) })}
 	for _, e := range entries {
 		listed.imports[e.ImportPath] = e.Imports
 		path, _, _ := strings.Cut(e.ImportPath, " ")
@@ -170,7 +171,7 @@ func inDir(dir string, names []string) []string {
 type listedImporter struct {
 	gc      types.Importer
 	imports map[string][]string // the packages each listed package imports, both by go list's ImportPath
-	// initTasks are the listed packages' init tasks (the function of that name), read once, when first asked for
+	// initTasks are the listed packages' init tasks (prover.initTasks), read once, when first asked for
 	initTasks func() (map[string]string, error)
 	ignored   map[string][]string // the Go files each package's listed build leaves out, by import path
 }
@@ -258,41 +259,6 @@ func (l *listedImporter) taskImports(root string, tasks map[string]string) (
 	return waits, importers
 }
 
-// initTasks maps each listed package, by go list's ImportPath, to the symbol of its init task: the record the compiler
-// writes in the package's archive when it has variables to set or init functions to run at start-up, or imports a
-// package that has one. go tool nm lists each archive's symbols; a package with no task has no entry.
-func initTasks(tree string, entries []goListPackage) (map[string]string, error) {
-	args := []string{"tool", "nm", "-sort", "none"}
-	for _, e := range entries {
-		if e.Export != "" {
-			args = append(args, e.Export)
-		}
-	}
-	out, err := goOutput(tree, args...)
-	if err != nil {
-		return nil, fmt.Errorf("go tool nm: %w", err)
-	}
-	symbols := map[string]string{} // archive → its package's init task
-	for line := range bytes.Lines(out) {
-		// "<archive>:\t<address> <code> <symbol>", "(_go_.o)" after the archive of a package with assembly; a symbol
-		// the archive only refers to, as an imported package's task, has no address.
-		file, symbol, _ := strings.Cut(string(line), ":\t")
-		if f := strings.Fields(symbol); len(f) == 3 && strings.HasSuffix(f[2], "..inittask") {
-			symbols[strings.TrimSuffix(file, "(_go_.o)")] = f[2]
-		}
-	}
-	tasks := map[string]string{}
-	for _, e := range entries {
-		if symbols[e.Export] != "" {
-			tasks[e.ImportPath] = symbols[e.Export]
-		}
-	}
-	if tasks["runtime"] == "" { // the compiler gives runtime one always
-		return nil, errors.New("go tool nm: no init task read from the packages' archives")
-	}
-	return tasks, nil
-}
-
 // testBinaryDeps are the packages each module directory's test binary links, by the directory's module-relative path
 // ("." for the module's root): the import paths, variant suffixes dropped, of the Deps go list gives the synthesized
 // test main package <p>.test. A directory with no test file has no test binary and no entry.
@@ -350,21 +316,62 @@ func isInModule(path, module string) bool {
 	return module != "" && (path == module || path == module+"_test" || strings.HasPrefix(path, module+"/"))
 }
 
-// goOutput is the standard output of a go command run in tree under the gate's Go environment (gate/runner/env.py's
-// PINNED) over the process's; PWD makes go list's Dir name tree. Its error is the command's first stderr line.
+// goOutput is the standard output of a go command run in tree (runGo).
 func goOutput(tree string, args ...string) ([]byte, error) {
+	var stdout bytes.Buffer
+	err := runGo(tree, &stdout, args...)
+	return stdout.Bytes(), err
+}
+
+// eachGoLine calls each for every line a go command run in tree (runGo) prints, its line ending dropped, as it comes:
+// an output too large to hold is never held. The line is each's only until it returns.
+func eachGoLine(tree string, each func(line []byte), args ...string) error {
+	lines := &lineWriter{each: each}
+	if err := runGo(tree, lines, args...); err != nil {
+		return err
+	}
+	lines.end()
+	return nil
+}
+
+// runGo runs a go command in tree under the gate's Go environment (gate/runner/env.py's PINNED) over the process's,
+// its standard output going to stdout; PWD makes go list's Dir name tree. Its error is the command's first stderr line.
+func runGo(tree string, stdout io.Writer, args ...string) error {
 	cmd := exec.Command("go", args...)
 	cmd.Dir = tree
 	cmd.Env = append(cmd.Environ(), "PWD="+tree,
 		"GOTOOLCHAIN=local", "GOENV=off", "GOFLAGS=", "GOWORK=off", "CGO_ENABLED=0")
 	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	stdout, err := cmd.Output()
-	if err != nil {
+	cmd.Stdout, cmd.Stderr = stdout, &stderr
+	if err := cmd.Run(); err != nil {
 		first, _, _ := strings.Cut(strings.TrimSpace(stderr.String()), "\n")
-		return nil, errors.New(cmp.Or(first, err.Error()))
+		return errors.New(cmp.Or(first, err.Error()))
 	}
-	return stdout, nil
+	return nil
+}
+
+// lineWriter calls each for every line written to it, its line ending dropped.
+type lineWriter struct {
+	each func(line []byte)
+	rest []byte // the start of a line whose end is not written yet
+}
+
+func (w *lineWriter) Write(data []byte) (int, error) {
+	for line := range bytes.Lines(data) {
+		w.rest = append(w.rest, line...)
+		if text, ended := bytes.CutSuffix(w.rest, []byte{'\n'}); ended {
+			w.each(text)
+			w.rest = w.rest[:0]
+		}
+	}
+	return len(data), nil
+}
+
+// end calls each for a last line that nothing ended.
+func (w *lineWriter) end() {
+	if len(w.rest) > 0 {
+		w.each(w.rest)
+	}
 }
 
 // goListEntries runs go list -export -deps -test -json ./... in tree and decodes its stream of entries. A failure is

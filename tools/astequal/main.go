@@ -51,9 +51,14 @@ func (s sides) afterName() string {
 }
 
 // run compares the Go files at args[0] with args[1] when it names a commit, else with the work tree rooted at dir,
-// and returns the exit code.
+// and returns the exit code, by a prover of its own.
 func run(dir string, args []string, stdout, stderr io.Writer) int {
-	if code, ok := runMode(dir, args, stdout, stderr); ok {
+	return newProver().run(dir, args, stdout, stderr)
+}
+
+// run is the command, run by p.
+func (p *prover) run(dir string, args []string, stdout, stderr io.Writer) int {
+	if code, ok := p.runMode(dir, args, stdout, stderr); ok {
 		return code
 	}
 	if len(args) == 0 {
@@ -90,13 +95,13 @@ func run(dir string, args []string, stdout, stderr io.Writer) int {
 
 // runMode runs the mode args[0] names, astequal -renames …, astequal -covered … or astequal -project-golden …, and
 // returns its exit code; ok is false when args names no mode.
-func runMode(dir string, args []string, stdout, stderr io.Writer) (code int, ok bool) {
+func (p *prover) runMode(dir string, args []string, stdout, stderr io.Writer) (code int, ok bool) {
 	if len(args) == 0 {
 		return 0, false
 	}
 	switch args[0] {
 	case "-renames":
-		return runRenames(dir, args[1:], stdout, stderr), true
+		return p.runRenames(dir, args[1:], stdout, stderr), true
 	case "-covered":
 		return runCovered(dir, args[1:], stdout, stderr), true
 	case "-project-golden":
