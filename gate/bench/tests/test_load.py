@@ -37,7 +37,6 @@ SLOWEST_CI_ENTRY_S: dict[tuple[str, str], float] = {
     ("internal/playback", "TestTableWriteOfARowLongerThanARecordingLineIsRefusedOrRecorded"): 0.9,
     ("internal/playback", "TestATickPastTheYear9999NeverLeavesAnUnreadableRecording"): 0.8,
     ("internal/runtime", "TestEachErrorClassMovesOnlyItsOwnCounters"): 0.8,
-    ("internal/playback", "TestIngestFlagDeclaredStream"): 0.8,
     ("internal/runtime", "TestInvisiblesFlagIsReadableOnEveryStream"): 0.7,
     ("internal/playback", "TestMultiPartKeysLiveEqualsReplay"): 5.8,
     ("internal/playback", "TestMultiPartKeysWorkedExamples"): 0.9,
