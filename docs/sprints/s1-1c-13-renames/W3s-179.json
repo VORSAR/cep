@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(astequal): the tests of texts other files hold, tags, documents and words, are others_texts_test.go",
+  "reshapes": [
+    {
+      "dir": "tools/astequal",
+      "from": [
+        "othersfix_test.go"
+      ],
+      "to": [
+        "others_texts_test.go"
+      ]
+    }
+  ]
+}
