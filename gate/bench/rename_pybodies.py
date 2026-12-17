@@ -10,7 +10,7 @@ import re
 import unittest
 from collections.abc import Callable, Collection, Iterator, Mapping
 
-from gate.bench import rename_brings, rename_looks, rename_map, rename_reach, rename_scopes
+from gate.bench import rename_brings, rename_given, rename_looks, rename_map, rename_reach, rename_scopes
 
 DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
@@ -182,7 +182,6 @@ UNITTEST_NAMES = frozenset(
     for name in dir(cls)
 )
 INHERITED_REFUSAL = "an inherited run is removed only by the split that causes it"
-HANDS = "gives a test to product code, which may look any name up"
 Result = tuple[list[str], list[str], list[str], int, int, int]
 
 
@@ -628,7 +627,8 @@ class _Users:
     def _names_read_by_kin(self, owner: str) -> dict[str, rename_looks.Read]:
         """Each name that may be read on an instance of a class -> its first reader. A method of the class or of an
         heir holds an instance, and so does a test it inherits and what unittest calls around that; each hands it to
-        all it reaches, and to the inherited methods whose names one of these reads. One that names the class is not
+        all it reaches, and to the inherited methods whose names one of these reads. Where the instance itself goes,
+        rename_given follows. One that names the class is not
         asked: every member of the class is reached by it."""
         heirs = self.heirs(owner)
         kin = {base for heir in heirs for base in self.sides.bases(self.side, heir)}
@@ -642,32 +642,29 @@ class _Users:
             runs = element.kind in ("class", "test") or any(map(_is_unittest_name, names))
             return runs or (element.owner or element.key) in heirs or not names.isdisjoint(read)
 
+        parts: dict[int, tuple[str, ast.AST]] = {}  # a body that runs, by id -> its object's key and the body
         while holders := [e for e in left if holds(e)]:
             left = [e for e in left if not holds(e)]
-            parts = [(e.key, part) for e in holders for part in e.parts()]
-            # a reached class's members are reached too: what one of them reads is named by it, not by the class
+            own = [(e.key, part) for e in holders for part in e.parts()]
+            # a reached class's members are reached too, so of the class itself only what runs as it is made is asked
             reached = [(key, node) for key in sorted(self._reached(holders)) for node in self.reach.nodes(key)]
-            parts += sorted(reached, key=lambda found: isinstance(found[1], ast.ClassDef))
-            for key, part in parts:
-                is_kin = key.rpartition(".")[0] in kin
-                for name, found in looks.names_read(key, part, holding).items():
+            for key, node in (*own, *reached):
+                for part in _made_with(node) if isinstance(node, ast.ClassDef) else [node]:
+                    parts.setdefault(id(part), (key, part))
+            judged = [found for found in parts.values() if rename_reach.is_judged(found[0].partition(":")[0])]
+            spread = rename_given.Spread(looks, judged, kin)
+            held = {id(part): spread.held(k) for k, (_, part) in enumerate(spread.parts)}
+            for key, part in parts.values():
+                for name, found in looks.names_read(key, part, holding, held.get(id(part), ())).items():
                     read.setdefault(name, found)
-                if is_kin and (line := self._handed_to_product(key.partition(":")[0], part, holding)):
-                    read.setdefault(rename_looks.ANY_NAME, rename_looks.Read(key, line, HANDS))
+            for key, line in sorted(spread.handed):
+                read.setdefault(rename_looks.ANY_NAME, rename_looks.Read(key, line, rename_given.HANDS))
         return read
 
-    def _handed_to_product(self, module: str, part: ast.AST, holding: set[rename_looks.Function]) -> int:
-        """The line of the first call of product code a method gives its instance or its class, which may look any
-        member of it up; 0 when it has none."""
-        found = self.reach.references(module)
-        receivers = {"self", *(rename_looks.first_parameter(n) for n in ast.walk(part) if n in holding)}
-        for call in (inner for inner in ast.walk(part) if isinstance(inner, ast.Call)):
-            given = [*call.args, *(keyword.value for keyword in call.keywords)]
-            if any(isinstance(value, ast.Name) and value.id in receivers for value in given):
-                function = found.get(call.func)
-                if isinstance(function, rename_scopes.Binding) and not rename_reach.is_judged(function.module):
-                    return call.lineno
-        return 0
+
+def _made_with(node: ast.ClassDef) -> list[ast.AST]:
+    """The parts of a class that run as it is made, its members apart."""
+    return [*_header(node), *(s for s in node.body if not _members([s]))]
 
 
 def _header(node: ast.ClassDef) -> list[ast.AST]:
