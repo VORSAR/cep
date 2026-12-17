@@ -22,13 +22,26 @@ import (
 // fileBuild is what a Go file's name tells go: the words for it, one text for every name go treats alike.
 type fileBuild string
 
-// fileBuildOf reads the base name of file. The platforms are go/build's own: it lists the GOOS and GOARCH names it
-// finds in a name among the tags that decide whether a file is built, and the file it is given here has no other.
+// fileBuildOf reads the base name of file.
 func fileBuildOf(file string) fileBuild {
 	name := path.Base(file)
 	if strings.HasPrefix(name, "_") || strings.HasPrefix(name, ".") {
 		return "a file no package holds"
 	}
+	kind := "a file of the package"
+	if strings.HasSuffix(name, "_test.go") {
+		kind = "a test file"
+	}
+	if platforms := platformsOf(name); len(platforms) > 0 {
+		kind += " for " + strings.Join(platforms, " ")
+	}
+	return fileBuild(kind)
+}
+
+// platformsOf are the GOOS and GOARCH names in the base name of a Go file that limit it to a platform, sorted; none for
+// a name go leaves out. They are go/build's own reading: it lists them among the tags that decide whether a file is
+// built, and the file it is given here has no other.
+func platformsOf(name string) []string {
 	const source = "package p\n"
 	dir := fstest.MapFS{name: {Data: []byte(source)}}
 	ctx := build.Context{
@@ -41,15 +54,11 @@ func fileBuildOf(file string) fileBuild {
 	}
 	// The error says that this context, which is for no platform, builds no file of the directory: the tags are listed.
 	pkg, _ := ctx.ImportDir("/p", 0)
-	kind := "a file of the package"
-	if strings.HasSuffix(name, "_test.go") {
-		kind = "a test file"
-	}
-	if len(pkg.AllTags) > 0 {
-		kind += " for " + strings.Join(pkg.AllTags, " ")
-	}
-	return fileBuild(kind)
+	return pkg.AllTags
 }
+
+// isGOOS reports whether go reads the platform tag as an operating system: one that counts before an architecture.
+func isGOOS(tag string) bool { return len(platformsOf("f_"+tag+"_amd64.go")) == 2 }
 
 // fileBuildRefusal refuses a declaration or a file that goes from the Go file from to the Go file to when go builds the
 // two differently; "" when it builds them alike.
@@ -61,8 +70,9 @@ func fileBuildRefusal(from, to string) string {
 	return fmt.Sprintf("go reads %s as %s and %s as %s", from, b, to, a)
 }
 
-// splitNamesRefusal refuses a file of a reshapes entry whose name has a second dot: go reads a name up to its first dot
-// (a_darwin.x_test.go is darwin's), and the compare of the entry's files reads it whole.
+// splitNamesRefusal refuses a file of a reshapes entry whose name has a second dot: go reads a name up to its first
+// dot, so a_darwin.x_test.go is darwin's. The compare sees that only where the file is built; this refusal is one text
+// on every platform.
 func splitNamesRefusal(reshapes []testReshape) string {
 	for i, r := range reshapes {
 		for _, f := range r.to {
