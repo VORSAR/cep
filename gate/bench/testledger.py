@@ -660,8 +660,8 @@ def name_faults(tracked: Sequence[str], topics: Collection[str], registry_rows: 
     underscores); any words after it are free (a driver's leading words, joined, spell the row id with its dashes
     dropped: racestress_root for race-stress-root). Go also allows helpers, helpers_internal, main, doc and example; a
     Python `test_<sub>_…` with <sub> a sub-package needs a module of it next; support modules beside a test count as
-    modules, and a support_<name>.py is named as a test is, for the module or topic whose tests it serves, or for a
-    module of a sub-package without naming the sub-package. Files under a testdata directory are data."""
+    modules, and a support_<name>.py is named as a test is, for the module or topic whose tests it serves. Files under
+    a testdata directory are data."""
     files = sorted(p for p in tracked if "testdata" not in p.split("/"))
     in_dir: dict[str, set[str]] = {}
     subdirs: dict[str, set[str]] = {}
@@ -688,13 +688,7 @@ def name_faults(tracked: Sequence[str], topics: Collection[str], registry_rows: 
                     faults.append(f"name {path}: {stem} names no registry row and no listed topic")
                 continue
             pkg = directory.removesuffix("/tests") if directory.endswith("/tests") else directory
-            named = _python_named(stem, pkg, directory, in_dir, subdirs, topics)
-            if not named and base.startswith("support_"):
-                inner = {
-                    m for sub in subdirs.get(pkg, set()) - {"tests"} for m in _modules(os.path.join(pkg, sub), in_dir)
-                }
-                named = any(p in inner for p, _ in _prefixes(stem))
-            if not named:
+            if not _python_named(stem, pkg, directory, in_dir, subdirs, topics):
                 faults.append(f"name {path}: {stem} names no module of {pkg} and no listed topic")
     return faults
 
