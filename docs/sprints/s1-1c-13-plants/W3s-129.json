@@ -1,0 +1,343 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-129#0",
+      "assertion": "gate/runner/tests/test_summarize.py:159",
+      "file": "gate/runner/summarize.py",
+      "find": "exit_code = 1 if any(line.verdict == \"FAIL\" for line in lines) else 0",
+      "replace": "exit_code = 1",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_the_footer_spans_every_record_across_offset_clocks"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_the_footer_spans_every_record_across_offset_clocks"
+      }
+    },
+    {
+      "id": "W3s-129#1",
+      "assertion": "gate/runner/tests/test_summarize.py:160",
+      "file": "gate/runner/summarize.py",
+      "find": "wall_ms = max(r[\"ended_ms\"] for r in used) - min(",
+      "replace": "wall_ms = min(r[\"ended_ms\"] for r in used) - min(",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_the_footer_spans_every_record_across_offset_clocks"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_the_footer_spans_every_record_across_offset_clocks"
+      }
+    },
+    {
+      "id": "W3s-129#2",
+      "assertion": "gate/runner/tests/test_summarize.py:165",
+      "file": "gate/runner/summarize.py",
+      "find": "(\"FAIL\" if blocking else \"WARN\")",
+      "replace": "(\"FAIL\" if blocking else \"PASS\")",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_non_blocking_fail_is_a_warn_and_green"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_non_blocking_fail_is_a_warn_and_green"
+      }
+    },
+    {
+      "id": "W3s-129#3",
+      "assertion": "gate/runner/tests/test_summarize.py:166",
+      "file": "gate/runner/summarize.py",
+      "find": "exit_code = 1 if any(line.verdict == \"FAIL\" for line in lines) else 0",
+      "replace": "exit_code = 1",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_non_blocking_fail_is_a_warn_and_green"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_non_blocking_fail_is_a_warn_and_green"
+      }
+    },
+    {
+      "id": "W3s-129#4",
+      "assertion": "gate/runner/tests/test_summarize.py:197",
+      "file": "gate/runner/summarize.py",
+      "find": "exit_code = 1 if any(line.verdict == \"FAIL\" for line in lines) else 0",
+      "replace": "exit_code = 0",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_nightly_test_job_that_uploaded_nothing_reads_missing_on_every_test_row"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_nightly_test_job_that_uploaded_nothing_reads_missing_on_every_test_row"
+      }
+    },
+    {
+      "id": "W3s-129#5",
+      "assertion": "gate/runner/tests/test_summarize.py:198",
+      "file": "gate/runner/summarize.py",
+      "find": "return \"PASS\", record[\"reason\"]",
+      "replace": "return \"WARN\", record[\"reason\"]",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_nightly_test_job_that_uploaded_nothing_reads_missing_on_every_test_row"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_nightly_test_job_that_uploaded_nothing_reads_missing_on_every_test_row"
+      }
+    },
+    {
+      "id": "W3s-129#6",
+      "assertion": "gate/runner/tests/test_summarize.py:201",
+      "file": "gate/runner/summarize.py",
+      "find": "if before else \"missing: no job recorded it\"",
+      "replace": "if before else \"missing\" if row_id == registry.PARITY_ID else \"missing: no job recorded it\"",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_nightly_test_job_that_uploaded_nothing_reads_missing_on_every_test_row"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_nightly_test_job_that_uploaded_nothing_reads_missing_on_every_test_row"
+      }
+    },
+    {
+      "id": "W3s-129#7",
+      "assertion": "gate/runner/tests/test_summarize.py:206",
+      "file": "gate/runner/summarize.py",
+      "find": "\"unknown row: not in the registry\"",
+      "replace": "\"unknown row: the registry lacks it\"",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_nightly_test_job_that_uploaded_nothing_reads_missing_on_every_test_row"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_nightly_test_job_that_uploaded_nothing_reads_missing_on_every_test_row"
+      }
+    },
+    {
+      "id": "W3s-129#8",
+      "assertion": "gate/runner/tests/test_summarize.py:214",
+      "file": "gate/runner/summarize.py",
+      "find": "exit_code = 1 if any(line.verdict == \"FAIL\" for line in lines) else 0",
+      "replace": "exit_code = 0",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_duplicate_is_red"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_duplicate_is_red"
+      }
+    },
+    {
+      "id": "W3s-129#9",
+      "assertion": "gate/runner/tests/test_summarize.py:228",
+      "file": "gate/runner/summarize.py",
+      "find": "exit_code = 1 if any(line.verdict == \"FAIL\" for line in lines) else 0",
+      "replace": "exit_code = 0",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_another_run_id_is_stale"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_another_run_id_is_stale"
+      }
+    },
+    {
+      "id": "W3s-129#10",
+      "assertion": "gate/runner/tests/test_summarize.py:232",
+      "file": "gate/runner/summarize.py",
+      "find": "exit_code = 1 if any(line.verdict == \"FAIL\" for line in lines) else 0",
+      "replace": "exit_code = 0",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_another_commit_is_stale"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_another_commit_is_stale"
+      }
+    },
+    {
+      "id": "W3s-129#11",
+      "assertion": "gate/runner/tests/test_summarize.py:256",
+      "file": "gate/runner/summarize.py",
+      "find": "exit_code = 1 if any(line.verdict == \"FAIL\" for line in lines) else 0",
+      "replace": "exit_code = 0",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_wrong_tier_is_red"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_wrong_tier_is_red"
+      }
+    },
+    {
+      "id": "W3s-129#12",
+      "assertion": "gate/runner/tests/test_summarize.py:260",
+      "file": "gate/runner/summarize.py",
+      "find": "exit_code = 1 if any(line.verdict == \"FAIL\" for line in lines) else 0",
+      "replace": "exit_code = 0",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_an_unknown_row_is_red"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_an_unknown_row_is_red"
+      }
+    },
+    {
+      "id": "W3s-129#13",
+      "assertion": "gate/runner/tests/test_summarize.py:264",
+      "file": "gate/runner/summarize.py",
+      "find": "exit_code = 1 if any(line.verdict == \"FAIL\" for line in lines) else 0",
+      "replace": "exit_code = 0",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_row_not_at_t4_is_unknown"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_row_not_at_t4_is_unknown"
+      }
+    },
+    {
+      "id": "W3s-129#14",
+      "assertion": "gate/runner/tests/test_summarize.py:268",
+      "file": "gate/runner/summarize.py",
+      "find": "exit_code = 1 if any(line.verdict == \"FAIL\" for line in lines) else 0",
+      "replace": "exit_code = 0",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_pass_with_a_nonzero_exit_is_inconsistent"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_pass_with_a_nonzero_exit_is_inconsistent"
+      }
+    },
+    {
+      "id": "W3s-129#15",
+      "assertion": "gate/runner/tests/test_summarize.py:272",
+      "file": "gate/runner/summarize.py",
+      "find": "exit_code = 1 if any(line.verdict == \"FAIL\" for line in lines) else 0",
+      "replace": "exit_code = 0",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_covered_not_expected_is_inconsistent"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_covered_not_expected_is_inconsistent"
+      }
+    },
+    {
+      "id": "W3s-129#16",
+      "assertion": "gate/runner/tests/test_summarize.py:276",
+      "file": "gate/runner/summarize.py",
+      "find": "exit_code = 1 if any(line.verdict == \"FAIL\" for line in lines) else 0",
+      "replace": "exit_code = 0",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_blocking_not_the_registrys_is_inconsistent"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_blocking_not_the_registrys_is_inconsistent"
+      }
+    },
+    {
+      "id": "W3s-129#17",
+      "assertion": "gate/runner/tests/test_summarize.py:280",
+      "file": "gate/runner/summarize.py",
+      "find": "exit_code = 1 if any(line.verdict == \"FAIL\" for line in lines) else 0",
+      "replace": "exit_code = 0",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_record_that_ends_before_it_starts_is_inconsistent"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_record_that_ends_before_it_starts_is_inconsistent"
+      }
+    },
+    {
+      "id": "W3s-129#18",
+      "assertion": "gate/runner/tests/test_summarize.py:293",
+      "file": "gate/runner/summarize.py",
+      "find": "exit_code = 1 if any(line.verdict == \"FAIL\" for line in lines) else 0",
+      "replace": "exit_code = 0",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_skip_at_t4_is_red"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_skip_at_t4_is_red"
+      }
+    },
+    {
+      "id": "W3s-129#19",
+      "assertion": "gate/runner/tests/test_summarize.py:320",
+      "file": "gate/runner/summarize.py",
+      "find": "exit_code = 1 if any(line.verdict == \"FAIL\" for line in lines) else 0",
+      "replace": "exit_code = 0",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_passing_lawdelta_record_with_no_law_is_inconsistent"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_passing_lawdelta_record_with_no_law_is_inconsistent"
+      }
+    },
+    {
+      "id": "W3s-129#20",
+      "assertion": "gate/runner/tests/test_summarize.py:321",
+      "file": "gate/runner/summarize.py",
+      "find": "pass with no LAW Δ block",
+      "replace": "pass with no block",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_passing_lawdelta_record_with_no_law_is_inconsistent"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_passing_lawdelta_record_with_no_law_is_inconsistent"
+      }
+    },
+    {
+      "id": "W3s-129#21",
+      "assertion": "gate/runner/tests/test_summarize.py:322",
+      "file": "gate/runner/summarize.py",
+      "find": "LAW_FAILED = \"LAW Δ: FAILED — see the lawdelta row\"",
+      "replace": "LAW_FAILED = \"LAW Δ: FAILED\"",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_passing_lawdelta_record_with_no_law_is_inconsistent"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_passing_lawdelta_record_with_no_law_is_inconsistent"
+      }
+    },
+    {
+      "id": "W3s-129#22",
+      "assertion": "gate/runner/tests/test_summarize.py:329",
+      "file": "gate/runner/summarize.py",
+      "find": "return list(record[\"law\"])",
+      "replace": "return list(record[\"law\"])[:1]",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_passing_lawdelta_record_gives_the_block_first"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_passing_lawdelta_record_gives_the_block_first"
+      }
+    },
+    {
+      "id": "W3s-129#23",
+      "assertion": "gate/runner/tests/test_summarize.py:330",
+      "file": "gate/runner/summarize.py",
+      "find": "exit_code = 1 if any(line.verdict == \"FAIL\" for line in lines) else 0",
+      "replace": "exit_code = 1",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_passing_lawdelta_record_gives_the_block_first"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_passing_lawdelta_record_gives_the_block_first"
+      }
+    },
+    {
+      "id": "W3s-129#24",
+      "assertion": "gate/runner/tests/test_summarize.py:335",
+      "file": "gate/runner/summarize.py",
+      "find": "exit_code = 1 if any(line.verdict == \"FAIL\" for line in lines) else 0",
+      "replace": "exit_code = 0",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_failing_lawdelta_record_is_failed_in_the_block"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_failing_lawdelta_record_is_failed_in_the_block"
+      }
+    },
+    {
+      "id": "W3s-129#25",
+      "assertion": "gate/runner/tests/test_summarize.py:336",
+      "file": "gate/runner/summarize.py",
+      "find": "LAW_FAILED = \"LAW Δ: FAILED — see the lawdelta row\"",
+      "replace": "LAW_FAILED = \"LAW Δ: FAILED\"",
+      "before": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_failing_lawdelta_record_is_failed_in_the_block"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_summarize.BuildSummary.test_a_failing_lawdelta_record_is_failed_in_the_block"
+      }
+    }
+  ]
+}

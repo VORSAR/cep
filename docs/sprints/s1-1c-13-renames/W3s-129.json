@@ -1,0 +1,183 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the summary tests' put_record puts one record in an artifact; set, its old name, hid the builtin",
+  "changed": [
+    {
+      "id": "py:gate.runner.tests.test_summarize.BuildSummary.test_the_footer_spans_every_record_across_offset_clocks",
+      "finding": "G4-48",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-129.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_summarize.BuildSummary.test_a_non_blocking_fail_is_a_warn_and_green",
+      "finding": "G4-48",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-129.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_summarize.BuildSummary.test_a_nightly_test_job_that_uploaded_nothing_reads_missing_on_every_test_row",
+      "finding": "G4-48",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-129.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "gate/runner/tests/test_summarize.py:187",
+            "reason": "writes the test's own registry file, which only an error can stop; no change of the code under test fails it"
+          }
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_summarize.BuildSummary.test_a_duplicate_is_red",
+      "finding": "G4-48",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-129.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_summarize.BuildSummary.test_another_run_id_is_stale",
+      "finding": "G4-48",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-129.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_summarize.BuildSummary.test_another_commit_is_stale",
+      "finding": "G4-48",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-129.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_summarize.BuildSummary.test_a_wrong_tier_is_red",
+      "finding": "G4-48",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-129.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_summarize.BuildSummary.test_an_unknown_row_is_red",
+      "finding": "G4-48",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-129.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_summarize.BuildSummary.test_a_row_not_at_t4_is_unknown",
+      "finding": "G4-48",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-129.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_summarize.BuildSummary.test_a_pass_with_a_nonzero_exit_is_inconsistent",
+      "finding": "G4-48",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-129.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_summarize.BuildSummary.test_covered_not_expected_is_inconsistent",
+      "finding": "G4-48",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-129.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_summarize.BuildSummary.test_blocking_not_the_registrys_is_inconsistent",
+      "finding": "G4-48",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-129.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_summarize.BuildSummary.test_a_record_that_ends_before_it_starts_is_inconsistent",
+      "finding": "G4-48",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-129.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_summarize.BuildSummary.test_a_skip_at_t4_is_red",
+      "finding": "G4-48",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-129.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_summarize.BuildSummary.test_a_passing_lawdelta_record_with_no_law_is_inconsistent",
+      "finding": "G4-48",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-129.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "gate/runner/tests/test_summarize.py:318",
+            "reason": "writes the test's own registry file, which only an error can stop; no change of the code under test fails it"
+          }
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_summarize.BuildSummary.test_a_passing_lawdelta_record_gives_the_block_first",
+      "finding": "G4-48",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-129.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "gate/runner/tests/test_summarize.py:325",
+            "reason": "writes the test's own registry file, which only an error can stop; no change of the code under test fails it"
+          }
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_summarize.BuildSummary.test_a_failing_lawdelta_record_is_failed_in_the_block",
+      "finding": "G4-48",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-129.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "gate/runner/tests/test_summarize.py:333",
+            "reason": "writes the test's own registry file, which only an error can stop; no change of the code under test fails it"
+          }
+        ]
+      }
+    }
+  ]
+}
