@@ -10,13 +10,13 @@ from datetime import timedelta
 from gate.runner import vulndb
 from gate.runner.rows import gomods, vulns
 from gate.runner.tests import support
-from gate.runner.tests import test_vulns_row as base
+from gate.runner.tests import support_vulns as base
 from gate.runner.tests.support_deps import entry, listing
 from gate.runner.tests.support_vulns import NOW, db_members, loaded, osv, stamp_time, zip_of
 
 
 class VulnsRowOnHostileCopies(support.GateTest):
-    scan = base.Scan.scan  # the row with gomods.load faked (test_vulns_row), without re-running its cases
+    scan = base.Scan.scan  # the row with gomods.load faked (support_vulns' Scan), without re-running its cases
 
     def setUp(self) -> None:
         super().setUp()
