@@ -414,6 +414,9 @@ class _ReferenceWalk:
         self.early: dict[ast.Name, bool] = {}  # rename_ownnames.class_reads of every class
         self.unseen: set[ast.Name] = set()  # what a class body's comprehensions read past the class
         self.either: dict[ast.expr, Reference] = {}  # a read of a class's name -> the module's, which it may be too
+        self.read_in: list[tuple[_Frame, str]] = []  # the scope, or both, whose binding the last name resolved is
+        self.passed_on: dict[tuple[tuple[str, ...], str], list[Reference]] = {}  # see _Names
+        self.in_class: dict[ast.stmt, list[Reference]] = {}
 
     def walk(self, node: ast.AST, frames: tuple[_Frame, ...]) -> None:
         match node:
@@ -557,6 +560,10 @@ class _ReferenceWalk:
                 bound = alias.asname or alias.name
                 reference = self._from_import(node, alias.name, bound)
             self.imports.setdefault((frame.table.get_id(), bound), []).append(reference)
+            if frame.holder < 0:
+                self.passed_on.setdefault((frame.path, bound), []).append(reference)
+            if frame.table.get_type() == symtable.SymbolTableType.CLASS:
+                self.in_class.setdefault(node, []).append(reference)
 
     def _from_import(self, node: ast.ImportFrom, name: str, bound: str) -> Reference:
         base = node.module or ""
@@ -575,6 +582,7 @@ class _ReferenceWalk:
 
     def resolve(self, node: ast.Name, frames: tuple[_Frame, ...], annotation: bool) -> Reference:
         frame, name = frames[-1], node.id
+        self.read_in = []
         symbol = _lookup(frame.table, name)
         kind = frame.table.get_type()
         if annotation or kind == symtable.SymbolTableType.TYPE_PARAMETERS:
@@ -644,24 +652,44 @@ class _ReferenceWalk:
 
     def _bound(self, frame: _Frame, name: str) -> Reference:
         """The binding name has in frame's scope: the import's target when one import binds it there."""
+        self.read_in.append((frame, name))
         targets = self.imports.get((frame.table.get_id(), name), [])
         if targets and all(t == targets[0] for t in targets):
             if isinstance(targets[0], Unresolved):
                 sources = dict.fromkeys(t.source for t in targets if isinstance(t, Unresolved))
                 return dataclasses.replace(targets[0], source=" or ".join(sources))
             return targets[0]
-        if frame.holder < 0 or (frame.holder == 0 and named_children(frame.table, name)):
-            return Binding(self.module.module, frame.path, name)
-        return Binding(self.module.module, frame.path, name, frame.holder)
+        return self._own(frame, name)
+
+    def _own(self, frame: _Frame, name: str) -> Binding:
+        is_object = frame.holder < 0 or (frame.holder == 0 and bool(named_children(frame.table, name)))
+        return Binding(self.module.module, frame.path, name, -1 if is_object else frame.holder)
+
+    def every(self) -> list[Reference]:
+        """What the last name resolved may denote: all that its scope binds it to, by each import and by any other
+        statement, since which of them ran last is not followed."""
+        found: list[Reference] = []
+        for frame, name in self.read_in:
+            targets = self.imports.get((frame.table.get_id(), name), [])
+            symbol = _lookup(frame.table, name)
+            found += targets
+            if not targets or (symbol is not None and symbol.is_assigned()):
+                found.append(self._own(frame, name))
+        return found
 
 
 @dataclasses.dataclass(frozen=True)
 class _Names:
-    """One module's names resolved: every ast.Name with what it denotes, and beside it the module's name where a class
-    body reads one of its own that it may not have bound yet; and every ast.Attribute the walk saw, in walk order."""
+    """One module's names resolved: every ast.Name with what it denotes (found), the module's name where a class body
+    reads one of its own that it may not have bound yet (either), and all it may denote where its scope binds it more
+    than once (every); what the imports of the module and of its classes bring, by the scope's path and the name
+    (passed_on) and, of a class body, by the statement (in_class); and every ast.Attribute, in walk order."""
 
     found: dict[ast.expr, Reference]
     either: dict[ast.expr, Reference]
+    every: dict[ast.expr, list[Reference]]
+    passed_on: dict[tuple[tuple[str, ...], str], list[Reference]]
+    in_class: dict[ast.stmt, list[Reference]]
     attributes: list[ast.Attribute]
 
 
@@ -670,9 +698,12 @@ def _name_references(index: dict[str, PyModule], module: str) -> _Names:
     for statement in walker.module.tree.body:
         walker.walk(statement, (walker.top,))
     found: dict[ast.expr, Reference] = {}
+    every: dict[ast.expr, list[Reference]] = {}
     for node, frames, annotation in walker.names:
         found[node] = walker.resolve(node, frames, annotation)
-    return _Names(found, walker.either, walker.attributes)
+        if (several := walker.every()) and several != [found[node]]:
+            every[node] = several
+    return _Names(found, walker.either, every, walker.passed_on, walker.in_class, walker.attributes)
 
 
 # The expressions that open a scope of their own, or (a comprehension, inlined) bind names, where the walk would read
@@ -867,6 +898,21 @@ class Hierarchy:
     def either(self, module: str) -> dict[ast.expr, Reference]:
         """The names a class body reads that may be the module's as well as the class's, each with the module's."""
         return self.resolved(module).either
+
+    def denoted(self, module: str, node: ast.AST, reference: Reference | None) -> list[Reference]:
+        """All that a name, an attribute or a class body's import statement may denote, reference what it resolves to:
+        a name that a module or a class only imports is followed to what the import brings, through any number of
+        modules."""
+        names = self.resolved(module)
+        pending = [*names.every.get(node, [reference] if reference is not None else []), *names.in_class.get(node, [])]
+        found: dict[Reference, None] = {}
+        while pending:
+            one = pending.pop(0)
+            if one not in found:
+                found[one] = None
+                if isinstance(one, Binding) and one.holder < 0 and one.module in self.index:
+                    pending += self.resolved(one.module).passed_on.get((one.scope, one.name), [])
+        return list(found)
 
     def is_class(self, reference: Reference | None) -> bool:
         if not isinstance(reference, Binding) or reference.holder >= 0 or reference.module not in self.index:
