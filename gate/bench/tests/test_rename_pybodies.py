@@ -1336,6 +1336,99 @@ class UnlistedReaderTest(unittest.TestCase):
                 code, lines = self._pair(before, before.replace(LISTED, "self.assertTrue(2)"))
                 self.assertEqual(code, 0, lines)
 
+    def _another_runs(self, before: str, user: str) -> None:
+        got = self._pair(before, before.replace(LISTED, "self.assertTrue(2)"))
+        self._named(got, f"{MA}.OneTest.test_one changes", f"is used by {MA}.{user} (")
+
+    def test_a_listed_test_run_through_a_name_the_test_makes_is_used_by_it(self) -> None:
+        """What looks a member up by a name it makes may find any test of the object's class."""
+        again = "\n    def again(self, name):\n        {}\n"
+        helper = "class OneTest", "def run(case, name):\n    getattr(case, 'test_' + name)()\n\n\nclass OneTest"
+        for call, user in {
+            "getattr(self, 'test_' + 'one')()": "OneTest.test_two",
+            "[getattr(self, name)() for name in ('test_one',)]": "OneTest.test_two",
+            "getattr(self, f'test_{1}')()": "OneTest.test_two",
+            "vars(type(self))['test_' + 'one'](self)": "OneTest.test_two",
+            "type(self).__dict__['test_' + 'one'](self)": "OneTest.test_two",
+            "type(self)('test_' + 'one').run()": "OneTest.test_two",
+            "self.__class__('test_' + 'one').run()": "OneTest.test_two",
+            "__class__('test_' + 'one').run()": "OneTest.test_two",
+            "kind = type(self)\n        kind('test_' + 'one').run()": "OneTest.test_two",
+            "type(self).mro()[0]('test_' + 'one').run()": "OneTest.test_two",
+            "super().__thisclass__('test_' + 'one').run()": "OneTest.test_two",
+            "self.setUpClass.__self__('test_' + 'one').run()": "OneTest.test_two",
+            "next(map(type, (self,)))('test_' + 'one').run()": "OneTest.test_two",
+            "self._testMethodName = 'test_' + 'one'\n        self.run()": "OneTest.test_two",
+            "setattr(self, '_testMethod' + 'Name', 'test_' + 'one')\n        self.run()": "OneTest.test_two",
+            "unittest.TestCase.__init__(self, 'test_' + 'one')\n        self.run()": "OneTest.test_two",
+            "run(self, 'one')": "run",
+        }.items():
+            with self.subTest(call):
+                before = PAIR.replace(UNLISTED, call)
+                self._another_runs(before.replace(*helper) if user == "run" else before, user)
+        for body in ("getattr(self, 'test_' + name)()", "type(self)('test_' + name).run()"):
+            with self.subTest(body):
+                self._another_runs(PAIR.replace(UNLISTED, "self.again('one')") + again.format(body), "OneTest.again")
+
+    def test_a_class_method_the_listed_test_uses_too_hands_out_its_class(self) -> None:
+        case = "\n    @classmethod\n    def case({0}, name):\n        return {0}('test_' + name)\n"
+        other = "\n\nclass OtherTest(unittest.TestCase):\n    def test_o(self):\n        OneTest.case('one').run()\n"
+        before = PAIR.replace(LISTED, "self.assertTrue(1)\n        self.case('two')")
+        for name in ("cls", "kind"):
+            with self.subTest(name):
+                self._another_runs(before + case.format(name) + other, "OneTest.case")
+
+    def test_a_listed_test_whose_class_is_handed_out_is_used(self) -> None:
+        """Whoever holds the class can run any test of it, so each thing that names the class by itself runs them."""
+        other = "\n\nclass OtherTest(unittest.TestCase):\n    def test_o(self):\n        {}\n"
+        for made, call, user in (
+            ("\n\nAlias = OneTest\n", "Alias.test_one(self)", "Alias"),
+            ("\n\nCASES = (OneTest,)\n", "[case.test_one(self) for case in CASES]", "CASES"),
+            ("\n\ndef case():\n    return OneTest\n", "case().test_one(self)", "case"),
+            (
+                "\n\nclass SubTest(OneTest):\n    def test_one(self):\n        pass\n",
+                "SubTest.mro()[1].test_one(self)",
+                "OtherTest.test_o",
+            ),
+            (
+                "",
+                "unittest.defaultTestLoader.loadTestsFromTestCase(OneTest).run(unittest.TestResult())",
+                "OtherTest.test_o",
+            ),
+            ("", "OneTest('test_' + 'one').run()", "OtherTest.test_o"),
+        ):
+            with self.subTest(call):
+                self._another_runs(PAIR + made + other.format(call), user)
+
+    def test_a_listed_test_no_other_can_run_changes(self) -> None:
+        """The class's name, and a look-up by a made name on another object, hand out no test of it."""
+        sub = "\n\nclass SubTest(OneTest):\n    def test_one(self):\n        self.assertTrue(3)\n\n"
+        sub += "    def test_s(self):\n        self.assertTrue(4)\n"
+        borrowed = "\n    def scan(self):\n        return 2\n\n\nclass OtherTest(unittest.TestCase):\n"
+        borrowed += "    scan = OneTest.scan\n\n    def test_o(self):\n        self.assertEqual(self.scan(), 2)\n"
+        for before in (
+            PAIR.replace(UNLISTED, "self.assertEqual(type(self).__name__, 'x')"),
+            PAIR.replace(UNLISTED, "self.assertIs(type(self.count), int)"),
+            PAIR + sub,
+            PAIR + borrowed,
+        ):
+            with self.subTest(before):
+                code, lines = self._pair(before, before.replace(LISTED, "self.assertTrue(2)"))
+                self.assertEqual(code, 0, lines)
+
+    def test_product_code_that_computes_names_runs_no_test_it_is_not_given(self) -> None:
+        """A product function may look names up on its own objects; given the test itself it may find any test of it."""
+        product = {"gate/zz/prod.py": "def read(item, name):\n    return getattr(item, name + '_x', vars(item))\n"}
+        for call, want in (("prod.read([], 'a')", 0), ("prod.read(self, 'a')", 1), ("prod.read(item=self)", 1)):
+            with self.subTest(call):
+                before = PAIR.replace("import unittest\n", "import unittest\n\nfrom gate.zz import prod\n")
+                before = before.replace(UNLISTED, call)
+                after = before.replace(LISTED, "self.assertTrue(2)")
+                code, lines = _verdict(
+                    {A: before, **product}, {A: after, **product}, _changed(f"py:{MA}.OneTest.test_one")
+                )
+                self.assertEqual(code, want, lines)
+
     def test_a_changed_helper_no_listed_test_reaches_is_unequal(self) -> None:
         before = PAIR.replace("class OneTest", "def spare():\n    return 1\n\n\nclass OneTest")
         after = before.replace("return 1", "return 2").replace(LISTED, "self.assertTrue(2)")
@@ -1465,7 +1558,11 @@ class UnchangedMemberTest(unittest.TestCase):
         other = self._swap(
             ("check(self)", "hand(self)"), ("class OneTest", "def hand(case):\n    case.size()\n\n\nclass OneTest")
         )
-        for before, listed in ((REST, (one, two)), (apart, (one,)), (other, (one,))):
+        # a helper of the base that only another class's test calls spells the member's name, on an object of its own
+        spelled = HOOK.replace("expected(self):\n        return 0", "fill(self):\n        return {'expected': 1}")
+        another = "\n\nclass OtherTest(Base):\n    def test_o(self):\n        self.assertTrue(self.fill())\n"
+        based = REST.replace("class OneTest(unittest.TestCase)", spelled + "class OneTest(Base)") + another
+        for before, listed in ((REST, (one, two)), (apart, (one,)), (other, (one,)), (based, (one, two))):
             with self.subTest(before):
                 code, lines = _verdict({A: before}, {A: before.replace("return 3", "return 4")}, _changed(*listed))
                 self.assertEqual(code, 0, lines)
