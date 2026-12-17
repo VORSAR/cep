@@ -74,7 +74,14 @@ func ownSlot(dir, repo string) (*os.File, error) {
 // release removes the slot with its worktree, which is no longer registered with repo, and lets its lock go.
 func (s *worktreeSlot) release(repo string) {
 	removeSlot(s.dir, repo)
-	_ = s.owner.Close()
+	unlockOwner(s.owner)
+}
+
+// unlockOwner lets the lock of an owner's file go at once. Closed alone, the file stays locked while a command this
+// process is just starting still has its copy.
+func unlockOwner(owner *os.File) {
+	_ = syscall.Flock(int(owner.Fd()), syscall.LOCK_UN)
+	_ = owner.Close()
 }
 
 // removeSlot removes the slot dir and unregisters its worktree from repo. The tree goes first: git removes the record
@@ -97,7 +104,7 @@ func clearDeadSlots(root string) {
 		if owner := lockDeadSlot(dir); owner != nil {
 			repo, _ := os.ReadFile(owner.Name())
 			removeSlot(dir, string(repo))
-			_ = owner.Close()
+			unlockOwner(owner)
 		}
 	}
 }
@@ -109,7 +116,7 @@ func lockDeadSlot(dir string) *os.File {
 		return nil
 	}
 	if !lockOwner(owner) {
-		_ = owner.Close()
+		unlockOwner(owner)
 		return nil
 	}
 	return owner

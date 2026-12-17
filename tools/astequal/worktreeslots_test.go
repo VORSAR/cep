@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -36,9 +37,7 @@ func slotAt(t *testing.T, root, repo string) *worktreeSlot {
 // kill leaves the slot as a killed run does: everything in place, and the lock gone with its process.
 func (s *worktreeSlot) kill(t *testing.T) {
 	t.Helper()
-	if err := s.owner.Close(); err != nil {
-		t.Fatal(err)
-	}
+	unlockOwner(s.owner)
 }
 
 func TestRunRemovesWhatADeadRunLeftAndNothingOfALiveOne(t *testing.T) {
@@ -127,5 +126,23 @@ func TestLockOfASlotMadeAnewIsNotTheDeadRunsAnyMore(t *testing.T) {
 	}
 	if owner := lockDeadSlot(live.dir); owner != nil {
 		t.Error("a live run's slot was taken for a dead one's")
+	}
+}
+
+// A command that this process is just starting has a copy of each open file for a moment, a slot's lock among them. The
+// slot is free as soon as its run lets go, not when the last copy closes.
+func TestReleasedSlotIsFreeWhileACopyOfItsLockIsOpen(t *testing.T) {
+	t.Parallel()
+	root, repo := t.TempDir(), gitRepo(t, tinyModuleFiles())
+	dead := slotAt(t, root, repo)
+	fd, err := syscall.Dup(int(dead.owner.Fd()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = syscall.Close(fd) }()
+	dead.kill(t)
+	clearDeadSlots(root)
+	if left := slotsIn(t, root); len(left) > 0 {
+		t.Errorf("slots %q are left; want none", left)
 	}
 }
