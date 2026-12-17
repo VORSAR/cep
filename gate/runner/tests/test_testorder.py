@@ -155,7 +155,7 @@ class LeftBehind(OrderTest):
     def test_only_the_test_that_leaves_the_file_is_named_though_others_run_beside_it(self):
         self.assertEqual(
             self.left(test_func("TestLeaves", writes("left.txt"))),
-            ["ex.com/m/a: TestLeaves changes its package's directory: a/left.txt appeared"],
+            ["ex.com/m/a: TestLeaves changes its package's directory: a/left.txt was written"],
         )
 
     def test_a_tracked_file_a_test_changes_or_removes_is_named(self):
@@ -176,16 +176,30 @@ class LeftBehind(OrderTest):
         # One at a time and in this order, so the last test always takes away what the first one left.
         test = test_func("TestA", writes("left.txt")) + test_func("TestZ", '_ = os.Remove("left.txt")')
         self.assertEqual(
-            self.left(test, at_once=1), ["ex.com/m/a: TestA changes its package's directory: a/left.txt appeared"]
+            self.left(test, at_once=1), ["ex.com/m/a: TestA changes its package's directory: a/left.txt was written"]
         )
 
-    def test_a_file_that_stood_there_before_the_runs_and_is_written_again_is_named(self):
-        # `go test` ran in this tree before: the file it left is not git's, so its writer is no better for it.
-        self.write("a/left.txt", "x")
+    def test_the_finding_is_the_same_when_go_test_ran_in_the_tree_before(self):
+        # An earlier `go test`, or the unit row beside this one, leaves what the tests write: the file that is not
+        # git's stands there before the first run, and git's own file holds the new bytes already.
+        self.write("go.mod", MOD)
+        self.track("a/kept.txt", "kept\n")
+        changes = test_func("TestChanges", writes("kept.txt", "os.O_TRUNC|os.O_WRONLY"))
+        leaves = test_func("TestLeaves", writes("left.txt"))
+        self.write("a/a_test.go", TESTS + changes + leaves)
+        first = self.whats(self.check_tree(["ex.com/m/a"]))
         self.assertEqual(
-            self.left(test_func("TestLeaves", writes("left.txt"))),
-            ["ex.com/m/a: TestLeaves changes its package's directory: a/left.txt changed"],
+            first,
+            [
+                "ex.com/m/a: TestChanges changes its package's directory: a/kept.txt changed",
+                "ex.com/m/a: TestLeaves changes its package's directory: a/left.txt was written",
+            ],
         )
+        with open(os.path.join(self.repo, "a", "kept.txt")) as f:
+            self.assertEqual((f.read(), os.path.exists(os.path.join(self.repo, "a", "left.txt"))), ("x", True))
+        for folder in ("out", "tmp"):
+            os.rmdir(os.path.join(self.root, folder))
+        self.assertEqual(self.whats(self.check_tree(["ex.com/m/a"])), first)
 
     def test_a_change_no_run_makes_again_is_red_naming_the_runs_of_that_time(self):
         once = 'if _, err := os.Stat("once.txt"); err == nil { return }\n' + writes("once.txt")
@@ -193,7 +207,7 @@ class LeftBehind(OrderTest):
             self.left(test_func("TestOnce", once), at_once=1),
             [
                 "ex.com/m/a: its directory changed while TestOnce ran, which does not change it when it runs again: "
-                "a/once.txt appeared"
+                "a/once.txt was written"
             ],
         )
 
@@ -203,7 +217,7 @@ class LeftBehind(OrderTest):
         once = 'if _, err := os.Stat("tmp"); err == nil { return }\n_ = os.Mkdir("tmp", 0o700)\n'
         self.assertEqual(
             self.left(test_func("TestLogs", writes("run.log")) + test_func("TestOnce", once + writes("tmp/x"))),
-            ["ex.com/m/a: TestLogs changes its package's directory: a/run.log appeared"],
+            ["ex.com/m/a: TestLogs changes its package's directory: a/run.log was written"],
         )
 
     def test_a_test_that_leaves_its_directory_as_it_was_is_no_finding(self):
@@ -222,9 +236,9 @@ class LeftBehind(OrderTest):
         self.write("b/b_test.go", TESTS + test_func("TestB", writes("../a/left.txt") + "\n" + writes("../shared.txt")))
         found = self.whats(self.check_tree(["ex.com/m/a", "ex.com/m/b"]))
         self.assertEqual(len(found), 2, found)
-        self.assertRegex(found[0], r"^ex\.com/m/a: its directory changed while .*: a/left\.txt appeared$")
+        self.assertRegex(found[0], r"^ex\.com/m/a: its directory changed while .*: a/left\.txt was written$")
         self.assertEqual(
-            found[1], "the tree: its files outside the tested packages' directories changed: shared.txt appeared"
+            found[1], "the tree: its files outside the tested packages' directories changed: shared.txt was written"
         )
 
     def test_every_run_has_an_empty_temporary_folder_of_its_own_and_none_is_left(self):
@@ -241,6 +255,57 @@ class LeftBehind(OrderTest):
         folders = [name.replace("|", "/") for name in os.listdir(seen)]
         self.assertEqual(len(folders), 1 + len(testorder.SEEDS), folders)
         self.assertEqual([f for f in folders if os.path.exists(f)], [])
+
+
+class Blame(support.GateTest):
+    """The same findings whichever runs were going when a change was first seen. The runs are scripted: each writes
+    its test's files at once, then holds still while the runs planned inside it go from start to end."""
+
+    WRITES = {"TestA": ["both.txt"], "TestB": ["both.txt"], "TestC": [], "TestD": ["own.txt"]}
+
+    def found(self, inside):
+        """The findings on one package whose tests start in this order, where `inside` names the test that starts
+        and ends inside another's run."""
+        os.makedirs(os.path.join(self.repo, "a"), exist_ok=True)
+        package = testorder.Package("ex.com/m/a", os.path.join(self.repo, "a"), ".", "./a", ("a_test.go",))
+        tree = testorder._Tree(self.repo)
+        check = testorder._Check(package, "a.test", testorder.LIMITS, testorder._Directory(tree, "a", ()))
+        check.names = list(self.WRITES)
+        waiting = dict(inside)
+
+        def run(argv, _cwd, _timeout_s):
+            name = argv[-1].removeprefix("-test.run=^").removesuffix("$")
+            for path in self.WRITES[name]:  # a new file in the old one's place, so no two writes look alike
+                os.rename(self.write("next", "x"), os.path.join(self.repo, "a", path))
+            if name in waiting:
+                check.run_alone(runs, waiting.pop(name))
+            return ended(f"\x16--- PASS: {name} (0.00s)\n")
+
+        runs = mock.Mock(run=run)
+        for name in self.WRITES:
+            if name not in inside.values():
+                check.run_alone(runs, name)
+        check.settle(runs, tree)
+        self.assertEqual(sorted(check.alone), sorted(self.WRITES))
+        for path in ("both.txt", "own.txt"):
+            os.remove(os.path.join(self.repo, "a", path))
+        return [f.what for f in check.findings()]
+
+    def test_the_first_test_that_makes_the_change_is_named_however_the_runs_overlap(self):
+        expected = [
+            "ex.com/m/a: TestA changes its package's directory: a/both.txt was written",
+            "ex.com/m/a: TestD changes its package's directory: a/own.txt was written",
+        ]
+        plans = (
+            {},  # one after another
+            {"TestA": "TestB"},  # B ends first, when A has written the file too
+            {"TestA": "TestD"},  # D's file is seen first
+            {"TestB": "TestD"},  # B is going when D's file is seen, so it runs again
+            {"TestA": "TestB", "TestB": "TestC", "TestC": "TestD"},
+        )
+        for inside in plans:
+            with self.subTest(inside=inside):
+                self.assertEqual(self.found(inside), expected)
 
 
 class Subtests(OrderTest):

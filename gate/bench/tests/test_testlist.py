@@ -1375,7 +1375,7 @@ class MappedAdapter(unittest.TestCase):
         self.assertEqual(code, 2, out)
         self.assertRegex(out.splitlines()[-1], f"^{LEANS_ALONE.format('New', '.*', 'after', 'HEAD')}$")
         self.assertIn("no file was left", out)
-        self.assertRegex(out, rf"(?m)^{CEP}/a: its directory changed while .*: a/left\.txt appeared$")
+        self.assertRegex(out, rf"(?m)^{CEP}/a: its directory changed while .*: a/left\.txt was written$")
 
     def test_adapter_a_test_that_the_listing_hides_is_refused(self) -> None:
         # Printed before the first name, "Benchmark" makes the listed TestAaa a benchmark at both sides.

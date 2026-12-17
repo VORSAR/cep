@@ -170,7 +170,7 @@ class TestOrder(GoRows):
         self.assertRegex(self.order(), r"^exit 1: ")
         out = self.out()
         self.assertIn(
-            "ex.com/m/a: TestAWrites changes its package's directory: a/left.txt appeared\n"
+            "ex.com/m/a: TestAWrites changes its package's directory: a/left.txt was written\n"
             "    repeat: CGO_ENABLED=0 go test -count=1 -v -run '^TestAWrites$' ./a\n",
             out,
         )
