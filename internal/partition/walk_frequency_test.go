@@ -17,14 +17,14 @@ import (
 	"github.com/vorsar/cep/internal/partition"
 )
 
-// bkState is a body's per-key state: the timers it scheduled and has not seen fire.
-type bkState struct{ timers []clock.Timer }
+// pendingTimers is a body's per-key state: the timers it scheduled and has not seen fire.
+type pendingTimers struct{ timers []clock.Timer }
 
-func (s *bkState) Walk(fn func(component, key string, state any)) { fn("op", "", len(s.timers)) }
-func (s *bkState) Timers(dst []clock.Timer) []clock.Timer         { return append(dst, s.timers...) }
+func (s *pendingTimers) Walk(fn func(component, key string, state any)) { fn("op", "", len(s.timers)) }
+func (s *pendingTimers) Timers(dst []clock.Timer) []clock.Timer         { return append(dst, s.timers...) }
 
-// bkBody logs every callback as text; keyText renders the instance's Key (sign of zero included).
-type bkBody struct {
+// textLogBody logs every callback as text; keyText renders the instance's Key (sign of zero included).
+type textLogBody struct {
 	log      []string
 	complete int64 // > 0: schedule Completion at e.Ts+complete-1 (so 0 is "at the event's own instant")
 	discard  int64 // > 0: schedule Discard at e.Ts+discard
@@ -38,19 +38,19 @@ func keyText(v event.Value) string {
 	return v.Str
 }
 
-func (b *bkBody) sched(in *partition.Instance, due int64, k clock.TimerKind, ref uint64) {
+func (b *textLogBody) sched(in *partition.Instance, due int64, k clock.TimerKind, ref uint64) {
 	in.Clock.Schedule(due, k, ref)
-	st := in.Op.(*bkState)
+	st := in.Op.(*pendingTimers)
 	st.timers = slices.DeleteFunc(st.timers, func(x clock.Timer) bool { return x.Kind == k && x.Ref == ref })
 	st.timers = append(st.timers, clock.Timer{Due: due, Kind: k, Ref: ref})
 }
 
-func (b *bkBody) NewState(in *partition.Instance) partition.OpState {
+func (b *textLogBody) NewState(in *partition.Instance) partition.OpState {
 	b.log = append(b.log, "new "+keyText(in.Key.First))
-	return &bkState{}
+	return &pendingTimers{}
 }
 
-func (b *bkBody) OnEvent(in *partition.Instance, e event.Event) {
+func (b *textLogBody) OnEvent(in *partition.Instance, e event.Event) {
 	b.log = append(b.log, fmt.Sprintf("event %s s%d #%d @%d", keyText(in.Key.First), e.StreamID, e.Seq, e.Ts))
 	ref := uint64(e.StreamID)<<32 | e.Seq
 	if b.complete > 0 {
@@ -61,9 +61,9 @@ func (b *bkBody) OnEvent(in *partition.Instance, e event.Event) {
 	}
 }
 
-func (b *bkBody) OnTimers(in *partition.Instance, fires []clock.Timer, _ any) {
+func (b *textLogBody) OnTimers(in *partition.Instance, fires []clock.Timer, _ any) {
 	b.log = append(b.log, fmt.Sprintf("timers %s %v", keyText(in.Key.First), fires))
-	st := in.Op.(*bkState)
+	st := in.Op.(*pendingTimers)
 	st.timers = slices.DeleteFunc(st.timers, func(x clock.Timer) bool { return slices.Contains(fires, x) })
 	if b.chain {
 		for _, f := range fires {
@@ -74,15 +74,15 @@ func (b *bkBody) OnTimers(in *partition.Instance, fires []clock.Timer, _ any) {
 	}
 }
 
-func (b *bkBody) OnDiscard(in *partition.Instance, refs []uint64) {
+func (b *textLogBody) OnDiscard(in *partition.Instance, refs []uint64) {
 	b.log = append(b.log, fmt.Sprintf("discard %s %v", keyText(in.Key.First), refs))
-	st := in.Op.(*bkState)
+	st := in.Op.(*pendingTimers)
 	st.timers = slices.DeleteFunc(st.timers, func(x clock.Timer) bool {
 		return x.Kind == clock.Discard && slices.Contains(refs, x.Ref)
 	})
 }
 
-func (b *bkBody) OnPurge(in *partition.Instance) {
+func (b *textLogBody) OnPurge(in *partition.Instance) {
 	b.log = append(b.log, fmt.Sprintf("purge %s last=%d", keyText(in.Key.First), in.LastActivity))
 }
 
@@ -96,7 +96,7 @@ type logMessage struct {
 
 // runLog drives one rule through msgs, walking after every message whose index is in walkAfter (and always at the
 // end, after +inf on every input). It returns the body's log, the stats and every Offer's construct-late result.
-func runLog(t *testing.T, kt event.Type, ttl int64, mk func() *bkBody, inputs []int, msgs []logMessage, walkAfter func(i int) bool) ([]string, partition.Stats, []bool) {
+func runLog(t *testing.T, kt event.Type, ttl int64, mk func() *textLogBody, inputs []int, msgs []logMessage, walkAfter func(i int) bool) ([]string, partition.Stats, []bool) {
 	t.Helper()
 	b := mk()
 	r, err := partition.NewRule(partition.Config{Inputs: inputs, KeyTypes: []event.Type{kt}, TTL: ttl, Body: b})
@@ -155,7 +155,7 @@ func TestRuleNegZeroKeyIsIndependentOfWalkFrequency(t *testing.T) {
 		{key: floatKey(0), e: event.Event{StreamID: 0, Ts: 20, Seq: 2}, event: true},
 		{adv: []clock.WMAdvance{advanceTo(0, 21)}},
 	}
-	mk := func() *bkBody { return &bkBody{} }
+	mk := func() *textLogBody { return &textLogBody{} }
 	perMsg, _, _ := runLog(t, event.TFloat, 10, mk, []int{0}, msgs, func(int) bool { return true })
 	chunked, _, _ := runLog(t, event.TFloat, 10, mk, []int{0}, msgs, func(i int) bool { return i == 1 || i == 4 })
 	if !slices.Equal(perMsg, chunked) {
@@ -195,8 +195,8 @@ func TestRuleCallbacksAreIndependentOfWalkFrequency(t *testing.T) {
 			}
 			msgs = append(msgs, m)
 		}
-		mk := func() *bkBody {
-			return &bkBody{complete: int64(1 + seed%3), discard: int64(2 + seed%4), chain: true}
+		mk := func() *textLogBody {
+			return &textLogBody{complete: int64(1 + seed%3), discard: int64(2 + seed%4), chain: true}
 		}
 		ttl := int64(3 + seed%5)
 		baseLog, baseStats, baseLate := runLog(t, event.TString, ttl, mk, []int{0, 1}, msgs, func(int) bool { return true })
@@ -217,14 +217,14 @@ func TestRuleCallbacksAreIndependentOfWalkFrequency(t *testing.T) {
 	}
 }
 
-// bkQuiet is a body that allocates nothing.
-type bkQuiet struct{ st bkState }
+// allocFreeBody is a body that allocates nothing.
+type allocFreeBody struct{ st pendingTimers }
 
-func (q *bkQuiet) NewState(*partition.Instance) partition.OpState   { return &q.st }
-func (q *bkQuiet) OnEvent(*partition.Instance, event.Event)         {}
-func (q *bkQuiet) OnTimers(*partition.Instance, []clock.Timer, any) {}
-func (q *bkQuiet) OnDiscard(*partition.Instance, []uint64)          {}
-func (q *bkQuiet) OnPurge(*partition.Instance)                      {}
+func (q *allocFreeBody) NewState(*partition.Instance) partition.OpState   { return &q.st }
+func (q *allocFreeBody) OnEvent(*partition.Instance, event.Event)         {}
+func (q *allocFreeBody) OnTimers(*partition.Instance, []clock.Timer, any) {}
+func (q *allocFreeBody) OnDiscard(*partition.Instance, []uint64)          {}
+func (q *allocFreeBody) OnPurge(*partition.Instance)                      {}
 
 // TestRuleResidentKeyOfferAndAdvanceAllocateNothing: Apply, Offer and Advance on a resident, born key allocate
 // nothing (ADR-0010 §1), the TTL re-arm included (a replacing Schedule must not allocate), for a string key on one
@@ -243,7 +243,7 @@ func TestRuleResidentKeyOfferAndAdvanceAllocateNothing(t *testing.T) {
 		body   partition.Body
 	}{
 		{"a string key on one input", str("a"), []int{0}, 5 * minute, second, 16, nil, &quiet{}},
-		{"a -0.0 float key on two inputs", floatKey(math.Copysign(0, -1)), []int{0, 1}, 1000, 1, 64, []event.Value{str("x")}, &bkQuiet{}},
+		{"a -0.0 float key on two inputs", floatKey(math.Copysign(0, -1)), []int{0, 1}, 1000, 1, 64, []event.Value{str("x")}, &allocFreeBody{}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -281,7 +281,7 @@ func TestRuleResidentKeyOfferAndAdvanceAllocateNothing(t *testing.T) {
 // TestRuleOfferAfterEndOfInputIsConstructLate: after +inf every key purged and was freed; an event offered then is
 // construct-late, counted, and leaves no instance.
 func TestRuleOfferAfterEndOfInputIsConstructLate(t *testing.T) {
-	r, err := partition.NewRule(partition.Config{Inputs: []int{0}, KeyTypes: []event.Type{event.TString}, TTL: 5, Body: &bkBody{}})
+	r, err := partition.NewRule(partition.Config{Inputs: []int{0}, KeyTypes: []event.Type{event.TString}, TTL: 5, Body: &textLogBody{}})
 	if err != nil {
 		t.Fatal(err)
 	}
