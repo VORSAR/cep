@@ -21,16 +21,21 @@ func (g givesReader) libraryCall(call *ast.CallExpr, fn *types.Func) {
 	if name, isConst := g.environment(call, fn); isConst {
 		g.gives.env[name] = append(g.gives.env[name], g.value(call.Args[1], call).textSource)
 	}
+	fills := mayFill(fn, len(call.Args) > 1 || fn.Signature().Recv() != nil)
 	for i, arg := range call.Args {
-		if mayFill(fn, len(call.Args) > 1 || fn.Signature().Recv() != nil) {
-			g.fill(call, arg)
+		param := paramOf(fn, i)
+		if param == nil {
+			continue
 		}
-		if param := paramOf(fn, i); param != nil {
-			if its, isInterface := param.Type().Underlying().(*types.Interface); isInterface {
-				for method := range its.Methods() {
-					g.giveAnything(method)
-				}
+		its, isInterface := param.Type().Underlying().(*types.Interface)
+		if !isInterface || its.NumMethods() == 0 {
+			if fills {
+				g.fill(call, arg)
 			}
+			continue
+		}
+		for method := range its.Methods() {
+			g.giveAnything(method)
 		}
 	}
 }
@@ -63,8 +68,10 @@ func mayFill(fn *types.Func, reads bool) bool {
 	switch fn.Pkg().Path() {
 	case "fmt", "log":
 		return strings.Contains(fn.Name(), "can")
-	case "testing", "errors", "sync", "sync/atomic", "slices", "maps", "sort":
+	case "context", "errors", "log/slog", "maps", "slices", "sort", "sync", "sync/atomic", "testing":
 		return false
+	case "reflect":
+		return fn.Name() == "ValueOf"
 	}
 	return reads || strings.Contains(domain, ".")
 }

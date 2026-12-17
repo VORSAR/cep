@@ -114,13 +114,15 @@ func Yield() bool { for n := range each { if _, err := os.Stat(n); err == nil { 
 func Callback() bool { return slices.ContainsFunc([]string{"bad.txt"}, exists) }`, `_ = p.Callback()`},
 		{"Opener", `var open = os.Open
 func Opener() bool { _, err := open("bad.txt"); return err == nil }`, `_ = p.Opener()`},
+		{"Command", `func Command() string { b, _ := (&exec.Cmd{Path: "/bin/ls", Dir: "sub"}).Output(); return string(b) }`,
+			`_ = p.Command()`},
 		{"Left", `type Store struct{ Root, Name string }
 func New() Store { return Store{Name: "x"} }
 func (s Store) Has() bool { _, err := os.Stat(filepath.Join(s.Root, "bad.txt")); return err == nil }`, `_ = p.New().Has()`},
 		{"Handed", `var Handed = "bad.txt"
 func Has(n string) bool { _, err := os.Stat(n); return err == nil }`, `_ = p.Has(p.Handed)`},
 	}
-	lines := startLines(t, "cmp maps os path/filepath slices strings", "", cases)
+	lines := startLines(t, "cmp maps os os/exec path/filepath slices strings", "", cases)
 	wantStarts(t, lines, cases, "uses production code that opens a relative name (p/p.go:")
 }
 
@@ -141,13 +143,17 @@ func Decoded(b []byte) bool { d := decoded{Path: "/none"}; _ = json.Unmarshal(b,
 		{"Generic", `type conf struct{ Path string }
 func load[T any](b string, v T) T { _ = json.Unmarshal([]byte(b), &v); return v }
 func Generic() bool { _, err := os.Stat(load("{\"Path\":\"bad.txt\"}", conf{Path: "/"}).Path); return err == nil }`, `_ = p.Generic()`},
+		{"Bytes", `func Bytes() bool { b := []byte("/x/bad.txt"); _, err := os.Stat(string(b[3:])); return err == nil }`, `_ = p.Bytes()`},
+		{"Reflected", `type named struct{ Path string }
+func Reflected() bool { n := named{Path: "/"}; reflect.ValueOf(&n).Elem().Field(0).SetString("bad.txt"); _, err := os.Stat(n.Path); return err == nil }`,
+			`_ = p.Reflected()`},
 		{"Entry", `func Entry(d string) bool { es, _ := os.ReadDir(d); for _, e := range es { if _, err := os.Stat(e.Name()); err == nil { return true } }; return false }`,
 			`_ = p.Entry(t.TempDir())`},
 		{"System", `type files struct{}
 func (files) Open(n string) (fs.File, error) { return os.Open(n) }
 func System() bool { _, err := fs.Stat(files{}, "bad.txt"); return err == nil }`, `_ = p.System()`},
 	}
-	lines := startLines(t, "encoding/json io/fs os path/filepath runtime strings", "", cases)
+	lines := startLines(t, "encoding/json io/fs os path/filepath reflect runtime strings", "", cases)
 	wantStarts(t, lines, cases, "uses production code that opens a path whose start is not known to be the same from every package (p/p.go:")
 }
 
@@ -181,11 +187,14 @@ func Parts(d string) bool { parts := append([]string{d}, "a.txt"); _, err := os.
 			`t.Setenv("CEP_DIR", t.TempDir()); _ = p.Variable()`},
 		{"Renamed", `func Renamed(p string) bool { f, err := os.CreateTemp(filepath.Dir(p), "x"); return err == nil && os.Rename(f.Name(), p) == nil }`,
 			`_ = p.Renamed(filepath.Join(t.TempDir(), "x"))`},
+		{"Served", `type handler struct{ dir string }
+func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) { b, _ := os.ReadFile(filepath.Join(h.dir, r.URL.Path)); _, _ = w.Write(b) }
+func Served(d string) http.Handler { m := http.NewServeMux(); m.Handle("/", &handler{dir: d}); return m }`, `_ = p.Served(t.TempDir())`},
 		{"Printed", `type entry struct{ Dir string }
 func Printed(d string) bool { c := exec.Command("go", "list", "-json"); c.Dir = d; out, _ := c.Output(); var e entry; _ = json.Unmarshal(out, &e); _, err := os.Stat(filepath.Join(e.Dir, "x")); return err == nil }`,
 			`_ = p.Printed(t.TempDir())`},
 	}
-	lines := startLines(t, "cmp encoding/json io/fs os os/exec path/filepath", "path/filepath", cases)
+	lines := startLines(t, "cmp encoding/json io/fs net/http os os/exec path/filepath", "path/filepath", cases)
 	wantStarts(t, lines, cases, "")
 }
 

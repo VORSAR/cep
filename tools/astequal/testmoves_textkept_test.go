@@ -36,6 +36,8 @@ func New(d string) Rule { return Rule{Dir: d} }`, `r := p.New("sub"); _, _ = os.
 		{"List", `func List(d string) ([]string, error) { return []string{d}, nil }`,
 			`l, err := p.List("sub"); if err != nil { t.Fatal(err) }; _, _ = os.Stat(l[0] + "/bad.txt")`},
 		{"Callback", `func Each(s string, f func(string)) { f(s) }`, `p.Each("sub", func(d string) { _, _ = os.Stat(d + "/bad.txt") })`},
+		{"Predicate", `func Any(s string, f func(string) bool) bool { return slices.ContainsFunc([]string{s}, f) }`,
+			`_ = p.Any("sub", func(d string) bool { _, err := os.Stat(d + "/bad.txt"); return err == nil })`},
 		{"Writer", `func Put(w io.Writer, s string) { _, _ = io.WriteString(w, s) }`,
 			`var b strings.Builder; p.Put(&b, "sub"); _, _ = os.Stat(b.String() + "/bad.txt")`},
 		{"Map", `func Store(m map[string]string, s string) { m["a"] = s }`,
@@ -46,7 +48,7 @@ func New(d string) Rule { return Rule{Dir: d} }`, `r := p.New("sub"); _, _ = os.
 func Keep(s string) { Kept = s }`, `p.Keep("sub")`},
 		{"Environment", `func Set(s string) { _ = os.Setenv("CEP_DIR", s) }`, `p.Set("sub")`},
 	}
-	wantStarts(t, startLines(t, "io os", "os strings", cases), cases, "moved")
+	wantStarts(t, startLines(t, "io os slices", "os strings", cases), cases, "moved")
 }
 
 // What production code holds of the word is no text this check follows, or the test gives it only later.

@@ -189,6 +189,13 @@ func (r *placeReader) read(rc reachedCode) {
 				r.open(rc, values[i], true)
 			}
 		}
+		if lit, isLit := n.(*ast.CompositeLit); isLit {
+			givenFields(rc.info, lit, func(field types.Object, value ast.Expr) {
+				if isCmdDir(field) {
+					r.open(rc, value, true)
+				}
+			})
+		}
 		if call, isCall := n.(*ast.CallExpr); isCall {
 			r.readCall(rc, call)
 		} else if e, isExpr := n.(ast.Expr); isExpr && rc.info.Types[e].Value != nil && isServedDirectory(rc.info.TypeOf(e)) {

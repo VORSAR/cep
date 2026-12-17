@@ -178,6 +178,9 @@ func (k *textKeeper) mayKeep(call *ast.CallExpr) bool {
 	case fn == nil:
 		return !k.isOwnLiteral(call.Fun)
 	}
+	if slices.ContainsFunc(call.Args, k.isOthersFunction) {
+		return true
+	}
 	return fn.Pkg() != nil && !k.run.inModule(fn) && !keepsNoText(fn) &&
 		slices.ContainsFunc(call.Args, func(e ast.Expr) bool { return holdsText(info.TypeOf(e)) }) &&
 		!k.writesToOwn(call, fn)
@@ -203,6 +206,17 @@ func (k *textKeeper) writesToOwn(call *ast.CallExpr, fn *types.Func) bool {
 	}
 	sel, isSel := ast.Unparen(call.Fun).(*ast.SelectorExpr)
 	return isSel && k.isFresh(sel.X)
+}
+
+// isOthersFunction reports a function value that the code is given: what it is called with reaches code this check does
+// not see.
+func (k *textKeeper) isOthersFunction(e ast.Expr) bool {
+	t := k.rc.info.TypeOf(e)
+	if t == nil {
+		return false
+	}
+	_, isFunc := t.Underlying().(*types.Signature)
+	return isFunc && callee(k.rc.info, &ast.CallExpr{Fun: e}) == nil && !k.isOwnLiteral(e)
 }
 
 // isOwnLiteral reports a function value that is a literal of the code.
