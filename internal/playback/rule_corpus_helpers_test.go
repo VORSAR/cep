@@ -116,7 +116,7 @@ func generateRecording(p *plan.App, seed uint64) string {
 }
 
 // runCorpusLive runs recs live on two shards with a sink on every derived stream: the counters and the drain's result.
-// Its sinks do nothing, where startLive's render each output under a lock: the tripwire holds the sinks' queue depth
+// Its sinks do nothing, where startLive's render each output and take a lock to keep it: the tripwire holds the sinks' queue depth
 // under a ceiling, and a slow sink would add to it.
 func runCorpusLive(t testing.TB, p *plan.App, recs []playback.Record) (runtime.Stats, runtime.DrainResult) {
 	t.Helper()
