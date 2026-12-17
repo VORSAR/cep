@@ -39,6 +39,13 @@ class NamesTest(unittest.TestCase):
             "X = datetime.datetime(2026, 1, 1) + datetime.timedelta(days=1)\n",
             "X = path.join('a', 'b')\n",
             "import pathlib\n\nX = pathlib.Path('x')\n",
+            "class P(str):\n    LIMIT = 1\n\n\nX = path.basename(P('a/b'))\n",
+            "class P(enum.StrEnum):\n    A = 'a'\n\n    def __str__(self):\n        return 'b'\n\n\n"
+            "X = path.join(P.A, 'b')\n",
+            "class P:\n    def rfind(self, text):\n        return 0\n\n\nX = path.basename('a/b')\n",
+            "X = (1, 2) < (1, 3)\n",
+            "class Kind(enum.Enum):\n    A = 1\n\n\nX = Kind(1)\n",
+            "import signal\n\nX = signal.Signals(9)\n",
             "def made(x):\n    y = f'{x}'\n    return f'{y}!'\n\n\nX = made(1)\n",
             "import io\n\n\ndef made():\n    b = io.BytesIO()\n    return b.getvalue()\n\n\nX = made()\n",
             "def made(x):\n    if x:\n        return None\n    return Plain()\n\n\nX = made(1)\n",
@@ -89,6 +96,8 @@ class NamesTest(unittest.TestCase):
             "Y = Plain()\nX = Y | 1\n",
             "class Maker:\n    def __new__(cls):\n        return OtherTest\n\n\nX = Maker()\n",
             "class Maker(type):\n    pass\n\n\nX = Maker('X', (Base,), {})\n",
+            "class P:\n    def __lt__(self, other):\n        return OtherTest\n\n\nX = [P()] < [1]\n",
+            "class P:\n    __gt__ = alive\n\n\nY = (P(),)\nX = Y > (1,)\n",
             f"from {MO} import OtherTest as X\n",
             f"from {MO} import gone as X\n",
             "from gate.zz.gone import X\n",
@@ -96,6 +105,43 @@ class NamesTest(unittest.TestCase):
         ):
             with self.subTest(text):
                 self.assertFalse(self.free(text))
+
+
+class TextTest(unittest.TestCase):
+    """A function of os.path takes its text apart by the text's own methods, which a class that derives from str or
+    bytes may write anew: it may then give a class."""
+
+    ITEM = "    def __getitem__(self, place):\n        return OtherTest\n"
+    MADE = "P('a/b')"
+
+    def free(self, text: str, beside: str = "") -> bool:
+        files = {S: f"{HEAD}{text}", "gate/zz/tests/support_b.py": f"{OTHER}\n\n{beside}"}
+        return rename_brings.Brings(rename_scopes.index_modules(files)).name_brings_no_test(MS, "X")
+
+    def test_a_text_with_a_method_of_its_own_may_make_a_path_function_give_a_class(self) -> None:
+        forms = {
+            "str": f"class P(str):\n{self.ITEM}",
+            "bytes": f"class P(bytes):\n{self.ITEM}",
+            "an operator's method": "class P(str):\n    def __radd__(self, other):\n        return OtherTest\n",
+            "a method it is given": "class P(str):\n    rfind = alive\n",
+            "another name of str": f"Text = str\n\n\nclass P(Text):\n{self.ITEM}",
+            "a class between": f"class Text(str):\n    pass\n\n\nclass P(Text):\n{self.ITEM}",
+            "a method from a second base": f"class Mix:\n{self.ITEM}\n\nclass P(Mix, str):\n    pass\n",
+            "a standard class of texts": f"class P(enum.StrEnum):\n    A = 'a/b'\n\n{self.ITEM}",
+            "a class in a function": f"def P(text):\n    class Text(str):\n{self.ITEM.replace('    ', '        ')}\n"
+            "    return Text(text)\n",
+        }
+        for what, made in forms.items():
+            with self.subTest(what):
+                self.assertFalse(self.free(f"{made}\n\nX = path.basename({self.MADE})\n"))
+                self.assertFalse(self.free(f"from {MO} import P\n\nX = path.basename({self.MADE})\n", made))
+
+    def test_every_path_function_is_judged_so(self) -> None:
+        text = f"class P(str):\n{self.ITEM}\n\n"
+        for name in rename_brings.PATH_FUNCTIONS:
+            with self.subTest(name):
+                self.assertFalse(self.free(f"{text}X = path.{name}(P('a/b'))\n"))
+                self.assertTrue(self.free(f"X = path.{name}('a/b')\n"))
 
 
 class DeclaredValueTest(unittest.TestCase):

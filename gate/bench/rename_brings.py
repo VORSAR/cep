@@ -63,9 +63,11 @@ def binding_counts(tree: ast.Module) -> collections.Counter[str]:
     return collections.Counter(module_bindings(tree, comprehensions=False)) - again
 
 
-# The functions that give a plain value whatever their arguments are, never a class. Any other may hand on a class.
+# The functions that give a plain value, never a class: these two whatever their arguments are, and those of os.path
+# while a text's methods are str's own (Brings.texts_are_plain). Any other may hand on a class.
 PLAIN_BUILTINS = ("len", "sorted")
 PATH_FUNCTIONS = ("abspath", "basename", "dirname", "join", "normpath", "realpath", "relpath")
+TEXT_NAMES = frozenset({*dir(str), *dir(bytes)}) - frozenset(dir(object))
 DISPLAYS = (ast.Constant, ast.JoinedStr, ast.Tuple, ast.List, ast.Set, ast.Dict)
 # Methods that give text or bytes on every standard value that has them.
 TEXT_METHODS = ("decode", "encode", "format", "getvalue", "hexdigest", "join", "lower", "replace", "strip", "upper")
@@ -73,6 +75,7 @@ OPERATOR_METHOD = re.compile(
     r"__[ri]?(add|and|divmod|eq|floordiv|ge|gt|invert|le|lshift|lt|matmul|mod|mul|ne|neg|or|pos|pow|rshift|sub|truediv"
     r"|xor)__"
 )
+ORDERS = (ast.Lt, ast.LtE, ast.Gt, ast.GtE)
 DECLARED = frozenset({"str", "bytes", "int", "float", "bool"})  # and None, whose annotation is a constant
 UNKNOWN, INSTANCE, STANDARD = 0, 1, 2  # what a value is: see Brings._value_kind
 
@@ -128,6 +131,7 @@ class Brings:
         self.hierarchy = rename_scopes.Hierarchy(index)
         self._judged: dict[tuple[str, str], bool] = {}
         self._operators: bool | None = None  # whether a module binds an operator's method
+        self._texts: bool | None = None  # what texts_are_plain gives
         self._returns: dict[tuple[str, str], int] = {}  # (module, function) -> what it gives
 
     def no_test(self, importer: str, node: ast.Import | ast.ImportFrom, alias: ast.alias) -> bool:
@@ -175,6 +179,35 @@ class Brings:
             )
             self._operators = any(OPERATOR_METHOD.fullmatch(name) for name in bound)
         return not self._operators
+
+    def texts_are_plain(self) -> bool:
+        """Whether no class of the repository is a text with methods of its own: none that derives from str or bytes,
+        or from what is not known, binds a name either has or an operator's method, itself or by a base."""
+        if self._texts is None:
+            self._texts = not any(
+                self._is_own_text(name, node)
+                for name, module in self.index.items()
+                for node in ast.walk(module.tree)
+                if isinstance(node, ast.ClassDef)
+            )
+        return self._texts
+
+    def _is_own_text(self, module: str, node: ast.ClassDef) -> bool:
+        family = [(module, node)]  # the class and each repository base, added as it is met
+        names: set[str] = set()
+        may_be_text = False
+        for reader, cls in family:
+            names |= set(module_bindings(ast.Module(cls.body, [])))
+            for base in (b.value if isinstance(b, ast.Subscript) else b for b in cls.bases):
+                own = self.hierarchy.base_class(reader, base)
+                found = self.hierarchy.node(own) if own is not None else None
+                if found is None:
+                    outside = self.named_outside(reader, base)
+                    is_known = outside is not None and isinstance(outside[0], type)
+                    may_be_text |= not is_known or issubclass(outside[0], (str, bytes))
+                elif all(found is not known for _, known in family):
+                    family.append((own.module, found))
+        return may_be_text and any(name in TEXT_NAMES or OPERATOR_METHOD.fullmatch(name) for name in names)
 
     def is_declared_value(self, module: str, statement: ast.stmt) -> bool:
         """Whether a statement gives one name the result of a call of one plain def of the repository that declares a
@@ -385,8 +418,9 @@ class Brings:
     def _value_kind(self, scope: _Scope, value: ast.expr) -> int:
         """STANDARD for a value of the standard library's types: a literal, an f-string, a container display or
         comprehension, a call that makes one, an operator or comparison on such values. INSTANCE for an instance of a
-        repository class, whose operators may give anything. UNKNOWN for everything else: another call's result, a
-        name, an attribute, a subscript, a boolean operator."""
+        repository class, whose operators may give anything, and so may the order of two containers of them: it is
+        what their items' operator gives. UNKNOWN for everything else: another call's result, a name, an attribute, a
+        subscript, a boolean operator."""
         match value:
             case ast.Constant() | ast.JoinedStr() | ast.Tuple() | ast.List() | ast.Set() | ast.Dict():
                 return STANDARD
@@ -398,7 +432,9 @@ class Brings:
                 parts = [left, right]
             case ast.UnaryOp(operand=only):
                 parts = [only]
-            case ast.Compare(left=left, comparators=others):
+            case ast.Compare(left=left, ops=operators, comparators=others):
+                if any(isinstance(o, ORDERS) for o in operators) and not self.operators_give_values():
+                    return UNKNOWN
                 parts = [left, *others]
             case _:
                 return UNKNOWN
@@ -422,11 +458,8 @@ class Brings:
             return self._returned(scope.module, func)
         if isinstance(found[0], type):
             return UNKNOWN if issubclass(found[0], type) else STANDARD
-        known = (
-            *(getattr(builtins, name) for name in PLAIN_BUILTINS),
-            re.compile,
-            *map(_path_function, PATH_FUNCTIONS),
-        )
+        of_texts = map(_path_function, PATH_FUNCTIONS) if self.texts_are_plain() else ()
+        known = (*(getattr(builtins, name) for name in PLAIN_BUILTINS), re.compile, *of_texts)
         return STANDARD if any(found[0] is one for one in known) else UNKNOWN
 
     def _returned(self, module: str, func: ast.expr) -> int:
