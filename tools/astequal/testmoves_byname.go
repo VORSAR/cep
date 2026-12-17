@@ -31,23 +31,7 @@ func isFileLibrary(fn *types.Func) bool {
 // productionOpens reports whether the module's function fn may open a path: its code does, or that of a function it
 // reaches, through an interface too.
 func productionOpens(r *runReader, fn *types.Func) bool {
-	seen := map[string]bool{}
-	for used := []types.Object{fn}; len(used) > 0; {
-		var next []types.Object
-		for _, obj := range used {
-			for _, m := range r.mayRun(obj) {
-				code := r.reachedOnce(r.k.key(m), seen)
-				if slices.ContainsFunc(code, (*runCode).opensFile) {
-					return true
-				}
-				for _, rc := range code {
-					next = append(next, rc.interfaceCalls()...)
-				}
-			}
-		}
-		used = next
-	}
-	return false
+	return codeReached(r, fn, (*runCode).opensFile)
 }
 
 // opensFile reports whether the code itself calls a function that opens a path or runs a command, which may open what
@@ -94,6 +78,12 @@ func (r *runReader) mayRun(obj types.Object) []types.Object {
 		}
 	}
 	return methods
+}
+
+// isBuiltinCall reports a call of one of the named built-in functions.
+func isBuiltinCall(info *types.Info, x *ast.CallExpr, names ...string) bool {
+	id, ok := ast.Unparen(x.Fun).(*ast.Ident)
+	return ok && info.Types[id].IsBuiltin() && slices.Contains(names, id.Name)
 }
 
 // isPrinted reports an argument that a test's output shows: a message's, a subtest's name, and the name go/parser gives
