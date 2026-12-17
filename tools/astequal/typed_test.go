@@ -215,25 +215,32 @@ func TestSuccessiveRunsShareWhatTheyCompile(t *testing.T) {
 	}
 }
 
-// An interrupted run leaves its worktree registered, and a clean-up of the temporary directory deletes it: the next run
-// takes the place all the same. Not parallel: it sets TMPDIR.
+// An interrupted run leaves its worktree registered, locked too when it was killed while git added it, and a clean-up
+// of the temporary directory deletes it: the next run takes the place all the same. Not parallel: it sets TMPDIR.
 func TestWorktreeTakesThePlaceOfADeletedOne(t *testing.T) {
-	t.Setenv("TMPDIR", t.TempDir())
-	dir := gitRepo(t, tinyModuleFiles())
-	left, _, err := revisionTree(dir, "HEAD")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.RemoveAll(filepath.Dir(left)); err != nil {
-		t.Fatal(err)
-	}
-	tree, cleanup, err := revisionTree(dir, "HEAD")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer cleanup()
-	if tree != left {
-		t.Errorf("the worktree is at %s, want %s", tree, left)
+	for _, locked := range []bool{false, true} {
+		t.Setenv("TMPDIR", t.TempDir())
+		dir := gitRepo(t, tinyModuleFiles())
+		left, _, err := revisionTree(dir, "HEAD")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if locked {
+			gitIn(t, dir, "worktree", "lock", "--reason", "initializing", left)
+		}
+		if err := os.RemoveAll(filepath.Dir(left)); err != nil {
+			t.Fatal(err)
+		}
+		tree, cleanup, err := revisionTree(dir, "HEAD")
+		if err != nil {
+			t.Errorf("locked %t: %v", locked, err)
+			continue
+		}
+		cleanup()
+		if n := worktreeCount(t, dir); tree != left || n != 1 {
+			t.Errorf("locked %t: the worktree was at %s, want %s; %d worktrees are left, want the repository's", locked, tree,
+				left, n)
+		}
 	}
 }
 

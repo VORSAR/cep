@@ -12,12 +12,10 @@ import (
 	"go/token"
 	"go/types"
 	"io"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 )
@@ -66,52 +64,29 @@ func revisionName(rev string) string {
 	return rev
 }
 
-// worktreeDir makes the temporary directory of one revision's worktree: the first of astequal-wt-0, astequal-wt-1, …
-// that no other run holds. The go command keys what it compiles by the package's directory, so a run whose worktrees
-// lie where an earlier one's did compiles again only what changed, where a new name each time fills the cache with
-// copies. Its -trimpath would leave the directory out of the key, but it also shortens a standard package's file names
-// to io/io.go and the like, which a module's own file may be called, and a file's name is how an imported object is
-// told from the module's (typeCheckedSide.files).
-func worktreeDir() (string, error) {
-	for slot := 0; ; slot++ {
-		dir := filepath.Join(os.TempDir(), "astequal-wt-"+strconv.Itoa(slot))
-		if err := os.Mkdir(dir, 0o700); !errors.Is(err, fs.ErrExist) {
-			return dir, err
-		}
-	}
-}
-
-// revisionTree is the directory holding rev's files: repo for "", else a detached worktree in a temporary directory
-// (worktreeDir), which the returned cleanup removes with the directory (gate/bench/mutate.py's Worktrees).
+// revisionTree is the directory holding rev's files: repo for "", else a detached worktree in a slot of the temporary
+// directory (claimSlot), which the returned cleanup removes with the slot (gate/bench/mutate.py's Worktrees).
 func revisionTree(repo, rev string) (string, func(), error) {
-	if rev == "" {
-		tree, err := filepath.Abs(repo) // go list names its directories by absolute paths
-		return tree, func() {}, err
+	repo, err := filepath.Abs(repo) // go list names its directories by absolute paths
+	if rev == "" || err != nil {
+		return repo, func() {}, err
 	}
 	commit, err := git(repo, "rev-parse", "--verify", rev+"^{commit}")
 	if err != nil {
 		return "", nil, err
 	}
-	tmp, err := worktreeDir()
+	slot, err := claimSlot(os.TempDir(), repo)
 	if err != nil {
 		return "", nil, err
 	}
-	tree := filepath.Join(tmp, "wt")
-	cleanup := func() {
-		if _, err := git(repo, "worktree", "remove", "--force", tree); err != nil {
-			_ = os.RemoveAll(tree)
-			_, _ = git(repo, "worktree", "prune")
-		}
-		_ = os.RemoveAll(tmp)
-	}
-	hash := strings.TrimSpace(string(commit))
-	// --force takes the place of a worktree an interrupted run registered there and something else deleted.
-	if _, err := git(repo, "-c", "core.hooksPath=/dev/null", "worktree", "add", "--force", "--detach", tree,
-		hash); err != nil {
-		cleanup()
+	// The second --force takes the place of a worktree that git still holds locked there, as a run killed while git
+	// added it leaves one, though something has deleted it since.
+	if _, err := git(repo, "-c", "core.hooksPath=/dev/null", "worktree", "add", "--force", "--force", "--detach",
+		slot.tree, strings.TrimSpace(string(commit))); err != nil {
+		slot.release(repo)
 		return "", nil, err
 	}
-	return tree, cleanup, nil
+	return slot.tree, func() { slot.release(repo) }, nil
 }
 
 // listRevisionSide lists the packages of tree (goListings) and builds the side from them.
