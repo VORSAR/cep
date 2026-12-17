@@ -69,15 +69,24 @@ BUILTINS = words(
     "oct ord pow property range repr reversed round set slice sorted staticmethod str sum super tuple type vars "
     "zip"
 ) | {n for n, v in vars(builtins).items() if isinstance(v, type) and issubclass(v, BaseException)}
-# Standard modules whose every function only makes a value, and single functions and classes of others.
-PURE_MODULES = frozenset({"collections", "dataclasses", "datetime", "itertools", "math", "os.path", "re", "textwrap"})
+# Standard modules whose every function only makes a value, and single functions and classes of others. Each gives what
+# its arguments alone decide, or a file's or the environment's content, and changes nothing. Left out, and so refused:
+# what changes its argument (struct.pack_into, base64.encode) or the process (decimal.setcontext), what asks the machine
+# or the moment (os.cpu_count, shutil.which, uuid.uuid4), and what changes as it is drawn from (random.Random), which
+# the module's tests would share.
+PURE_MODULES = words(
+    "binascii collections dataclasses datetime fractions ipaddress itertools math os.path re textwrap urllib.parse"
+)
 PURE = words(
-    "ast.literal_eval ast.parse calendar.timegm contextlib.contextmanager copy.copy copy.deepcopy functools.cache "
-    "functools.lru_cache functools.partial hashlib.sha256 io.BytesIO io.StringIO json.dumps json.loads "
-    "os.environ.get pathlib.Path tomllib.load tomllib.loads types.SimpleNamespace unicodedata.category "
-    "unicodedata.normalize unittest.expectedFailure unittest.mock.patch unittest.mock.patch.dict "
-    "unittest.mock.patch.multiple unittest.mock.patch.object unittest.skip unittest.skipIf unittest.skipUnless "
-    "zlib.compress"
+    "ast.literal_eval ast.parse base64.b64decode base64.b64encode calendar.timegm contextlib.contextmanager copy.copy "
+    "copy.deepcopy decimal.Decimal enum.auto functools.cache functools.lru_cache functools.partial hashlib.md5 "
+    "hashlib.sha1 hashlib.sha256 hashlib.sha384 hashlib.sha512 html.escape html.unescape io.BytesIO io.StringIO "
+    "json.dumps json.loads operator.itemgetter os.environ.get pathlib.Path pathlib.PurePath pathlib.PurePosixPath "
+    "shlex.join shlex.quote shlex.split string.Template struct.Struct struct.calcsize struct.pack struct.unpack "
+    "tomllib.load tomllib.loads types.SimpleNamespace unicodedata.category unicodedata.normalize "
+    "unittest.expectedFailure unittest.mock.patch unittest.mock.patch.dict unittest.mock.patch.multiple "
+    "unittest.mock.patch.object unittest.skip unittest.skipIf unittest.skipUnless uuid.UUID zlib.compress zlib.crc32 "
+    "zlib.decompress"
 )
 # Callables that keep the function they are given and do not call it.
 KEEPS = frozenset(
