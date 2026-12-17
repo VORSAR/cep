@@ -266,7 +266,7 @@ class Brings:
             for base in node.bases:
                 base = base.value if isinstance(base, ast.Subscript) else base
                 if self.hierarchy.base_class(owner.module, base) is None:
-                    found = self._named_outside(owner.module, base)
+                    found = self.named_outside(owner.module, base)
                     if found is None or not isinstance(found[0], type) or _holds_a_test(found[0]):
                         return False
         return True
@@ -274,7 +274,7 @@ class Brings:
     def _keeps_the_class(self, module: str, decorator: ast.expr) -> bool:
         """A dataclass decorator gives the class back."""
         func = decorator.func if isinstance(decorator, ast.Call) else decorator
-        found = self._named_outside(module, func)
+        found = self.named_outside(module, func)
         return found is not None and getattr(found[0], "__qualname__", "") == "dataclass"
 
     def _may_bind_a_test(self, module: str, statement: ast.stmt) -> bool:
@@ -288,7 +288,7 @@ class Brings:
         value = statement.value if isinstance(statement, (ast.Assign, ast.AnnAssign)) else None
         return bool(names) and (value is None or not isinstance(value, DISPLAYS))
 
-    def _named_outside(self, module: str, node: ast.expr) -> tuple[object] | None:
+    def named_outside(self, module: str, node: ast.expr) -> tuple[object] | None:
         """The standard library's or a builtin's object an expression of a module names; None when it names none."""
         spelled = ast.unparse(node) if isinstance(node, (ast.Name, ast.Attribute)) else ""
         root, _, rest = spelled.partition(".")
@@ -304,14 +304,14 @@ class Brings:
                 else:
                     dotted = alias.name if alias.asname else root
                 source, _, name = f"{dotted}.{rest}".rstrip(".").rpartition(".")
-                return self._outside(source, name) if source else None
+                return self._outside(source, name) if source else self._outside(name, "")
         return None
 
     def _outside(self, source: str, name: str) -> tuple[object] | None:
         """The object a from-import of name from source, a module outside the repository, binds, looked up in the pinned
-        interpreter's standard library: the module's attribute before its submodule, as the import does. None for a
-        name of any other module, or one the lookup does not find, and for __future__: its import changes how the whole
-        module compiles."""
+        interpreter's standard library: the module's attribute before its submodule, as the import does; source itself
+        when there is no name. None for a name of any other module, or one the lookup does not find, and for __future__:
+        its import changes how the whole module compiles."""
         if source == "__future__" or rename_scopes.is_repo_module(self.index, source.partition(".")[0]):
             return None
         for module, attribute in ((source, name), (f"{source}.{name}", "")):
@@ -338,7 +338,7 @@ class Brings:
 
     def _keeps_a_function(self, module: str, decorator: ast.expr) -> bool:
         """The decorator of a context manager gives a function that makes one."""
-        found = self._named_outside(module, decorator)
+        found = self.named_outside(module, decorator)
         return found is not None and found[0] is contextlib.contextmanager
 
     def _name_kind(self, scope: _Scope, name: str) -> int:
@@ -395,8 +395,8 @@ class Brings:
             return UNKNOWN  # a function's own name: nothing below knows it
         cls = self.hierarchy.base_class(scope.module, func)
         if cls is not None:
-            return INSTANCE if all(map(self._makes_instances, self.hierarchy.mro(cls))) else UNKNOWN
-        found = self._named_outside(scope.module, func)
+            return INSTANCE if all(map(self.makes_instances, self.hierarchy.mro(cls))) else UNKNOWN
+        found = self.named_outside(scope.module, func)
         if found is None:
             return self._returned(scope.module, func)
         if isinstance(found[0], type):
@@ -437,7 +437,7 @@ class Brings:
                 own += ast.iter_child_nodes(node)
         return min(kinds)
 
-    def _makes_instances(self, owner: rename_scopes.Binding) -> bool:
+    def makes_instances(self, owner: rename_scopes.Binding) -> bool:
         """Whether a class leaves the making of an instance to Python: no __new__, no metaclass, no decorator that may
         give another object back, and each base from outside the repository a standard class."""
         node = self.hierarchy.node(owner)
@@ -450,7 +450,7 @@ class Brings:
         if any(isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef)) and s.name == "__new__" for s in node.body):
             return False
         outside = [b for b in node.bases if self.hierarchy.base_class(owner.module, b) is None]
-        found = [self._named_outside(owner.module, b) for b in outside]
+        found = [self.named_outside(owner.module, b) for b in outside]
         return all(f is not None and isinstance(f[0], type) and not issubclass(f[0], type) for f in found)
 
 
