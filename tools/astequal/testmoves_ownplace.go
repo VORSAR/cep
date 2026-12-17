@@ -87,7 +87,7 @@ func uncalled(info *types.Info, node ast.Node) []*ast.Ident {
 	ast.Inspect(node, func(n ast.Node) bool { // a call is visited before the names it holds
 		switch n := n.(type) {
 		case *ast.CallExpr:
-			switch fun := ast.Unparen(n.Fun).(type) {
+			switch fun := calledExpr(ast.Unparen(n.Fun)).(type) {
 			case *ast.SelectorExpr:
 				called[fun.Sel] = true
 			case *ast.Ident:

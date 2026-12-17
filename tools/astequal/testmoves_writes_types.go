@@ -3,6 +3,7 @@ package main
 import (
 	"go/types"
 	"maps"
+	"slices"
 )
 
 // A write changes one region of memory: what a pointer points to, a slice's elements, a map. Go gives each region a
@@ -53,14 +54,18 @@ func (r *typeReach) part(t types.Type) {
 	}
 }
 
-// walk adds the regions a value of type t refers to; a function's are what a call of it may return. An error or a
-// handle refers to nothing a test writes (holdsMemory).
+// walk adds the regions a value of type t refers to; a function's are what a call of it may return, and a
+// reflect.Value's those of any value. An error or a handle refers to nothing a test writes (holdsMemory).
 func (r *typeReach) walk(t types.Type) {
 	form := typeForm(t)
 	if r.walked[form] || isHandle(t) || isErrorType(t) {
 		return
 	}
 	r.walked[form] = true
+	if types.TypeString(types.Unalias(t), nil) == "reflect.Value" {
+		r.anything = true
+		return
+	}
 	switch u := t.Underlying().(type) {
 	case *types.Signature:
 		for v := range u.Results().Variables() {
@@ -142,14 +147,16 @@ func (r *runReader) changed(vars map[string]bool, regions []types.Type, anything
 			r.varReach[v] = reachOf(t)
 			r.varReach[v].part(t) // its own memory, which lies in no other value
 		}
-		for _, region := range regions {
-			if r.varReach[v].holdsRegion(region) {
-				return false
-			}
-		}
-		return true
+		return !slices.ContainsFunc(regions, func(region types.Type) bool {
+			return r.varReach[v].holdsRegion(region) || isErrorType(t) && isErrorRegion(region)
+		})
 	})
 	return changed
+}
+
+// isErrorRegion reports memory an error variable may refer to: a value whose type, or the pointer to it, is an error.
+func isErrorRegion(t types.Type) bool {
+	return types.NewMethodSet(types.NewPointer(t)).Lookup(nil, "Error") != nil
 }
 
 // isErrorType reports the type error.

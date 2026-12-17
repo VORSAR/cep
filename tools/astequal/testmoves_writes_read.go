@@ -23,9 +23,11 @@ type runCode struct {
 	stores   []memoryStore
 	targets  []ast.Expr
 	calls    []*ast.CallExpr
-	returns  []ast.Expr // what its return statements, its function literals' among them, give
+	returns  []ast.Expr // what its return statements, its function literals' among them, and its named results give
 	slices   []*ast.SliceExpr
 	switches []*ast.TypeSwitchStmt
+	// methodValues are the methods it names as values, each with what it is selected from
+	methodValues []*ast.SelectorExpr
 }
 
 // runReader reads the declarations of one side on demand.
@@ -34,21 +36,24 @@ type runReader struct {
 	k        *symbolicKeyer
 	parts    map[string]func() *runCode // each package-level function and variable → its reading
 	code     map[string]*runCode        // those read
-	methods  map[string][]string        // a type → its methods
+	types    map[string][]string        // a type → its methods and the types its declaration names
 	named    map[string][]*types.Func   // the module's methods by name, which a call through an interface may run
 	initial  map[string][]string        // a package-level variable → those its initialiser names, by name
 	varTypes map[string]types.Type      // a package-level variable's type, by name
 	varReach map[string]*typeReach      // what it may reach, once asked for
 	behind   map[string][]types.Type    // what a production function writes behind a parameter, once judged
+	results  map[string][]types.Object  // what its results hold, once asked for
+	stored   map[string][]storedParam   // what it stores of one parameter behind another, once asked for
 	tests    map[string][]string        // a directory → its tests, benchmarks, fuzz targets and examples, sorted
 }
 
 // newRunReader lists the declarations of every module file of c.
 func newRunReader(c *typeCheckedSide) *runReader {
 	r := &runReader{c: c, k: newSymbolicKeyer(c, map[string]string{}), parts: map[string]func() *runCode{},
-		code: map[string]*runCode{}, methods: map[string][]string{}, named: map[string][]*types.Func{},
+		code: map[string]*runCode{}, types: map[string][]string{}, named: map[string][]*types.Func{},
 		initial: map[string][]string{}, tests: map[string][]string{}, varTypes: map[string]types.Type{},
-		varReach: map[string]*typeReach{}, behind: map[string][]types.Type{}}
+		varReach: map[string]*typeReach{}, behind: map[string][]types.Type{},
+		results: map[string][]types.Object{}, stored: map[string][]storedParam{}}
 	for name, f := range c.files {
 		info := c.typeInfoOfFile(name)
 		if info == nil {
@@ -61,6 +66,8 @@ func newRunReader(c *typeCheckedSide) *runReader {
 					r.function(name, obj, decl.(*ast.FuncDecl), info)
 				case *types.Var:
 					r.variable(name, obj, part, info)
+				case *types.TypeName:
+					r.types[r.k.key(obj)] = append(r.types[r.k.key(obj)], r.typeKeys(part.nodes[0], info)...)
 				}
 			}
 		}
@@ -75,17 +82,31 @@ func newRunReader(c *typeCheckedSide) *runReader {
 func (r *runReader) function(file string, fn *types.Func, fd *ast.FuncDecl, info *types.Info) {
 	key, isTest := r.k.key(fn), strings.HasSuffix(file, "_test.go")
 	if tn := receiverTypeName(fn); tn != nil {
-		r.methods[r.k.key(tn)] = append(r.methods[r.k.key(tn)], key)
+		r.types[r.k.key(tn)] = append(r.types[r.k.key(tn)], key)
 		r.named[fn.Name()] = append(r.named[fn.Name()], fn)
 	} else if isTest && isRunTestName(fn.Name()) {
 		r.tests[path.Dir(file)] = append(r.tests[path.Dir(file)], key)
 	}
 	if fd.Body != nil {
 		r.parts[key] = func() *runCode {
-			return r.read(&runCode{obj: fn, info: info, body: fd.Body, isTest: isTest}, fieldObjects(info, fd.Recv,
-				fd.Type.Params))
+			return r.read(&runCode{obj: fn, info: info, body: fd.Body, isTest: isTest, returns: resultNames(fd.Type),
+				uses: r.typeKeys(fd.Type, info)}, fieldObjects(info, fd.Recv, fd.Type.Params))
 		}
 	}
+}
+
+// typeKeys are the module's types the node names: a value of a type made of one may hold it, and have its methods.
+func (r *runReader) typeKeys(node ast.Node, info *types.Info) []string {
+	var keys []string
+	ast.Inspect(node, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok {
+			if tn, isType := info.Uses[id].(*types.TypeName); isType && r.inModule(tn) {
+				keys = append(keys, r.k.key(tn))
+			}
+		}
+		return true
+	})
+	return keys
 }
 
 // variable lists one variable. What a use of it may run is its initialiser's function literals and the functions the
@@ -133,8 +154,10 @@ func (r *runReader) read(rc *runCode, given []types.Object) *runCode {
 		switch x := n.(type) {
 		case *ast.FuncLit:
 			rc.lits = append(rc.lits, fieldObjects(rc.info, x.Type.Params)...)
+			rc.returns = append(rc.returns, resultNames(x.Type)...)
 		case *ast.CallExpr:
 			rc.calls = append(rc.calls, x)
+			rc.stores = append(rc.stores, rc.storesOfValue(x)...)
 		case *ast.ReturnStmt:
 			rc.returns = append(rc.returns, x.Results...)
 		case *ast.TypeSwitchStmt:
@@ -152,8 +175,37 @@ func (r *runReader) read(rc *runCode, given []types.Object) *runCode {
 		}
 		return true
 	})
+	rc.methodValues = methodValuesOf(rc.info, rc.body)
 	rc.own = ownLocals(rc.info, rc.body, rc.stores, append(given, rc.lits...))
 	return rc
+}
+
+// methodValuesOf are the selections of body that give a method of a value other than to call it.
+func methodValuesOf(info *types.Info, body ast.Node) []*ast.SelectorExpr {
+	values := uncalled(info, body)
+	var found []*ast.SelectorExpr
+	ast.Inspect(body, func(n ast.Node) bool {
+		sel, ok := n.(*ast.SelectorExpr)
+		if ok && slices.Contains(values, sel.Sel) && info.Selections[sel] != nil &&
+			info.Selections[sel].Kind() == types.MethodVal {
+			found = append(found, sel)
+		}
+		return true
+	})
+	return found
+}
+
+// storesOfValue are what a production function's call of a function's value may store: what the function holds, behind
+// each argument.
+func (rc *runCode) storesOfValue(x *ast.CallExpr) []memoryStore {
+	if tv := rc.info.Types[ast.Unparen(x.Fun)]; rc.isTest || tv.IsType() || tv.IsBuiltin() || callee(rc.info, x) != nil {
+		return nil
+	}
+	var stores []memoryStore
+	for _, arg := range x.Args {
+		stores = append(stores, memoryStore{target: arg, value: x.Fun, into: true})
+	}
+	return stores
 }
 
 // root is the variable a place or a part of a value starts from; nil for another start (rootIdent).
@@ -192,7 +244,7 @@ func (r *runReader) use(rc *runCode, x *ast.Ident, sets map[*ast.Ident]bool) {
 }
 
 // reached is the code the declaration key may run: its own and that of every declaration it names, directly or not, a
-// type standing for its methods.
+// type standing for its methods and for the types it is made of.
 func (r *runReader) reached(key string) []*runCode {
 	var code []*runCode
 	seen := map[string]bool{}
@@ -202,7 +254,7 @@ func (r *runReader) reached(key string) []*runCode {
 			continue
 		}
 		seen[at] = true
-		queue = append(queue, r.methods[at]...)
+		queue = append(queue, r.types[at]...)
 		if rc := r.codeOf(at); rc != nil {
 			code = append(code, rc)
 			queue = append(queue, rc.uses...)
@@ -250,6 +302,19 @@ func fieldObjects(info *types.Info, lists ...*ast.FieldList) []types.Object {
 		}
 	}
 	return objs
+}
+
+// resultNames are the names a function's type gives its results.
+func resultNames(ft *ast.FuncType) []ast.Expr {
+	var names []ast.Expr
+	if ft.Results != nil {
+		for _, f := range ft.Results.List {
+			for _, name := range f.Names {
+				names = append(names, name)
+			}
+		}
+	}
+	return names
 }
 
 // varName is a package-level variable's name in a refusal.
