@@ -18,15 +18,20 @@ clauses 1e and 3 judge. One clause each:
 6. a test does not read its own module's name or a docstring;
 7. a function changes no value the module's tests share;
 8. no string holds an import of a test or support module that exists: the text of a program a child process runs; and
-   no child process is given a test module to run, by its name or its file.
+   no child process is given a test module to run: no command that starts Python holds its name or its file, no
+   function that starts Python holds either in any text, and unittest is never left to look for tests by itself.
 
 A name is resolved through the file's imports, then through the bindings of each module of gate/ it names. An import
 anywhere in a file counts for all of it, so a shadowed name is refused, never missed. Whatever the rule cannot resolve
 it refuses: `Reach.uses` gives each occurrence of a test module as a Read or as a Finding, and as nothing else.
 
 What the rule does not see. Of a program (8):
-- text joined from parts (`" ".join`), filled in by `.format` on a name, or holding a local name's value;
-- a test file's path made with pathlib, taken from an attribute or a call, or given to multiprocessing.spawn;
+- the import of a support module in text joined from parts (`" ".join`), filled in by `.format` on a name, or holding a
+  local name's value: in a function that starts Python, only a test module's name is looked for in such text;
+- a test module whose name is put together where nothing starts Python and handed on by a call's result, changed by a
+  string's method, or read from a file or the environment; and a command whose interpreter comes so (`self.python()`),
+  when no `-m` stands in it;
+- a program in a string that has unittest look for tests (`unittest.main(module=None)`);
 - a support module run with `-m`: a program of the tests' own belongs in one.
 Of shared values (7):
 - a class's list or dict filled through an instance: `self.seen.append(1)`;
@@ -67,7 +72,7 @@ from gate.runner.testreach_files import (
     module_name,
 )
 from gate.runner.testreach_loading import Effects, SetUp
-from gate.runner.testreach_reads import Reach, Read
+from gate.runner.testreach_reads import Reach, Read, Starters
 from gate.runner.testreach_shared import Changers, Shared
 
 __all__ = [
@@ -107,13 +112,14 @@ class Code:
         finders = {f"{module_name(path)}.{name}" for path, _, name in sites}
         changers = Changers(self._reaches)
         effects = Effects(self._tree, self._reaches)
+        starters = self._starters()
         for reach in self._reaches.values():
             setup = SetUp(reach)
             if reach.file.package and reach.file.test:
                 found |= set(setup.package())
             elif reach.file.test:
                 found |= {*reach.given_to_finders(finders), *reach.own_names(), *reach.strings()}
-                found |= set(reach.programs())
+                found |= set(reach.programs(starters))
                 found |= {
                     *setup.module_names(),
                     *setup.statements(reach.file.tree.body),
@@ -121,6 +127,20 @@ class Code:
                 }
                 found |= set(effects.module(reach.file))
         return sorted(found)
+
+    def _starters(self) -> Starters:
+        """The functions of test code that put what they are given in a command that starts Python, themselves or
+        through another."""
+        tests = [reach for reach in self._reaches.values() if reach.file.test]
+        known: Starters = {}
+        while True:
+            found: Starters = defaultdict(set)
+            for reach in tests:
+                for name, ends in reach.starters(known).items():
+                    found[name] |= ends
+            if found == known:
+                return known
+            known = found
 
     def visible_reads(self) -> dict[tuple[str, str], list[tuple[str, int]]]:
         """(module, name) -> each (path, line) that reads a test module's name: a from-import of it, or an attribute

@@ -1390,6 +1390,213 @@ class ProgramText(Rule):
             }
         )
 
+    RUN = "import os\nimport subprocess\nimport sys\nP = '/p'\n"  # a program case's own imports, above its test
+
+    def test_a_test_modules_name_beside_the_interpreter_is_refused(self):
+        """However the name gets into the command: the function that starts Python names no test module at all."""
+        module, path = f"{PACKAGE}.test_a", "gate/x/tests/test_a.py"
+        base = "c = [sys.executable, '-m', 'unittest']\n"
+
+        def beside(shown: str) -> str:
+            return (
+                f"{shown} names the test module {module} where Python is started; what it reads there is not in sight"
+            )
+
+        def runs(shown: str) -> str:
+            return f"{shown} has a child process run the test module {module}; what it reads there is not in sight"
+
+        name, file = repr(module), repr(path)
+        cases = {
+            base + f"c.append({name})\nsubprocess.run(c)": (2, name),
+            base + f"c.extend(['-v', {name}])\nsubprocess.run(c)": (2, name),
+            base + f"c += [{name}]\nsubprocess.run(c)": (2, name),
+            base + f"c[3:] = [{name}]\nsubprocess.run(c)": (2, name),
+            base + f"subprocess.run([*c, {name}])": (2, name),
+            base + f"subprocess.run(c + ['{module}.K.test'])": (2, repr(f"{module}.K.test")),
+            f"subprocess.run('python3 {path}', shell=True)": (1, f"'python3 {path}'"),
+            f"subprocess.run('python3 {path}'.split())": (1, f"'python3 {path}'"),
+            "subprocess.run([sys.executable, pathlib.Path('gate') / 'x' / 'tests' / 'test_a.py'])": (1, "'test_a.py'"),
+            f"subprocess.run([sys.executable, '-c', ' '.join(['import', {name}])])": (1, name),
+            f"text = 'import {{m}}'\nsubprocess.run([sys.executable, '-c', text.format(m={name})])": (2, name),
+            f"m = {name}\nsubprocess.run([sys.executable, '-c', f'import {{m}}'])": (1, name),
+            f"subprocess.run([sys.executable, '-c', 'import runpy; runpy.run_path(\"{path}\")'])": (
+                1,
+                repr(f'import runpy; runpy.run_path("{path}")'),
+            ),
+            f"import multiprocessing.spawn\nmultiprocessing.spawn.import_main_path({file})": (2, file),
+        }
+        in_the_command = {
+            f"for m in ({name},):\n    subprocess.run([sys.executable, '-m', 'unittest', m])": (2, "m"),
+            f"[subprocess.run([sys.executable, '-m', 'unittest', m]) for m in [{name}]]": (1, "m"),
+            f"for m, n in [({name}, 1)]:\n    subprocess.run([sys.executable, '-m', m])": (2, "m"),
+            f"subprocess.run(['python3', {file}])": (1, file),
+            "subprocess.run([sys.executable, '-m', 'unittest', 'test_a.K'], cwd=self.tests)": (1, "'test_a.K'"),
+            "subprocess.run([sys.executable, '-m', 'unittest', f'{self.package}.test_a.K'])": (
+                1,
+                "f'{self.package}.test_a.K'",
+            ),
+            "subprocess.run([sys.executable, '-m', f'gate.x.tests.test_{self.n}'])": (
+                1,
+                "f'gate.x.tests.test_{self.n}'",
+            ),
+            "subprocess.run([sys.executable, f'gate/x/tests/test_{self.n}.py'])": (
+                1,
+                "f'gate/x/tests/test_{self.n}.py'",
+            ),
+            f"subprocess.run(['/usr/bin/python3.15', '-I', {file}])": (1, file),
+            f"subprocess.run(['env', 'python3', {file}])": (1, file),
+        }
+        self.assertEach(
+            {text: (self.RUN + method(text), 5 + line, beside(shown)) for text, (line, shown) in cases.items()}
+            | {text: (self.RUN + method(text), 5 + line, runs(shown)) for text, (line, shown) in in_the_command.items()}
+        )
+
+    def test_a_test_modules_name_kept_outside_the_function_is_seen(self):
+        module = f"{PACKAGE}.test_a"
+        beside = f"'{module}' names the test module {module} where Python is started"
+        runs = f" has a child process run the test module {module}; what it reads there is not in sight"
+        run = "subprocess.run([sys.executable, '-m', 'unittest', {}])"
+        case = self.RUN + "class K(unittest.TestCase):\n"
+        test = "    def test(self):\n        {}\n"
+        self.assertEach(
+            {
+                "set up on the instance": (
+                    case + f"    def setUp(self):\n        self.m = '{module}'\n" + test.format(run.format("self.m")),
+                    9,
+                    "self.m" + runs,
+                ),
+                "on the class": (
+                    case + f"    m = '{module}'\n" + test.format(run.format("self.m")),
+                    8,
+                    "self.m" + runs,
+                ),
+                "in a module's table": (
+                    self.RUN + f"NAMES = {{'a': '{module}'}}\n" + method(run.format("NAMES['a']")),
+                    7,
+                    "NAMES['a']" + runs,
+                ),
+                "beside an interpreter kept in a constant": (
+                    self.RUN + "PYTHON = sys.executable\n" + method(f"c = [PYTHON]\nc.append('{module}')"),
+                    8,
+                    beside + "; what it reads there is not in sight",
+                ),
+            }
+        )
+
+    def test_a_test_modules_name_given_to_a_function_that_starts_python_is_refused(self):
+        module = f"{PACKAGE}.test_a"
+
+        def runs(shown: str) -> str:
+            return f"{shown} has a child process run the test module {module}; what it reads there is not in sight"
+
+        want = runs(repr(module))
+        case = (
+            self.RUN + "class K(unittest.TestCase):\n    def go(self, m):\n"
+            "        subprocess.run([sys.executable, '-m', 'unittest', m])\n"
+        )
+        go = self.RUN + "def go(m):\n    subprocess.run([sys.executable, '-m', 'unittest', m])\n"
+        self.assertEach(
+            {
+                "a method": (case + f"    def test(self):\n        self.go('{module}')\n", 9, want),
+                "a method of another object": (
+                    case + f"    def test(self):\n        self.k.go(m='{module}')\n",
+                    9,
+                    want,
+                ),
+                "a function": (go + method(f"go('{module}')"), 8, want),
+                "a method of what a call gives": (
+                    case + f"    def test(self):\n        K().go(m='{module}')\n",
+                    9,
+                    want,
+                ),
+                "a function given on": (
+                    go + method(f"list(map(go, ['{module}']))"),
+                    8,
+                    want,
+                ),
+                "through a second": (go + "def more(n):\n    go(n)\n" + method(f"more('{module}')"), 10, want),
+                "by a local name": (go + method(f"names = ['{module}']\ngo(names[0])"), 9, runs("names[0]")),
+                "by a loop": (go + method(f"for n in ('{module}',):\n    go(n)"), 9, runs("n")),
+                "gathered": (
+                    self.RUN
+                    + "def go(a, *m):\n    subprocess.run([sys.executable, *m])\n"
+                    + method(f"go(1, '-v', '{module}')"),
+                    8,
+                    want,
+                ),
+                "appended there": (
+                    self.RUN
+                    + "def go(m):\n    c = [sys.executable, '-m']\n    c.append(m)\n    subprocess.run(c)\n"
+                    + method(f"go('{module}')"),
+                    10,
+                    want,
+                ),
+            }
+        )
+        helper = {C: "import subprocess\nimport sys\n\n\ndef go(m):\n    subprocess.run([sys.executable, '-m', m])\n"}
+        for text in (
+            f"from {PACKAGE} import support_c\n" + method(f"support_c.go('{module}')"),
+            f"from {PACKAGE}.support_c import go as run\n" + method(f"run('{module}')"),
+        ):
+            with self.subTest(text):
+                self.assertEqual(self.found({**helper, T: HEAD + text}), [f"{T}:5: {want}"])
+
+    def test_discovery_in_a_child_process_is_refused(self):
+        """It runs every test module it finds, under names no statement here shows."""
+        want = "unittest looks for tests in a child process and runs each module it finds; name the module it runs"
+        run = "subprocess.run([sys.executable, {}])"
+        texts = {
+            run.format("'-m', 'unittest', 'discover', '-s', 'gate/x/tests'"): 1,
+            run.format("'-m', 'unittest', 'discover', self.dir"): 1,
+            run.format("'-munittest', 'discover'"): 1,
+            run.format("'-m', 'unittest'"): 1,
+            run.format("'-m', 'unittest', '-v', '-k', 'ATest'"): 1,
+            run.format("'-m', 'unittest', '-kATest'"): 1,
+            "self.run_python('-m', 'unittest', '-k', 'ATest')": 1,
+            "c = [sys.executable, '-m', 'unittest']\nsubprocess.run(c)": 1,
+            "c = [sys.executable, '-m', 'unittest']\nc.append('-v')\nsubprocess.run(c)": 1,
+            "subprocess.run('python3 -B -m unittest discover -s gate/x/tests', shell=True)": 1,
+            "subprocess.run('python3 -m unittest -k ATest', shell=True)": 1,
+            "subprocess.run('cd gate && python3 -m unittest', shell=True)": 1,
+        }
+        self.assertEach({text: (self.RUN + method(text), 5 + line, want) for text, line in texts.items()})
+
+    def test_a_child_process_that_runs_no_test_module_is_allowed(self):
+        module, path = f"{PACKAGE}.test_a", "gate/x/tests/test_a.py"
+        run = self.RUN + "NAME = 'gate.x.tests.support_b'\n"
+        self.assertAllowed(
+            {
+                body: run + method(body)
+                for body in (
+                    f"subprocess.run(['git', 'add', '{path}'])",
+                    f"self.write('{path}', '')\nself.assertEqual(self.ids(), ['{module}'])",
+                    "subprocess.run([sys.executable, '-m', 'unittest', f'{NAME}.{self.name}'])",
+                    "subprocess.run([sys.executable, '-m', 'unittest', '-k', 'x', NAME])",
+                    "subprocess.run([sys.executable, '-m', 'unittest', *self.names])",
+                    "c = [sys.executable, '-m', 'unittest']\nc.append(NAME)\nsubprocess.run(c)",
+                    "c = [sys.executable, '-m', 'unittest']\nsubprocess.run([*c, NAME])\nsubprocess.run(c + [NAME])",
+                    "subprocess.run([sys.executable, 'zz/tests/test_q.py'])",
+                    "subprocess.run([sys.executable, '-m', 'unittest', 'test_q', f'{self.package}.test_q'])",
+                    "subprocess.run([sys.executable, '-m', 'unittest', 'gate.x.tests.test_invented'])",
+                    "self.assertTrue(1, 'python3 -m unittest is not run here')",
+                )
+            }
+            | {
+                "the same local name in another function": run
+                + f"def ids():\n    m = '{module}'\n    return m\n"
+                + method("m = NAME\nsubprocess.run([sys.executable, '-c', f'print({m})'])"),
+                "what a helper does not put in its command": run
+                + "def go(m, cwd):\n    subprocess.run([sys.executable, m], cwd=cwd)\n"
+                + method(f"go(NAME, '{module}')"),
+                "another class's method of the same name": run
+                + "class K:\n    def go(self, m):\n        subprocess.run([sys.executable, m])\n"
+                + "class L:\n    def go(self, m):\n        self.m = m\n"
+                + f"    def test(self):\n        self.go('{module}')\n",
+                "a docstring": run
+                + f'def go():\n    """What {path} runs too."""\n    subprocess.run([sys.executable, NAME])\n',
+            }
+        )
+
     def test_an_invented_module_or_plain_data_is_allowed(self):
         self.assertAllowed(
             {

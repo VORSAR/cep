@@ -291,6 +291,9 @@ class Tree:
     def __init__(self, texts: Mapping[str, str]) -> None:
         self.files = {f.module: f for f in (File(p, texts[p]) for p in sorted(texts) if in_scope(p))}
         self.tests = {m for m, f in self.files.items() if f.test and not f.package}
+        self.test_modules = sorted(
+            m for m in self.tests if m.rpartition(".")[2].startswith("test_")
+        )  # no support module
         directories = {m.rpartition(".")[0] for m, f in self.files.items() if f.test and not f.package}
         self.packages = directories | {m for m, f in self.files.items() if f.test and f.package}  # of test code
         under = self.tests | self.packages
@@ -327,6 +330,23 @@ class Tree:
             else:
                 out.add(dotted)
         return out
+
+    def family(self, file: File, node: ast.ClassDef) -> list[tuple[File, ast.ClassDef]]:
+        """A class and the base classes of it the files hold, each after the classes that name it."""
+        found, todo = [], [(file, node)]
+        while todo:
+            here, cls = todo.pop(0)
+            if (here, cls) in found:
+                continue
+            found.append((here, cls))
+            for base in cls.bases:
+                head, _, rest = chain_of(base.value if isinstance(base, ast.Subscript) else base).partition(".")
+                named = here.names.get(head, {f"{here.module}.{head}"} if head in here.defs else set())
+                for dotted in sorted(c for n in named for c in self.canonical(f"{n}.{rest}" if rest else n)):
+                    module, names = self.module_of(dotted)
+                    if module is not None and names and isinstance(cls := module.defs.get(names[0]), ast.ClassDef):
+                        todo.append((module, cls))
+        return found
 
     def is_test_name(self, dotted: str) -> str:
         """The test module or test package `dotted` is, or names something in; "" when it is neither."""

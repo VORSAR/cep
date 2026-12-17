@@ -4,9 +4,11 @@ a Finding, and as nothing else."""
 
 import ast
 import dataclasses
+import functools
 import re
 import sys
-from collections.abc import Collection, Iterator
+from collections import defaultdict
+from collections.abc import Collection, Iterable, Iterator
 
 from gate.runner.testreach_files import (
     COMPREHENSIONS,
@@ -88,6 +90,7 @@ OWN_ATTRIBUTES = frozenset(
     {"__doc__", "__module__", "_testMethodDoc", "co_filename", "getdoc", "shortDescription", "strclass"}
 )
 PATH_STEPS = frozenset({"os.path.abspath", "os.path.normpath", "os.path.realpath", "pathlib.Path"})
+DISCOVERY = "unittest looks for tests in a child process and runs each module it finds; name the module it runs"
 HOLE = "\0"  # a computed part of a string
 _PLACES = re.compile(r"%[sr]|\{\w*(?:![rsa])?\}")  # where `%` and `.format` put a value
 _CONTINUED = re.compile(r"\\\n|#[^\n]*")  # a line continued, and a comment
@@ -95,7 +98,16 @@ _AS = r"(?:\s+as\s+\w+)?"
 _TEXT_FROM = re.compile(rf"\bfrom\s+([\w.\0]+)\s+import\s+\(?\s*(\*|[\w\0]+{_AS}(?:\s*,\s*[\w\0]+{_AS})*)")
 _TEXT_IMPORT = re.compile(rf"\bimport\s+([\w.\0]+{_AS}(?:\s*,\s*[\w.\0]+{_AS})*)")
 _TEXT_RUN = re.compile(r"(?:^|\s)-m\s+(?:unittest\s+(?:-\S+\s+)*)?([\w.\0]+)")
+_TEXT_DISCOVERS = re.compile(
+    r"(?:^|[\s/])python[\d.]*\s(?:[^\n]*\s)?-m\s*unittest(?:\s+-k\s*\S+|\s+-\S+)*\s*(?:$|[;&|\n]|\s[dD]iscover\b)"
+)
+# A text that starts the interpreter: its path, its version's name or a shell's line; `python` alone is a tool's name.
+_PYTHON = re.compile(r"(?:\S*/python[\d.]*|python\d[\d.]*)(?:\s|$)|python\s+(?:-|\S*[/.])")
+_NAMED = re.compile(r"[\w.\0]+(?:[/\w.\0-]*\.py\b)?|/[/\w.\0-]*\.py\b")  # the dotted names and the files in a text
 _TEXT_CALL = re.compile(r"\b(?:import_module|__import__|run_module)\(\s*[\"']([\w.\0]+)")
+# A function that puts what it is given in a command that starts Python -> each parameter that ends there, and the
+# positions of a call's arguments it takes.
+type Starters = dict[str, set[tuple[str, range]]]
 
 
 @dataclasses.dataclass(frozen=True, order=True)
@@ -179,6 +191,15 @@ class Reach:
         for name, targets in file.names.items():
             if found := targets & tree.tests:
                 self.modules[name] = found
+        self._stood: dict[ast.expr, set[str]] = {}
+        self._scopes: dict[ast.AST, Scope] = {}
+        self.kept: dict[str, list[ast.expr]] = defaultdict(list)  # an attribute of a class or an instance -> its values
+        for node in file.nodes:
+            if isinstance(node, ast.Assign) or (isinstance(node, ast.AnnAssign) and node.value is not None):
+                in_class = isinstance(file.parent[node], ast.ClassDef)
+                for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
+                    if isinstance(target, ast.Attribute) or (in_class and isinstance(target, ast.Name)):
+                        self.kept[chain_of(target).rpartition(".")[2]].append(node.value)
 
     def finding(self, node: ast.AST, clause: str, text: str, lookup: str = "") -> Finding:
         site = f"{self.file.path}::{self.file.qualname(node)} {lookup}" if lookup else ""
@@ -186,6 +207,11 @@ class Reach:
 
     def stands_for(self, node: ast.expr) -> set[str]:
         """The canonical names an expression stands for; none when it does not start from an imported name."""
+        if node not in self._stood:
+            self._stood[node] = self._stands_for(node)
+        return self._stood[node]
+
+    def _stands_for(self, node: ast.expr) -> set[str]:
         match node:
             case ast.Name(id=name):
                 found = self.file.names.get(name, set())
@@ -196,6 +222,12 @@ class Reach:
             case _:
                 return set()
         return set().union(*(self.tree.canonical(f) for f in found))
+
+    def scope(self, function: ast.AST) -> Scope:
+        """The scope of a function of the file."""
+        if function not in self._scopes:
+            self._scopes[function] = Scope(self.file, function)
+        return self._scopes[function]
 
     # Clauses 1 and 2: the resolver.
 
@@ -496,7 +528,7 @@ class Reach:
             blocks = [value for _, value in ast.iter_fields(parent) if isinstance(value, list) and node in value]
             above += [s for block in blocks for s in block[: block.index(node)] if isinstance(s, ast.If)]
             node = parent
-        scope = Scope(self.file, function)
+        scope = self.scope(function)
         for guard in above:
             either = isinstance(guard.test, ast.BoolOp) and isinstance(guard.test.op, ast.Or)
             for test in guard.test.values if either else [guard.test]:
@@ -520,7 +552,7 @@ class Reach:
         function = self._function_of(call)
         match argument:
             case ast.Attribute(value=ast.Name(id=name), attr="id") if function is not None:
-                given = Scope(self.file, function).assigned.get(name, [])
+                given = self.scope(function).assigned.get(name, [])
             case _:
                 return False
         match given:
@@ -607,45 +639,251 @@ class Reach:
                 why = "a moved name would break the program it holds"
                 text = f"{self._shown(node, module)} imports the test module {module}; {why}"
                 yield self.finding(node, "8", text)
+            if _TEXT_DISCOVERS.search(self._text(node)):
+                yield self.finding(node, "8", DISCOVERY)
 
-    def programs(self) -> Iterator[Finding]:
-        """A child process given a test module to run: its dotted name or its file after `-m`, or its file after the
-        interpreter."""
+    def programs(self, starters: Starters) -> Iterator[Finding]:
+        """A child process given a test module to run. In one command, or handed to one of `starters`, which put it in
+        a command: its dotted name or its file after `-m`, or its file after the interpreter. In a function that starts
+        Python: the name or the file in any text, since the command may be made from it."""
+        told: set[ast.AST] = set()
+        for node, items, by_name in self._commands:
+            if self._discovers(node, items):
+                yield self.finding(node, "8", DISCOVERY)
+            yield from self._given_to_run(items, by_name, told)
+        for _, values in self._handed_on(starters):
+            yield from self._given_to_run(values, True, told)
+        for function in self._starting():
+            for place, text in self._held(function, function):
+                module = next((m for name in _NAMED.findall(text) if (m := self._run_module(name, True))), "")
+                if module and place not in told and not self._imports_in(text):  # that is a program's, told already
+                    told |= {place, *ast.walk(place)}
+                    what = (
+                        f"names the test module {module} where Python is started; what it reads there is not in sight"
+                    )
+                    yield self.finding(place, "8", f"{ast.unparse(place)[:80]} {what}")
+
+    def _given_to_run(self, items: Iterable[ast.expr], by_name: bool, told: set[ast.AST]) -> Iterator[Finding]:
+        for item in items:
+            if module := next((m for text in self._texts(item) if (m := self._run_module(text, by_name))), ""):
+                what = f"has a child process run the test module {module}; what it reads there is not in sight"
+                told |= {item, *ast.walk(item), *(place for place, _ in self._held(item, self._function_of(item)))}
+                yield self.finding(item, "8", f"{ast.unparse(item)[:80]} {what}")
+
+    @functools.cached_property
+    def _commands(self) -> list[tuple[ast.AST, list[ast.expr], bool]]:
+        """(a display or a call that holds `-m` or the interpreter, its items, whether a module may be named in it)."""
+        found = []
         for node in self.file.nodes:
-            match node:
-                case ast.List(elts=parts) | ast.Tuple(elts=parts) | ast.Call(args=parts):
-                    spread = [p.value.elts if _is_spread_display(p) else [p] for p in parts]
-                    items = [item for display in spread for item in display]
-                case _:
-                    continue
+            items = self._items(node)
             by_name = any((constant_text(item) or "").startswith("-m") for item in items)
-            if not by_name and not any(map(self._is_interpreter, items)):
+            if by_name or any(map(self._is_interpreter, items)):
+                found.append((node, items, by_name))
+        return found
+
+    @functools.cached_property
+    def _calls(self) -> list[ast.Call]:
+        return [node for node in self.file.nodes if isinstance(node, ast.Call)]
+
+    def starters(self, known: Starters) -> Starters:
+        """The functions of the file that put a parameter in a command that starts Python, or give it to one of
+        `known` that does: by the dotted name, and a method by `.<name>` too, which any object may have."""
+        given = [(node, [*items, *self._put_in(node)]) for node, items, _ in self._commands]
+        found: Starters = defaultdict(set)
+        for node, values in (*given, *self._handed_on(known)):
+            function = self._function_of(node)
+            if function is None:
                 continue
-            for item in items:
-                if module := next((m for text in self._texts(item) if (m := self._run_module(text, by_name))), ""):
-                    what = f"has a child process run the test module {module}; what it reads there is not in sight"
-                    yield self.finding(item, "8", f"{ast.unparse(item)[:80]} {what}")
+            method = isinstance(self.file.parent[function], ast.ClassDef)
+            static = any(chain_of(d) == "staticmethod" for d in function.decorator_list)
+            a = function.args
+            places = [p.arg for p in (*a.posonlyargs, *a.args)][1 if method and not static else 0 :]
+            takes = {p: range(k, k + 1) for k, p in enumerate(places)} | {p.arg: range(0) for p in a.kwonlyargs}
+            if a.vararg is not None:
+                takes[a.vararg.arg] = range(len(places), sys.maxsize)
+            names = {n.id for value in values for n in self._names_behind(value, function)}
+            if ends := {(name, taken) for name, taken in takes.items() if name in names}:
+                found[f"{self.file.module}.{self.file.qualname(function)}"] |= ends
+                if method:
+                    found[f".{function.name}"] |= ends
+        return found
+
+    def _called(self, func: ast.expr) -> set[str]:
+        """The function a call names, as `starters` has it: a method of `self` by its class when that or a base of it
+        defines one, and of any other object by its name alone."""
+        if named := self.stands_for(func):
+            return named
+        if not isinstance(func, ast.Attribute):
+            return {f"{self.file.module}.{chain_of(func)}"}
+        cls = self.file.parent.get(func)
+        while cls is not None and not isinstance(cls, ast.ClassDef):
+            cls = self.file.parent.get(cls)
+        if cls is not None and chain_of(func.value) in ("self", "cls"):
+            for file, owner in self.tree.family(self.file, cls):
+                if any(isinstance(s, FUNCTIONS) and s.name == func.attr for s in owner.body):
+                    return {f"{file.module}.{file.qualname(owner)}.{func.attr}"}
+        return {f".{func.attr}"}
+
+    def _handed_on(self, starters: Starters) -> Iterator[tuple[ast.Call, list[ast.expr]]]:
+        """(a call of one of `starters`, what it gives the parameters that end in a command); for a call one of them is
+        given to, as `map(self.run, names)`, all it is given."""
+        last = {name.rpartition(".")[2] for name in starters}
+
+        def named(node: ast.expr) -> set[str]:
+            name = node.attr if isinstance(node, ast.Attribute) else node.id if isinstance(node, ast.Name) else ""
+            return self._called(node) & starters.keys() if name in last or name in self.file.names else set()
+
+        for node in self._calls if starters else ():
+            for name in sorted(named(node.func)):
+                ends, gathers = starters[name], any(isinstance(p, ast.Starred) for p in node.args)
+                values = [v for k, v in enumerate(node.args) if gathers or any(k in taken for _, taken in ends)]
+                yield node, values + [k.value for k in node.keywords if k.arg in {None, *(name for name, _ in ends)}]
+            if any(named(argument) for argument in node.args):
+                yield node, [item for argument in node.args for item in self._items(argument) or [argument]]
+
+    def _names_behind(self, node: ast.AST, function: ast.AST) -> list[ast.Name]:
+        """The names an expression is made from, and those its local names are made from."""
+        scope, stack, found = self.scope(function), [node], {}
+        while stack:
+            for n in ast.walk(stack.pop()):
+                if isinstance(n, ast.Name) and n.id not in found:
+                    found[n.id] = n
+                    stack += [value for value, _ in scope.assigned.get(n.id, [])] + scope.holds.get(n.id, [])
+        return list(found.values())
+
+    def _starting(self) -> list[ast.AST]:
+        """The outermost functions that name the interpreter, or a constant or an attribute the file gives it to."""
+        marks = [n for n in self.file.nodes if self._is_python(n)]
+        carried = set()
+        for node in marks:
+            if isinstance(node, ast.Constant):
+                continue  # it may stand in a table of commands that are data
+            while isinstance(node, ast.expr):
+                node = self.file.parent[node]
+            if isinstance(node, ast.Assign):
+                kept = [t for t in node.targets if isinstance(t, ast.Attribute) or self._function_of(node) is None]
+                carried |= {chain_of(t).rpartition(".")[2] for t in kept}
+        for node in self.file.nodes if carried else ():
+            name = node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else ""
+            if name in carried:
+                marks.append(node)
+        found = {}
+        for node in marks:
+            while (node := self._function_of(node)) is not None:
+                found[node], node = None, self.file.parent[node]
+        return [f for f in found if self._function_of(self.file.parent[f]) is None]
+
+    def _is_python(self, node: ast.AST) -> bool:
+        match node:
+            case ast.Constant(value=str() as text):
+                return _PYTHON.match(text) is not None and not isinstance(self.file.parent[node], ast.Expr)
+            case ast.Name() | ast.Attribute():
+                return any(d == "sys.executable" or within(d, ("multiprocessing",)) for d in self.stands_for(node))
+        return False
+
+    def _held(self, node: ast.AST, function: ast.AST | None) -> Iterator[tuple[ast.AST, str]]:
+        """(where it stands, each text in an expression or a function, and in the values its names and attributes
+        have): a local name's, the module's or the class's, and those of another module's constant."""
+        scope = self.scope(function) if function is not None else None
+        stack, seen = [node], set()
+        while stack:
+            for n in ast.walk(stack.pop()):
+                parent = self.file.parent.get(n)
+                whole = not isinstance(parent, (ast.JoinedStr, ast.FormattedValue, ast.Expr)) and not self._is_sum(
+                    parent
+                )
+                term = isinstance(n, ast.Constant) and self._is_sum(parent)  # of a sum that has computed terms too
+                if term or (whole and (isinstance(n, (ast.Constant, ast.JoinedStr)) or self._is_sum(n))):
+                    yield n, self._text(n)
+                key = n.id if isinstance(n, ast.Name) else f".{n.attr}" if isinstance(n, ast.Attribute) else ""
+                if key and _is_read(n) and key not in seen:
+                    seen.add(key)
+                    stack += self._values_of(n, scope)
+                    for dotted in self.stands_for(n):
+                        file, rest = self.tree.module_of(dotted)
+                        values = file.values.get(rest[0], []) if file is not None and len(rest) == 1 else []
+                        texts = (c for v in values if v is not None for c in ast.walk(v) if isinstance(c, ast.Constant))
+                        yield from ((n, self._text(c)) for c in texts)
+
+    def _values_of(self, node: ast.Name | ast.Attribute, scope: Scope | None = None) -> list[ast.expr]:
+        """What the file gives a name, in the scope that reads it or at its top level, or an attribute of an object."""
+        if isinstance(node, ast.Attribute):
+            return self.kept.get(node.attr, [])
+        if scope is not None and scope.binds(node.id):
+            return [value for value, _ in scope.assigned.get(node.id, [])] + scope.holds.get(node.id, [])
+        return [value for value in self.file.values.get(node.id, []) if value is not None]
+
+    @staticmethod
+    def _items(node: ast.AST) -> list[ast.expr]:
+        """What a display or a call holds, what is spread in it in place."""
+        match node:
+            case ast.List(elts=parts) | ast.Tuple(elts=parts) | ast.Call(args=parts):
+                spread = [p.value.elts if _is_spread_display(p) else [p] for p in parts]
+                return [item for display in spread for item in display]
+        return []
+
+    def _discovers(self, node: ast.AST, items: list[ast.expr]) -> bool:
+        """Whether a command runs unittest with no module named, or with `discover`: both run what they find."""
+        texts = [constant_text(item) for item in items]
+        runs = [k for k, t in enumerate(texts) if t == "-munittest" or (t == "unittest" and "-m" in texts[:k][-1:])]
+        if not runs:
+            return False
+        texts = texts[runs[0] + 1 :] + [constant_text(item) for item in self._put_in(node)]
+        named = [t for k, t in enumerate(texts) if t is None or not (t.startswith("-") or "-k" in texts[:k][-1:])]
+        return not named or (named[0] or "").lower() == "discover"
+
+    def _put_in(self, node: ast.AST) -> list[ast.expr]:
+        """What is added to a command where it stands, or under the name it is given: the items, or the whole of what
+        is joined to it."""
+        parent = self.file.parent[node]
+        if self._is_sum(parent) or isinstance(parent, ast.Starred):
+            return [parent]
+        function = self._function_of(node)
+        if not isinstance(parent, ast.Assign) or function is None:
+            return []
+        names = {chain_of(target) for target in parent.targets}
+        added = [v for name in sorted(names) for v in self.scope(function).holds.get(name, [])]
+        for n in ast.walk(function):
+            around = self.file.parent[n]
+            if isinstance(n, ast.Name) and n.id in names and (self._is_sum(around) or isinstance(around, ast.Starred)):
+                added.append(around)
+        return added
 
     def _is_interpreter(self, node: ast.expr) -> bool:
         values = self.file.assigned.get(node.id, []) if isinstance(node, ast.Name) else []
-        return any("sys.executable" in self.stands_for(value) for value in (node, *values))
+        return any(
+            "sys.executable" in self.stands_for(value)
+            or re.fullmatch(r"(?:\S*/)?python[\d.]*", constant_text(value) or "") is not None
+            for value in (node, *values)
+        )
 
     def _texts(self, node: ast.expr) -> list[str]:
-        """The texts an argument may be, a computed part a HOLE: a name's are what any scope of the file gives it."""
-        values = self.file.assigned.get(node.id, []) if isinstance(node, ast.Name) else []
-        return [f"{HOLE}/{self._path_end(v)}" if self._path_end(v) else self._text(v) for v in (node, *values)]
+        """The texts an argument may be, or be made from, a computed part a HOLE."""
+        texts = [f"{HOLE}/{end}" if (end := self._path_end(node)) else self._text(node)]
+        if isinstance(node, (ast.Name, ast.Attribute, ast.Subscript, ast.Starred)):
+            texts += [text for _, text in self._held(node, self._function_of(node))]
+        return texts
 
     def _run_module(self, text: str, by_name: bool) -> str:
-        """The test module, or the package of them, that a child process given the text runs; "" for none, and for a
-        support module, which may hold a program of the tests' own."""
+        """The test module, or the package of them, that a child process given the text runs, the first one a computed
+        name may be; "" for none, and for a support module, which may hold a program of the tests' own."""
         named = text.lstrip(HOLE).lstrip("/")
-        found = within(named, self.tree.tests | self.tree.packages) if by_name else ""
-        if found in self.tree.packages or found.rpartition(".")[2].startswith("test_"):
+        if by_name and not named.endswith(".py") and (text.startswith(f"{HOLE}.") or named.startswith("test_")):
+            parts = named.split(".")  # below a package that is computed, or that the child's path holds
+            if found := next((m for m in self.tree.test_modules if m.rpartition(".")[2] in parts[:2]), ""):
+                return found
+        head, hole, _ = named.partition(HOLE)
+        found = within(head.rstrip(".") if hole else named, self.tree.tests | self.tree.packages) if by_name else ""
+        if found in self.tree.packages and hole:
+            return next((m for m in self.tree.test_modules if m.startswith(head)), "")
+        if found == named in self.tree.packages or found.rpartition(".")[2].startswith("test_"):
             return found
         name = named.rpartition("/")[2]
         if not name.endswith(".py") or not name.startswith("test_"):
             return ""
-        ends = sorted(m for m in self.tree.tests if m.rpartition(".")[2] == name.removesuffix(".py"))
+        stem, hole, _ = name.removesuffix(".py").partition(HOLE)
+        names = [(m, m.rpartition(".")[2]) for m in self.tree.test_modules]
+        ends = [m for m, last in names if (last.startswith(stem) if hole else last == stem)]
         whole = named.removesuffix(".py").replace("/", ".")
         return next((m for m in ends if whole.endswith(m)), ends[0] if ends else "")
 
