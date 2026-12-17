@@ -1,0 +1,35 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the deps register's sprint and ref tests join test_deps",
+  "moves": [
+    {
+      "from": "gate.runner.tests.test_deps_lane_d",
+      "to": "gate.runner.tests.test_deps",
+      "decls": [
+        "ORDER",
+        "resolve",
+        "SPRINT_AND_REF_CTX",
+        "approved_entry",
+        "register_faults",
+        "entry_json",
+        "RegisterSprintAndRef"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/24/min_wants",
+      "from": 89,
+      "to": 88
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/23/min_wants",
+      "from": 89,
+      "to": 88
+    }
+  ]
+}
