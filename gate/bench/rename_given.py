@@ -19,6 +19,7 @@ GIVES_NOTHING = frozenset(
     | {"setattr", "str", "type"}
 )
 OWN = frozenset(dir(unittest.TestCase))  # unittest's methods, outside the repository on any object
+READS = (ast.Name, ast.Attribute)
 Target = ast.expr | str  # what takes a value: an expression, or a parameter's or a pattern's name
 
 
@@ -42,7 +43,7 @@ def _body(node: ast.AST) -> _Body:
     used |= {id(n.value) for n in ast.walk(node) if isinstance(n, ast.Attribute)}
     for inner in ast.walk(node):
         is_read = isinstance(getattr(inner, "ctx", ast.Load()), ast.Load) and id(inner) not in used
-        if is_read and isinstance(inner, (ast.Name, ast.Attribute, ast.Lambda)):
+        if is_read and isinstance(inner, (*READS, ast.Lambda)):
             body.values.append(inner)
     for inner in ast.walk(node):
         match inner:
@@ -223,15 +224,13 @@ class Spread:
         if isinstance(func, ast.Name) and func.id == "super":
             return True
         called = self._called(k, func)
-        if called.cls:
-            methods = (f for cls in called.cls for f in self._methods_of(cls))
-            return any(f.name[:2] == "__" == f.name[-2:] and self._gives_back(f) for f in methods)
-        if called.functions:
-            return any(
-                self._holds(k, f.body) if isinstance(f, ast.Lambda) else self._gives_back(f)
-                for f, _ in called.functions
-            )
-        if isinstance(func, ast.Attribute) and func.attr in CONTAINER_METHODS and self._holds(k, func.value):
+        methods = (f for cls in called.cls for f in self._methods_of(cls))
+        if any(f.name[:2] == "__" == f.name[-2:] and self._gives_back(f) for f in methods):
+            return True
+        for function, _ in called.functions:
+            if self._holds(k, function.body) if isinstance(function, ast.Lambda) else self._gives_back(function):
+                return True
+        if not called.functions and getattr(func, "attr", "") in CONTAINER_METHODS and self._holds(k, func.value):
             return True
         gives_nothing = isinstance(func, ast.Name) and func.id in GIVES_NOTHING
         may_give = called.is_open or (called.is_outside and not gives_nothing)
@@ -246,18 +245,18 @@ class Spread:
         if isinstance(func, ast.Lambda):
             return _Called([(func, 0)])
         reference = looks.references(module).get(func)
-        is_class = isinstance(reference, rename_scopes.Binding) and looks.hierarchy.is_class(reference)
-        if (
-            isinstance(func, ast.Name)
-            and not is_class
-            and isinstance(reference, rename_scopes.Binding)
-            and reference.scope
-        ):
-            called = _Called([(f, 0) for f in self.bodies[k].functions if getattr(f, "name", "") == func.id])
-            for value in looks.local_values(node).get(func.id, []) if func.id not in seen else []:
-                if isinstance(value, (ast.Name, ast.Attribute, ast.Lambda)):
+        is_local = isinstance(func, ast.Name) and isinstance(reference, rename_scopes.Binding) and bool(reference.scope)
+        if is_local and not looks.hierarchy.is_class(reference):
+            defs = [f for f in self.bodies[k].functions if getattr(f, "name", "") == func.id]
+            called = _Called([(f, 0) for f in defs])
+            values = looks.local_values(node).get(func.id, []) if func.id not in seen else []
+            for value in values:
+                if isinstance(value, (*READS, ast.Lambda)):
                     called.add(self._called(k, value, seen | {func.id}))
-            return called if called.is_known() else _Called([], is_open=True)
+                called.is_open |= isinstance(value, ast.expr) and not isinstance(value, (*READS, ast.Lambda))
+            # a parameter, a loop's item: one value more than the defs of that name
+            called.is_open |= values.count(None) > len(defs) or not called.is_known()
+            return called
         called = _Called([])
         for one in looks.hierarchy.denoted(module, func, reference) if reference is not None else []:
             if isinstance(one, rename_scopes.Binding) and not rename_reach.is_judged(one.module):
