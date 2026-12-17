@@ -4,33 +4,14 @@ The world holds the gate's code without its tests, and one small test package: a
 and a test module. Each red case adds one file that imports the test module in one form: a name from it, it from its
 package, it under an alias, it relatively, it from a support module, and it through importlib.import_module of a
 constant. The row is red at T2 with that import's line as its reason. The green twin borrows from the support module
-instead, and the row covers the package's four files.
+instead, and the row covers the package's four files. The T0 case stages one importing file on a committed world: the
+row, cut to the staged file, is red at T0 too.
 """
 
 from gate.proofs.drivers import support
 
 ROW = "testimports"
 JOB = "lint"
-# The row's registry entry, written out until it is registered; the driver then reads it with registry_row(ROW).
-ROW_SPEC = {
-    "id": "testimports",
-    "job": "lint",
-    "tiers": ["T0", "T1", "T2", "T3", "T4"],
-    "blocking": True,
-    "timeout_s": 120,
-    "needs": [],
-    "scope": ["tools", "proofs", "docs"],
-    "expected_scope": [
-        "git",
-        ":(glob)gate/**/tests/*.py",
-        ":(glob)gate/proofs/drivers/*.py",
-        ":(glob)docs/language/checks/*.py",
-    ],
-    "min_wants": 1,
-    "lands_in": "S1.1c-13",
-    "exclusive": False,
-    "command": ["python3.15", "-I", "-B", "-X", "utf8", "gate/runner/rows/testimports.py", "{files}"],
-}
 PACKAGE = "gate/x/tests"
 SUPPORT = f"{PACKAGE}/support_x.py"
 TESTED = f"{PACKAGE}/test_y.py"
@@ -52,12 +33,14 @@ class TestImportsPlanted(support.DriverTest):
     def run_row(self, rel: str, text: str) -> support.Run:
         self.world.track(rel, text)
         self.world.commit()
-        return self.world.run(registry=self.world.registry(ROW_SPEC))
+        return self.world.run(registry=self.world.registry(support.registry_row(ROW)))
 
     def assertNamed(self, rel: str, text: str, line: int, form: str, target: str) -> None:
+        self.assertNamedIn(self.run_row(rel, text), rel, line, form, target)
+
+    def assertNamedIn(self, run: support.Run, rel: str, line: int, form: str, target: str) -> None:
         """The row red with exactly one failure line: the planted import's."""
         want = f"{rel}:{line}: {form} imports the test module {target}; {BORROW}"
-        run = self.run_row(rel, text)
         self.assertParityPassed(run, JOB)
         failed = [out for out in run.row_stdout(JOB, ROW).split("\n") if out.startswith("failed: ")]
         self.assertEqual(failed, [f"failed: {want}"], run.stdout)
@@ -88,3 +71,10 @@ class TestImportsPlanted(support.DriverTest):
         run = self.run_row(PLANT, "from gate.x.tests.support_x import Base\n")
         self.assertParityPassed(run, JOB)
         self.assertRow(run, JOB, "testimports", True, f"covered {FILES}")  # the row id literal, as teeth reads a pass
+
+    def test_a_staged_test_module_import_is_refused_at_t0(self):
+        self.world.commit()
+        self.world.track(PLANT, "from gate.x.tests.test_y import Y\n")  # staged, not committed
+        run = self.world.run(registry=self.world.registry(support.registry_row(ROW)), tier="T0")
+        self.assertNamedIn(run, PLANT, 1, "from-module", "gate.x.tests.test_y")
+        self.assertIn("GATE_COVERED 1\n", run.row_stdout(JOB, ROW), run.stdout)  # cut to the one staged file

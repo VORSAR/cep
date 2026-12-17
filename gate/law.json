@@ -837,6 +837,45 @@
       ]
     },
     {
+      "id": "testimports",
+      "row": "testimports",
+      "lands_in": "S1.1c-13",
+      "code": [
+        "gate/runner/allowlists.py",
+        "gate/runner/anchors.py",
+        "gate/runner/rows/__init__.py",
+        "gate/runner/rows/testimports.py",
+        "gate/runner/sprintid.py",
+        "gate/runner/testreach.py",
+        "gate/runner/testreach_files.py",
+        "gate/runner/testreach_loading.py",
+        "gate/runner/testreach_reads.py",
+        "gate/runner/testreach_shared.py",
+        "gate/runner/workers.py",
+        "gate/term.py"
+      ],
+      "proofs": [
+        {
+          "path": "gate/proofs/drivers/test_testimports_planted.py",
+          "cases": 8
+        }
+      ],
+      "tiers": [
+        "T0",
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "min_wants": 1,
+      "expected_scope": [
+        "git",
+        ":(glob)gate/**/tests/*.py",
+        ":(glob)gate/proofs/drivers/*.py",
+        ":(glob)docs/language/checks/*.py"
+      ]
+    },
+    {
       "id": "docsync",
       "row": "docsync",
       "lands_in": "S1.1c-2",
