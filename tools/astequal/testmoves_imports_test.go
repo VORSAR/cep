@@ -466,6 +466,38 @@ func TestMoveBringingALibraryWhoseCgoFilesAreNotBuiltIsEqual(t *testing.T) {
 		append([]string{"q/a_test.go", callsZ("q_test", "TestA")}, both...)))
 }
 
+// Run with go test -race, TestQ passes before the move and fails after it with Mode x: the race build of z, which the
+// gate runs too, has an init function that go list, run without -race, leaves out. What the race build leaves out, and
+// what no build of the gate compiles, is nothing more than the build without it has.
+func TestMoveBringingALibraryWhoseRaceBuildHasMoreIsRefused(t *testing.T) {
+	t.Parallel()
+	setsMode := strings.Replace(zSetsMode, "func F", "func G", 1)
+	for _, c := range []struct {
+		name, constraint, source string
+		refused                  bool
+	}{
+		{"a file of the race build", "race", setsMode, true},
+		{"a file of the race build with cgo", "race && cgo", setsMode, true},
+		{"a file the race build leaves out", "!race", "package z\n\nfunc G() int { return 2 }\n", false},
+		{"a file of another build", "race && plan9", setsMode, false},
+		{"a file of a build with another tag", "race && long", setsMode, false},
+	} {
+		both := append(libModule(plainF("z")), "z/r.go", "//go:build "+c.constraint+"\n\n"+c.source, "p/p.go",
+			"package p\n", "q/q.go", modeProd, "q/q_test.go", modeTest)
+		o := listedMoveOutcome(t, append([]string{"p/a_test.go", callsZ("p_test", "TestA")}, both...),
+			append([]string{"q/a_test.go", callsZ("q_test", "TestA")}, both...))
+		var want []string
+		if c.refused {
+			want = []string{"imports q: the test binary now imports z.example/z, whose start-up is not read: -race " +
+				"(r.go); a move may change the packages a test binary imports only when none it adds or removes has " +
+				"start-up work"}
+		}
+		if !slices.Equal(o.refused, want) || len(o.differ) > 0 {
+			t.Errorf("%s: refused %q, differ %q; want refused %q", c.name, o.refused, o.differ, want)
+		}
+	}
+}
+
 // callsZAndA is TestA of package pkg calling z.example/z and its package a, both with an init function.
 func callsZAndA(pkg string) string {
 	return "package " + pkg + "\n\nimport (\n\t\"testing\"\n\n\t\"z.example/z\"\n\t\"z.example/z/a\"\n)\n\n" +
