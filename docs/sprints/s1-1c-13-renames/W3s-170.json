@@ -1,0 +1,39 @@
+{
+  "schema": 2,
+  "commit": "test(gate/tests): the stop module's tests live with gate/term.py, in gate/tests",
+  "files": [
+    {
+      "from": "gate/runner/tests/test_term.py",
+      "to": "gate/tests/test_term.py"
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/25/min_wants",
+      "from": 35,
+      "to": 36
+    },
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/26/min_wants",
+      "from": 89,
+      "to": 88
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/24/min_wants",
+      "from": 35,
+      "to": 36
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/25/min_wants",
+      "from": 89,
+      "to": 88
+    }
+  ],
+  "checked": [
+    "docs/sprints/s1-1c-7-plants/survey-index.json"
+  ]
+}
