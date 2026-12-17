@@ -1759,6 +1759,99 @@ class UnchangedMemberTest(unittest.TestCase):
                 self.assertIn(f"renamecheck: {MA}: want changed; only listed tests reach it", lines)
 
 
+# An unlisted test that runs visit_Name through the standard class its own class derives from.
+VISITS = (
+    "import ast\nimport unittest\nimport unittest.mock\n\nfrom gate.zz import prod\n\n\n"
+    "def want():\n    return 3\n\n\n"
+    "class OneTest(ast.NodeVisitor, unittest.TestCase):\n    def visit_Name(self, node):\n"
+    "        self.assertEqual(want(), 3)\n\n    def test_one(self):\n        self.visit_Name(None)\n\n"
+    "    def test_two(self):\n        self.visit(ast.parse('x'))\n"
+)
+
+
+class OwnBaseTest(unittest.TestCase):
+    """The methods of a class from outside the gate's tests run on the test that derives from it, and may call a member
+    by a name that no test's text shows."""
+
+    PROD = {
+        "gate/zz/prod.py": "class Walk:\n    def visit(self, tree):\n"
+        "        return getattr(self, 'visit_' + 'Name')(tree)\n"
+    }
+    ONE, TWO = f"py:{MA}.OneTest.test_one", f"py:{MA}.OneTest.test_two"
+
+    def _changed(
+        self, *pairs: tuple[str, str], old: str, new: str, listed: tuple[str, ...] = (ONE,)
+    ) -> tuple[int, list[str]]:
+        text = VISITS
+        for was, now in pairs:
+            self.assertIn(was, text)
+            text = text.replace(was, now)
+        self.assertIn(old, text)
+        return _verdict({A: text, **self.PROD}, {A: text.replace(old, new), **self.PROD}, _changed(*listed))
+
+    BASE = "class OneTest(ast.NodeVisitor, unittest.TestCase)"
+    WANT = ("return 3", "return 4")
+    MEMBER = ("self.assertEqual(want(), 3)", "pass")
+
+    def test_a_helper_a_base_may_call_is_every_tests_of_the_class(self) -> None:
+        feed = "self.visit(ast.parse('x'))"
+        for name, pairs in {
+            "a standard class": (),
+            "behind unittest's": ((self.BASE, "class OneTest(unittest.TestCase, ast.NodeVisitor)"),),
+            "through a class of the gate": (
+                (self.BASE, "class Walk(ast.NodeVisitor):\n    pass\n\n\nclass OneTest(Walk, unittest.TestCase)"),
+            ),
+            "by another name": ((self.BASE, "Walk = ast.NodeVisitor\n\n\nclass OneTest(Walk, unittest.TestCase)"),),
+            "a class with a fixed name for it": (
+                (self.BASE, "class OneTest(HTMLParser, unittest.TestCase)"),
+                ("import ast\n", "import ast\nfrom html.parser import HTMLParser\n"),
+                ("visit_Name", "handle_data"),
+                (feed, "self.feed('x')\n        self.close()"),
+            ),
+            "a class of the product's": ((self.BASE, "class OneTest(prod.Walk, unittest.TestCase)"),),
+        }.items():
+            for old, new in (self.WANT, self.MEMBER):
+                with self.subTest(name=name, old=old):
+                    code, lines = self._changed(*pairs, old=old, new=new)
+                    self.assertEqual(code, 1, lines)
+                    code, lines = self._changed(*pairs, old=old, new=new, listed=(self.ONE, self.TWO))
+                    self.assertEqual(code, 0, lines)
+
+    def test_the_refusal_names_the_base_and_the_tests(self) -> None:
+        why = f"may read it: it derives from ast.NodeVisitor, which may call any member; list {self.TWO}"
+        code, lines = self._changed(old=self.MEMBER[0], new=self.MEMBER[1])
+        self.assertEqual(
+            (code, lines[0]), (1, f"renamecheck: {MA}.OneTest.visit_Name differs and {MA}.OneTest ({A}:12) {why}")
+        )
+        code, lines = self._changed(old=self.WANT[0], new=self.WANT[1])
+        used = f"is used by {MA}.OneTest.visit_Name ({A}:14), which {MA}.OneTest ({A}:12) may read"
+        self.assertEqual(
+            (code, lines[0]), (1, f"renamecheck: {MA}.want differs and {used}; list every test it changes")
+        )
+
+    def test_a_base_that_calls_no_member_changes_nothing(self) -> None:
+        for base in ("abc.ABC", "contextlib.AbstractContextManager"):
+            with self.subTest(base):
+                head = "import abc\nimport ast\nimport contextlib\n"
+                pairs = (("import ast\n", head), (self.BASE, f"class OneTest({base}, unittest.TestCase)"))
+                code, lines = self._changed(*pairs, old=self.MEMBER[0], new=self.MEMBER[1])
+                self.assertEqual(code, 0, lines)
+
+    def test_a_listed_test_and_a_fixture_of_its_own_change_alone(self) -> None:
+        """No standard class calls a test by a name it makes; and a visitor that only a listed test makes is its own."""
+        code, lines = self._changed(old="self.visit_Name(None)", new="self.assertTrue(1)")
+        self.assertEqual(code, 0, lines)
+        walk = "class Walk(ast.NodeVisitor):\n    def visit_Name(self, node):\n        return want()\n\n\n"
+        member = "    def visit_Name(self, node):\n        self.assertEqual(want(), 3)\n\n"
+        pairs = (
+            (f"{self.BASE}:\n{member}", f"{walk}class OneTest(unittest.TestCase):\n"),
+            ("self.visit_Name(None)", "Walk().visit(None)"),
+            ("self.visit(ast.parse('x'))", "self.assertTrue(2)"),
+        )
+        code, lines = self._changed(*pairs, old=self.WANT[0], new=self.WANT[1])
+        self.assertEqual(code, 0, lines)
+
+
 PROD = "gate/zz/prod.py"
 PRODUCT = {PROD: "def one():\n    return 1\n\n\nclass Store:\n    pass\n\n\ndef store():\n    return Store()\n"}
 BOX = "class Box:\n    n = 1\n\n\n"

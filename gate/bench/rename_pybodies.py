@@ -439,18 +439,31 @@ class _Sides:
     def is_test_class(self, side: int, cls: rename_scopes.Binding) -> bool:
         """Whether unittest may run a class: a class of its resolution order has a base that is no repository class and
         that the proof does not know to be another standard class."""
+        return any(found is None or issubclass(found, unittest.TestCase) for _, found in self.outside_bases(side, cls))
+
+    def outside_bases(self, side: int, cls: rename_scopes.Binding) -> Iterator[tuple[ast.expr, type | None]]:
+        """Each base that is no repository class of a class's resolution order, with the standard class it names, or
+        None where the proof does not know it."""
         hierarchy = self.reach[side].hierarchy
         for owner in hierarchy.mro(cls):
             node = hierarchy.node(owner)
             for base in node.bases if node is not None else []:
                 base = base.value if isinstance(base, ast.Subscript) else base
-                if hierarchy.base_class(owner.module, base) is not None:
-                    continue
-                found = self.brings[side].named_outside(owner.module, base)
-                known = found is not None and isinstance(found[0], type)
-                if not known or issubclass(found[0], unittest.TestCase):
-                    return True
-        return False
+                if hierarchy.base_class(owner.module, base) is None:
+                    found = self.brings[side].named_outside(owner.module, base)
+                    yield base, found[0] if found is not None and isinstance(found[0], type) else None
+
+    def calling_base(self, side: int, cls: str) -> str:
+        """The first base of a test class, as it is written, that is no repository class and whose methods may call a
+        member of the test; "" for none. unittest's are known by name (UNITTEST_NAMES), and a class that has only
+        special methods calls nothing by itself."""
+        module, _, name = cls.partition(":")
+        for base, found in self.outside_bases(side, rename_scopes.Binding(module, (), name)):
+            names = [n for n in dir(found) if not n.startswith("__")]
+            calls = found is None or any(callable(getattr(found, n, None)) for n in names)
+            if calls and not (found is not None and issubclass(found, unittest.TestCase)):
+                return ast.unparse(base)
+        return ""
 
     def heirs(self, side: int) -> dict[str, set[str]]:
         """Each class at a side -> the classes whose instances are its own too: itself and all that derive from it."""
@@ -605,15 +618,16 @@ class _Users:
     def by_name(self, element: _Element, *also: str) -> rename_looks.Read | None:
         """The first element that may read a class's member by its name alone, or by a name it makes, with the line:
         a test or a helper of the class, of one that derives from it, or of one these inherit from holds an instance,
-        and each hands it to what it calls. also is another name that counts, ANY_IN_PRODUCT where a changed member is
-        asked about."""
+        and each hands it to what it calls; and so does a base of the class. also is another name that counts,
+        ANY_IN_PRODUCT where a changed member is asked about."""
         if not element.owner:
             return None
         if element.owner not in self._by_name:
             self._by_name[element.owner] = self._names_read_by_kin(element.owner)
         read = self._by_name[element.owner]
-        names = [key.rpartition(".")[2] for key in element.names]
-        return next((read[name] for name in (*names, rename_looks.ANY_NAME, *also) if name in read), None)
+        names = [key.rpartition(".")[2] for key in element.names] + [rename_looks.ANY_NAME]
+        names += [rename_looks.ANY_HELPER] if element.kind != "test" else []
+        return next((read[name] for name in (*names, *also) if name in read), None)
 
     def unnamed_use(self, element: _Element, *also: str) -> rename_looks.Read | None:
         """The first of the others that may run or read a class's member without naming it, with the line: as the
@@ -628,8 +642,9 @@ class _Users:
         """Each name that may be read on an instance of a class -> its first reader. A method of the class or of an
         heir holds an instance, and so does a test it inherits and what unittest calls around that; each hands it to
         all it reaches, and to the inherited methods whose names one of these reads. Where the instance itself goes,
-        rename_given follows. One that names the class is not
-        asked: every member of the class is reached by it."""
+        rename_given follows. A base that is no class of the tests, standard or the product's, has an instance in its
+        own methods, and may call a member by a name no test shows. One that names the class is not asked: every
+        member of the class is reached by it."""
         heirs = self.heirs(owner)
         kin = {base for heir in heirs for base in self.sides.bases(self.side, heir)}
         left = [e for e in self.users() if (e.owner or e.key) in kin]
@@ -657,9 +672,17 @@ class _Users:
             held = {id(part): spread.held(k) for k, (_, part) in enumerate(spread.parts)}
             for key, part in parts.values():
                 for name, found in looks.names_read(key, part, holding, held.get(id(part), ())).items():
-                    read.setdefault(name, found)
+                    is_own = name == rename_looks.ANY_IN_PRODUCT and key.rpartition(".")[0] in kin
+                    read.setdefault(rename_looks.ANY_NAME if is_own else name, found)
             for key, line in sorted(spread.handed):
                 read.setdefault(rename_looks.ANY_NAME, rename_looks.Read(key, line, rename_given.HANDS))
+        for heir in sorted(heirs):
+            runs = self.sides.unlisted_run(self.side, heir, self.listed)
+            if runs and (base := self.sides.calling_base(self.side, heir)):
+                line = self.reach.nodes(heir)[-1].lineno
+                read.setdefault(
+                    rename_looks.ANY_HELPER, rename_looks.Read(heir, line, rename_looks.CALLS.format(base=base))
+                )
         return read
 
 
@@ -850,13 +873,13 @@ class _Judge:
         return f"{self.sides.paths[found.user.partition(':')[0]]}:{found.line}"
 
     def _tests_of(self, side: int, user: str) -> list[str]:
-        """The id of each unlisted test that runs a user: the test itself, and one that reaches it, or whose set-up is
-        it or reaches it."""
+        """The id of each unlisted test that runs a user: the test itself, one that reaches it, or whose set-up is it
+        or reaches it, and each test of a class."""
         if (side, user) not in self._runs_it:
             reach, found = self.sides.reach[side], []
             for cls, tests in self.sides.runs(side).items():
                 set_up = [f"{base}.{name}" for base in self.sides.bases(side, cls) for name in SET_UP]
-                is_around = user in {*set_up, *reach.from_keys(set_up)}
+                is_around = user in {cls, *set_up, *reach.from_keys(set_up)}
                 own = {i: key for i, key in tests.items() if key and i.startswith(f"{_key_id(cls)}.")}
                 unlisted = {i: key for i, key in own.items() if key not in self.listed[side]}
                 found += [i for i, key in unlisted.items() if is_around or user in {key, *reach.from_keys({key})}]
