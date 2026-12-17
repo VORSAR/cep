@@ -1,0 +1,30 @@
+{
+  "schema": 2,
+  "commit": "test(bench): the leftover scan's and the edit scope's test harnesses are copied to support_rename_scan and support_rename_editscope",
+  "moves": [
+    {
+      "from": "gate.bench.tests.test_rename_scan",
+      "to": "gate.bench.tests.support_rename_scan",
+      "decls": [],
+      "qualifiers": {},
+      "copies": [
+        {
+          "from": "gate.bench.tests.test_rename_scan:scan",
+          "to": "gate.bench.tests.support_rename_scan:scan"
+        }
+      ]
+    },
+    {
+      "from": "gate.bench.tests.test_rename_editscope",
+      "to": "gate.bench.tests.support_rename_editscope",
+      "decls": [],
+      "qualifiers": {},
+      "copies": [
+        {
+          "from": "gate.bench.tests.test_rename_editscope:scan",
+          "to": "gate.bench.tests.support_rename_editscope:scan"
+        }
+      ]
+    }
+  ]
+}
