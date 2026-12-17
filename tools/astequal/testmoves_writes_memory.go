@@ -135,21 +135,23 @@ func holdsReferences(t types.Type) bool {
 // may hold some, which only code that asserts its type reaches (mentioned).
 func holdsMemory(t types.Type) bool { return holdsReferences(t) && !isHandle(t) }
 
-// isHandle reports a type of a package tests hand on to every helper beside any variable, or a pointer to one, or one
-// of those that name a time, a place, a type or the files built in: no code outside its package writes what it holds.
+// isHandle reports a type whose values tests hand on to every helper beside any variable, as no code changes what one
+// holds: a time, the files built in, a type, and what package testing and the parser's library make, behind a pointer
+// too. A pointer to a time, to the files or to an interface is what puts another value in their place.
 func isHandle(t types.Type) bool {
-	if p, ok := types.Unalias(t).(*types.Pointer); ok {
+	p, isBehind := types.Unalias(t).(*types.Pointer)
+	if isBehind {
 		t = p.Elem()
 	}
 	named, ok := types.Unalias(t).(*types.Named)
-	if !ok || named.Obj().Pkg() == nil {
+	if !ok || named.Obj().Pkg() == nil || isBehind && types.IsInterface(named) {
 		return false
 	}
 	switch path := named.Obj().Pkg().Path(); path {
-	case "context", "regexp", "testing":
+	case "testing":
 		return true
 	case "embed", "reflect", "time":
-		return slices.Contains([]string{"FS", "Location", "Time", "Type"}, named.Obj().Name())
+		return !isBehind && slices.Contains([]string{"FS", "Time", "Type"}, named.Obj().Name())
 	default:
 		return strings.HasPrefix(path, "github.com/alecthomas/participle/")
 	}

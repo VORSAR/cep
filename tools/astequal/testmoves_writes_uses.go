@@ -275,7 +275,7 @@ func (w *useWalk) stored(e ast.Expr, targets, values []ast.Expr) {
 func (w *useWalk) store(e, t ast.Expr) {
 	t = ast.Unparen(t)
 	id, isName := t.(*ast.Ident)
-	if typ := w.rc.info.TypeOf(t); typ != nil && !holdsMemory(typ) {
+	if typ := w.rc.info.TypeOf(t); typ != nil && (!holdsMemory(typ) || w.isOwnCancel(e, typ)) {
 		return
 	}
 	switch root := rootIdent(w.rc.info, t); {
@@ -289,6 +289,17 @@ func (w *useWalk) store(e, t ast.Expr) {
 		w.part = w.partOf(t)
 		w.hold(w.rc.info.ObjectOf(root).Pos())
 	}
+}
+
+// isOwnCancel reports a result of the type t that package context gives with a context it makes of e: the function that
+// ends that context alone.
+func (w *useWalk) isOwnCancel(e ast.Expr, t types.Type) bool {
+	x, isCall := e.(*ast.CallExpr)
+	if !isCall || !slices.Contains([]string{"context.CancelFunc", "context.CancelCauseFunc"}, types.TypeString(t, nil)) {
+		return false
+	}
+	fn := callee(w.rc.info, x)
+	return fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == "context"
 }
 
 // partOf is the field of the local it starts from that the place t lies in; "" for an element of it.
