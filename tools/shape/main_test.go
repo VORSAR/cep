@@ -191,7 +191,8 @@ func TestRunExitCodes(t *testing.T) {
 }
 
 // TestJudgeReportsEachLoweringCodeAtTheLoweringStage: a grammar-valid file the lowering refuses is a reject at the
-// "lowering" stage with its code, one row per parser.LoweringCodes code (inputs as the parser's TestLoweringCodes).
+// "lowering" stage with its code, one row per parser.LoweringCodes code (inputs as the parser's
+// TestLoweringRefusesTokenTextTheModelCannotHold).
 func TestJudgeReportsEachLoweringCodeAtTheLoweringStage(t *testing.T) {
 	t.Parallel()
 	const head = "language cep/0.1;\n" +
