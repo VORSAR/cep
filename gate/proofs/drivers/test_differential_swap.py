@@ -25,10 +25,10 @@ ENGINE = ("internal/event", "internal/model", "internal/parser")
 # and an ellipsis (gate/runner/records.py, REASON_MAX).
 SWAP_FULL = f"exit 1: {T09}: expression 1 differs: lark {LARK} / engine {SWAPPED}"
 SWAP_RED = SWAP_FULL[:299] + "…"
-G01 = "docs/language/eval/generated/rev5/g01.cep"
+ADMIN_LOGINS_FILE = "docs/language/eval/generated/rev5/g01.cep"
 GROUP_RED = (
-    f"exit 1: {G01}: expression 1 differs: lark (group AdminLogins tenantId userId) / engine (key AdminLogins tenantId "
-    "userId)"
+    f"exit 1: {ADMIN_LOGINS_FILE}: expression 1 differs: lark (group AdminLogins tenantId userId) / "
+    "engine (key AdminLogins tenantId userId)"
 )
 
 
