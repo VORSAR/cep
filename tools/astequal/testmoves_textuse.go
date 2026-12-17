@@ -114,6 +114,21 @@ type heldText struct {
 	fields string
 }
 
+// anyPart is the fields of a text that lies deeper in a struct than maxFields. A struct may hold another of its own
+// type, and that one another, so a text is followed through no more fields than that.
+const (
+	anyPart   = "*"
+	maxFields = 8
+)
+
+// inField is the fields of the text in the struct whose field name holds it.
+func (h heldText) inField(name string) string {
+	if strings.Count(h.fields, ".") == maxFields {
+		return anyPart
+	}
+	return h.fields + "." + name
+}
+
 // in is the same text in the value of the expression around it.
 func (h heldText) in(e ast.Expr) (textUse, []heldText) { return 0, []heldText{{e, h.fields}} }
 
@@ -215,11 +230,11 @@ func (r *textReader) element(h heldText, around ast.Node) (textUse, []heldText) 
 		return h.in(lit)
 	case isPair:
 		if field := info.Uses[typeIdent(kv.Key)]; field != nil {
-			return 0, []heldText{{lit, h.fields + "." + field.Name()}}
+			return 0, []heldText{{lit, h.inField(field.Name())}}
 		}
 		return losesText, nil
 	}
-	return 0, []heldText{{lit, h.fields + "." + st.Field(slices.Index(lit.Elts, h.at)).Name()}}
+	return 0, []heldText{{lit, h.inField(st.Field(slices.Index(lit.Elts, h.at)).Name())}}
 }
 
 // selected follows a struct to the field that holds the text, and a value to its method.
@@ -238,14 +253,29 @@ func (r *textReader) selected(h heldText, x *ast.SelectorExpr) (textUse, []heldT
 		}
 		return r.handed(h, sel.Obj().(*types.Func), call)
 	}
-	at := strings.LastIndex(h.fields, ".")
+	fields, known := h.fieldsIn(sel.Obj().Name())
 	switch {
-	case at < 0 || len(sel.Index()) > 1: // a field of what holds no struct, or of an embedded one
+	case !known || len(sel.Index()) > 1: // a field of what holds no struct, or of an embedded one
 		return losesText, nil
-	case h.fields[at+1:] != sel.Obj().Name():
+	case fields == noPart:
 		return 0, nil
 	}
-	return 0, []heldText{{x, h.fields[:at]}}
+	return 0, []heldText{{x, fields}}
+}
+
+// noPart is the fields of a text that lies in another field than the one selected.
+const noPart = "-"
+
+// fieldsIn are the fields the text lies in inside the struct's field name; known is false when h is no struct's.
+func (h heldText) fieldsIn(name string) (fields string, known bool) {
+	if h.fields == anyPart {
+		return anyPart, true
+	}
+	outer, inner, known := strings.CutLast(h.fields, ".")
+	if known && inner != name {
+		return noPart, true
+	}
+	return outer, known
 }
 
 // given follows a text to the function it is an argument of.
@@ -452,42 +482,4 @@ func libraryUse(info *types.Info, fn *types.Func, call *ast.CallExpr, i int) (ho
 		return textFuncUse(fn, i)
 	}
 	return 0, false
-}
-
-// isPrinted reports an argument that a test's output shows: a message's, a subtest's name, and the name go/parser gives
-// the positions of a source it is handed.
-func isPrinted(info *types.Info, fn *types.Func, call *ast.CallExpr, i int) bool {
-	switch fn.Pkg().Path() {
-	case "testing":
-		return slices.Contains(messages, fn.Name()) || fn.Name() == "Run" && i == 0
-	case "go/parser":
-		return isParsedText(info, fn, call) && i == 1
-	}
-	return false
-}
-
-// isInFileSystem reports a function that reads a name in a file system it is given, not in the working directory.
-func isInFileSystem(fn *types.Func) bool {
-	return fn.Pkg().Path() == "io/fs" || fn.Pkg().Path() == "embed" || strings.HasPrefix(fn.FullName(), "(*os.Root).")
-}
-
-// textFuncUse is libraryUse of a function of package strings or bytes.
-func textFuncUse(fn *types.Func, i int) (how textUse, held bool) {
-	result := fn.Signature().Results().At(0).Type().Underlying()
-	if s, ok := result.(*types.Slice); ok {
-		result = s.Elem().Underlying()
-	}
-	if s, ok := result.(*types.Slice); ok { // bytes.Split's
-		result = s.Elem().Underlying()
-	}
-	b, isBasic := result.(*types.Basic)
-	switch {
-	case i == 1 && slices.Contains(lookedFor, fn.Name()):
-		return comparesText, false
-	case !isBasic:
-		return 0, false
-	case b.Kind() == types.String || b.Kind() == types.Byte:
-		return 0, true
-	}
-	return comparesText, false
 }
