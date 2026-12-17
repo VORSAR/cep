@@ -9,7 +9,8 @@ import json
 import unittest
 
 from gate.bench import rename_map, rename_pairing
-from gate.bench.tests import test_rename_editscope, test_rename_scan
+from gate.bench.tests import support_rename_editscope as test_rename_editscope
+from gate.bench.tests import support_rename_scan as test_rename_scan
 
 SOURCES = {"gate/zz/zz_out.py": "def go():\n    pass\n"}
 MOVED = [{"from": "gate/zz/zz_out.py", "to": "gate/zz/zz_handoff.py"}]
