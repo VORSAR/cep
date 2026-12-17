@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-127#0",
+      "assertion": "gate/proofs/drivers/test_tripwire_planted.py:70",
+      "file": "gate/runner/rows/unit.py",
+      "find": "    failures += [f\"{e.get('Package')}: {e['Test']}\" for e in events if e.get(\"Action\") == \"fail\" and \"Test\" in e]\n",
+      "replace": "    failures += [f\"{e['Test']}\" for e in events if e.get(\"Action\") == \"fail\" and \"Test\" in e]\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_tripwire_planted.TripwirePlanted.test_a_map_order_nondeterminism_is_red_against_the_golden"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_tripwire_planted.DeterminismPlanted.test_a_map_order_nondeterminism_is_red_against_the_golden"
+      }
+    },
+    {
+      "id": "W3s-127#1",
+      "assertion": "gate/proofs/drivers/test_tripwire_planted.py:71",
+      "file": "gate/runner/rows/gotest.py",
+      "find": "    rows.covered(len(packages))\n",
+      "replace": "    open(out, \"wb\").close()\n    rows.covered(len(packages))\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_tripwire_planted.TripwirePlanted.test_a_map_order_nondeterminism_is_red_against_the_golden"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_tripwire_planted.DeterminismPlanted.test_a_map_order_nondeterminism_is_red_against_the_golden"
+      }
+    }
+  ]
+}

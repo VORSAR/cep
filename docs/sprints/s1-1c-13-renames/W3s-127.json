@@ -1,0 +1,39 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the determinism row's planted failure is DeterminismPlanted, apart from the tripwire row's",
+  "changed": [
+    {
+      "id": "py:gate.proofs.drivers.test_tripwire_planted.TripwirePlanted.test_a_map_order_nondeterminism_is_red_against_the_golden",
+      "finding": "G4-24",
+      "into": [
+        "py:gate.proofs.drivers.test_tripwire_planted.DeterminismPlanted.test_a_map_order_nondeterminism_is_red_against_the_golden"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-127.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "gate/proofs/drivers/test_tripwire_planted.py:65",
+            "reason": "counts the plant's anchor in the engine's test helper rule_corpus_helpers_test.go, a test file, which no plant may change"
+          }
+        ]
+      }
+    },
+    {
+      "id": "py:gate.proofs.drivers.test_tripwire_planted.DeterminismPlanted.test_a_map_order_nondeterminism_is_red_against_the_golden",
+      "finding": "G4-24",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-127.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "gate/proofs/drivers/test_tripwire_planted.py:65",
+            "reason": "counts the plant's anchor in the engine's test helper rule_corpus_helpers_test.go, a test file, which no plant may change"
+          }
+        ]
+      }
+    }
+  ]
+}
