@@ -633,29 +633,33 @@ def _groups_of(idmap: IdMap) -> dict[str, str]:
 def subtest_lines(before: Sequence[Element], after: Sequence[Element], idmap: IdMap) -> tuple[list[str], list[str]]:
     """The subtest verdict: the mapped before subtests (removed tests' dropped) against the after ones outside the
     changed tests, each difference a "-" or "+" line (exit 1); within each split group of changed tests, the sub
-    paths of its old tests against those of its successors, a "lost" or "gained" line each (printed, exit 0). The
-    tests themselves are the id comparison's."""
+    paths of its old tests against those of its successors, a "lost" or "gained" line each (printed, exit 0). A lost
+    subtest is shown by the name it had before; a "-" line adds the name the map makes of it, when that is another.
+    The tests themselves are the id comparison's."""
     groups = _groups_of(idmap)
-    mapped = [
-        (idmap.renamed.get(t, t), _mapped_sub(t, idmap.renamed.get(t, t), sub, idmap))
-        for t, sub in before
-        if t not in idmap.removed
-    ]
-    plain_b = collections.Counter(e for e in mapped if e[1] and e[0] not in groups)
+    had: dict[Element, list[Element]] = collections.defaultdict(list)  # a name after the map -> the names before it
+    for t, sub in sorted(before):
+        if sub and t not in idmap.removed:
+            to = idmap.renamed.get(t, t)
+            had[to, _mapped_sub(t, to, sub, idmap)].append((t, sub))
+    plain_b = collections.Counter({e: len(names) for e, names in had.items() if e[0] not in groups})
     plain_a = collections.Counter(e for e in after if e[1] and e[0] not in groups)
-    differences = [f"testlist: - {t}/{sub}" for t, sub in sorted((plain_b - plain_a).elements())]
+    differences: list[str] = []
+    for e, n in sorted((plain_b - plain_a).items()):
+        for name in had[e][:n]:
+            made = "" if name == e else f" (the map makes it {e[0]}/{e[1]})"
+            differences.append(f"testlist: - {name[0]}/{name[1]}{made}")
     differences += [f"testlist: + {t}/{sub}" for t, sub in sorted((plain_a - plain_b).elements())]
     printed: list[str] = []
     for group in sorted(set(groups.values())):
-        old = sorted(e for e in mapped if e[1] and groups.get(e[0]) == group)
-        new = sorted(e for e in after if e[1] and groups.get(e[0]) == group)
-        lost = collections.Counter(sub for _, sub in old) - collections.Counter(sub for _, sub in new)
-        gained = collections.Counter(sub for _, sub in new) - collections.Counter(sub for _, sub in old)
-        for side, word, count in ((old, "lost", lost), (new, "gained", gained)):
-            for t, sub in side:
+        old = sorted((e, name) for e, names in had.items() if groups.get(e[0]) == group for name in names)
+        new = sorted((e, e) for e in after if e[1] and groups.get(e[0]) == group)
+        b, a = (collections.Counter(sub for (_, sub), _ in side) for side in (old, new))
+        for side, word, count in ((old, "lost", b - a), (new, "gained", a - b)):
+            for (_, sub), name in side:
                 if count[sub] > 0:
                     count[sub] -= 1
-                    printed.append(f"testlist: {word} {t}/{sub}")
+                    printed.append(f"testlist: {word} {name[0]}/{name[1]}")
     return differences, printed
 
 
