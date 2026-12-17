@@ -8,9 +8,12 @@ python-build-standalone's.
 import calendar
 import email.message
 import json
+import os
+import tempfile
 import unittest
 
-from gate.canary.candidate import CanaryError
+from gate.canary import feeds
+from gate.canary.candidate import CanaryError, DigestMismatch
 from gate.canary.tests import support as fs
 
 GO = "https://go.dev/dl/?mode=json&include=all"
@@ -105,6 +108,45 @@ class Fetch(unittest.TestCase):
 
     def test_429_rate_limit_is_named(self):
         self.assert_rate_limited(429)
+
+
+BODY = b"an archive's bytes\n"
+URL = "https://example.invalid/tool.tar.gz"
+
+
+# The real archive seam: it checks the published digest and keeps nothing it refused. The fetch is injected.
+class Downloader(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory(prefix="canary-dl-")
+        self.addCleanup(tmp.cleanup)
+        self.dir = tmp.name
+        self.fetched: list[str] = []
+
+    def fetch(self, url, sink) -> None:
+        self.fetched.append(url)
+        sink.write(BODY)
+
+    def test_matching_digest_gives_the_downloaded_file(self):
+        path = feeds.downloader(self.dir, self.fetch)(URL, fs.sha(BODY))
+        self.assertEqual(self.fetched, [URL])
+        with open(path, "rb") as f:
+            self.assertEqual(f.read(), BODY)
+        self.assertEqual(os.path.dirname(path), self.dir)
+
+    def test_wrong_digest_raises_and_keeps_nothing(self):
+        with self.assertRaises(DigestMismatch):
+            feeds.downloader(self.dir, self.fetch)(URL, "0" * 64)
+        self.assertEqual(self.fetched, [URL], "the download ran")
+        self.assertEqual(os.listdir(self.dir), [])
+
+    def test_failed_fetch_keeps_nothing(self):
+        def broken(url, sink) -> None:
+            sink.write(b"part")
+            raise OSError("connection reset")
+
+        with self.assertRaisesRegex(OSError, "connection reset"):
+            feeds.downloader(self.dir, broken)(URL, fs.sha(BODY))
+        self.assertEqual(os.listdir(self.dir), [])
 
 
 if __name__ == "__main__":

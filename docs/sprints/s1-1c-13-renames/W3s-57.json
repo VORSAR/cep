@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "commit": "test(gate/canary/tests): the downloader's tests join test_feeds, and build's naming of its errors test_candidate",
+  "moves": [
+    {
+      "from": "gate.canary.tests.test_f1_feeds",
+      "to": "gate.canary.tests.test_feeds",
+      "decls": [
+        "BODY",
+        "URL",
+        "Downloader"
+      ],
+      "qualifiers": {},
+      "copies": []
+    },
+    {
+      "from": "gate.canary.tests.test_f1_feeds",
+      "to": "gate.canary.tests.test_candidate",
+      "decls": [
+        "BuildNamesTheSeamsErrors"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/23/min_wants",
+      "from": 38,
+      "to": 37
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/22/min_wants",
+      "from": 38,
+      "to": 37
+    }
+  ]
+}
