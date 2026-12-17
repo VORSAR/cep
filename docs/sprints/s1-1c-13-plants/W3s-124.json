@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-124#0",
+      "assertion": "gate/toolchain/tests/test_archive_pins.py:150",
+      "successor": "gate/toolchain/tests/test_archive_pins.py:87",
+      "file": "gate/toolchain/install.py",
+      "find": "        print(f\"{tool.name} {tool.version}: {state}\", file=out, flush=True)\n    return 0\n",
+      "replace": "        print(f\"{tool.name} {tool.version}: {state}\", file=out, flush=True)\n    return 1\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_archive_pins.ArchivePinsAgainstTheInstaller.test_installer_stamp_unchanged"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_archive_pins.ArchivePinsTest.test_the_installers_stamp_holds_the_archives_digest_and_is_read_only"
+      }
+    },
+    {
+      "id": "W3s-124#1",
+      "assertion": "gate/toolchain/tests/test_archive_pins.py:153",
+      "file": "gate/toolchain/install.py",
+      "find": "stamp.write(f\"{digest}\\n\")",
+      "replace": "stamp.write(f\"{digest} \\n\")",
+      "before": {
+        "py": "gate.toolchain.tests.test_archive_pins.ArchivePinsAgainstTheInstaller.test_installer_stamp_unchanged"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_archive_pins.ArchivePinsTest.test_the_installers_stamp_holds_the_archives_digest_and_is_read_only"
+      }
+    },
+    {
+      "id": "W3s-124#2",
+      "assertion": "gate/toolchain/tests/test_archive_pins.py:154",
+      "file": "gate/toolchain/install.py",
+      "find": "_STAMP: 0o444}",
+      "replace": "_STAMP: 0o400}",
+      "before": {
+        "py": "gate.toolchain.tests.test_archive_pins.ArchivePinsAgainstTheInstaller.test_installer_stamp_unchanged"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_archive_pins.ArchivePinsTest.test_the_installers_stamp_holds_the_archives_digest_and_is_read_only"
+      }
+    },
+    {
+      "id": "W3s-124#3",
+      "assertion": "gate/toolchain/tests/test_archive_pins.py:155",
+      "file": "gate/toolchain/install.py",
+      "find": "            manifest.tree_sha256(tmp),\n",
+      "replace": "            manifest.tree_sha256(tmp)[::-1],\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_archive_pins.ArchivePinsAgainstTheInstaller.test_installer_stamp_unchanged"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_archive_pins.ArchivePinsTest.test_the_installers_stamp_holds_the_archives_digest_and_is_read_only"
+      }
+    }
+  ]
+}

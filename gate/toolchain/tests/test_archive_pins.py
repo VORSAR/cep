@@ -82,6 +82,17 @@ class ArchivePinsTest(support.ToolchainTest):
         want = support.sha256(b"".join(line + b"\n" for line in lines))
         self.assertEqual(install.archive_pins(self.archive, "demo/", []).tree_sha256, want)
 
+    def test_the_installers_stamp_holds_the_archives_digest_and_is_read_only(self) -> None:
+        """The installer writes .complete inside the tree before it seals it; the pins' tree hash leaves it out."""
+        home = self.installed_home()
+        stamp = os.path.join(home, ".complete")
+        with open(stamp, encoding="ascii") as f:
+            self.assertEqual(f.read(), support.sha256_of(self.archive) + "\n")
+        self.assertEqual(os.stat(stamp).st_mode & 0o777, 0o444)
+        self.assertEqual(
+            install.archive_pins(self.archive, "demo/", ["bin/demo"]).tree_sha256, manifest.tree_sha256(home)
+        )
+
     def test_archive_pins_leaves_no_temporary_directory(self) -> None:
         made: list[str] = []
         with mock.patch.object(install.tempfile, "mkdtemp", side_effect=recording_mkdtemp(made)):
@@ -144,17 +155,6 @@ class ArchivePinsAgainstTheInstaller(support.ToolchainTest):
             {"bin/demo": support.sha256(b"#!tool\n"), "lib/sub/run": support.sha256(b"#!run\n")},
         )
         self.assertEqual(os.listdir(self.temp), [])
-
-    def test_installer_stamp_unchanged(self):
-        # The installer still writes .complete inside the tree before sealing; it is read-only.
-        home = self.install_tree()
-        stamp = os.path.join(home, ".complete")
-        with open(stamp, encoding="ascii") as f:
-            self.assertEqual(f.read(), support.sha256_of(self.archive) + "\n")
-        self.assertEqual(os.stat(stamp).st_mode & 0o777, 0o444)
-        self.assertEqual(
-            install.archive_pins(self.archive, "demo/", ["bin/demo"]).tree_sha256, manifest.tree_sha256(home)
-        )
 
     def test_rejected_archive_leaves_no_temp_dir(self):
         hostile = support.write_archive(
