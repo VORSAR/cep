@@ -2036,7 +2036,8 @@
         "gate/runner/rows/testorder.py",
         "gate/runner/testorder.py",
         "gate/runner/workers.py",
-        "gate/term.py"
+        "gate/term.py",
+        "gate/wait.py"
       ],
       "proofs": [
         {
