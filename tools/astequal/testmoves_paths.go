@@ -38,7 +38,7 @@ func (f *pathForm) pathOf(info *types.Info, n ast.Node, paths map[ast.Expr]opene
 	switch use := f.uses.useOf(e); {
 	case use.isText():
 		return "", false
-	case shaped && (use.isPath() || isTestdata(value)):
+	case shaped && (use.isPath(strings.HasPrefix(value, ".")) || isTestdata(value)):
 		return f.join(value), true
 	}
 	return f.join(value) + " spelled " + value, true
