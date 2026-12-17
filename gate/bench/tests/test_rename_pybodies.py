@@ -1669,6 +1669,99 @@ class ClassReadTest(unittest.TestCase):
                 self.assertEqual(code, 0, lines)
 
 
+class ImportedNameTest(unittest.TestCase):
+    """A name a module or a class body only imports stands for what it imports, however many modules pass it on."""
+
+    WANT = "def want():\n    return 3\n"
+    Z = "gate/zz/tests/support_z.py"
+    OTHER = "import unittest\n\n{}\n\n\nclass TwoTest(unittest.TestCase):\n    def test_two(self):\n        {}\n"
+
+    def _verdict(self, a: str, *ids: str, **others: str) -> tuple[int, list[str]]:
+        """The verdict on a change of what support_a's want gives, ids (test_one) listed."""
+        before = {A: a, S: self.WANT, **others}
+        after = {**before, S: self.WANT.replace("3", "4")}
+        return _verdict(before, after, _changed(*(ids or (f"py:{MA}.OneTest.test_one",))))
+
+    def _refused(self, a: str, user: str, **others: str) -> None:
+        code, lines = self._verdict(a, **others)
+        self.assertEqual(code, 1, lines)
+        self.assertIn(f"{MS}.want differs and is used by {user}", lines[0])
+
+    def _one(self, imported: str, member: str = "", unlisted: str = UNLISTED) -> str:
+        text = _head(PAIR.replace("import unittest\n", f"import unittest\n\n{imported}\n"), member)
+        read = (
+            "support_a.want()" if "import support_a" in imported else "need()" if " as need" in imported else "want()"
+        )
+        return text.replace(LISTED, f"self.assertTrue({read})").replace(UNLISTED, unlisted)
+
+    def test_a_helper_read_through_a_module_that_only_imports_it(self) -> None:
+        tests = "from gate.zz.tests import test_a as ta"
+        borrowed = f"from {MS} import want"
+        z = {self.Z: borrowed + "\n"}
+        through = "from gate.zz.tests import support_z"
+        one = self._one(borrowed)
+        for a, others, head, read in (
+            (one, {}, tests, "ta.want()"),
+            (one, {}, f"from {MA} import want", "want()"),
+            (self._one(f"from {MS} import want as need"), {}, tests, "ta.need()"),
+            (one, z, through, "support_z.want()"),
+            (one, z, "from gate.zz.tests.support_z import want", "want()"),
+            (self._one("from gate.zz.tests.support_z import want"), z, tests, "ta.want()"),
+        ):
+            with self.subTest(head, read=read):
+                b = self.OTHER.format(head, f"self.assertEqual({read}, 4)")
+                self._refused(a, f"{MB}.TwoTest.test_two ({B}:", **{B: b}, **others)
+
+    def test_a_helper_one_of_two_imports_of_a_name_brings(self) -> None:
+        """Which import of a block ran is not followed, so the name stands for what each brings."""
+        more = {self.Z: "def want():\n    return 4\n"}
+        two = "if self:\n            from gate.zz.tests.support_z import want\n        else:\n"
+        two += f"            from {MS} import want\n        self.assertEqual(want(), 4)"
+        self._refused(self._one("from gate.zz.tests import support_a", unlisted=two), f"{MA}.OneTest.test_two", **more)
+
+    def test_a_listed_test_run_through_a_module_that_only_imports_its_class(self) -> None:
+        passes = {B: f"from {MA} import OneTest\n"}
+        runs = "self.assertTrue(test_b.OneTest('test_' + 'one').run().wasSuccessful())"
+        c = {"gate/zz/tests/test_c.py": self.OTHER.format("from gate.zz.tests import test_b", runs)}
+        before = {A: PAIR, **passes, **c}
+        code, lines = _verdict(
+            before, {**before, A: PAIR.replace(LISTED, "self.assertTrue(2)")}, _changed(f"py:{MA}.OneTest.test_one")
+        )
+        self.assertEqual(code, 1, lines)
+        self.assertIn(f"{MA}.OneTest.test_one changes and", lines[0])
+
+    def test_an_import_in_a_class_body(self) -> None:
+        member = f"    from {MS} import want\n\n"
+        module = "from gate.zz.tests import support_a"
+        user = f"{MA}.OneTest.#statement 1 ({A}:7)"
+        for read in ("self.want", "type(self).want", "getattr(self, 'want')", "(lambda case: case.want)(self)"):
+            with self.subTest(read):
+                self._refused(self._one(module, member, f"self.assertEqual({read}(), 4)"), user)
+        world = f"\n\n\nclass World:\n    from {MS} import want"
+        for read in ("World.want()", "World().want()", "vars(World)['want']()"):
+            with self.subTest(read):
+                self._refused(self._one(module + world, unlisted=f"self.assertEqual({read}, 4)"), f"{MA}.")
+        local = f"class World:\n            from {MS} import want\n\n        self.assertEqual(World().want(), 4)"
+        self._refused(self._one(module, unlisted=local), f"{MA}.OneTest.test_two")
+
+    def test_an_imported_helper_only_listed_tests_read_changes(self) -> None:
+        member = f"    from {MS} import want\n\n"
+        z = {self.Z: f"from {MS} import want\n"}
+        alone = self._one("from gate.zz.tests import support_a", member).replace("support_a.want()", "self.want()")
+        for name, a, others in (
+            ("in the class", alone.replace("from gate.zz.tests import support_a\n", "import os\n"), {}),
+            ("through a module", self._one("from gate.zz.tests.support_z import want"), z),
+        ):
+            with self.subTest(name):
+                code, lines = self._verdict(a, **others)
+                self.assertEqual(code, 0, lines)
+
+    def test_a_test_a_class_binds_by_assignment_runs_what_it_names(self) -> None:
+        """No map can list it, so what it uses is never only a listed test's, though a listed test calls it too."""
+        own = self._one("from gate.zz.tests import support_a", "    test_x = staticmethod(support_a.want)\n\n")
+        self._refused(own.replace("support_a.want())", "self.test_x())"), f"{MA}.OneTest.test_x")
+
+
 class ClassBodyTest(unittest.TestCase):
     """Each statement of a class's body is compared, whatever its kind and however often a name is bound."""
 
