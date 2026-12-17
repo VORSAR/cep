@@ -7,7 +7,9 @@ is named for an id: in Go the file, a test and a helper; in Python the module, a
 support module's class. The row is red at T2 with that name's hit line as its reason and its only failure. The green
 twin holds sprint ids as data inside bodies (a Go string, a const declared inside a function, a Python string inside
 a method), and the row covers all five files. The T0 cases stage a Go file on a committed world, named for a sprint's
-id and for a sprint's number and its review: the row, cut to the staged file, is red at T0 too.
+id and for a sprint's number and its review: the row, cut to the staged file, is red at T0 too. These run the
+registered row with a floor of one file, because the registered floor counts the real tree's; with that floor a world
+of the three clean files and one more is red.
 """
 
 from gate.proofs.drivers import support
@@ -46,10 +48,11 @@ class TestNamesPlanted(support.DriverTest):
         for rel, text in BASE.items():
             self.world.track(rel, text)
 
-    def run_row(self, rel: str, text: str) -> support.Run:
+    def run_row(self, rel: str, text: str, **over: object) -> support.Run:
+        """The registered row, its floor one file unless `over` says otherwise, over the world with one file more."""
         self.world.track(rel, text)
         self.world.commit()
-        return self.world.run(registry=self.world.registry(support.registry_row(ROW)))
+        return self.world.run(registry=self.world.registry({**support.registry_row(ROW), "min_wants": 1, **over}))
 
     def assertNamed(self, run: support.Run, *wants: str) -> None:
         """The row red with exactly one failure line for each planted name: its hit, the first one the row's reason."""
@@ -104,11 +107,17 @@ class TestNamesPlanted(support.DriverTest):
         # The row id written literally: teeth counts a pass only on a literal row id.
         self.assertRow(run, JOB, "testnames", True, f"covered {len(BASE) + 2}")
 
+    def test_a_scope_listing_fewer_files_than_the_registered_floor_is_red(self):
+        floor = support.registry_row(ROW)["min_wants"]
+        run = self.run_row(PY_PLANT, "import unittest\n\n\n" + SUMS, min_wants=floor)
+        self.assertParityPassed(run, JOB)
+        self.assertRed(run, JOB, ROW, f"covered {len(BASE) + 1} < min_wants {floor}")
+
     def run_staged(self, rel: str, text: str) -> support.Run:
         """The row at T0 on a committed world with one file staged, not committed."""
         self.world.commit()
         self.world.track(rel, text)
-        return self.world.run(registry=self.world.registry(support.registry_row(ROW)), tier="T0")
+        return self.world.run(registry=self.world.registry({**support.registry_row(ROW), "min_wants": 1}), tier="T0")
 
     def test_a_staged_history_named_file_is_refused_at_t0(self):
         run = self.run_staged(GO_SPRINT_FILE, GO_SPRINT_TEXT)

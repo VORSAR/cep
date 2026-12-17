@@ -10,10 +10,15 @@ A floor that cannot shrink unseen: pyfloor's min_wants pins its expected_scope, 
 never passed unseen. The pyfloor row names its test modules by literal path, and `git ls-files` drops a pathspec that
 matches nothing without a word, so renaming one of them (here test_manifest.py, whose subject install.py imports) would
 shrink the row's covered count to match a shorter list. The witness: the modules as registered pass.
+
+The testnames and testimports rows read the whole tree's test code by pattern, so a file that comes or goes does not
+move their floors. Each floor is a round number below the files the scope lists and above what is left of them once
+the scope loses one of its large patterns: the Go tests or the Python ones, the gate's tests or the proof drivers.
 """
 
 import dataclasses
 import os
+import unittest
 
 from gate.runner import registry
 from gate.runner.tests import support
@@ -52,6 +57,44 @@ class ModuleRunByNoRow(PythonRowsTest):
         self.track("gate/proofs/drivers/more/__init__.py", "")
         self.track("gate/proofs/drivers/more/test_driver.py", FAILING)
         self.assertRedNaming("gate/proofs/drivers/more/test_driver.py")
+
+
+# The patterns whose loss a tree-wide row's floor shows. The others list too few files to show in a count; that each
+# still lists one is checked below, and gate/law.json holds every pattern of the scope.
+LARGE_PATTERNS = {
+    "testnames": (":(glob)**/*_test.go", ":(glob)**/test_*.py"),
+    "testimports": (":(glob)gate/**/tests/**/*.py", ":(glob)gate/proofs/drivers/*.py"),
+}
+
+
+def listed(pathspecs: tuple[str, ...]) -> int:
+    """The number of the repository's tracked files git lists for these pathspecs."""
+    code, out, err = support.run_tool(["git", "ls-files", "-z", "--", *pathspecs], support.REPO)
+    if code != 0:
+        raise AssertionError(f"git ls-files: exit {code}: {err.decode('utf-8', errors='replace')}")
+    return out.count(b"\0")
+
+
+class TreeWideFloors(unittest.TestCase):
+    def rows(self) -> list[registry.Row]:
+        rows = [r for r in registry.load(os.path.join(support.GATE, "registry.json")) if r.id in LARGE_PATTERNS]
+        self.assertEqual(sorted(r.id for r in rows), sorted(LARGE_PATTERNS))
+        return rows
+
+    def test_every_pattern_of_the_scope_lists_a_file_and_the_whole_scope_reaches_the_floor(self) -> None:
+        for row in self.rows():
+            for pattern in row.expected_scope[1:]:
+                if not pattern.startswith(":(glob,exclude)"):
+                    with self.subTest(row=row.id, pattern=pattern):
+                        self.assertGreater(listed((pattern,)), 0)
+            self.assertGreaterEqual(listed(row.expected_scope[1:]), row.min_wants, row.id)
+
+    def test_a_scope_without_one_of_its_large_patterns_falls_below_the_floor(self) -> None:
+        for row in self.rows():
+            for pattern in LARGE_PATTERNS[row.id]:
+                with self.subTest(row=row.id, lost=pattern):
+                    self.assertIn(pattern, row.expected_scope)
+                    self.assertLess(listed(tuple(p for p in row.expected_scope[1:] if p != pattern)), row.min_wants)
 
 
 class PyfloorScopeCannotShrinkUnseen(PythonRowsTest):
