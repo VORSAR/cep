@@ -20,7 +20,7 @@ from gate.runner.tests import support
 
 TOPICS = os.path.join(support.GATE, "testtopics.json")
 # The number of words in the approved index.
-APPROVED_COUNT = 134
+APPROVED_COUNT = 133
 # The token form of a word, as the file-name rule reads it.
 WORD = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 # A dated note; the word list's rules hold the other history ids.

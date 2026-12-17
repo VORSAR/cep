@@ -3,7 +3,6 @@
   "topics": [
     {"word": "admission", "why": "StreamRegistry admission"},
     {"word": "alloc", "why": "SendRow with a hoisted fill allocates at most three objects above runtime.Send on one warm shard"},
-    {"word": "api", "why": "the API rows' planted defects: apipartition, clockgolden and apidiff each red on its own change, and a regenerated golden passing"},
     {"word": "apidiff", "why": "the apidiff row: an incompatible API change is red unless api/exports.golden changes with it, and a compatible one passes"},
     {"word": "apps", "why": "one app runs its whole lifecycle while another drains on a held sink (no production file: a scenario package)"},
     {"word": "archive_pins", "why": "install.archive_pins gives the canary the archive and tree hashes the installer publishes"},
