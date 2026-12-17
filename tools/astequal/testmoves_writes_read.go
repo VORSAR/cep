@@ -15,17 +15,19 @@ type runCode struct {
 	obj     types.Object
 	info    *types.Info
 	body    ast.Node
-	isTest  bool     // declared in a test file
-	uses    []string // the declarations it names, by key; a variable it only sets left out
-	makes   []string // the module functions a variable's initialiser calls, by key
-	valued  []string // the module functions it names other than to call them, by key
-	setters []string // the functions among its uses that set something for the whole process
-	reads   []string // the package-level variables among its uses, by name
-	calls   []*ast.CallExpr
-	vars    map[string][]*ast.Ident    // a package-level variable → the names of it
-	locals  map[token.Pos][]*ast.Ident // a local or a parameter, by where it is declared → the names of it
-	params  map[token.Pos]bool         // the parameters, by where they are declared; false for a function literal's
-	results map[token.Pos]bool         // the named results, by where they are declared; true for a function literal's
+	isTest  bool            // declared in a test file
+	uses    []string        // the declarations it names, by key; a variable it only sets left out
+	makes   []string        // the module functions a variable's initialiser calls, by key
+	valued  []string        // the module functions it names other than to call them, by key
+	outside map[string]bool // the functions and the variables outside the module among its uses
+	// settings are the functions among its uses that set something for the whole process
+	settings []setting
+	reads    []string // the package-level variables among its uses, by name
+	calls    []*ast.CallExpr
+	vars     map[string][]*ast.Ident    // a package-level variable → the names of it
+	locals   map[token.Pos][]*ast.Ident // a local or a parameter, by where it is declared → the names of it
+	params   map[token.Pos]bool         // the parameters, by where they are declared; false for a function literal's
+	results  map[token.Pos]bool         // the named results, by where they are declared; true for a function literal's
 	// returns are what its return statements, its function literals' among them, and its named results give
 	returns []ast.Expr
 	parents map[ast.Node]ast.Node
@@ -226,7 +228,7 @@ func (r *runReader) typesMade(key string) []string {
 
 // read gathers rc's facts.
 func (r *runReader) read(rc *runCode) *runCode {
-	rc.vars, rc.locals = map[string][]*ast.Ident{}, map[token.Pos][]*ast.Ident{}
+	rc.vars, rc.locals, rc.outside = map[string][]*ast.Ident{}, map[token.Pos][]*ast.Ident{}, map[string]bool{}
 	rc.params, rc.results, rc.parents = map[token.Pos]bool{}, map[token.Pos]bool{}, parentsIn(rc.body)
 	sets := map[*ast.Ident]bool{}
 	ast.Inspect(rc.body, func(n ast.Node) bool {
@@ -327,10 +329,12 @@ func (r *runReader) use(rc *runCode, x *ast.Ident, sets map[*ast.Ident]bool) {
 		return
 	}
 	rc.uses = append(rc.uses, r.k.key(obj))
-	if fn, ok := obj.(*types.Func); ok && processSetters[fn.FullName()] != "" {
-		rc.setters = append(rc.setters, fn.FullName())
+	if fn, isFunc := obj.(*types.Func); isFunc && !r.inModule(fn) {
+		rc.outside[fn.FullName()] = true
+		r.sets(rc, x, fn)
 	}
 	if isPackageVar(obj) {
+		rc.outside[varName(obj)] = !r.inModule(obj)
 		rc.reads = append(rc.reads, varName(obj))
 	}
 }
