@@ -1,0 +1,29 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the determinism row's planted failure has a driver of its own, test_determinism_planted.py; the proofs row's floor counts it, 20",
+  "changed": [
+    {
+      "id": "py:gate.proofs.drivers.test_determinism_planted.DeterminismPlanted.test_a_map_order_nondeterminism_is_red_against_the_golden",
+      "finding": "G4-24",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-191.json"
+        ]
+      }
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/38/min_wants",
+      "from": 19,
+      "to": 20
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/37/min_wants",
+      "from": 19,
+      "to": 20
+    }
+  ]
+}

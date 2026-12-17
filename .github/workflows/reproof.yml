@@ -1,0 +1,43 @@
+# Re-proves each refactor commit of a throwaway re-proof branch. Lives only on s1-1c-13/reproof-* branches; never merged.
+name: reproof
+on:
+  push:
+    branches: ['s1-1c-13/reproof-*']
+permissions:
+  contents: read
+concurrency:
+  group: reproof-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CGO_ENABLED: '0'
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        if: runner.environment == 'github-hosted'
+        with:
+          path: ~/.cache/vorsar/cep/tools
+          key: tools-${{ runner.os }}-${{ hashFiles('tools.json') }}
+      - run: make tools
+      - run: go mod download all
+      - run: go mod download all
+        working-directory: gate/proofs
+      - run: git checkout -- go.sum gate/proofs/go.sum
+      - run: python3 -I -B .github/reproof/reproof.py --shard ${{ matrix.shard }} --shards 120 --logs ${{ runner.temp }}/logs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: reproof-${{ matrix.shard }}
+          path: ${{ runner.temp }}/logs/
+          if-no-files-found: ignore
