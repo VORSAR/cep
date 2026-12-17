@@ -33,7 +33,7 @@ import unittest
 from datetime import UTC, datetime
 
 from gate.runner import vulndb
-from gate.runner.tests import support, support_vulns
+from gate.runner.tests import support, support_rows_vulns
 from gate.runner.tests.support_vulndb import ROOT, SHA, entry, member_db, semver, stamp
 
 TESTDATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "testdata", "vulndb")
@@ -533,7 +533,7 @@ class CheckDb(unittest.TestCase):
         members: dict[str, bytes],
         st: dict | None,
         *,
-        now: datetime = support_vulns.NOW,
+        now: datetime = support_rows_vulns.NOW,
         sha: str = SHA,
         names: list[str] | None = None,
         too_large: frozenset[str] = frozenset(),
@@ -852,11 +852,11 @@ class UtcDays(support.GateTest):
     def test_the_database_age_counts_utc_days_for_an_offset(self):
         # 2026-10-14T01:00:00+05:00 is 2026-10-13T20:00Z: 31 UTC calendar days before 2026-11-13.
         # 30 days: the witness
-        self.assertEqual(self.check("2026-10-14T00:00:00Z", "2026-11-12T08:00:00Z", support_vulns.NOW), [])
+        self.assertEqual(self.check("2026-10-14T00:00:00Z", "2026-11-12T08:00:00Z", support_rows_vulns.NOW), [])
         self.assertIn(
             "vulns: the database has not changed since 2026-10-13 (31 days, more than 30): check vuln.go.dev, or add"
             " a dated vulndb exemption naming a known issue",
-            self.check("2026-10-14T01:00:00+05:00", "2026-11-12T08:00:00Z", support_vulns.NOW),
+            self.check("2026-10-14T01:00:00+05:00", "2026-11-12T08:00:00Z", support_rows_vulns.NOW),
         )
 
     def test_now_with_an_offset_counts_its_utc_day(self):

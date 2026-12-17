@@ -6,7 +6,7 @@ narrowed case has a full control that passes.
 
 The race wrapper's tests are in test_rows_race and test_rows_race_timeout: the gate runs each test module in a
 process of its own, so three modules finish sooner than one holding them all. The three share the worlds in
-support_go_rows.
+support_rows_go.
 """
 
 import contextlib
@@ -21,7 +21,7 @@ from gate.runner import registry
 from gate.runner.rows import cpu as cpu_row
 from gate.runner.rows import race as race_row
 from gate.runner.tests import support, support_rows
-from gate.runner.tests.support_go_rows import LOGGED_GO, RACE_WRAPPER, GoRows, Unit, race_patterns, wrapper
+from gate.runner.tests.support_rows_go import LOGGED_GO, RACE_WRAPPER, GoRows, Unit, race_patterns, wrapper
 
 GO_KILL_MARGIN_S = 60  # cmd/go kills a test binary a minute after its -timeout (cmd/go/internal/test, testKillTimeout)
 # Chosen, not measured on CI: building the race-instrumented test binary comes before both of go's clocks start, and

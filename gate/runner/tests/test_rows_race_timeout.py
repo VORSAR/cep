@@ -2,14 +2,14 @@
 --timeout flag, go's own default without a flag, and the --timeout values the row refuses.
 
 The row's verdicts and its --repeat flag are in test_rows_race; both modules' Race classes share RaceRow, which
-is in support_go_rows.
+is in support_rows_go.
 """
 
 import os
 
 from gate.runner import registry
 from gate.runner.tests import support
-from gate.runner.tests.support_go_rows import RaceRow
+from gate.runner.tests.support_rows_go import RaceRow
 
 
 class Race(RaceRow):

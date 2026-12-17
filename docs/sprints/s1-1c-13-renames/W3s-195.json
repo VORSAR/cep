@@ -1,0 +1,141 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the Go, smells and vulns rows' shared test worlds are support_rows_go.py, support_rows_smells.py and support_rows_vulns.py, named as their tests are",
+  "files": [
+    {
+      "from": "gate/runner/tests/support_go_rows.py",
+      "to": "gate/runner/tests/support_rows_go.py"
+    },
+    {
+      "from": "gate/runner/tests/support_smells.py",
+      "to": "gate/runner/tests/support_rows_smells.py"
+    },
+    {
+      "from": "gate/runner/tests/support_vulns.py",
+      "to": "gate/runner/tests/support_rows_vulns.py"
+    }
+  ],
+  "checked": [
+    "docs/sprints/s1-1c-13-design.md",
+    "docs/sprints/s1-1c-13-renames/S4-5.json",
+    "docs/sprints/s1-1c-13-renames/S4-6.json",
+    "docs/sprints/s1-1c-13-renames/W3s-11.json",
+    "docs/sprints/s1-1c-13-renames/W3s-12.json",
+    "docs/sprints/s1-1c-13-renames/W3s-18.json",
+    "docs/sprints/s1-1c-13-renames/W3s-71.json",
+    "docs/sprints/s1-1c-13-renames/W3s-72.json",
+    "docs/sprints/s1-1c-13-renames/W3s-73.json",
+    "docs/sprints/s1-1c-13-renames/W3s-74.json",
+    "docs/sprints/s1-1c-7-plants/nameproto.py"
+  ],
+  "kept": [
+    {
+      "file": "gate/bench/tests/test_rename_map.py",
+      "line": 41,
+      "index": 0,
+      "text": "\"gate.runner.tests.support_vulns\""
+    },
+    {
+      "file": "gate/bench/tests/test_rename_map.py",
+      "line": 43,
+      "index": 0,
+      "text": "\"gate.runner.tests.support_vulns:Scan\""
+    },
+    {
+      "file": "gate/bench/tests/test_testlist.py",
+      "line": 326,
+      "index": 0,
+      "text": "\"gate.runner.tests.support_vulns\""
+    },
+    {
+      "file": "gate/bench/tests/test_testlist.py",
+      "line": 328,
+      "index": 0,
+      "text": "\"gate.runner.tests.support_vulns:Scan\""
+    },
+    {
+      "file": "gate/bench/tests/test_testlist.py",
+      "line": 1390,
+      "index": 0,
+      "text": "\"gate.runner.tests.support_vulns\""
+    },
+    {
+      "file": "gate/bench/tests/test_testlist.py",
+      "line": 1392,
+      "index": 0,
+      "text": "\"gate.runner.tests.support_vulns:Scan\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/moves-split-string.json",
+      "line": 7,
+      "index": 0,
+      "text": "\"gate.runner.tests.support_vulns\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/moves-split-string.json",
+      "line": 12,
+      "index": 0,
+      "text": "\"gate.runner.tests.support_vulns:Scan\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/pymoves-split-not-copied.json",
+      "line": 7,
+      "index": 0,
+      "text": "\"gate.runner.tests.support_vulns\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/pymoves-split-not-copied.json",
+      "line": 12,
+      "index": 0,
+      "text": "\"gate.runner.tests.support_vulns:Scan\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/pymoves-split-twice.json",
+      "line": 7,
+      "index": 0,
+      "text": "\"gate.runner.tests.support_vulns\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/pymoves-split-twice.json",
+      "line": 12,
+      "index": 0,
+      "text": "\"gate.runner.tests.support_vulns:Scan\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/split-beside-a-plain-move.json",
+      "line": 7,
+      "index": 0,
+      "text": "\"gate.runner.tests.support_vulns\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/split-beside-a-plain-move.json",
+      "line": 12,
+      "index": 0,
+      "text": "\"gate.runner.tests.support_vulns:Scan\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/split-removes-a-test.json",
+      "line": 7,
+      "index": 0,
+      "text": "\"gate.runner.tests.support_vulns\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/split-removes-a-test.json",
+      "line": 12,
+      "index": 0,
+      "text": "\"gate.runner.tests.support_vulns:Scan\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/valid/v2-split-with-inherited-runs.json",
+      "line": 7,
+      "index": 0,
+      "text": "\"gate.runner.tests.support_vulns\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/valid/v2-split-with-inherited-runs.json",
+      "line": 12,
+      "index": 0,
+      "text": "\"gate.runner.tests.support_vulns:Scan\""
+    }
+  ]
+}

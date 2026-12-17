@@ -3,7 +3,7 @@ stress timeout a repeat brings, and the arguments it refuses.
 
 Teeth: the wrapper's count comes from go test's own work, so a narrowed run is red, naming both numbers, and the
 full control passes. The row's --timeout flag and go test's default timeout are in test_rows_race_timeout; both
-modules' Race classes share RaceRow, which is in support_go_rows.
+modules' Race classes share RaceRow, which is in support_rows_go.
 
 RacePackages holds the check a plain race row makes before go test starts: every package of the tree is in exactly
 one of the tracked registry's race rows that have no --repeat.
@@ -14,7 +14,7 @@ from unittest import mock
 
 from gate.runner import scope as runner_scope
 from gate.runner.rows import race as race_row
-from gate.runner.tests.support_go_rows import RaceRow
+from gate.runner.tests.support_rows_go import RaceRow
 
 # A `go` that logs its arguments as LOGGED_GO does, then answers every `go list` after the first in the planted way
 # and becomes the pinned go for any other call. The first `go list` is the runner's, expanding the row's scope; the
