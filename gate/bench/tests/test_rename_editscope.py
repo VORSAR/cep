@@ -3,10 +3,9 @@ the unedited old spelling: a qualified spelling of the object in the entry's fro
 bare old spelling the scan applies at that place (the object's fixed set). Expected values written by hand from the
 rule's text."""
 
-import json
 import unittest
 
-from gate.bench import rename_editscope, rename_map, rename_scopes
+from gate.bench.tests.support_rename_editscope import scan
 
 SMELLS = "gate/zz/lint.py"
 KEY_ENTRY = {"module": "gate.zz.lint", "object": "key", "to": "finding_key"}
@@ -19,18 +18,6 @@ KEY_LITERAL = {"file": WORKFLOW, "line": 2, "from": "key", "to": "finding_key"}
 REGISTRY = "gate/registry.json"
 REGISTRY_BEFORE = '{\n  "rows": [\n    {"command": ["key"]}\n  ]\n}\n'
 KEY_EDIT = {"file": REGISTRY, "pointer": "/rows/0/command/0", "from": "key", "to": "finding_key"}
-
-
-def scan(
-    sources: dict[str, str], before_texts: dict[str, str], after_texts: dict[str, str], **lists: object
-) -> list[str]:
-    """The scan's refused list for one map over the given sides."""
-    rmap = rename_map.load_map("m.json", json.dumps({"schema": 1, "commit": "c", **lists}).encode())
-    index = rename_scopes.index_modules(sources)
-    resolved, refused = rename_scopes.resolve_entries(index, rmap)
-    if refused:
-        raise AssertionError(refused)
-    return rename_editscope.scan_refusals(index, before_texts, after_texts, rmap, resolved)[0]
 
 
 def workflow_after(before: str) -> str:

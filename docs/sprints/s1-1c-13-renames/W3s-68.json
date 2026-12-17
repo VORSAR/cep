@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(bench): the scan, edit scope and glob tests take their harnesses from the support modules, so no bench test module imports another",
+  "moves": [
+    {
+      "from": "gate.bench.tests.test_rename_scan",
+      "to": "gate.bench.tests.support_rename_scan",
+      "decls": [
+        "scan"
+      ],
+      "qualifiers": {},
+      "copies": []
+    },
+    {
+      "from": "gate.bench.tests.test_rename_editscope",
+      "to": "gate.bench.tests.support_rename_editscope",
+      "decls": [
+        "scan"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ]
+}
