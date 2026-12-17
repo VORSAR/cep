@@ -1,6 +1,6 @@
 # S1.1c-13 — every survey finding and its end
 
-**What this is:** the close-out list [the owner asked for](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built) (2026-12-06, answer 8) and the evidence for the card's exit 7, "every finding id has one disposition". State of 2026-12-17: `main` @ bed5a06e, #102 as of 7c88135c, #106 as of 9f845618 and #107 as of 3c518ceb. **Exit 7 is not met yet: 2 of the 878 findings are OPEN, and the other 876 have one end each.**
+**What this is:** the close-out list [the owner asked for](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built) (2026-12-06, answer 8) and the evidence for the card's exit 7, "every finding id has one disposition". State of 2026-12-17: `main` @ 9d299dbb, with #88, #102, #105, #106 and #107. **Exit 7 is not met yet: one finding of the 878, G4-24, is OPEN in part, and the other 877 have one end each.**
 
 **What is counted,** from [the survey](../reviews/s1-1c-7-survey-findings.md), by [the card](s1-1c-13-plan-check.md#12-the-card) and [the design note](s1-1c-13-design.md) §5.2: every G3 and G4 finding; the G7 and G8 findings whose place is a test, a test helper or a proof driver; the 30 renames in [S1.1c-7's record](s1-1c-7-record.md); the test names in [S1.1c-12's table](s1-1c-12-renames.md) and its one forward to this sprint. The owner's answer of 2026-12-04 added the history ids in production comments: the 13 G7 findings there that quote one. The other G7 and G8 findings on production code are S1.1c-15's.
 
@@ -13,15 +13,15 @@
 | Group | fixed | forwarded | rejected | on the S4.x list | OPEN | All |
 | --- | --: | --: | --: | --: | --: | --: |
 | G3 — history names in tests | 242 | 8 | 1 | 7 | 0 | 258 |
-| G4 — other weak names in tests | 162 | 16 | 0 | 54 | 2 | 234 |
+| G4 — other weak names in tests | 163 | 16 | 0 | 54 | 1 | 234 |
 | G7 — comments in test files | 164 | 1 | 0 | 5 | 0 | 170 |
 | G7 — history ids in production comments | 12 | 0 | 0 | 1 | 0 | 13 |
 | G8 — duplication and misplaced code in tests | 77 | 2 | 9 | 34 | 0 | 122 |
 | The renames S1.1c-7 carried | 28 | 0 | 0 | 2 | 0 | 30 |
 | The test names S1.1c-12 left here | 23 | 23 | 2 | 3 | 0 | 51 |
-| **All** | **708** | **50** | **12** | **106** | **2** | **878** |
+| **All** | **709** | **50** | **12** | **106** | **1** | **878** |
 
-Of the fixed, 62 wait for #102, #106 or #107 to merge. A merged commit is named by its sha; a commit of an open pull request by a number, since its sha changes at the merge. [The last table](#the-commits) gives every subject.
+Every commit is on `main` and named by its sha there. [The last table](#the-commits) gives every subject.
 
 ## G3 — history names in tests
 
@@ -91,28 +91,28 @@ Of the fixed, 62 wait for #102, #106 or #107 to merge. A merged commit is named 
 | `3b7a735d` | G3-79, G3-80, G3-86 |
 | `87a537a2` | G3-17 |
 | `bed5a06e` | G3-13, G3-14 |
-| #102.4 | G3-45 |
-| #102.7 | G3-31 |
-| #102.8 | G3-83 |
-| #102.17 | G3-10 |
-| #102.21 | G3-78 |
-| #102.22 | G3-82 |
-| #102.25 | G3-19 |
-| #102.26 | G3-15 |
-| #102.27 | G3-16 |
-| #102.28 | G3-18 |
-| #102.30 | G3-85 |
-| #102.34 | G3-53 |
-| #102.35 | G3-33, G3-48 |
-| #102.36 | G3-46 |
-| #102.38 | G3-52 |
-| #102.40 | G3-56 |
-| #102.43 | G3-57 |
-| #106.16 | G3-116 |
-| #107.2 | G3-65 |
-| #107.3 | G3-70 |
-| #107.4 | G3-74 |
-| #107.19 | G3-76 |
+| `4cdceab3` | G3-45 |
+| `fedb11d3` | G3-31 |
+| `d1156278` | G3-83 |
+| `c3be5b53` | G3-10 |
+| `57aecef4` | G3-78 |
+| `b184fb6c` | G3-82 |
+| `72c4192a` | G3-19 |
+| `21ace130` | G3-15 |
+| `2c449cbe` | G3-16 |
+| `7d1c906f` | G3-18 |
+| `fe052b41` | G3-85 |
+| `4efa052f` | G3-53 |
+| `71455e20` | G3-33, G3-48 |
+| `60646adb` | G3-46 |
+| `0d90bdc3` | G3-52 |
+| `a42a4fd2` | G3-56 |
+| `f251341a` | G3-57 |
+| `cd880099` | G3-116 |
+| `f96feabe` | G3-65 |
+| `4a3ec44f` | G3-70 |
+| `0119bfee` | G3-74 |
+| `016e309b` | G3-76 |
 | `d7eba940`, `794df05f` | G3-155 |
 | `d7eba940`, `1f4c99e3` | G3-151 |
 | `78a85fc8`, `a90034c3` | G3-2 |
@@ -133,23 +133,23 @@ Of the fixed, 62 wait for #102, #106 or #107 to merge. A merged commit is named 
 | `e1699f15`, `ddf483ba` | G3-232, G3-234 |
 | `8398de6f`, `643bacdb` | G3-235 |
 | `bd805a2d`, `3572cde3` | G3-239 |
-| `3572cde3`, #106.13 | G3-238 |
+| `3572cde3`, `5bc4dad3` | G3-238 |
 | `5a79b232`, `90a884da` | G3-173 |
 | `1f4c99e3`, `734f7344` | G3-154 |
-| `bc07dafb`, #102.41 | G3-58 |
-| `25a0ed35`, #102.20 | G3-23 |
-| `3b7a735d`, #107.5 | G3-84 |
-| `87a537a2`, #102.24 | G3-12 |
+| `bc07dafb`, `5638deb2` | G3-58 |
+| `25a0ed35`, `cb680048` | G3-23 |
+| `3b7a735d`, `db39f7b9` | G3-84 |
+| `87a537a2`, `20f95d1a` | G3-12 |
 | `a43e418c`, `efdfe169`, `dbe706a8` | G3-210 |
 | `2bc67b04`, `2acabb0f`, `45f4e414` | G3-218 |
 | `480105ac`, `78a85fc8`, `3e369b7d` | G3-5 |
 | `5f664914`, `3e369b7d`, `7eb88ae0` | G3-3 |
 | `1ce8a389`, `b64a62a3`, `4ad0f5bd` | G3-223 |
 | `95676653`, `f2d12e7e`, `5a2df12f` | G3-197 |
-| `2f69cdb0`, #106.3, #106.12 | G3-207 |
-| `6afc72e1`, #106.14, #106.15 | G3-237 |
+| `2f69cdb0`, `8c2c152b`, `9f410862` | G3-207 |
+| `6afc72e1`, `d7b4cb19`, `529c4ff3` | G3-237 |
 | `b38dbbe5`, `21ae1b2c`, `71f93d34` | G3-256 |
-| `159e7607`, `3b7a735d`, #107.6 | G3-81 |
+| `159e7607`, `3b7a735d`, `27c7bc9a` | G3-81 |
 | `d7b114c4`, `1f4d23ba`, `cc56d94f`, `f31f1d71` | G3-159 |
 | `974661a1`, `6ef4b90d`, `9b710b8e`, `cf5520f1` | G3-215 |
 | `8378101c`, `b91478f6`, `64cfc5d6`, `4bd65c20` | G3-225 |
@@ -179,7 +179,7 @@ Of the fixed, 62 wait for #102, #106 or #107 to merge. A merged commit is named 
 
 ## G4 — other weak names in tests
 
-**Fixed (162):**
+**Fixed (163):**
 
 | Commits | Findings |
 | --- | --- |
@@ -247,12 +247,12 @@ Of the fixed, 62 wait for #102, #106 or #107 to merge. A merged commit is named 
 | `03a33cfa` | G4-15, G4-17 |
 | `dec9f43f` | G4-21, G4-22 |
 | `14976e17` | G4-20 |
-| #102.33 | G4-59 |
-| #102.37 | G4-61 |
-| #102.42 | G4-58 |
-| #106.5 | G4-155 |
-| #107.2 | G4-44 |
-| #107.17 | G4-48 |
+| `1114cd4e` | G4-59 |
+| `51921a14` | G4-61 |
+| `24e7e9de` | G4-58 |
+| `40b5718c` | G4-155 |
+| `f96feabe` | G4-44 |
+| `5d3b54f1` | G4-48 |
 | `c788d3bf`, `4ad0f5bd` | G4-210 |
 | `0a9cfe7c`, `73f1f5d8` | G4-213 |
 | `b64a62a3`, `9827cffd` | G4-211 |
@@ -273,11 +273,12 @@ Of the fixed, 62 wait for #102, #106 or #107 to merge. A merged commit is named 
 | `6a355597`, `f247a7ef` | G4-134 |
 | `794df05f`, `4a4c19ef` | G4-135 |
 | `d5e38cdd`, `be546e4f` | G4-231 |
-| `4bd65c20`, `73f1f5d8`, #106.4 | G4-200 |
+| `4bd65c20`, `73f1f5d8`, `c59257de` | G4-200 |
 | `720a2834`, `112cbfa8`, `2482991f` | G4-158 |
-| `2f69cdb0`, #106.7, #106.8 | G4-170 |
-| `cecfee06`, `5bd7409b`, #106.17 | G4-117 |
+| `2f69cdb0`, `0eaf6c4f`, `db5065eb` | G4-170 |
+| `cecfee06`, `5bd7409b`, `964f1e21` | G4-117 |
 | `b442100d`, `9147d498`, `ad389771` | G4-143 |
+| `d3f817b0`, `9e50acc1` | G4-23 |
 
 **Forwarded (16):**
 
@@ -298,16 +299,15 @@ Of the fixed, 62 wait for #102, #106 or #107 to merge. A merged commit is named 
 | G4-192 | `inflightGate.cgRead` | S1.1c-15; owner, 2026-12-07 | — |
 | G4-196 | `TestDrainBarrier` | S1.1c-15; owner, 2026-12-07 | `73f1f5d8`, `58bcaf9a` |
 | G4-204 | the local `expired` | S1.1c-15; owner, 2026-12-07 | — |
-| G4-206 | `rgCount`, `rgState` | S1.1c-15; owner, 2026-12-07 | #106.6 |
+| G4-206 | `rgCount`, `rgState` | S1.1c-15; owner, 2026-12-07 and 2026-12-17 | `ec18db58` |
 
 **On the S4.x list (54):** [the list](#still-to-do-the-list-the-s4x-sprints-pick-from) has them.
 
-**OPEN (2):**
+**OPEN (1):**
 
 | Finding | What is left | Done |
 | --- | --- | --- |
-| G4-23 | the file `gate/proofs/drivers/test_expect_planted.py` keeps its name; the branch `s1-1c-13/fix33-left` is finishing it | #107.14 |
-| G4-24 | the determinism proof is still in `gate/proofs/drivers/test_tripwire_planted.py:64`, and `test_determinism_macos_planted.py` still copies its plant; the branch `s1-1c-13/fix33-left` is finishing it | #107.14, #107.15 |
+| G4-24 | the determinism plant is still written out in both `gate/proofs/drivers/test_determinism_planted.py` and `test_determinism_macos_planted.py`: the same three constants, the same world and the same edit; the survey asks for one shared helper. The proof has its own driver now. Waits for a commit or the owner's word | `d3f817b0`, `e5aa70a9`, `9ec89aac`, `22b013fa` |
 
 ## G7 — comments in test files
 
@@ -336,14 +336,14 @@ Of the fixed, 62 wait for #102, #106 or #107 to merge. A merged commit is named 
 | `36f06295` | G7-207, G7-208 |
 | `cbb5579d` | G7-211, G7-212, G7-213, G7-215, G7-216 |
 | `0cebca64` | G7-125 |
-| #106.2 | G7-165 |
+| `6f2f5529` | G7-165 |
 | `4eeb34f1`, `4ed00f4b` | G7-202 |
 | `69009e7b`, `87cd44fb` | G7-9 |
 | `ce3d0d23`, `7c5a865f` | G7-57 |
 | `7eb95f2f`, `d9d54951` | G7-88 |
 | `d7b114c4`, `83826564` | G7-198 |
 | `2bc67b04`, `6b14c11f` | G7-175 |
-| `2bc67b04`, #106.2 | G7-176 |
+| `2bc67b04`, `6f2f5529` | G7-176 |
 | `5870401c`, `5626bafe` | G7-218 |
 | `0780b6f3`, `8110f7ee`, `ca7ac610` | G7-18 |
 | `4b7909a7`, `7eb95f2f`, `2a82b8a1` | G7-206 |
@@ -424,13 +424,13 @@ Of the fixed, 62 wait for #102, #106 or #107 to merge. A merged commit is named 
 | `da7963c8` | G8-89 |
 | `a48bee13` | G8-21 |
 | `75dc13e9` | G8-91 |
-| #102.14 | G8-92 |
-| #102.29 | G8-22 |
-| #107.18 | G8-44 |
+| `9a5b7a9f` | G8-92 |
+| `04ef8189` | G8-22 |
+| `54102e76` | G8-44 |
 | `c2afba81`, `3e369b7d` | G8-1 |
 | `1d74dd88`, `7d9d2edf` | G8-160 |
 | `2acabb0f`, `4ad0f5bd` | G8-167 |
-| `73f1f5d8`, #106.1 | G8-162 |
+| `73f1f5d8`, `a2ef387d` | G8-162 |
 | `391ea7c0`, `bab09d6c` | G8-142 |
 | `2482991f`, `117303e5` | G8-135, G8-157 |
 | `dbe7da8a`, `230ff5cb` | G8-100 |
@@ -438,26 +438,26 @@ Of the fixed, 62 wait for #102, #106 or #107 to merge. A merged commit is named 
 | `effecaa7`, `95ab6f40` | G8-110 |
 | `08c78726`, `ba381fde` | G8-114 |
 | `d5e38cdd`, `be546e4f` | G8-182 |
-| `d5027499`, #102.39 | G8-80 |
-| `310715c4`, #102.4 | G8-67 |
+| `d5027499`, `c3f30c2a` | G8-80 |
+| `310715c4`, `4cdceab3` | G8-67 |
 | `6241e740`, `678a9e8f` | G8-78 |
 | `25a57bb0`, `678a9e8f` | G8-76 |
-| #102.6, #102.33 | G8-85 |
-| #102.7, #107.16 | G8-40 |
-| #102.24, #102.25 | G8-18 |
-| #102.32, #102.33 | G8-43 |
-| #107.1, #107.20 | G8-42 |
+| `d659b7f0`, `1114cd4e` | G8-85 |
+| `fedb11d3`, `a811eb5f` | G8-40 |
+| `20f95d1a`, `72c4192a` | G8-18 |
+| `b728e4b5`, `1114cd4e` | G8-43 |
+| `b0444ba3`, `292e913f` | G8-42 |
 | `78a85fc8`, `3025c31e`, `5f90039e` | G8-6 |
-| `0cdabfea`, #106.10, #106.20 | G8-140 |
+| `0cdabfea`, `d0856b25`, `517a24b8` | G8-140 |
 | `08c78726`, `d376bf72`, `ba381fde` | G8-126 |
 | `916bd1eb`, `4a4c19ef`, `5b567af9` | G8-127 |
-| #102.11, #102.12, #102.15 | G8-94 |
-| `0cdabfea`, `e0429970`, `9ad0ab76`, #106.10 | G8-139 |
-| `f2d12e7e`, `7c1e2111`, `dbe706a8`, #106.9, #106.21 | G8-137 |
-| `6ed9246a`, #102.5, #102.6, #102.33, #102.34 | G8-45 |
-| `678a9e8f`, #102.2, #102.6, #102.7, #102.33 | G8-41 |
-| `5e26bdd3`, #102.16, #107.7, #107.8, #107.9 | G8-25 |
-| #102.4, #102.43, #107.10, #107.11, #107.12 | G8-39 |
+| `da7ca65d`, `c3c7d53a`, `87e1bca7` | G8-94 |
+| `0cdabfea`, `e0429970`, `9ad0ab76`, `d0856b25` | G8-139 |
+| `f2d12e7e`, `7c1e2111`, `dbe706a8`, `70effdc3`, `dd5a7fdf` | G8-137 |
+| `6ed9246a`, `fc6b01c4`, `d659b7f0`, `1114cd4e`, `4efa052f` | G8-45 |
+| `678a9e8f`, `05115a23`, `d659b7f0`, `fedb11d3`, `1114cd4e` | G8-41 |
+| `5e26bdd3`, `aeabd746`, `616c8804`, `8e7b81d1`, `0d994c92` | G8-25 |
+| `4cdceab3`, `f251341a`, `2e300851`, `7ad8831e`, `b4d2d7ec` | G8-39 |
 
 **Forwarded (2):**
 
@@ -470,15 +470,15 @@ Of the fixed, 62 wait for #102, #106 or #107 to merge. A merged commit is named 
 
 | Finding | Reason | Done |
 | --- | --- | --- |
-| G8-17 | the rest, the two install tests: one uses an archive whose link leaves its directory, which no test beside them does (owner, 2026-12-17, answer 5) | #102.23, #107.13 |
+| G8-17 | the rest, the two install tests: one uses an archive whose link leaves its directory, which no test beside them does (owner, 2026-12-17, answer 5) | `2e9ce0a6`, `0294d2e0` |
 | G8-26 | more than 30 plants (owner, 2026-12-04) | — |
 | G8-38 | more than 30 plants (owner, 2026-12-04) | — |
 | G8-60 | more than 30 plants (owner, 2026-12-04) | — |
 | G8-95 | more than 30 plants (owner, 2026-12-04) | — |
-| G8-116 | the rest, a package of its own: a document check that needs an internal package stays in it (owner, 2026-12-04, the plan check's answer 3) | `720c891f`, `c1adf9e1`, #106.18, #106.19 |
+| G8-116 | the rest, a package of its own: a document check that needs an internal package stays in it (owner, 2026-12-04, the plan check's answer 3, and again on 2026-12-17) | `720c891f`, `c1adf9e1`, `669ee7e5`, `0900a721` |
 | G8-118 | a document check that needs an internal package stays in it (owner, 2026-12-04, the plan check's answer 3) | — |
 | G8-131 | the rest: more than 30 plants (owner, 2026-12-04) | `2bb45d8d`, `9147d498` |
-| G8-163 | the doubles stay, since the runtime treats them differently; each says what keeps it apart (owner, 2026-12-17, answer 5) | `b91478f6`, `4bd65c20`, `73f1f5d8`, #106.11 |
+| G8-163 | the doubles stay, since the runtime treats them differently; each says what keeps it apart (owner, 2026-12-17, answer 5) | `b91478f6`, `4bd65c20`, `73f1f5d8`, `6901a646` |
 
 **On the S4.x list (34):** [the list](#still-to-do-the-list-the-s4x-sprints-pick-from) has them.
 
@@ -539,7 +539,7 @@ Of the fixed, 62 wait for #102, #106 or #107 to merge. A merged commit is named 
 | `720c891f`, `794df05f` | G5-117 |
 | `be546e4f`, `71f93d34` | G5-180 |
 | `cecf0926`, `19c3a46e` | G5-86 |
-| `159e7607`, `3b7a735d`, #102.13 | G5-88 |
+| `159e7607`, `3b7a735d`, `39d5d0c4` | G5-88 |
 
 **Forwarded (23):**
 
@@ -582,9 +582,9 @@ Of the fixed, 62 wait for #102, #106 or #107 to merge. A merged commit is named 
 
 ## Still to do: the list the S4.x sprints pick from
 
-Every S4.x sprint picks findings from this list and fixes them, until the list is empty ([owner, 2026-12-17](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), answer 2). A finding leaves the list when a commit does what is left or the owner rejects it: its row goes from here to its group's Fixed or Rejected table, with the commit or the reason, and the counts are corrected.
+Every S4.x sprint picks findings from this list and fixes them, until the list is empty: those of the directories it touches first, then others if there is room ([owner, 2026-12-17](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), "The last merges, the open survey findings and the file names", 2, and "The rules for test names before they go on", 6). A finding leaves the list when a commit does what is left or the owner rejects it: its row goes from here to its group's Fixed or Rejected table, with the commit or the reason, and the counts are corrected.
 
-The 106 findings stand by directory, so a sprint that touches a package finds its findings together. The lines are those of #106 for Go and of #107 for Python and the `Makefile`. A new name is the survey's proposal; a new file name must also pass the file-name rule (#105). **S** is a name, a comment or a few lines; **M** is a helper, a file name or many names; **L** drops a test or changes what production code does, so the checks are proven again.
+The 106 findings stand by directory, so a sprint that touches a package finds its findings together. The lines are those of `main` @ 9d299dbb. A new name is the survey's proposal; a new file name must also pass the file-name rule, which is on since #105. **S** is a name, a comment or a few lines; **M** is a helper, a file name or many names; **L** drops a test or changes what production code does, so the checks are proven again.
 
 | Finding | File and line | What is left | Size | Done |
 | --- | --- | --- | --- | --- |
@@ -627,7 +627,7 @@ The 106 findings stand by directory, so a sprint that touches a package finds it
 | **`internal/text` (1)** | | | | |
 | G4-121 | `text_test.go:16`, `:183` | rename `str` to `stringValue` and `fixture` to `readInvisiblesFixture` | S | `3a524434` |
 | **`internal/validate` (4)** | | | | |
-| G3-241 | `operands_test.go:29` on | the case names of `TestEachConditionOperandDecides` are words joined by `_` (`zero_written`), not sentences | M | `83826564`, #106.15 |
+| G3-241 | `operands_test.go:29` on | the case names of `TestEachConditionOperandDecides` are words joined by `_` (`zero_written`), not sentences | M | `83826564`, `529c4ff3` |
 | G4-224 | `outputs_test.go:12` | rename `TestOutputAttributes` for the rule it checks: the output attribute's type and when it may be null | S | — |
 | G4-225 | `check_test.go:160`, `:187`, `:197` | three case names start with ids (`1.1 · RT-14`, `9`, `9/11.3 · RT-07`): name the behaviour | S | — |
 | G8-176 | `check_test.go:307`, `validate.go:53` | production: one `newChecker` for `check` and for the test that builds a `checker` by hand | L | — |
@@ -640,9 +640,9 @@ The 106 findings stand by directory, so a sprint that touches a package finds it
 | **`tools/astequal` (1)** | | | | |
 | G4-234 | `astequal_test.go:16` | rename `src` to `files`; 24 test files call it | M | `5fe12273` |
 | **`gate/baseline/tests` (1)** | | | | |
-| G4-7 | `test_regen.py:40`, `:50`, `:55` to `:57`, `:70`, `:82`, `:91` | rename `K1` to `K3`, `A`, `B`, `C`, `out`, `files`, `line` and `text` for what they hold or build | M | #102.31, #102.44 |
+| G4-7 | `test_regen.py:40`, `:50`, `:55` to `:57`, `:70`, `:82`, `:91` | rename `K1` to `K3`, `A`, `B`, `C`, `out`, `files`, `line` and `text` for what they hold or build | M | `c2105d01`, `e9f1d812` |
 | **`gate/bench/tests` (6)** | | | | |
-| G4-9 | `test_load.py:159`, `:289` | rename `Fake` to `FakeGoRuns` and `Real` to `RealGoRuns` | S | `655aa185` |
+| G4-9 | `test_load.py:160`, `:290` | rename `Fake` to `FakeGoRuns` and `Real` to `RealGoRuns` | S | `655aa185` |
 | G4-10 | `support.py:499` | rename `Base` to `MutateToolTest` | M | `655aa185` |
 | G5-18 | `test_escapes.py:356` | name the class `Declarations` after the function it tests, `declared_param_names` | S | — |
 | G7-14 | `support.py:72`, `:146` | `compare()` calls `tool()` instead of repeating it | S | `86047490` |
@@ -654,15 +654,15 @@ The 106 findings stand by directory, so a sprint that touches a package finds it
 | G4-13 | `test_commands.py:244` | rename the local `law`, which holds the registry, to `registry` | S | — |
 | G4-14 | `test_summary.py:33`, `:149` | the parameters `needs_` and `records_` lose the underscore once the helpers are `needs_of` and `green_records` | S | — |
 | **`gate/ci/tests` (3)** | | | | |
-| G4-16 | `test_generate.py:447` | rename `Canary.ROWS`, which hides the module's `ROWS`, to `CANARY_ROWS` | S | — |
-| G4-18 | `test_generate.py:311` | rename `ScanRowSteps.lint` to `vulns_lint_job` | S | `03a33cfa` |
+| G4-16 | `test_generate.py:479` | rename `Canary.ROWS`, which hides the module's `ROWS`, to `CANARY_ROWS` | S | — |
+| G4-18 | `test_generate.py:343` | rename `ScanRowSteps.lint` to `vulns_lint_job` | S | `03a33cfa` |
 | G4-19 | `test_parity_handoff_free.py` | a file name that says what it checks: no parity hand-off in the workflows or the Makefile | M | — |
 | **`gate/coverage/tests` (1)** | | | | |
-| G3-21 | `test_classify.py:11`, `:15`; `support.py:26`; `test_main.py:69` | rename `P` to `INTERNAL` and the fixture package `c29` to `truncated` | M | #102.9, #102.10 |
+| G3-21 | `test_classify.py:11`, `:15`; `support.py:26`; `test_main.py:69` | rename `P` to `INTERNAL` and the fixture package `c29` to `truncated` | M | `9b623bda`, `10e6c65f` |
 | **`gate/proofs/drivers` (8)** | | | | |
 | G4-25 | `support.py:550` | rename `make_purity_targets` to `create_purity_target_dirs` | S | — |
 | G4-26 | `test_aging_planted.py:53`, `:80`; `test_vulns_planted.py:98` | rename the parameter `id`, which hides the builtin, to `entry_id` and `advisory_id` | S | — |
-| G4-28 | `test_coverage_below.py`, `test_coverage_notests.py` | file names that end in `_planted`, as the other drivers' do; `gate/law.json` names the files | M | — |
+| G4-28 | `test_coverage_inclusion_below_floor.py`, `test_coverage_inclusion_no_tests.py` | file names that end in `_planted`, as the other drivers' do; they are named for their row now; `gate/law.json` names the files | M | `9944aa50` |
 | G4-30 | `test_differential_swap.py` | a file name that covers the grouped-key plant too: `test_differential_planted.py`; `gate/law.json` names the file | M | — |
 | G4-31 | `test_doclinks_red.py`, `test_semantics_red.py` | file and class names that end in `_planted` and `Planted`; `gate/law.json` names the files | M | — |
 | G4-35 | `test_smells_planted.py:51`, `test_suppressions_planted.py:81` | rename the method `go` to `write_go_file` and `plant_go_comment` | S | — |
@@ -672,40 +672,40 @@ The 106 findings stand by directory, so a sprint that touches a package finds it
 | G7-55 | `git.py:20` | the docstring says what the function gives, not "moved here verbatim in effect" | S | `3c18fb3b`, `4ab30150` |
 | **`gate/runner/tests` (35)** | | | | |
 | G2-39 | `test_clock.py:35` | rename `test_fires_once_after_its_delay`, which never checks "once", to `test_a_real_timer_fires_after_its_delay` | S | `a5b09c4d` |
-| G2-52 | `test_vulndb.py:502` | the agreement table's count, 39, is checked in a test whose name does not say so: a test of its own | S | — |
+| G2-52 | `test_vulndb.py:501` | the agreement table's count, 39, is checked in a test whose name does not say so: a test of its own | S | — |
 | G4-51 | `support.py:377` | rename `GateTest.good` to `passing_row` | S | — |
 | G4-52 | `test_aging.py:106` | rename `Case` to `AgingCase` | S | `06e2d721` |
 | G4-54 | `test_lawdelta_exemptions.py:54` | rename `temp` to `temp_entry` | S | `f788e52c` |
-| G4-55 | `test_vulns_row.py:424` | rename `bomb` to `decompression_bomb_zip` | S | — |
+| G4-55 | `test_vulns_row.py:449` | rename `bomb` to `decompression_bomb_zip` | S | — |
 | G4-56 | `test_deps_rows.py:241` | rename `LIST_M` to `GO_LIST_M_WITH_REPLACE` | S | — |
 | G4-57 | `test_suppressions.py:19` | rename the alias `row` to `suppressions_row` | S | — |
 | G4-60 | `test_deps.py:40`, `:44` | rename `E` to `allowlist_entry` and `M` to `build_module` | S | — |
 | G4-62 | `test_deps_rows.py` | a file name for one row's two checks, not for several rows | M | — |
-| G4-65 | `test_vulns_row.py:287` | rename `_Row` to `VulnsRowWorld` | S | — |
+| G4-65 | `test_vulns_row.py:310` | rename `_Row` to `VulnsRowWorld` | S | — |
 | G4-66 | `test_golangci.py:52`, `:100` | `fifth_rule` and its case add the sixth rule: the pinned document has five | S | — |
 | G4-69 | `test_interrupts.py:102` | rename `Points` to `InterruptAtEachSchedulerPoint` | S | `bc07dafb` |
 | G4-71 | `test_law_kinds.py:178` | rename the method `d` to `gomod_delta` | S | — |
 | G4-72 | `test_law_markers.py:62` | rename `Documents` to `MarkersInTheLawDocuments` | S | `bc07dafb` |
-| G4-79 | `test_rows_go.py:154`, `:468`; `test_rows_race.py:43` | rename `test_passing_packages` to `test_passing_packages_are_each_counted` | S | `f7d45ade` |
-| G4-81 | `test_scope.py:9`, `support_smells.py:100` | rename `Base` to `ScopeTest` and `World` to `SmellsRowWorld` | S | #102.1 |
+| G4-79 | `test_rows_go.py:153`, `:467`; `test_rows_race.py:43` | rename `test_passing_packages` to `test_passing_packages_are_each_counted` | S | `f7d45ade` |
+| G4-81 | `test_scope.py:9`, `support_rows_smells.py:100` | rename `Base` to `ScopeTest` and `World` to `SmellsRowWorld` | S | `f10eec14` |
 | G4-82 | `test_rows_ruff.py:258` | rename `committed` to `read_text` | S | `f7d45ade` |
-| G4-83 | `test_scope.py:109` to `:118` | one vet fixture for this test and `test_rows_go.py:114`, which write out the same files | M | `a5b09c4d` |
+| G4-83 | `test_scope.py:109` to `:118` | one vet fixture for this test and `test_rows_go.py:113`, which write out the same files | M | `a5b09c4d` |
 | G4-84 | `test_sigchld.py:13` | rename `FalseGreen` to `SigchldIgnoredAtEntry` | S | — |
 | G4-85 | `test_stress.py:46`, `:88` | rename the local `seed` to `hash_passes`; `:88` uses `PLANTS` | S | — |
 | G4-87 | `test_summarize.py:46`, `:299` | rename `law` to `write_registry`; `test_a_registry_without_the_row_says_not_run` names the row, lawdelta | S | `19c3a46e` |
 | G4-89 | `test_suppressions.py:291` | rename `test_duplicate_key` to `test_a_duplicate_key_is_a_fault` | S | `4b8bb03b` |
-| G4-92 | `test_vulndb.py:43`, `:462` | rename `real` to `real_entry` and `both_pseudo` to `stdlib_and_toolchain_entry` | S | `83c3d0e0` |
+| G4-92 | `test_vulndb.py:42`, `:461` | rename `real` to `real_entry` and `both_pseudo` to `stdlib_and_toolchain_entry` | S | `83c3d0e0` |
 | G5-81 | `test_rows_smells.py:140` | name the class `Staged` after the staged tier, as its production name `STAGED_TIER` is | S | — |
-| G8-62 | `support_smells.py:15`, `test_aging.py:36`, `test_golangci.py:20`, `test_instruments_pin.py:171`, `test_parts.py:18`, `test_sprintid.py:13`, `test_sprints_pin.py:14` | `REPO` comes from `support` | M | — |
+| G8-62 | `support_rows_smells.py:15`, `test_aging.py:36`, `test_golangci.py:20`, `test_instruments_pin.py:171`, `test_parts.py:18`, `test_sprintid.py:13`, `test_sprints_pin.py:14` | `REPO` comes from `support` | M | — |
 | G8-63 | `support.py:241`, `:249` | one constant for the count of tools, 5 | S | — |
 | G8-64 | `test_aging.py:210`, `:215` | the two tests of `knownissues.names` move to the known issues' tests | S | — |
 | G8-65 | `test_allowlists.py:89`, `:210` | one `assertRefused` for two; the owner's answer of 2026-12-04 on tidy-ups no map can write names the kind, not this id | M | — |
 | G8-66 | `test_pytests_stop.py:82` | `assertAllGone` becomes a cap and a message of `support.Witness.gone` | M | — |
-| G8-71 | `test_vulns_row.py:358`, `:424` | one builder of a padded database zip for `_bulky` and `bomb` | M | — |
+| G8-71 | `test_vulns_row.py:381`, `:449` | one builder of a padded database zip for `_bulky` and `bomb` | M | — |
 | G8-75 | `test_instruments_pin.py:28`, `test_teeth.py:480` | one reader of `testdata/teeth` in `support` for `read` and `teeth_fixture` | S | — |
-| G8-79 | `support_go_rows.py:63`, `:96`; `test_rows_go.py:457` | `package` is written once, in `GoRows` | M | #102.18, #102.19 |
-| G8-81 | `test_rows_ruff.py:300`; `test_suppressions.py:470`, `:884` | the three classes that test `ruff_pin` are in `test_suppressions.py`, with one reader of `ruff.toml` | M | #102.42 |
-| G8-83 | `test_apidiff.py:21`, `test_deps_rows.py:67`, `test_lawdelta_exemptions.py:21`, `test_main.py:234`, `test_parts.py:17`, `test_suppressions.py:546`, `test_t0.py:5` | `IDENTITY` comes from `support`, with `commit.gpgsign=false` | M | #102.3 |
+| G8-79 | `support_rows_go.py:63`, `:96`; `test_rows_go.py:456` | `package` is written once, in `GoRows` | M | `3648cbfc`, `90291df7` |
+| G8-81 | `test_rows_ruff.py:300`; `test_suppressions.py:470`, `:884` | the three classes that test `ruff_pin` are in `test_suppressions.py`, with one reader of `ruff.toml` | M | `24e7e9de` |
+| G8-83 | `test_apidiff.py:21`, `test_deps_rows.py:67`, `test_lawdelta_exemptions.py:21`, `test_main.py:234`, `test_parts.py:17`, `test_suppressions.py:546`, `test_t0.py:5` | `IDENTITY` comes from `support`, with `commit.gpgsign=false` | M | `55f28218` |
 | **`gate/toolchain/tests` (14)** | | | | |
 | G3-87 | `test_tree_digest.py:358`, `:392` | the temporary directories' prefix `bk-s11c3-` is a review step and a sprint: `tree-child-` | S | — |
 | G3-88 | `test_vulndb_fetch.py:24`, `:56`, `:122`; `test_vulndb_fetch_refusals.py:111` | rename the parameter `sink_url_check` to `asked` and `main` to `run_main`; one `assert_refused` for the two `assertRefused` | M | — |
@@ -716,8 +716,8 @@ The 106 findings stand by directory, so a sprint that touches a package finds it
 | G4-99 | `test_tree_digest.py:88` | rename `child` to `planted_child_argv` | S | `3b7a735d` |
 | G5-94 | `test_parity.py:441`, `:456`, `:466`, `:507` | the four test names say "differs"; the function they test is `_exec_file_differs` | S | `3b7a735d` |
 | G7-72 | `test_toolchain_lines.py:59` | rename the parameter `what` to `label` | S | `ca7ac610` |
-| G8-88 | `test_archive_pins.py:57` and `:149`, `:103` and `:159` | the two near-identical pairs; the owner keeps the second test of each (2026-12-17, answer 5), so this needs the owner's word and no commit | S | #102.23 |
-| G8-90 | `test_bootstrap.py:238`, which #105 moves to `gate/tests`; `support_install.py:45` | one builder of the stand-in interpreter for `pin_interpreter` and `pin_python` | M | — |
+| G8-88 | `test_archive_pins.py:57` and `:149`, `:103` and `:159` | one test for each of the two near-identical pairs. The owner keeps both tests of G8-17 and left this finding on the list on purpose (2026-12-17, ["The rules for test names before they go on"](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), 5) | S | `2e9ce0a6` |
+| G8-90 | `gate/tests/test_bootstrap.py:238`; `support_install.py:45` | one builder of the stand-in interpreter for `pin_interpreter` and `pin_python` | M | — |
 | G8-93 | `test_vulndb_fetch_refusals.py:80`, `:201`, `:226` | one `write_json` fake that fails the stamp's write | M | — |
 | G8-96 | `test_parity_handoff.py:40`, `test_tree_digest.py:58` | one recording spawn fake for `Children` and `Spawner` | M | — |
 | G8-97 | `test_toolchain_lines.py:24` | `REPO` is `support.REPO` | S | `f81cb9de` |
@@ -1000,88 +1000,92 @@ The 106 findings stand by directory, so a sprint that touches a package finds it
 | `a48bee13` | test(gate/ci/tests): the apidiff history test is removed; the merge-base rows test checks the same render for apidiff, and the nightly aging test the same fetch-depth lines | `main` |
 | `75dc13e9` | test(gate/toolchain/tests): the one-byte flips of the parity and exec-gate tests go through one support helper, flip_byte | `main` |
 | `bed5a06e` | test(gate/canary/tests): the left-running-processes break test is removed with its module; the reason tests check the same record shape exactly | `main` |
-| #102.1 | test(runner): the pytests rows' world, its passing module and its wrapper command are named for what they hold | #102 |
-| #102.2 | test(runner): the row tests import the pytests rows' world, its passing module, wrapper command, registry row and soundness lines, and the pinned smells config, from support_rows | #102 |
-| #102.3 | test(runner): the law delta, git and break-it tests take the test commits' git identity from the support module | #102 |
-| #102.4 | test(runner): the law, law delta, git and deps-row break-it tests join the modules of what they test | #102 |
-| #102.5 | test(runner): the vulndb tests take the synthetic OSV entry builder from support_vulndb | #102 |
-| #102.6 | test(runner): the vulns and deps tests take the copy check's fixtures, the fixed clock and the deps register's builders from their support modules | #102 |
-| #102.7 | test(runner): the apidiff row's package-removal and module-rename tests join the apidiff row's tests | #102 |
-| #102.8 | test(gate/toolchain/tests): the stamp-write failure test's module is named for the vulndb fetch refusals it checks | #102 |
-| #102.9 | test(gate/coverage/tests): the hand-derived classification lines are copied to the coverage tests' support module | #102 |
-| #102.10 | test(gate/coverage/tests): the classify and main tests read the classification lines from the support module, so test_main imports no test module | #102 |
-| #102.11 | test(gate/toolchain/tests): the vulndb fetch tests read their fixtures from support_vulndb_fetch, so no fetch test module imports another | #102 |
-| #102.12 | test(gate/toolchain/tests): the parity, FIFO, hand-off and tree-digest tests take the parity harness from support_parity, so none imports test_parity | #102 |
-| #102.13 | test(gate/toolchain/tests): exec_gate's tests are ExecGate, and Exec keeps the pinned interpreter and the recording execv they run on | #102 |
-| #102.14 | test(gate/toolchain/tests): the truncated-archive tests take the block size from tarfile and the tool's home from manifest.tool_home | #102 |
-| #102.15 | test(gate/toolchain/tests): the toolchain-line tests' own test under a Go move lives beside them, so canary's tests import no toolchain test module | #102 |
-| #102.16 | test(gate): the expect driver runs go list through support.tool_executable("go"); its copy, go(), is gone | #102 |
-| #102.17 | test(gate/baseline/tests): the regen parse, main and Tier-1 edge cases join test_regen as Parse, MainRefusals and RunTier1 | #102 |
-| #102.18 | test(runner): the unit row's tests are UnitWrapper, and Unit keeps the sources and the row run that the race and cpu tests read too | #102 |
-| #102.19 | test(runner): the Go rows' and the race row's tests take their worlds from support_go_rows, so no race test module imports test_rows_go | #102 |
-| #102.20 | test(gate): the not-built driver's test of a marker past the listed sprint is named for that, not for a sprint | #102 |
-| #102.21 | test(gate/toolchain/tests): the truncated-archive tests join test_install with their tar helper | #102 |
-| #102.22 | test(gate/toolchain/tests): the tree-child failure and reaped-group tests join test_tree_digest | #102 |
-| #102.23 | test(gate/toolchain/tests): the canary's archive-pins tests join the toolchain's test_archive_pins, beside the function they check | #102 |
-| #102.24 | test(gate/canary/tests): the summary's break tests join test_commands as SummaryBreaks, with the subtest block they read | #102 |
-| #102.25 | test(gate/canary/tests): the sort's reason and Go-candidate tests join test_sort, the failure-block and job-row tests test_commands | #102 |
-| #102.26 | test(gate/canary/tests): the Python floor's no-newer-line test joins test_candidate | #102 |
-| #102.27 | test(gate/canary/tests): the downloader's tests join test_feeds, and build's naming of its errors test_candidate | #102 |
-| #102.28 | test(gate/canary/tests): the summary's job-rule tests join test_summary | #102 |
-| #102.29 | test(gate/proofs/tests): the proofs row's wrapper tests and the drivers' world tests live with gate/proofs, as test_row and test_world | #102 |
-| #102.30 | test(gate/toolchain/tests): the vulndb fetch's other refusal tests join test_vulndb_fetch_refusals, with the database they build | #102 |
-| #102.31 | test(gate/baseline/tests): the regen tests' second corpus file and its rule are named for what they are, not numbered | #102 |
-| #102.32 | test(runner): the vulns row's world, its clean database and the entry it holds are copied into support_vulns | #102 |
-| #102.33 | test(runner): the vulns row's tests take its world from support_vulns, so no test module imports test_vulns_row | #102 |
-| #102.34 | test(runner): the vulndb, vulns row and tidy exit-code tests of test_fix_s11c4 join the modules of what they test | #102 |
-| #102.35 | test(runner): the vulns row's hostile-copy and decompression-bomb tests join the vulns row's tests | #102 |
-| #102.36 | test(runner): the waiver, teeth, docsync, known-issue and shim tests of test_breakit_s11c2 join the modules of what they test | #102 |
-| #102.37 | test(runner): the deps register's sprint and ref tests name their context, entry and faults apart from test_deps' own | #102 |
-| #102.38 | test(runner): the deps register's sprint and ref tests join test_deps | #102 |
-| #102.39 | test(runner): the rows package's start test moves to test_rows | #102 |
-| #102.40 | test(runner): the test of a found cell with a longer part number is named for what it asserts | #102 |
-| #102.41 | test(runner): the not-built test of a marker past the first listed row is named for that, not for a sprint | #102 |
-| #102.42 | test(runner): the ruff waiver tests read the committed ruff.toml through pinned_ruff_toml; its second copy in the module goes | #102 |
-| #102.43 | test(runner): the tests of a doc line's headings, fences and marker hunks are named for it: test_law_doc_line.py | #102 |
-| #102.44 | test(gate/baseline/tests): the regen tests' first corpus file and its rule are named for what they are, GROUPED_KEYS and ADMIN_SCOPE_GRANT | #102 |
-| #106.1 | test(runtime): the last four lifecycle tests stand under headers that say what each tests, an Activate before Close, a Remove another took first, an Activate once Close has begun and a repeated Drain; no section is called Install | #106 |
-| #106.2 | test(runtime): two failure messages say what their tests build, a NewBody that returns no body and a removed app's tombstone in the failed add's slot | #106 |
-| #106.3 | test(playback): the in-memory recording's and the recorder double's planted errors name the fault, not the helper that gives it | #106 |
-| #106.4 | test(runtime): the frames isParkedInSelect's goroutine must not be under are its parameter excluded | #106 |
-| #106.5 | test(playback): the live run's order per key is tested in live_per_key_order_test.go; ingest_test.go keeps the ingest step against the driver | #106 |
-| #106.6 | test(runtime): the router's hand-off, lifecycle, broadcast and stats tests and the shard's message tests stand beside the files they test; router_intake_internal_test.go keeps the intake's | #106 |
-| #106.7 | test(playback): a recorder that failed is never called again, tested on its own in TestAFailedRecorderIsNeverCalledAgain | #106 |
-| #106.8 | test(playback): TestRecorderCallOrder holds one scenario, the order of the calls; the failed recorder's is TestAFailedRecorderIsNeverCalledAgain alone | #106 |
-| #106.9 | test(playback): an output line's attribute is read by decoding the line, in attrJSON; the three hand-written scanners, attrOf's own, keyOfOutput's and outputKey, are gone | #106 |
-| #106.10 | test(playback): every live run of a log reads one clock of the log's stamps and one feeding loop; the two multi-part key runners, which differed only in the clock, are runLive | #106 |
-| #106.11 | test(runtime): each recorder double's comment says what keeps it apart from the others: no Flush, held records, a held Flush, or no state to measure | #106 |
-| #106.12 | test(playback): the recording kept in memory is memoryRecording, and the recorder that logs its calls is recorderSpy, each call a recorderCall | #106 |
-| #106.13 | test(validate): the two-stream grouped-key program's comment names its own parameters, aAttrs and bAttrs | #106 |
-| #106.14 | test(validate): the comment on the windows of a model built in Go drops a design row's id | #106 |
-| #106.15 | test(validate): the stream-graph cases are named by their time clause and producers, with no design row's id | #106 |
-| #106.16 | test(event): the decoder benchmarks' inputs are benchPayload, benchObjects, benchEscapedBodies, benchJSONValues and benchSyntaxFaults; scanSpans scans a payload for its spans | #106 |
-| #106.17 | test(expr): the Appendix F test is named for what it asserts: expr.Builtins holds the functions SPEC Appendix F lists | #106 |
-| #106.18 | test(parser): the register's validator entries are re-run in package parser, beside the register reader they come from | #106 |
-| #106.19 | test(parser): the register's validator-stage entries are read by validatorEntries, each a validatorEntry, unexported | #106 |
-| #106.20 | fix(playback): the multi-part live run drains once, so a first Drain that returns before its outputs are delivered is seen again | #106 |
-| #106.21 | test(playback): an output line that writes a member twice is no event's JSON to attrJSON, where the last of the two counted | #106 |
-| #107.1 | test(runner): the test of a module patching the shim's runner starts the shim with the row's own SHIM_FLAGS, not a copy of them | #107 |
-| #107.2 | test(runner): the smells row's fixtures are named for what they build: size_exclusion the allowlist entry, golangci_run one run of the linter | #107 |
-| #107.3 | test(runner): the summary tests' locals named old say which records they hold: the replaced one, an earlier attempt's, the current attempt's | #107 |
-| #107.4 | test(runner): the suppression tests' other two contexts are fixture_ctx with the fields that differ; ctx is repo_resolving_ctx, named for what differs | #107 |
-| #107.5 | test(gate/toolchain/tests): the failed stamp write's world is a vulndb- temporary directory, named for what it holds | #107 |
-| #107.6 | test(gate/toolchain/tests): the FIFO tests' hashing thread is hash-call, named for what it does | #107 |
-| #107.7 | test(gate): the vulns driver's tool path is tool_executable, as support's is, and the regen driver's go directory pinned_go_bin_dir | #107 |
-| #107.8 | test(gate): the pinned go's directory is copied into the drivers' support module, beside the other pinned tools' paths | #107 |
-| #107.9 | test(gate): the vulns and regen drivers find the pinned tools through support; their own copies go | #107 |
-| #107.10 | test(runner): the doc line's tests at a section's boundary join DocLine, and read its flag | #107 |
-| #107.11 | test(runner): test_law_doc_line's class is DocLineHeadingsAndMarkers, apart from test_law's DocLine | #107 |
-| #107.12 | test(runner): test_law's DocLine joins test_law_doc_line, so one module holds the doc line's tests | #107 |
-| #107.13 | test(gate/toolchain/tests): the installer's stamp test joins ArchivePinsTest, on the archive its other tests read | #107 |
-| #107.14 | test(gate): the conformance row's proofs are ConformancePlanted and the tripwire row's TripwirePlanted, named for the rows they prove | #107 |
-| #107.15 | test(gate): the determinism row's planted failure is DeterminismPlanted, apart from the tripwire row's | #107 |
-| #107.16 | test(runner): the apidiff tests on a removed package and a renamed module build on Apidiff's base, commit and output | #107 |
-| #107.17 | test(runner): the summary tests' put_record puts one record in an artifact; set, its old name, hid the builtin | #107 |
-| #107.18 | test(runner): the hostile copies' tests are HostileCopyRow, in _Row's world; the second copy of its set-up goes | #107 |
-| #107.19 | test(runner): the synthetic vulnerability record of the vulndb tests is built by db_entry, named for what it makes | #107 |
-| #107.20 | test(gate): the shim's tests start it with the rows' own flags, so a weaker flag in the rows turns them red | #107 |
+| `f10eec14` | test(runner): the pytests rows' world, its passing module and its wrapper command are named for what they hold | `main` |
+| `05115a23` | test(runner): the row tests import the pytests rows' world, its passing module, wrapper command, registry row and soundness lines, and the pinned smells config, from support_rows | `main` |
+| `55f28218` | test(runner): the law delta, git and break-it tests take the test commits' git identity from the support module | `main` |
+| `4cdceab3` | test(runner): the law, law delta, git and deps-row break-it tests join the modules of what they test | `main` |
+| `fc6b01c4` | test(runner): the vulndb tests take the synthetic OSV entry builder from support_vulndb | `main` |
+| `d659b7f0` | test(runner): the vulns and deps tests take the copy check's fixtures, the fixed clock and the deps register's builders from their support modules | `main` |
+| `fedb11d3` | test(runner): the apidiff row's package-removal and module-rename tests join the apidiff row's tests | `main` |
+| `d1156278` | test(gate/toolchain/tests): the stamp-write failure test's module is named for the vulndb fetch refusals it checks | `main` |
+| `9b623bda` | test(gate/coverage/tests): the hand-derived classification lines are copied to the coverage tests' support module | `main` |
+| `10e6c65f` | test(gate/coverage/tests): the classify and main tests read the classification lines from the support module, so test_main imports no test module | `main` |
+| `da7ca65d` | test(gate/toolchain/tests): the vulndb fetch tests read their fixtures from support_vulndb_fetch, so no fetch test module imports another | `main` |
+| `c3c7d53a` | test(gate/toolchain/tests): the parity, FIFO, hand-off and tree-digest tests take the parity harness from support_parity, so none imports test_parity | `main` |
+| `39d5d0c4` | test(gate/toolchain/tests): exec_gate's tests are ExecGate, and Exec keeps the pinned interpreter and the recording execv they run on | `main` |
+| `9a5b7a9f` | test(gate/toolchain/tests): the truncated-archive tests take the block size from tarfile and the tool's home from manifest.tool_home | `main` |
+| `87e1bca7` | test(gate/toolchain/tests): the toolchain-line tests' own test under a Go move lives beside them, so canary's tests import no toolchain test module | `main` |
+| `aeabd746` | test(gate): the expect driver runs go list through support.tool_executable("go"); its copy, go(), is gone | `main` |
+| `c3be5b53` | test(gate/baseline/tests): the regen parse, main and Tier-1 edge cases join test_regen as Parse, MainRefusals and RunTier1 | `main` |
+| `3648cbfc` | test(runner): the unit row's tests are UnitWrapper, and Unit keeps the sources and the row run that the race and cpu tests read too | `main` |
+| `90291df7` | test(runner): the Go rows' and the race row's tests take their worlds from support_go_rows, so no race test module imports test_rows_go | `main` |
+| `cb680048` | test(gate): the not-built driver's test of a marker past the listed sprint is named for that, not for a sprint | `main` |
+| `57aecef4` | test(gate/toolchain/tests): the truncated-archive tests join test_install with their tar helper | `main` |
+| `b184fb6c` | test(gate/toolchain/tests): the tree-child failure and reaped-group tests join test_tree_digest | `main` |
+| `2e9ce0a6` | test(gate/toolchain/tests): the canary's archive-pins tests join the toolchain's test_archive_pins, beside the function they check | `main` |
+| `20f95d1a` | test(gate/canary/tests): the summary's break tests join test_commands as SummaryBreaks, with the subtest block they read | `main` |
+| `72c4192a` | test(gate/canary/tests): the sort's reason and Go-candidate tests join test_sort, the failure-block and job-row tests test_commands | `main` |
+| `21ace130` | test(gate/canary/tests): the Python floor's no-newer-line test joins test_candidate | `main` |
+| `2c449cbe` | test(gate/canary/tests): the downloader's tests join test_feeds, and build's naming of its errors test_candidate | `main` |
+| `7d1c906f` | test(gate/canary/tests): the summary's job-rule tests join test_summary | `main` |
+| `04ef8189` | test(gate/proofs/tests): the proofs row's wrapper tests and the drivers' world tests live with gate/proofs, as test_row and test_world | `main` |
+| `fe052b41` | test(gate/toolchain/tests): the vulndb fetch's other refusal tests join test_vulndb_fetch_refusals, with the database they build | `main` |
+| `c2105d01` | test(gate/baseline/tests): the regen tests' second corpus file and its rule are named for what they are, not numbered | `main` |
+| `b728e4b5` | test(runner): the vulns row's world, its clean database and the entry it holds are copied into support_vulns | `main` |
+| `1114cd4e` | test(runner): the vulns row's tests take its world from support_vulns, so no test module imports test_vulns_row | `main` |
+| `4efa052f` | test(runner): the vulndb, vulns row and tidy exit-code tests of test_fix_s11c4 join the modules of what they test | `main` |
+| `71455e20` | test(runner): the vulns row's hostile-copy and decompression-bomb tests join the vulns row's tests | `main` |
+| `60646adb` | test(runner): the waiver, teeth, docsync, known-issue and shim tests of test_breakit_s11c2 join the modules of what they test | `main` |
+| `51921a14` | test(runner): the deps register's sprint and ref tests name their context, entry and faults apart from test_deps' own | `main` |
+| `0d90bdc3` | test(runner): the deps register's sprint and ref tests join test_deps | `main` |
+| `c3f30c2a` | test(runner): the rows package's start test moves to test_rows | `main` |
+| `a42a4fd2` | test(runner): the test of a found cell with a longer part number is named for what it asserts | `main` |
+| `5638deb2` | test(runner): the not-built test of a marker past the first listed row is named for that, not for a sprint | `main` |
+| `24e7e9de` | test(runner): the ruff waiver tests read the committed ruff.toml through pinned_ruff_toml; its second copy in the module goes | `main` |
+| `f251341a` | test(runner): the tests of a doc line's headings, fences and marker hunks are named for it: test_law_doc_line.py | `main` |
+| `e9f1d812` | test(gate/baseline/tests): the regen tests' first corpus file and its rule are named for what they are, GROUPED_KEYS and ADMIN_SCOPE_GRANT | `main` |
+| `a2ef387d` | test(runtime): the last four lifecycle tests stand under headers that say what each tests, an Activate before Close, a Remove another took first, an Activate once Close has begun and a repeated Drain; no section is called Install | `main` |
+| `6f2f5529` | test(runtime): two failure messages say what their tests build, a NewBody that returns no body and a removed app's tombstone in the failed add's slot | `main` |
+| `8c2c152b` | test(playback): the in-memory recording's and the recorder double's planted errors name the fault, not the helper that gives it | `main` |
+| `c59257de` | test(runtime): the frames isParkedInSelect's goroutine must not be under are its parameter excluded | `main` |
+| `40b5718c` | test(playback): the live run's order per key is tested in live_per_key_order_test.go; ingest_test.go keeps the ingest step against the driver | `main` |
+| `ec18db58` | test(runtime): the router's hand-off, lifecycle, broadcast and stats tests and the shard's message tests stand beside the files they test; router_intake_internal_test.go keeps the intake's | `main` |
+| `0eaf6c4f` | test(playback): a recorder that failed is never called again, tested on its own in TestAFailedRecorderIsNeverCalledAgain | `main` |
+| `db5065eb` | test(playback): TestRecorderCallOrder holds one scenario, the order of the calls; the failed recorder's is TestAFailedRecorderIsNeverCalledAgain alone | `main` |
+| `70effdc3` | test(playback): an output line's attribute is read by decoding the line, in attrJSON; the three hand-written scanners, attrOf's own, keyOfOutput's and outputKey, are gone | `main` |
+| `d0856b25` | test(playback): every live run of a log reads one clock of the log's stamps and one feeding loop; the two multi-part key runners, which differed only in the clock, are runLive | `main` |
+| `6901a646` | test(runtime): each recorder double's comment says what keeps it apart from the others: no Flush, held records, a held Flush, or no state to measure | `main` |
+| `9f410862` | test(playback): the recording kept in memory is memoryRecording, and the recorder that logs its calls is recorderSpy, each call a recorderCall | `main` |
+| `5bc4dad3` | test(validate): the two-stream grouped-key program's comment names its own parameters, aAttrs and bAttrs | `main` |
+| `d7b4cb19` | test(validate): the comment on the windows of a model built in Go drops a design row's id | `main` |
+| `529c4ff3` | test(validate): the stream-graph cases are named by their time clause and producers, with no design row's id | `main` |
+| `cd880099` | test(event): the decoder benchmarks' inputs are benchPayload, benchObjects, benchEscapedBodies, benchJSONValues and benchSyntaxFaults; scanSpans scans a payload for its spans | `main` |
+| `964f1e21` | test(expr): the Appendix F test is named for what it asserts: expr.Builtins holds the functions SPEC Appendix F lists | `main` |
+| `669ee7e5` | test(parser): the register's validator entries are re-run in package parser, beside the register reader they come from | `main` |
+| `0900a721` | test(parser): the register's validator-stage entries are read by validatorEntries, each a validatorEntry, unexported | `main` |
+| `517a24b8` | fix(playback): the multi-part live run drains once, so a first Drain that returns before its outputs are delivered is seen again | `main` |
+| `dd5a7fdf` | test(playback): an output line that writes a member twice is no event's JSON to attrJSON, where the last of the two counted | `main` |
+| `9944aa50` | test(proofs): the coverage-inclusion row's two drivers are named for the row: test_coverage_inclusion_below_floor.py and test_coverage_inclusion_no_tests.py | `main` |
+| `b0444ba3` | test(runner): the test of a module patching the shim's runner starts the shim with the row's own SHIM_FLAGS, not a copy of them | `main` |
+| `f96feabe` | test(runner): the smells row's fixtures are named for what they build: size_exclusion the allowlist entry, golangci_run one run of the linter | `main` |
+| `4a3ec44f` | test(runner): the summary tests' locals named old say which records they hold: the replaced one, an earlier attempt's, the current attempt's | `main` |
+| `0119bfee` | test(runner): the suppression tests' other two contexts are fixture_ctx with the fields that differ; ctx is repo_resolving_ctx, named for what differs | `main` |
+| `db39f7b9` | test(gate/toolchain/tests): the failed stamp write's world is a vulndb- temporary directory, named for what it holds | `main` |
+| `27c7bc9a` | test(gate/toolchain/tests): the FIFO tests' hashing thread is hash-call, named for what it does | `main` |
+| `616c8804` | test(gate): the vulns driver's tool path is tool_executable, as support's is, and the regen driver's go directory pinned_go_bin_dir | `main` |
+| `8e7b81d1` | test(gate): the pinned go's directory is copied into the drivers' support module, beside the other pinned tools' paths | `main` |
+| `0d994c92` | test(gate): the vulns and regen drivers find the pinned tools through support; their own copies go | `main` |
+| `2e300851` | test(runner): the doc line's tests at a section's boundary join DocLine, and read its flag | `main` |
+| `7ad8831e` | test(runner): test_law_doc_line's class is DocLineHeadingsAndMarkers, apart from test_law's DocLine | `main` |
+| `b4d2d7ec` | test(runner): test_law's DocLine joins test_law_doc_line, so one module holds the doc line's tests | `main` |
+| `0294d2e0` | test(gate/toolchain/tests): the installer's stamp test joins ArchivePinsTest, on the archive its other tests read | `main` |
+| `d3f817b0` | test(gate): the conformance row's proofs are ConformancePlanted and the tripwire row's TripwirePlanted, named for the rows they prove | `main` |
+| `e5aa70a9` | test(gate): the determinism row's planted failure is DeterminismPlanted, apart from the tripwire row's | `main` |
+| `a811eb5f` | test(runner): the apidiff tests on a removed package and a renamed module build on Apidiff's base, commit and output | `main` |
+| `5d3b54f1` | test(runner): the summary tests' put_record puts one record in an artifact; set, its old name, hid the builtin | `main` |
+| `54102e76` | test(runner): the hostile copies' tests are HostileCopyRow, in _Row's world; the second copy of its set-up goes | `main` |
+| `016e309b` | test(runner): the synthetic vulnerability record of the vulndb tests is built by db_entry, named for what it makes | `main` |
+| `292e913f` | test(gate): the shim's tests start it with the rows' own flags, so a run that lost -W error turns them red | `main` |
+| `9e50acc1` | test(gate): the conformance row's proof driver is test_conformance_planted.py, named for the row it proves; expect, its old name, is no row | `main` |
+| `9ec89aac` | test(gate): the determinism row's planted failure has a driver of its own, test_determinism_planted.py; the proofs row's floor counts it, 20 | `main` |
+| `22b013fa` | test(gate): the tripwire driver holds the tripwire row's proofs alone; the determinism row's, now in test_determinism_planted.py, goes from it | `main` |
