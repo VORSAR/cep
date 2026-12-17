@@ -51,7 +51,8 @@ func isRecorderIdle(creator string) bool {
 }
 
 // gatedRecorder is a Recorder whose every call writes one line after the gate opens; the first call closes entered. It
-// counts the lines written and the line count at its last Flush.
+// counts the lines written and the line count at its last Flush. It holds the records and lets Flush pass, where
+// heldFlushRecorder does the opposite: a queue fills behind a held record, and Remove waits behind a held Flush.
 type gatedRecorder struct {
 	entered chan struct{}
 	gate    chan struct{}
@@ -357,7 +358,8 @@ func (g *inflightGate) cgRead() (closing bool, n int) {
 }
 
 // heldFlushRecorder is a Recorder whose record calls return at once, counted, and whose every Flush closes entered,
-// calls onFlush (when set) and blocks until release.
+// calls onFlush (when set) and blocks until release: gatedRecorder's opposite, for the waits on a recording that is
+// written but not flushed.
 type heldFlushRecorder struct {
 	onFlush func()
 	entered chan struct{}
@@ -582,6 +584,8 @@ var goneAppEdits = map[string]func(w *inPlaceRouter){
 }
 
 // acceptingRecorder is a Recorder that accepts every call; the tests read the app's recording queue, never the Recorder.
+// It holds no state and takes no lock: the allocation pins and the benchmarks measure the runtime with it, so a double
+// that counts or logs would be measured too.
 type acceptingRecorder struct{}
 
 func (acceptingRecorder) Header(int64) error                            { return nil }
