@@ -325,8 +325,7 @@ func compareRuleT(path string, before, after []byte, m *renameMap) (differ, refu
 			continue
 		}
 		located = append(located, locatedLiteral{i, offset, edit})
-		line, _, _ := bytes.Cut(before[bytes.LastIndexByte(before[:offset], '\n')+1:], []byte("\n"))
-		if refusal := literalTokenRefusal(i, edit, m, line); refusal != "" {
+		if refusal := literalTokenRefusal(i, edit, m, before, offset); refusal != "" {
 			refused = append(refused, refusal)
 		}
 	}
@@ -396,30 +395,20 @@ func splitsWord(body []byte, place int) bool {
 	return 0 < place && place < len(body) && isIdentifierByte(body[place-1]) && isIdentifierByte(body[place])
 }
 
-// literalTokenRefusal applies the token rule to the text between the quotes of edit's literal, which is on line; a
-// literals-only map's listed edit is itself the change it allows.
-func literalTokenRefusal(i int, edit literalEdit, m *renameMap, line []byte) string {
+// literalTokenRefusal applies the token rule to the text between the quotes of edit's literal, which is at offset of
+// the file's bytes before; a literals-only map's listed edit is itself the change it allows. A package of a row that a
+// moved test shares with one that does not go with it is refused.
+func literalTokenRefusal(i int, edit literalEdit, m *renameMap, before []byte, offset int) string {
 	pairs := renamePairs(m)
-	addMovedTestPairs(edit, m, line, pairs)
+	if stranger, to := addMovedTestPairs(edit, m, before, offset, pairs); stranger != "" {
+		return fmt.Sprintf(`literals[%d]: "%s" → "%s": the row also names %s, which does not go to %s; give that test `+
+			"a row of its own", i, edit.from, edit.to, stranger, to)
+	}
 	reason, ok := applyTokenRule(betweenQuotes(edit.from), betweenQuotes(edit.to), pairs)
 	if ok || m.isLiteralsOnly() {
 		return ""
 	}
 	return fmt.Sprintf(`literals[%d]: "%s" → "%s" is not a rename under this map (%s)`, i, edit.from, edit.to, reason)
-}
-
-// addMovedTestPairs adds the differing elements of the two directories of each Go move when edit's literal is the
-// first and line names a test of the move: a data file's row goes with its test, and no other row changes.
-func addMovedTestPairs(edit literalEdit, m *renameMap, line []byte, pairs map[string][]string) {
-	for _, mv := range m.moves {
-		named := slices.ContainsFunc(mv.decls, func(d string) bool {
-			o, ok := parseTestObject(d)
-			return ok && isRunTestName(o.name) && bytes.Contains(line, []byte(`"`+o.name+`"`))
-		})
-		if named && betweenQuotes(edit.from) == mv.from {
-			addDifferingElements(mv.from, mv.to, "/", func(old, to string) { pairs[old] = append(pairs[old], to) })
-		}
-	}
 }
 
 // betweenQuotes strips the outer quote characters of a whole quoted token; other text is returned as is.
