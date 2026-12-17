@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the ruff waiver tests read the committed ruff.toml through pinned_ruff_toml; its second copy in the module goes",
+  "changed": [
+    {
+      "id": "py:gate.runner.tests.test_suppressions.RuffPinReadsEveryWaiver.test_a_per_file_ignore_without_an_entry_is_red",
+      "finding": "G8-81",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-87.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_suppressions.RuffPinReadsEveryWaiver.test_a_top_level_ignore_is_red",
+      "finding": "G8-81",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-87.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_suppressions.RuffPinReadsEveryWaiver.test_a_top_level_extend_ignore_is_red",
+      "finding": "G8-81",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-87.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_suppressions.RuffPinReadsEveryWaiver.test_a_top_level_per_file_ignores_is_red",
+      "finding": "G8-81",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-87.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_suppressions.RuffPinReadsEveryWaiver.test_a_waiver_in_an_extended_file_is_red",
+      "finding": "G8-81",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-87.json"
+        ]
+      }
+    }
+  ]
+}

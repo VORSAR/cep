@@ -884,15 +884,6 @@ class FmtSkipWhitespace(unittest.TestCase):
                 self.assertTrue(any(p in comment for p in suppressions.PREFILTER), comment)
 
 
-def _pinned_ruff_toml() -> str:
-    """The committed ruff.toml up to its per-file waivers: the ruff pin holds the whole document, so each case adds
-    its waiver to the pinned document rather than to a one-line one."""
-    with open(os.path.join(support.REPO, "ruff.toml"), encoding="utf-8") as f:
-        text = f.read()
-    return text[: text.index("[lint.per-file-ignores]")]
-
-
-SELECT = _pinned_ruff_toml()
 TOP = "ruff.toml sets top-level {key}: write per-file waivers under [lint] (ruff deprecates it)"
 EXTEND = "ruff.toml sets extend: the ruff pin reads ruff.toml alone; write every setting there"
 
@@ -915,26 +906,30 @@ class RuffPinReadsEveryWaiver(support.GateTest):
 
     def test_a_per_file_ignore_without_an_entry_is_red(self):
         self.assertEqual(
-            self.pin(SELECT + '[lint.per-file-ignores]\n"gate/x.py" = ["TID251"]\n'),
+            self.pin(pinned_ruff_toml() + '[lint.per-file-ignores]\n"gate/x.py" = ["TID251"]\n'),
             ["ruff.toml waives TID251 for gate/x.py without an entry in tools/allowlists/ruff.json"],
         )
 
     def test_a_top_level_ignore_is_red(self):
-        self.assertEqual(self.pin('ignore = ["TID251"]\n' + SELECT), [TOP.format(key="ignore")])
+        self.assertEqual(self.pin('ignore = ["TID251"]\n' + pinned_ruff_toml()), [TOP.format(key="ignore")])
 
     def test_a_top_level_extend_ignore_is_red(self):
-        self.assertEqual(self.pin('extend-ignore = ["TID251"]\n' + SELECT), [TOP.format(key="extend-ignore")])
+        self.assertEqual(
+            self.pin('extend-ignore = ["TID251"]\n' + pinned_ruff_toml()), [TOP.format(key="extend-ignore")]
+        )
 
     def test_a_top_level_per_file_ignores_is_red(self):
         # the table after the top-level keys, so the waiver is the document's only change
         self.assertEqual(
-            self.pin(SELECT + '\n[per-file-ignores]\n"gate/x.py" = ["TID251"]\n'), [TOP.format(key="per-file-ignores")]
+            self.pin(pinned_ruff_toml() + '\n[per-file-ignores]\n"gate/x.py" = ["TID251"]\n'),
+            [TOP.format(key="per-file-ignores")],
         )
 
     def test_a_waiver_in_an_extended_file_is_red(self):
         self.assertEqual(
             self.pin(
-                'extend = "docs/base.toml"\n' + SELECT, base='[lint.per-file-ignores]\n"gate/x.py" = ["TID251"]\n'
+                'extend = "docs/base.toml"\n' + pinned_ruff_toml(),
+                base='[lint.per-file-ignores]\n"gate/x.py" = ["TID251"]\n',
             ),
             [EXTEND],
         )
