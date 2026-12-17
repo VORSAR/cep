@@ -153,6 +153,6 @@ func TestBuildReturnsARuleBuildError(t *testing.T) {
 	app.Rules[0].NewBody = func(func(event.Event)) partition.Body { return nil }
 	r, err := build(Config{Shards: 2}, []App{app})
 	if r != nil || err == nil || !strings.Contains(err.Error(), `app 0 rule 0 ("pass"): partition:`) {
-		t.Fatalf("build with a panicking NewBody: %v, %v; want no runtime and the rule's build error", r, err)
+		t.Fatalf("build with a NewBody that returns no body: %v, %v; want no runtime and the rule's build error", r, err)
 	}
 }

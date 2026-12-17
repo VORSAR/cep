@@ -414,7 +414,7 @@ func TestAddRollsBackWhenOneShardFails(t *testing.T) {
 		t.Errorf("the next Add's id %d; want 1 (the failed add consumed 0)", id)
 	}
 	if err := r.Send(ctx, 0, rtEv(0, rtAt(1), rtStr("a"))); !errors.Is(err, runtime.ErrRemoved) {
-		t.Errorf("Send to the failed add's id: %v; want ErrRemoved (a nil slot)", err)
+		t.Errorf("Send to the failed add's id: %v; want ErrRemoved (the slot holds a removed app's tombstone)", err)
 	}
 	rtSend(t, ctx, r, id, rtEv(0, rtAt(1), rtStr("a")))
 	rtDrain(t, ctx, r, id)

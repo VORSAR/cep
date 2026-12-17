@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): two failure messages say what their tests build, a NewBody that returns no body and a removed app's tombstone in the failed add's slot",
+  "literals": [
+    {
+      "file": "internal/runtime/build_internal_test.go",
+      "line": 156,
+      "from": "build with a panicking NewBody: %v, %v; want no runtime and the rule's build error",
+      "to": "build with a NewBody that returns no body: %v, %v; want no runtime and the rule's build error",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestBuildReturnsARuleBuildError"
+      ]
+    },
+    {
+      "file": "internal/runtime/lifecycle_test.go",
+      "line": 417,
+      "from": "Send to the failed add's id: %v; want ErrRemoved (a nil slot)",
+      "to": "Send to the failed add's id: %v; want ErrRemoved (the slot holds a removed app's tombstone)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestAddRollsBackWhenOneShardFails"
+      ]
+    }
+  ]
+}
