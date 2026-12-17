@@ -116,3 +116,64 @@ func TestMoveBetweenTestMainsThatReadTheirDirectoryDiffers(t *testing.T) {
 	runMainCases(t, []mainCase{{"a build constraint", tagged, testMainFile("q", "", "", ""), ownSetup(),
 		"harness p -> q: testmain is built under !race before and none after"}})
 }
+
+// Two TestMains that read alike, each reading the name of its binary or of its package, run the moved test differently:
+// q's sets nothing up where p's did.
+func TestMoveBetweenTestMainsThatReadTheirOwnNameDiffers(t *testing.T) {
+	t.Parallel()
+	const r, fmts, texts = "\t\"example.com/m/r\"\n", "\t\"fmt\"\n", "\t\"strings\"\n"
+	main := func(name, imports, decls, body, differs string) mainCase {
+		if differs != "" {
+			differs = "harness p -> q: testmain " + differs
+		}
+		return mainCase{name, testMainFile("p", imports, decls, body), testMainFile("q", imports, decls, body), ownSetup(),
+			differs}
+	}
+	const binary, own = ", which names the test binary or the package it runs in", "type loc struct{}\n"
+	runMainCases(t, []mainCase{
+		main("the binary's name", texts+r, "", `if strings.HasSuffix(os.Args[0], "p.test") { r.Setup() }`,
+			"reads os.Args (p/main_test.go:12)"+binary),
+		main("the binary's path in a helper", texts+r, "func name() string { s, _ := os.Executable(); return s }\n",
+			`if strings.HasSuffix(name(), "p.test") { r.Setup() }`, "reads os.Executable (p/main_test.go:10)"+binary),
+		main("the binary's name in a method fmt calls", fmts+r, own+"\nfunc (loc) String() string { return os.Args[0] }\n",
+			"r.Mode = fmt.Sprint(loc{})", "reads os.Args (p/main_test.go:12)"+binary),
+		main("the flag set's name", "\t\"flag\"\n"+r, "", "r.Mode = flag.CommandLine.Name()",
+			"reads flag.CommandLine (p/main_test.go:12)"+binary),
+		main("its type's name", fmts+r, own, `if fmt.Sprintf("%T", loc{}) == "p.loc" { r.Setup() }`,
+			"reads fmt.Sprintf (p/main_test.go:13)"+binary),
+		main("its type's name by reflection", "\t\"reflect\"\n"+r, own, "r.Mode = reflect.TypeFor[loc]().String()",
+			"reads reflect.String (p/main_test.go:13)"+binary),
+		main("the arguments it replaces", r, "", `args := os.Args; os.Args = []string{"x"}; r.Setup(); os.Args = args`, ""),
+		main("another package's type's name", fmts+r, "", `r.Mode = fmt.Sprintf("%T", r.State{})`, ""),
+		main("its type's fields", fmts+r, own, "r.Mode = fmt.Sprint(loc{})", ""),
+	})
+}
+
+// An unexported name is another in each package, so two TestMains that ask a value for an unexported method find it in
+// one package alone.
+func TestMoveBetweenTestMainsThatAskForAnUnexportedNameDiffers(t *testing.T) {
+	t.Parallel()
+	const s = "\t\"example.com/m/s\"\n"
+	more := ownSetup()
+	more["s/s.go"] = "package s\n\nvar v any\n\nfunc Any() any { return v }\n\nfunc Put(x any) { v = x }\n"
+	more["p/up.go"] = "package p\n\nimport \"example.com/m/s\"\n\ntype T struct{}\n\nfunc (T) up() { Setup() }\n\n" +
+		"func Put() { s.Put(T{}) }\n\nfunc Up(x any) bool { _, ok := x.(interface{ down() }); return ok }\n"
+	main := func(name, decls, body, differs string) mainCase {
+		if differs != "" {
+			differs = "harness p -> q: testmain" + differs
+		}
+		return mainCase{name, testMainFile("p", s, decls, body), testMainFile("q", s, decls, body), more, differs}
+	}
+	runMainCases(t, []mainCase{
+		main("a method", "", "if c, ok := s.Any().(interface{ up() }); ok { c.up() }",
+			" writes an interface with the method up (p/main_test.go:11), which is another method in another package"),
+		main("a method by a named interface", "type upper interface{ up() }\n", "if c, ok := s.Any().(upper); ok { c.up() }",
+			" writes an interface with the method up (p/main_test.go:9)"),
+		main("a field of an unnamed struct", "", "_, ok := s.Any().(struct{ n int }); s.Put(ok)",
+			" lets a struct type with the field n be seen (p/main_test.go:11)"),
+		main("a method its package asks for", "type own struct{}\n\nfunc (own) down() {}\n", "s.Put(own{})",
+			"'s own has the method down, which an interface of p/p (p/up.go) asks for"),
+		main("an exported method", "", "if c, ok := s.Any().(interface{ Up() }); ok { c.Up() }", ""),
+		main("a method nothing asks for", "type own struct{}\n\nfunc (own) up() {}\n", "own{}.up(); s.Put(1)", ""),
+	})
+}

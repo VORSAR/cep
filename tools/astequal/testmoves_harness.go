@@ -14,9 +14,12 @@ import (
 // registered once at to; check 3, a move commit changes no harness, the moved and copied flag variables left out. Each
 // move's binaryRefusals join them.
 func (mp *moveProof) harnessLines() (printed, differ, refused []string) {
-	dirs := map[string]bool{}
-	for _, mv := range mp.m.moves {
+	dirs, reads := map[string]bool{}, make([][]string, len(mp.m.moves))
+	for i, mv := range mp.m.moves {
 		dirs[mv.from], dirs[mv.to] = true, true
+		if mv.from != mv.to {
+			reads[i] = mp.mainReadLines(mv) // before the rewrite, which spells an exported name as its key
+		}
 	}
 	kb, ka := newSymbolicKeyer(mp.bc, map[string]string{}), newSymbolicKeyer(mp.ac, map[string]string{})
 	rb, ra := rewriteToSymbolicKeys(mp.bc, kb, dirs), rewriteToSymbolicKeys(mp.ac, ka, dirs)
@@ -41,10 +44,10 @@ func (mp *moveProof) harnessLines() (printed, differ, refused []string) {
 		e := entryHarness{b: hb[mv.from], a: ha[mv.to]}
 		if mv.from != mv.to {
 			e.bh, e.ah = entryHelpers(rb, mv.from, movedBefore), entryHelpers(ra, mv.to, movedAfter)
-			differ = append(differ, mp.mainReadLines(mv)...)
 		}
 		p, d, r := entryHarnessLines(mv, e, moved)
-		printed, differ, refused = append(printed, p...), append(differ, d...), append(refused, r...)
+		printed, differ = append(printed, p...), slices.Concat(differ, reads[i], d)
+		refused = append(refused, r...)
 	}
 	return printed, append(differ, harnessChangeLines(dirs, hb, ha, moved)...), refused
 }
