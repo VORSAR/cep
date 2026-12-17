@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the in-memory recording's and the recorder double's planted errors name the fault, not the helper that gives it",
+  "literals": [
+    {
+      "file": "internal/playback/recorder_test.go",
+      "line": 104,
+      "from": "rcRec: the disk is full",
+      "to": "the disk is full",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestAPayloadWhoseCleanedTextOutgrowsTheLineIsRejectedOrReplays",
+        "go:github.com/vorsar/cep/internal/playback.TestATextInvisiblesKeyPartReplaysAsLive",
+        "go:github.com/vorsar/cep/internal/playback.TestATickPastTheYear9999NeverLeavesAnUnreadableRecording",
+        "go:github.com/vorsar/cep/internal/playback.TestArrivalRecordingReplaysByteForByte",
+        "go:github.com/vorsar/cep/internal/playback.TestConcurrentPayloadSendsReplayToTheLiveOutputs",
+        "go:github.com/vorsar/cep/internal/playback.TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly",
+        "go:github.com/vorsar/cep/internal/playback.TestOverflowDropsTheEventForThatRuleOnly",
+        "go:github.com/vorsar/cep/internal/playback.TestRecorderFailureLeavesDetectionRunning",
+        "go:github.com/vorsar/cep/internal/playback.TestRecorderReplayGivesTheLiveRun",
+        "go:github.com/vorsar/cep/internal/playback.TestRecordingStampsNeverFallBelowTheStart",
+        "go:github.com/vorsar/cep/internal/playback.TestRecordingStatsCountOneRecordPerWrittenLine",
+        "go:github.com/vorsar/cep/internal/playback.TestSendOfABatchIDLongerThanARecordingLineIsRefusedOrRecorded",
+        "go:github.com/vorsar/cep/internal/playback.TestTableWriteOfARowLongerThanARecordingLineIsRefusedOrRecorded",
+        "go:github.com/vorsar/cep/internal/playback.TestTheDeepestAcceptedPayloadAndObjectRecordAndReplay"
+      ]
+    },
+    {
+      "file": "internal/playback/recorder_test.go",
+      "line": 107,
+      "from": "rcRec: written after a failure",
+      "to": "written after a failure",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestAPayloadWhoseCleanedTextOutgrowsTheLineIsRejectedOrReplays",
+        "go:github.com/vorsar/cep/internal/playback.TestATextInvisiblesKeyPartReplaysAsLive",
+        "go:github.com/vorsar/cep/internal/playback.TestATickPastTheYear9999NeverLeavesAnUnreadableRecording",
+        "go:github.com/vorsar/cep/internal/playback.TestArrivalRecordingReplaysByteForByte",
+        "go:github.com/vorsar/cep/internal/playback.TestConcurrentPayloadSendsReplayToTheLiveOutputs",
+        "go:github.com/vorsar/cep/internal/playback.TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly",
+        "go:github.com/vorsar/cep/internal/playback.TestOverflowDropsTheEventForThatRuleOnly",
+        "go:github.com/vorsar/cep/internal/playback.TestRecorderFailureLeavesDetectionRunning",
+        "go:github.com/vorsar/cep/internal/playback.TestRecorderReplayGivesTheLiveRun",
+        "go:github.com/vorsar/cep/internal/playback.TestRecordingStampsNeverFallBelowTheStart",
+        "go:github.com/vorsar/cep/internal/playback.TestRecordingStatsCountOneRecordPerWrittenLine",
+        "go:github.com/vorsar/cep/internal/playback.TestSendOfABatchIDLongerThanARecordingLineIsRefusedOrRecorded",
+        "go:github.com/vorsar/cep/internal/playback.TestTableWriteOfARowLongerThanARecordingLineIsRefusedOrRecorded",
+        "go:github.com/vorsar/cep/internal/playback.TestTheDeepestAcceptedPayloadAndObjectRecordAndReplay"
+      ]
+    },
+    {
+      "file": "internal/playback/recorder_test.go",
+      "line": 326,
+      "from": "rcDouble: refused",
+      "to": "the recorder's planted refusal",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestRecorderCallOrder"
+      ]
+    }
+  ]
+}
