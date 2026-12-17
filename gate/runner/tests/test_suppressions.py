@@ -7,6 +7,7 @@ suppression policy and checked with their context and the linter injected as ena
 """
 
 import contextlib
+import dataclasses
 import json
 import os
 import re
@@ -142,18 +143,9 @@ HONOURED = (
 )
 
 
-def ctx(tier: str = "T2") -> allowlists.EntryContext:
-    def resolve(ref: str) -> str:
-        return anchors.resolves(ref, read_repo)
-
-    return allowlists.EntryContext(
-        today=TODAY,
-        tier=tier,
-        order=ORDER,
-        current=sprintid.parse("S1.1c-2"),
-        issues=frozenset({"S3.3-2-1"}),
-        resolve=resolve,
-    )
+def repo_resolving_ctx() -> allowlists.EntryContext:
+    """fixture_ctx with refs resolved in this repository: the policy's examples cite a real heading."""
+    return dataclasses.replace(fixture_ctx(), resolve=lambda ref: anchors.resolves(ref, read_repo))
 
 
 def read_repo(path: str) -> str | None:
@@ -352,7 +344,9 @@ class Check(unittest.TestCase):
             with self.subTest(example=example):
                 directives, faults = suppressions.go_directives("x.go", go_line(example))
                 self.assertEqual((len(directives), faults), (1, []))
-                self.assertEqual(suppressions.check(directives, ctx(), frozenset(directives[0].linters)), [])
+                self.assertEqual(
+                    suppressions.check(directives, repo_resolving_ctx(), frozenset(directives[0].linters)), []
+                )
 
 
 class PyMarkers(unittest.TestCase):
@@ -786,12 +780,11 @@ class LineDirective(unittest.TestCase):
 
 
 def printed_part_ctx() -> allowlists.EntryContext:
-    """The accepted example's context: S1.1c-5 printed after S1.1c, its ADR-0015 ref resolving."""
+    """fixture_ctx for the accepted example: S1.1c-5 printed after S1.1c, its ADR-0015 ref resolving."""
     order = sprintid.Order((*ORDER.rows[:4], sprintid.Row("S1.1c-5", False), ORDER.rows[4]))
     ref = ACCEPTED_LLL.split("ref=")[1].split()[0]
-    return allowlists.EntryContext(
-        today=TODAY,
-        tier="T2",
+    return dataclasses.replace(
+        fixture_ctx(),
         order=order,
         current=sprintid.parse("S1.1c-5"),
         issues=frozenset(),

@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-114#0",
+      "assertion": "gate/runner/tests/test_suppressions.py:350",
+      "file": "docs/development/DEVELOPMENT.md",
+      "find": "//nolint:errcheck // TEMP reason",
+      "replace": "// nolint:errcheck // TEMP reason",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Check.test_the_policys_examples_are_valid"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.Check.test_the_policys_examples_are_valid"
+      }
+    },
+    {
+      "id": "W3s-114#1",
+      "assertion": "gate/runner/tests/test_suppressions.py:354",
+      "file": "gate/runner/suppressions.py",
+      "find": "        kind, meta = read\n",
+      "replace": "        kind, meta = read\n        if kind == \"TEMP\":\n            faults.append(f\"{where}: {METADATA}\")\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Check.test_the_policys_examples_are_valid"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.Check.test_the_policys_examples_are_valid"
+      }
+    },
+    {
+      "id": "W3s-114#2",
+      "assertion": "gate/runner/tests/test_suppressions.py:355",
+      "successor": "gate/runner/tests/test_suppressions.py:347",
+      "file": "gate/runner/anchors.py",
+      "find": "    if anchor not in anchors(text):\n",
+      "replace": "    if anchor in anchors(text):\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Check.test_the_policys_examples_are_valid"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.Check.test_the_policys_examples_are_valid"
+      }
+    },
+    {
+      "id": "W3s-114#3",
+      "assertion": "gate/runner/tests/test_suppressions.py:833",
+      "file": "gate/runner/suppressions.py",
+      "find": "        kind, meta = read\n",
+      "replace": "        kind, meta = read\n        faults.append(f\"{where}: {METADATA}\")\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Nolint.test_an_accepted_lll_waiver_passes"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.Nolint.test_an_accepted_lll_waiver_passes"
+      }
+    },
+    {
+      "id": "W3s-114#4",
+      "assertion": "gate/runner/tests/test_suppressions.py:834",
+      "file": "gate/runner/allowlists.py",
+      "find": "    if ctx.order.passed(sprintid.canonical(ctx.current), sprint):",
+      "replace": "    if not ctx.order.passed(sprintid.canonical(ctx.current), sprint):",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Nolint.test_an_accepted_lll_waiver_passes"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.Nolint.test_an_accepted_lll_waiver_passes"
+      }
+    }
+  ]
+}
