@@ -1,4 +1,5 @@
-"""The vulns row's judgement without a planted world: `scan` with `gomods.load` faked.
+"""The vulns row's judgement without a planted world: `scan` with `gomods.load` faked, the copy's members read under
+failures and a bound on the bytes they decompress to, and a tool's build information.
 
 Every world the driver can build imports x/mod, x/tools and x/exp, so the empty module set is proved here: the
 loader returns no module and no error, and the row is red by name, `vulns: no module read`, never green on a scan
@@ -6,12 +7,22 @@ that read nothing. The positive witness first: the same copy and files with one 
 """
 
 import errno
+import hashlib
+import io
+import json
 import os
 import unittest
+import zipfile
+import zlib
+from datetime import timedelta
+from unittest import mock
 
+from gate.runner import vulndb
 from gate.runner.rows import gomods, vulns
 from gate.runner.tests import support
-from gate.runner.tests.support_vulns import AFFECTED, ENTRY_ID, Scan, loaded
+from gate.runner.tests.support_deps import entry, listing
+from gate.runner.tests.support_vulndb import ROOT, SHA, member_db, stamp
+from gate.runner.tests.support_vulns import AFFECTED, ENTRY_ID, NOW, Scan, db_members, loaded, osv, stamp_time, zip_of
 from gate.toolchain import manifest
 
 
@@ -191,3 +202,216 @@ class BuildInfo(unittest.TestCase):
 
 
 SEMVER_FIX = [{"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": "99.0.0"}]}]
+
+
+EXAMPLE_DEP = gomods.Module("example.com/dep", "v1.0.0", "", "", "", True)
+
+
+class _Raising:
+    """A zip whose every `open` raises `error` (the member's bytes as zipfile would fail on them)."""
+
+    def __init__(self, error: BaseException) -> None:
+        self.error = error
+
+    def open(self, name: str):
+        raise self.error
+
+    def namelist(self) -> list[str]:
+        return []
+
+
+class MemberUnreadable(support.GateTest):
+    """A member whose read fails is `vulns: member <name> cannot be read: <why>`, never a crash."""
+
+    def test_copy_read_turns_every_read_failure_into_member_unreadable(self):
+        for error in (
+            zipfile.BadZipFile("Bad CRC-32 for file 'ID/GO-2099-0200.json'"),
+            zlib.error("Error -3 while decompressing data: invalid code lengths set"),
+            EOFError("Compressed file ended before the end-of-stream marker was reached"),
+            RuntimeError("File 'ID/GO-2099-0200.json' is encrypted, password required for extraction"),
+            NotImplementedError("That compression method is not supported"),
+            ValueError("bad"),
+            OSError("I/O error"),
+        ):
+            with self.subTest(type(error).__name__):
+                copy = vulns.VulndbCopy("/x", zip=_Raising(error))
+                with self.assertRaises(vulndb.MemberUnreadable) as caught:
+                    copy.read("ID/GO-2099-0200.json")
+                self.assertEqual(caught.exception.name, "ID/GO-2099-0200.json")
+                self.assertIn(str(error), caught.exception.why)
+
+    def test_a_missing_member_is_still_none_the_witness(self):
+        copy = vulns.VulndbCopy("/x", zip=_Raising(KeyError("ID/GO-2099-0200.json")))
+        self.assertIsNone(copy.read("ID/GO-2099-0200.json"))
+
+    def test_check_db_names_an_unreadable_member(self):
+        members = member_db()
+
+        def read(name: str) -> bytes | None:
+            if name == "ID/GO-2099-0100.json":
+                raise vulndb.MemberUnreadable(name, "Bad CRC-32 for file 'ID/GO-2099-0100.json'")
+            return members.get(name)
+
+        faults = vulndb.check_db(read, sorted(members), stamp(), root=ROOT, zip_sha256=SHA, now=NOW)
+        self.assertEqual(
+            faults,
+            ["vulns: member ID/GO-2099-0100.json cannot be read: Bad CRC-32 for file 'ID/GO-2099-0100.json'"],
+        )
+
+    def test_an_unreadable_db_json_is_named_once(self):
+        members = member_db()
+
+        def read(name: str) -> bytes | None:
+            if name == vulndb.DB_JSON:
+                raise vulndb.MemberUnreadable(name, "Error -3 while decompressing data")
+            return members.get(name)
+
+        faults = vulndb.check_db(read, sorted(members), stamp(), root=ROOT, zip_sha256=SHA, now=NOW)
+        self.assertEqual(faults, ["vulns: member index/db.json cannot be read: Error -3 while decompressing data"])
+
+    def test_entries_of_marks_the_scan_incomplete(self):
+        body = zip_of(db_members(osv("GO-2099-0200", "example.com/dep", "1.0.1")))
+        entries, complete = vulns.entries_of(vulns.VulndbCopy("/x", zip=zipfile.ZipFile(io.BytesIO(body))))
+        self.assertEqual((len(entries), complete), (1, True))  # the witness: the same copy read whole
+        real = zipfile.ZipFile(io.BytesIO(body))
+
+        def open_(name: str):
+            if name == "ID/GO-2099-0200.json":
+                raise zlib.error("Error -3 while decompressing data: invalid code lengths set")
+            return real.open(name)
+
+        self.assertEqual(vulns.entries_of(vulns.VulndbCopy("/x", zip=mock.Mock(open=open_))), ([], False))
+
+
+class _Row(support.GateTest):
+    """The row with gomods.load faked (support_vulns' Scan), a register, and the waivers in WAIVERS."""
+
+    scan = Scan.scan
+    WAIVERS: tuple[dict, ...] = ()
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.copy = os.path.join(self.root, "vulndb")
+        os.makedirs(os.path.join(self.repo, "tools", "allowlists"))
+        os.mkdir(self.copy)
+        with open(os.path.join(self.repo, "tools", "deps-allowlist.json"), "w", encoding="utf-8") as f:
+            f.write(listing(entry("example.com/dep")))
+        with open(os.path.join(self.repo, vulns.WAIVERS), "w", encoding="utf-8") as f:
+            listed = {"schema": 1, "note": "the vulns row's exemptions", "rule": "vulns", "entries": list(self.WAIVERS)}
+            json.dump(listed, f)
+
+
+class NoStampBesideAZip(_Row):
+    """With a zip present "no stamp" is an integrity fault the `vulndb` waiver never silences."""
+
+    WAIVERS = (
+        {
+            "target": "vulndb",
+            "kind": "TEMP",
+            "reason": "vuln.go.dev is down",
+            "sprint": "S1.1c-4",
+            "expiry": "2026-12-01",
+            "issue": "S1.1c-4-9",
+        },
+    )
+
+    def test_no_zip_and_no_stamp_is_exempted_the_witness(self):
+        faults, lines = self.scan(loaded(EXAMPLE_DEP))
+        self.assertEqual(faults, [])
+        self.assertTrue(any(line.startswith("vulns: not scanned: vulns: no vulndb.zip at ") for line in lines), lines)
+
+    def test_a_zip_with_no_stamp_is_red_under_the_vulndb_waiver(self):
+        with open(os.path.join(self.copy, "vulndb.zip"), "wb") as f:
+            f.write(zip_of(db_members(osv("GO-2099-0400", "example.com/other", "1.0.1"))))
+        faults, _ = self.scan(loaded(EXAMPLE_DEP))
+        self.assertIn(f"vulns: no stamp.json at {self.copy}: run make vulndb", faults)
+
+
+class CorruptMemberRow(_Row):
+    """A member that cannot be read, through the row: a deflate stream broken inside a member is one named line and an
+    incomplete scan."""
+
+    def test_a_broken_deflate_stream_is_a_named_line(self):
+        members = db_members(osv("GO-2099-0500", "example.com/dep", "1.0.1"))
+        name = "ID/GO-2099-0500.json"
+        good = zip_of(members)
+        body = bytearray(good)
+        info = zipfile.ZipFile(io.BytesIO(good)).getinfo(name)
+        start = info.header_offset + 30 + len(info.filename) + len(info.extra)
+        body[start : start + 4] = b"\xff\xff\xff\xff"  # the member's deflate stream, its central entry intact
+        with open(os.path.join(self.copy, "vulndb.zip"), "wb") as f:
+            f.write(bytes(body))
+        with open(os.path.join(self.copy, "stamp.json"), "w", encoding="utf-8") as f:
+            json.dump(
+                {
+                    "fetched": stamp_time(NOW - timedelta(days=1)),
+                    "sha256": hashlib.sha256(bytes(body)).hexdigest(),
+                    "url": vulndb.CANONICAL_URL,
+                },
+                f,
+            )
+        faults, _ = self.scan(loaded(EXAMPLE_DEP))
+        self.assertTrue(any(f.startswith(f"vulns: member {name} cannot be read: ") for f in faults), faults)
+
+
+def _bulky(entries: int, size: int) -> bytes:
+    """A consistent database of `entries` entries, each padded with whitespace to `size` decompressed bytes."""
+    ids = [f"GO-2099-{n:04d}" for n in range(entries)]
+    body = io.BytesIO()
+    with zipfile.ZipFile(body, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(vulndb.DB_JSON, json.dumps({"modified": "2026-11-12T00:00:00Z"}))
+        z.writestr(
+            vulndb.MODULES_JSON,
+            json.dumps(
+                [{"path": "example.com/x", "vulns": [{"id": i, "modified": "2026-11-12T00:00:00Z"} for i in ids]}]
+            ),
+        )
+        z.writestr(vulndb.VULNS_JSON, json.dumps([{"id": i, "modified": "2026-11-12T00:00:00Z"} for i in ids]))
+        for i in ids:
+            text = json.dumps(
+                {"id": i, "modified": "2026-11-12T00:00:00Z", "affected": [{"package": {"name": "example.com/x"}}]}
+            )
+            z.writestr(f"ID/{i}.json", text + " " * (size - len(text)))
+    return body.getvalue()
+
+
+class TotalCap(support.GateTest):
+    """The decompressed bytes read across one copy are bounded, a named fault past the bound."""
+
+    STAMP = {"fetched": "2026-11-12T08:00:00Z", "sha256": SHA, "url": vulndb.CANONICAL_URL}
+
+    def copy(self, body: bytes) -> vulns.VulndbCopy:
+        return vulns.VulndbCopy("/x", zip=zipfile.ZipFile(io.BytesIO(body)))
+
+    def check(self, copy: vulns.VulndbCopy) -> list[str]:
+        names = sorted(copy.zip.namelist())
+        return vulndb.check_db(copy.read, names, self.STAMP, root=ROOT, zip_sha256=SHA, now=NOW)
+
+    def test_the_total_cap_is_eight_fetch_caps(self):
+        self.assertEqual(vulndb.TOTAL_CAP, 8 * vulndb.FETCH_CAP)  # 512 MiB
+
+    def test_a_copy_under_the_cap_is_clean_the_witness(self):
+        copy = self.copy(_bulky(4, 1 << 19))  # 2 MiB of entries
+        with mock.patch.object(vulndb, "TOTAL_CAP", 3 << 20):
+            self.assertEqual(self.check(copy), [])
+            self.assertEqual(len(vulns.entries_of(copy)[0]), 4)
+
+    def test_a_copy_past_the_cap_is_one_named_fault_and_an_incomplete_scan(self):
+        copy = self.copy(_bulky(8, 1 << 19))  # 4 MiB of entries
+        with mock.patch.object(vulndb, "TOTAL_CAP", 3 << 20):
+            faults = self.check(copy)
+            self.assertEqual(faults.count("vulns: the copy decompresses past 3 MiB: run make vulndb"), 1, faults)
+            self.assertFalse(vulns.entries_of(copy)[1])
+
+    def test_each_member_counts_once(self):
+        copy = self.copy(_bulky(4, 1 << 19))
+        with mock.patch.object(vulndb, "TOTAL_CAP", 3 << 20):
+            for _ in range(3):  # check_db and entries_of each read every entry; the copy is still 2 MiB
+                self.assertEqual(self.check(copy), [])
+                self.assertEqual(vulns.entries_of(copy)[1], True)
+
+    def test_only_the_indexes_are_cached(self):
+        copy = self.copy(_bulky(2, 1 << 10))
+        self.check(copy)
+        vulns.entries_of(copy)
+        self.assertEqual(sorted(copy.cache), sorted(vulndb.INDEX))

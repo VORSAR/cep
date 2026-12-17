@@ -33,6 +33,7 @@ import unittest
 from datetime import UTC, datetime
 
 from gate.runner import vulndb
+from gate.runner.tests import support
 from gate.runner.tests.support_vulndb import ROOT, SHA, entry, member_db, semver, stamp
 from gate.runner.tests.support_vulns import NOW
 
@@ -746,6 +747,127 @@ class CheckDb(unittest.TestCase):
         # UTC calendar days: the copy's age since its fetch, and the database's own modified age
         self.assertEqual((vulndb.COPY_MAX_DAYS, vulndb.SOURCE_MAX_DAYS), (7, 30))
         self.assertEqual(vulndb.CANONICAL_URL, "https://vuln.go.dev/vulndb.zip")
+
+
+class FindingsEdgeCases(support.GateTest):
+    def test_one_path_at_two_versions_gives_a_finding_each(self):
+        e = entry("GO-2099-0301", ("example.com/z", semver({"introduced": "0"}, {"fixed": "2.0.0"})))
+        found, faults = vulndb.findings({"example.com/z": {"v1.5.0", "v1.0.0"}}, frozenset(), "go1.27.4", [e])
+        self.assertEqual(faults, [])
+        self.assertEqual(
+            found,
+            [
+                vulndb.Finding("GO-2099-0301", "example.com/z", "v1.0.0", "2.0.0", True),
+                vulndb.Finding("GO-2099-0301", "example.com/z", "v1.5.0", "2.0.0", True),
+            ],
+        )
+
+    def test_withdrawn_is_skipped_only_as_an_rfc_3339_time(self):
+        live = entry("GO-2099-0302", ("example.com/a", semver({"introduced": "0"})))
+        found, faults = vulndb.findings(
+            {"example.com/a": "v1.0.0"}, frozenset(), "go1.27.4", [{**live, "withdrawn": None}]
+        )
+        self.assertEqual((len(found), faults), (1, []))  # null means live: the witness
+        found, faults = vulndb.findings(
+            {"example.com/a": "v1.0.0"}, frozenset(), "go1.27.4", [{**live, "withdrawn": "2026-01-01T00:00:00Z"}]
+        )
+        self.assertEqual((found, faults), ([], []))
+        for value, shown in ((True, "true"), ("yesterday", '"yesterday"'), (1, "1"), ("2026-01-01", '"2026-01-01"')):
+            with self.subTest(shown):
+                found, faults = vulndb.findings(
+                    {"example.com/a": "v1.0.0"}, frozenset(), "go1.27.4", [{**live, "withdrawn": value}]
+                )
+                self.assertEqual(found, [])
+                self.assertEqual(
+                    faults,
+                    [("GO-2099-0302", "", f"vulns: GO-2099-0302: withdrawn {shown} is not an RFC 3339 time")],
+                )
+
+    def test_an_unparseable_go_version_is_one_fault(self):
+        entries = [
+            entry(f"GO-2099-03{n}", (module, semver({"introduced": "0"})))
+            for n, module in (("10", "stdlib"), ("11", "toolchain"), ("12", "stdlib"))
+        ]
+        found, faults = vulndb.findings({}, frozenset(), "go1.27.4 X:nodwarf5", entries)
+        self.assertEqual(found, [])
+        self.assertEqual(
+            faults,
+            [("", "", "vulns: the go version go1.27.4 X:nodwarf5 cannot be ordered: stdlib and toolchain not judged")],
+        )
+
+
+class Format(support.GateTest):
+    """One format check, shared by the fetch and the row; the db.json fault names what is wrong."""
+
+    def check(self, members: dict[str, bytes]) -> list[str]:
+        return vulndb.check_format(members.get, sorted(members))
+
+    def test_a_clean_database_has_no_format_fault(self):
+        self.assertEqual(self.check(member_db()), [])
+
+    def test_the_db_json_fault_names_what_is_wrong(self):
+        for db, why in (
+            ({"modified": "2026-11-11T02:51:11Z", "y": 1}, "unknown key y"),
+            ({"modified": "2026-11-11T02:51:11Z", "a": 1, "b": 2}, "unknown keys a, b"),
+            ({}, "no modified"),
+            ({"modified": "2026-11-11"}, 'modified "2026-11-11" is not an RFC 3339 time'),
+            ({"modified": 5}, "modified 5 is not an RFC 3339 time"),
+            ([], "not a JSON object"),
+            (b"not json", "not JSON"),
+        ):
+            with self.subTest(why):
+                self.assertIn(
+                    f"vulns: index/db.json is missing or malformed: {why}",
+                    self.check(member_db(**{"index/db.json": db})),
+                )
+
+    def test_an_absent_db_json_keeps_its_text(self):
+        self.assertIn("vulns: index/db.json is missing or malformed", self.check(member_db(**{"index/db.json": None})))
+
+    def test_the_layout_and_the_index_shapes_are_format(self):
+        faults = self.check({**member_db(**{"index/modules.json": []}), "index/new.json": b"{}"})
+        self.assertIn("vulns: member index/new.json is not in the database's layout", faults)
+        self.assertIn("vulns: index/modules.json is missing, malformed or empty", faults)
+
+    def test_an_unreadable_member_is_format(self):
+        members = member_db()
+
+        def read(name: str) -> bytes | None:
+            if name == "ID/GO-2099-0100.json":
+                raise vulndb.MemberUnreadable(name, "Bad CRC-32")
+            return members.get(name)
+
+        self.assertIn(
+            "vulns: member ID/GO-2099-0100.json cannot be read: Bad CRC-32",
+            vulndb.check_format(read, sorted(members)),
+        )
+
+
+class UtcDays(support.GateTest):
+    """Fetched, modified and now each counted as UTC calendar days."""
+
+    def check(self, db_modified: str, fetched: str, now: datetime) -> list[str]:
+        members = member_db(**{"index/db.json": {"modified": db_modified}})
+        return vulndb.check_db(members.get, sorted(members), stamp(fetched=fetched), root=ROOT, zip_sha256=SHA, now=now)
+
+    def test_the_database_age_counts_utc_days_for_an_offset(self):
+        # 2026-10-14T01:00:00+05:00 is 2026-10-13T20:00Z: 31 UTC calendar days before 2026-11-13.
+        self.assertEqual(self.check("2026-10-14T00:00:00Z", "2026-11-12T08:00:00Z", NOW), [])  # 30: the witness
+        self.assertIn(
+            "vulns: the database has not changed since 2026-10-13 (31 days, more than 30): check vuln.go.dev, or add"
+            " a dated vulndb exemption naming a known issue",
+            self.check("2026-10-14T01:00:00+05:00", "2026-11-12T08:00:00Z", NOW),
+        )
+
+    def test_now_with_an_offset_counts_its_utc_day(self):
+        # now 2026-11-13T01:00:00+05:00 is 2026-11-12T20:00Z: a copy fetched 2026-11-05 is 7 UTC days old.
+        now = datetime.fromisoformat("2026-11-13T01:00:00+05:00")
+        self.assertEqual(self.check("2026-11-01T00:00:00Z", "2026-11-05T12:00:00Z", now), [])
+        late = datetime(2026, 11, 13, 0, 0, 1, tzinfo=UTC)
+        self.assertIn(  # the witness: the same copy at a UTC now one day on is red
+            "vulns: the copy was fetched 8 days ago (2026-11-05), more than 7: run make vulndb",
+            self.check("2026-11-01T00:00:00Z", "2026-11-05T12:00:00Z", late),
+        )
 
 
 if __name__ == "__main__":
