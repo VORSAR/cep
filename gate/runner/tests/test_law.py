@@ -586,22 +586,17 @@ class DocLine(unittest.TestCase):
         self.assertEqual(law.doc_line(None, self.SPEC, self.FLAG), "(file added) — " + self.FLAG)
         self.assertEqual(law.doc_line(self.SPEC, None, self.FLAG), "(file removed) — " + self.FLAG)
 
-
-FLAG = "SPEC changed — owner decision required"
-
-
-class DocLineAtSectionBoundaries(unittest.TestCase):
     def test_a_changed_heading_names_its_own_section(self):
         """The first changed line IS a heading: the block must name that section, not the one above it."""
         old = "# T\n\n## 1. A\nx\n\n## 2. B\ny\n"
         new = old.replace("## 2. B", "## 2. B (renamed)")
-        self.assertEqual(law.doc_line(old, new, FLAG), f"§2 — {FLAG}")
+        self.assertEqual(law.doc_line(old, new, self.FLAG), f"§2 — {self.FLAG}")
 
     def test_a_new_section_appended_names_the_new_section(self):
         """A whole new section after the last one: the block must name the section it adds, not the last one."""
         old = "# T\n\n## 1. A\nx\n"
         new = old + "\n## 2. B\ny\n"
-        self.assertEqual(law.doc_line(old, new, FLAG), f"§2 — {FLAG}")
+        self.assertEqual(law.doc_line(old, new, self.FLAG), f"§2 — {self.FLAG}")
 
 
 INSTRUMENT_ROW = {
