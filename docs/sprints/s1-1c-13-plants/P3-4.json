@@ -58,8 +58,8 @@
       "id": "P3-4#4",
       "assertion": "gate/bench/tests/test_gorun.py:112",
       "file": "gate/bench/gorun.py",
-      "find": "        os.killpg(pgid, sig)\n",
-      "replace": "        (os.kill if __import__(\"threading\").active_count() == 1 and getattr(term.popen, \"__name__\", \"\") != \"popen_then_stop\" else os.killpg)(pgid, sig)\n",
+      "find": "                    term.wait_for_exit(proc, timeout_s)  # in slices: one long wait slept through a stop\n",
+      "replace": "                    try:\n                        term.wait_for_exit(proc, timeout_s)  # in slices: one long wait slept through a stop\n                    except term.Terminated:  # end as a program that does not catch TERM would\n                        signal.signal(signal.SIGTERM, signal.SIG_DFL)\n                        signal.raise_signal(signal.SIGTERM)\n                        raise\n",
       "before": {
         "py": "gate.bench.tests.test_gorun.Run.test_a_stopped_parent_kills_the_child_group_first"
       },
@@ -70,9 +70,7 @@
     {
       "id": "P3-4#5",
       "assertion": "gate/bench/tests/test_gorun.py:146",
-      "file": "gate/bench/gorun.py",
-      "find": "        _killpg(pgid, signal.SIGKILL)\n",
-      "replace": "        if __import__(\"threading\").active_count() == 1:\n            _killpg(pgid, signal.SIGKILL)\n",
+      "patch": "--- a/gate/bench/gorun.py\n+++ b/gate/bench/gorun.py\n@@ -68,7 +68,8 @@\n         with contextlib.suppress(subprocess.TimeoutExpired):\n             proc.wait(timeout=grace_s)\n     finally:\n-        _kill_group(proc.pid)\n+        if proc.returncode is None:  # the leader outlived the grace\n+            _kill_group(proc.pid)\n         proc.wait()\n \n \n@@ -105,7 +106,7 @@\n                 if proc is not None:\n                     _stop(proc, grace_s)\n                 raise\n-            finally:  # a grandchild left in the group by a leader that exited goes too, whatever ended the try\n+            else:  # a grandchild left in the group by a leader that exited goes too, whatever ended the try\n                 if proc is not None:\n                     _kill_group(proc.pid)\n         return Result(exit=proc.returncode, stdout=_read(out_path), stderr=_read(err_path), timed_out=timed_out)\n",
       "before": {
         "py": "gate.bench.tests.test_gorun.Run.test_a_parent_whose_term_is_handled_outside_its_wait_still_kills_the_child_group"
       },
