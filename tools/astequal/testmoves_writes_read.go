@@ -19,6 +19,7 @@ type runCode struct {
 	uses    []string // the declarations it names, by key; a variable it only sets left out
 	makes   []string // the module functions a variable's initialiser calls, by key
 	valued  []string // the module functions it names other than to call them, by key
+	setters []string // the functions among its uses that set something for the whole process
 	reads   []string // the package-level variables among its uses, by name
 	calls   []*ast.CallExpr
 	vars    map[string][]*ast.Ident    // a package-level variable → the names of it
@@ -314,6 +315,9 @@ func (r *runReader) use(rc *runCode, x *ast.Ident, sets map[*ast.Ident]bool) {
 		return
 	}
 	rc.uses = append(rc.uses, r.k.key(obj))
+	if fn, ok := obj.(*types.Func); ok && processSetters[fn.FullName()] != "" {
+		rc.setters = append(rc.setters, fn.FullName())
+	}
 	if isPackageVar(obj) {
 		rc.reads = append(rc.reads, varName(obj))
 	}

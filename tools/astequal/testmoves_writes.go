@@ -10,7 +10,8 @@ import (
 // runWriteRefusals refuse each moved test that shares a package-level variable with another test of its source's
 // binary before the move, or of its destination's after it, when one of the two reads it and the other, as it runs,
 // writes it or uses it in a way this check does not follow (testmoves_writes_uses.go): the reader may no longer see a
-// write, or see one now. TestMain is the binary's harness, judged as such, and neither writes nor reads here.
+// write, or see one now. So is a moved test beside one that sets something for the whole process. TestMain is the
+// binary's harness, judged as such, and neither writes nor reads here.
 func (mp *moveProof) runWriteRefusals() []string {
 	var refused []string
 	b, a := newRunWrites(mp.bc), newRunWrites(mp.ac)
@@ -22,7 +23,8 @@ func (mp *moveProof) runWriteRefusals() []string {
 			}
 		}
 		at := fmt.Sprintf("writes %s -> %s: ", mv.from, mv.to)
-		refused = slices.Concat(refused, b.refusals(at, mv.from, before), a.refusals(at, mv.to, after))
+		refused = slices.Concat(refused, b.refusals(at, mv.from, before), b.processRefusals(at, mv.from, before),
+			a.refusals(at, mv.to, after), a.processRefusals(at, mv.to, after))
 	}
 	return refused
 }

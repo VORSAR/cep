@@ -301,3 +301,39 @@ func TestMoveOfATestChangingASharedErrorIsRefused(t *testing.T) {
 			"if err := fmt.Errorf(\"x: %w\", want); errors.Is(err, errX) { t.Log(err.Error()) }\n\t}", "_ = errX", "", ""},
 	})
 }
+
+// What a test sets for the whole process stays set for the tests that run after it, in its own binary alone.
+func TestMoveOfATestBesideOneThatSetsTheProcessIsRefused(t *testing.T) {
+	t.Parallel()
+	const name, read = "const name = \"CEP_X\"\n", "if v, _ := os.LookupEnv(name); v == \"2\" { t.Fatal(v) }"
+	const tail = " for the tests that run after it in p's test binary; a moved test, and those beside it, may change it " +
+		"with t.Setenv or t.Chdir, which set it back"
+	for _, tc := range []struct {
+		name, decls, body, reader string
+		want                      []string
+	}{
+		{"os.Setenv", name, `_ = os.Setenv(name, "2")`, read, []string{"TestA calls os.Setenv, which changes the environment"}},
+		{"os.Setenv set back", name, `defer os.Unsetenv(name); _ = os.Setenv(name, "2")`, read,
+			[]string{"TestA calls os.Setenv, which changes the environment"}},
+		{"as a value", name, `set := os.Setenv; _ = set(name, "2")`, read, []string{"TestA calls os.Setenv, which changes the environment"}},
+		{"in a helper", name + "func set() { _ = os.Unsetenv(name) }\n", "set()", "_ = set; _ = name",
+			[]string{"TestA calls os.Unsetenv, which changes the environment", "TestB calls os.Unsetenv, which changes the environment"}},
+		{"the standard logger", name, "log.SetOutput(nil); _ = name", "_ = name",
+			[]string{"TestA calls log.SetOutput, which changes the standard logger"}},
+		{"a staying test", name, read, `_ = os.Setenv(name, "2")`, []string{"TestB calls os.Setenv, which changes the environment"}},
+		{"a staying test's directory", name, read, `_ = os.Chdir(name)`,
+			[]string{"TestB calls os.Chdir, which changes the working directory"}},
+		{"t.Setenv", name, `t.Setenv(name, "2")`, read, nil},
+		{"a command's own", name, `c := exec.Command("env"); c.Env = []string{name + "=2"}; c.Dir = t.TempDir()`, read, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			o := sharedOutcome(t, sharedCase{name: tc.name, decls: tc.decls, body: tc.body, reader: tc.reader})
+			var want []string
+			for _, how := range tc.want {
+				want = append(want, "writes p -> q: example.com/m/p."+how+tail)
+			}
+			refusedOnly(t, o, want...)
+		})
+	}
+}
