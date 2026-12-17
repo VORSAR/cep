@@ -802,6 +802,41 @@
       ]
     },
     {
+      "id": "testnames",
+      "row": "testnames",
+      "lands_in": "S1.1c-13",
+      "code": [
+        "gate/runner/rows/__init__.py",
+        "gate/runner/rows/testnames.py",
+        "gate/runner/testnames.py",
+        "gate/runner/workers.py",
+        "gate/term.py",
+        "gate/testnames.json"
+      ],
+      "proofs": [
+        {
+          "path": "gate/proofs/drivers/test_testnames_planted.py",
+          "cases": 10
+        }
+      ],
+      "tiers": [
+        "T0",
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "min_wants": 1,
+      "expected_scope": [
+        "git",
+        ":(glob)**/*_test.go",
+        ":(glob)**/test_*.py",
+        ":(glob)**/support.py",
+        ":(glob)**/support_*.py",
+        ":(glob,exclude)**/testdata/**"
+      ]
+    },
+    {
       "id": "docsync",
       "row": "docsync",
       "lands_in": "S1.1c-2",
