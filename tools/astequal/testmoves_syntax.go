@@ -61,7 +61,7 @@ type syntaxPrinter struct {
 	b     strings.Builder
 	info  *types.Info
 	form  *pathForm
-	paths openedPaths // what the code opens
+	paths map[ast.Expr]openedPath // what the code opens
 }
 
 // text is the printed node.

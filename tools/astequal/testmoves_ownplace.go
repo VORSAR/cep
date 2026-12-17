@@ -31,39 +31,25 @@ var openedArgs = map[string][]int{
 	"(*text/template.Template).ParseGlob": nil, "html/template.ParseFiles": nil, "html/template.ParseGlob": nil,
 	"(*html/template.Template).ParseFiles": nil, "(*html/template.Template).ParseGlob": nil,
 	"archive/zip.OpenReader": {0}, "crypto/tls.LoadX509KeyPair": {0, 1}, "net/http.ServeFile": {2}, "plugin.Open": {0},
+	"(*testing.common).Chdir": {0}, "(testing.TB).Chdir": {0},
 }
 
-// openedPaths are what a declaration does with text: opened are the expressions that name a path the code opens
-// relative to its working directory, each with the path when the code gives it one value, and text the constants the
-// code only compares or prints (onlyText).
-type openedPaths struct {
-	opened map[ast.Expr]openedPath
-	text   map[ast.Expr]bool
-}
-
+// openedPath is what is known of a path the code opens: its value when the code gives it one.
 type openedPath struct {
 	value string
 	known bool
 }
 
-// opened are the paths node opens: the arguments of openedArgs. An empty constant names none: no
-// file has that name, and what makes a temporary file takes it for the system's directory.
-func opened(info *types.Info, node ast.Node) openedPaths {
-	paths := openedPaths{opened: map[ast.Expr]openedPath{}, text: map[ast.Expr]bool{}}
+// opened are the paths node opens relative to its working directory: the arguments of openedArgs. An empty constant
+// names none: no file has that name, and what makes a temporary file takes it for the system's directory.
+func opened(info *types.Info, node ast.Node) map[ast.Expr]openedPath {
+	paths := map[ast.Expr]openedPath{}
 	ast.Inspect(node, func(n ast.Node) bool {
-		for _, e := range onlyText(info, n) {
-			ast.Inspect(e, func(n ast.Node) bool {
-				if part, ok := n.(ast.Expr); ok {
-					paths.text[part] = true
-				}
-				return true
-			})
-		}
 		if call, ok := n.(*ast.CallExpr); ok {
 			for _, arg := range openedBy(info, call) {
 				if text, isConst := constantText(info, arg); !isConst || text != "" {
 					value, known := textOf(info, node, arg)
-					paths.opened[arg] = openedPath{value, known}
+					paths[arg] = openedPath{value, known}
 				}
 			}
 		}
