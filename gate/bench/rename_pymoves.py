@@ -201,7 +201,7 @@ def _lost_test_refusals(
     """The names a re-point or a copy puts in a support module that may be a class with tests, inherited ones too:
     unittest loads no support module, so the re-point that takes the class from its test module takes its tests. What
     an operator gives is a value while no class of the repository defines an operator, and so is what a function
-    declares as one, which the proof trusts and does not check; any other call, a subscript or a name that does not
+    declares as one, unless the call reaches a class with a test; any other call, a subscript or a name that does not
     resolve may be a class."""
     if rename_map.is_test_module(move.to):
         return []
