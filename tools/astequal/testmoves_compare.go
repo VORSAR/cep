@@ -79,22 +79,35 @@ func (k closureMap) apply(key string) string {
 	return key
 }
 
-// moveProof is one map's Go moves at both sides: the sides, their keyers, the resolved pairs and κ.
+// closureInto is κ as a declaration that lands in the package dest reads it: the moves may copy one declaration into
+// several packages, and there the copy in dest is meant.
+func closureInto(dest *types.Package, pairs []movedPair, kb, ka *symbolicKeyer) closureMap {
+	kappa := closureMap{}
+	for _, lands := range []bool{false, true} { // those that land in dest last, over any other copy of theirs
+		for _, p := range pairs {
+			if p.before != nil && p.after != nil && (p.after.Pkg().Path() == dest.Path()) == lands {
+				kappa[kb.key(p.before)] = ka.key(p.after)
+			}
+		}
+	}
+	return kappa
+}
+
+// moveProof is one map's Go moves at both sides: the sides, their keyers and the resolved pairs.
 type moveProof struct {
 	bc, ac        *typeCheckedSide
 	before, after side
 	kb, ka        *symbolicKeyer
 	m             *renameMap
 	pairs         []movedPair
-	kappa         closureMap
 	usesB         *textReader // follows the texts of the moved code
 }
 
-// proveTestMoves is K5's proof as far as it is built: both resolutions, the closure map, what the moved code reaches,
+// proveTestMoves is K5's proof as far as it is built: both resolutions, what the moved code reaches,
 // the name it lands on, the pairwise compare and the exemptions the whole compare takes.
 func proveTestMoves(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 	ex exemptions, printed, differ, refused []string) {
-	mp := &moveProof{bc: bc, ac: ac, before: before, after: after, m: m, kappa: closureMap{},
+	mp := &moveProof{bc: bc, ac: ac, before: before, after: after, m: m,
 		kb: newSymbolicKeyer(bc, map[string]string{}), ka: newSymbolicKeyer(ac, map[string]string{})}
 	for i, mv := range m.moves {
 		mp.pairs = append(mp.pairs, resolvedMovePairs(bc, ac, i, mv)...)
@@ -104,9 +117,6 @@ func proveTestMoves(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 	}
 	if len(refused) > 0 {
 		return exemptions{}, nil, nil, refused
-	}
-	for _, p := range mp.pairs {
-		mp.kappa[mp.kb.key(p.before)] = mp.ka.key(p.after)
 	}
 	movedNodes, copied := declNodes(bc, mp.pairs), copiedFroms(m)
 	run := newRunReader(bc)
@@ -133,9 +143,8 @@ func proveTestMoves(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 	if len(boundRefused) > 0 {
 		return exemptions{}, boundPrinted, nil, boundRefused
 	}
-	moved := movedOnly(mp.kappa, mp.kb, mp.pairs) // before the pairwise compare, whose rewrite remaps kb's keys
 	differ = slices.Concat(mp.existingCopyDiffer(), mp.buildDiffer(), boundDiffer, mp.pairwiseDiffer())
-	return mp.exemptions(moved), append(boundPrinted, mp.countsLine(differ)...), differ, nil
+	return mp.exemptions(mp.movedOnly()), append(boundPrinted, mp.countsLine(differ)...), differ, nil
 }
 
 // harnessAndRowLines are what binds a moved test to its binary and its rows: the harness checks, then the row kinds
@@ -166,13 +175,11 @@ func unfoundRefusals(bc, ac *typeCheckedSide, p movedPair) []string {
 
 // movedOnly is κ without the copies: the whole compare reads the moved declarations at their after keys, while a
 // copy's from stays at from, where the unmoved code still uses it.
-func movedOnly(kappa closureMap, kb *symbolicKeyer, pairs []movedPair) closureMap {
+func (mp *moveProof) movedOnly() closureMap {
 	moved := closureMap{}
-	for _, p := range pairs {
+	for _, p := range mp.pairs {
 		if !p.copied && p.before != nil {
-			if to, ok := kappa[kb.key(p.before)]; ok {
-				moved[kb.key(p.before)] = to
-			}
+			moved[mp.kb.key(p.before)] = mp.ka.key(p.after)
 		}
 	}
 	return moved
@@ -310,34 +317,45 @@ func landingRefusal(c *typeCheckedSide, p movedPair) string {
 
 // pairwiseDiffer compares each moved or copied declaration with its after place: both sides' declarations rewritten
 // to their symbolic keys, the before side's read through κ, and printed with a package's qualifier left out
-// (unqualifiedText); the qualifiers are judged apart.
+// (unqualifiedText); the qualifiers are judged apart. The before side is rewritten once for each package the
+// declarations land in (closureInto).
 func (mp *moveProof) pairwiseDiffer() []string {
-	bc, ac := mp.bc, mp.ac
 	bDirs, aDirs := map[string]bool{}, map[string]bool{}
 	for _, mv := range mp.m.moves {
 		bDirs[mv.from], aDirs[mv.to] = true, true
 	}
-	rb, ra := rewriteToSymbolicKeys(bc, mp.kb, bDirs), rewriteToSymbolicKeys(ac, mp.ka, aDirs)
-	defer restoreSpellings(rb)
-	defer restoreSpellings(ra)
-	remapKeys(rb, mp.kappa.apply)
-	var differ []string
+	defer restoreSpellings(rewriteToSymbolicKeys(mp.ac, mp.ka, aDirs))
 	var after []ast.Node
-	for _, p := range mp.pairs {
-		after = append(after, declNodeOf(ac, p.after))
-	}
-	usesA := newTextReader(newRunReader(ac), after)
+	into := map[string][]int{} // the pairs, by index, that land in each package
 	for i, p := range mp.pairs {
-		bNode, aNode := declNodeOf(bc, p.before), after[i]
-		bForm := &pathForm{dir: mustTestObject(p.path).dir, tracked: mp.before.tracked, uses: mp.usesB}
-		aForm := &pathForm{dir: mustTestObject(p.afterPath).dir, tracked: mp.after.tracked, uses: usesA}
-		bText, aText := unqualifiedText(bc, bNode, bForm), unqualifiedText(ac, aNode, aForm)
-		if bText != aText {
-			differ = append(differ, fmt.Sprintf("%s differs from %s moved", p.afterPath, p.path))
-			differ = append(differ, firstDifferingToken(bText, aText))
-		}
+		after = append(after, declNodeOf(mp.ac, p.after))
+		into[p.after.Pkg().Path()] = append(into[p.after.Pkg().Path()], i)
 	}
-	return differ
+	usesA := newTextReader(newRunReader(mp.ac), after)
+	differ := make([][]string, len(mp.pairs))
+	for _, pairs := range into {
+		kb := newSymbolicKeyer(mp.bc, map[string]string{}) // its own: the rewrite remaps its keys
+		kappa := closureInto(mp.pairs[pairs[0]].after.Pkg(), mp.pairs, kb, mp.ka)
+		rb := rewriteToSymbolicKeys(mp.bc, kb, bDirs)
+		remapKeys(rb, kappa.apply)
+		for _, i := range pairs {
+			differ[i] = mp.pairDiffer(mp.pairs[i], after[i], usesA)
+		}
+		restoreSpellings(rb)
+	}
+	return slices.Concat(differ...)
+}
+
+// pairDiffer is pairwiseDiffer for one pair, whose node at the after side is aNode, once both sides are rewritten.
+func (mp *moveProof) pairDiffer(p movedPair, aNode ast.Node, usesA *textReader) []string {
+	bForm := &pathForm{dir: mustTestObject(p.path).dir, tracked: mp.before.tracked, uses: mp.usesB}
+	aForm := &pathForm{dir: mustTestObject(p.afterPath).dir, tracked: mp.after.tracked, uses: usesA}
+	bText := unqualifiedText(mp.bc, declNodeOf(mp.bc, p.before), bForm)
+	aText := unqualifiedText(mp.ac, aNode, aForm)
+	if bText == aText {
+		return nil
+	}
+	return []string{fmt.Sprintf("%s differs from %s moved", p.afterPath, p.path), firstDifferingToken(bText, aText)}
 }
 
 // restoreSpellings sets each identifier a rewrite renamed back to its spelling.
