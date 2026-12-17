@@ -1,8 +1,13 @@
 package main
 
 import (
+	"bytes"
+	"go/build"
+	"io"
 	"maps"
+	"path"
 	"slices"
+	"strings"
 )
 
 // unbuiltRefusals refuses each changed Go file of one side that the compare judges (changedFileGoCompare) and no unit
@@ -40,4 +45,35 @@ func compiledFiles(s side) map[string]bool {
 		}
 	}
 	return compiled
+}
+
+// unbuiltReason is what keeps go, run as the proof runs it, from building the Go file name, whose bytes are body: its
+// name, its build constraint, or else its place.
+func unbuiltReason(name string, body []byte) string {
+	base := path.Base(name)
+	switch {
+	case strings.HasPrefix(base, "_") || strings.HasPrefix(base, "."):
+		return "go ignores a name that starts with " + base[:1]
+	case !builtHere(base, []byte("package p\n")):
+		return "its name is for " + strings.Join(platformsOf(base), " ")
+	case builtHere(base, body):
+		return "go list names it in no package"
+	}
+	asks := ""
+	if f, _, err := parse(name, body); err == nil {
+		asks, _ = fileDirectives(f)
+	}
+	if asks == "" {
+		return "its // +build line is not met"
+	}
+	return "its //go:build line asks for " + asks
+}
+
+// builtHere reports whether a Go file of the base name base that holds body is for this platform, without cgo.
+func builtHere(base string, body []byte) bool {
+	here := build.Default
+	here.CgoEnabled = false
+	here.OpenFile = func(string) (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(body)), nil }
+	built, err := here.MatchFile("", base)
+	return built && err == nil
 }

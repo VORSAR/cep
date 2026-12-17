@@ -117,7 +117,8 @@ func TestMoveOrSplitIntoAFileOfAnotherBuildIsRefused(t *testing.T) {
 		moveTo("a move under a +build line for linux", "a_test.go", "// +build linux\n\n",
 			"q/a_test.go has a // +build line"),
 		moveTo("a move under a constraint no platform meets", "a_test.go", "//go:build never\n\n",
-			"q/a_test.go declares p/p_test.TestA after the move, and go does not build that file here"),
+			"q/a_test.go declares p/p_test.TestA after the move, and go does not build that file here: its //go:build line "+
+				"asks for never"),
 		{name: "a split", mapBody: strings.Replace(splitMap, "z_test.go", "z_darwin.x_test.go", 1),
 			before:  map[string]string{"p/a_test.go": testA("p") + "\nfunc TestZ(t *testing.T) {}\n"},
 			after:   map[string]string{"p/a_test.go": testA("p"), "p/z_darwin.x_test.go": emptyTest("p", "TestZ")},
