@@ -50,7 +50,7 @@ func TestReanchorCommitChangingAnotherMapIsRefused(t *testing.T) {
 	const historyMap = "docs/sprints/s1-1c-12-renames/TG-1.json"
 	m := &renameMap{schema: 2, edits: []lawEdit{{file: netsFile, net: "G2-1", field: "pkg", from: "p", to: "q"}},
 		path: "docs/sprints/s1-1c-13-renames/X-1.json"}
-	got := kindPathRefusals(m, []string{netsFile, m.path, historyMap})
+	got := kindPathRefusals(m, []string{netsFile, m.path, historyMap}, nil)
 	want := []string{"re-anchor: " + historyMap + " is not gate/nets.json or its map"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("kindPathRefusals = %q, want %q", got, want)
