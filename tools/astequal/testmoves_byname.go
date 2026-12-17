@@ -13,10 +13,7 @@ func (r *textReader) mayOpen(fn *types.Func) bool {
 	if opens, judged := r.openers[fn]; judged {
 		return opens
 	}
-	if r.run == nil {
-		r.run = newRunReader(r.c)
-	}
-	r.openers[fn] = isFileLibrary(fn) || !isTestFileObject(r.c, fn) && productionOpens(r.run, fn)
+	r.openers[fn] = isFileLibrary(fn) || r.run.inModule(fn) && !isTestFileObject(r.c, fn) && productionOpens(r.run, fn)
 	return r.openers[fn]
 }
 
