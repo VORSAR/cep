@@ -1,7 +1,7 @@
 """The determinism-macos row's planted proof.
 
 The row runs the determinism row's command on the second OS (macOS), so it is planted as that row's proof plants
-it (test_tripwire_planted.py): in TestDeterminismGolden's own path, 64 keys written in map iteration order, which no
+it (test_determinism_planted.py): in TestDeterminismGolden's own path, 64 keys written in map iteration order, which no
 golden can match. The world holds the gate, the engine with its tests, the corpus's example programs,
 the conformance baseline and SPEC.md, so the row's other test, TestBaseline, passes beside the plant. Run through the
 real determinism-macos row at T4, the row fails naming the golden test and only it.

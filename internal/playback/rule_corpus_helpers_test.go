@@ -156,5 +156,5 @@ var trackedMetrics = []string{"outbox", "sink-depth", "drained_pending", "partia
 var updateDeterminismGolden = flag.Bool("update", false, "rewrite testdata/determinism.golden from the corpus")
 
 // plantNondeterminism is the determinism proofs' anchor: their drivers rewrite this exact line to true in their world
-// (gate/proofs/drivers/test_tripwire_planted.py, test_determinism_macos_planted.py).
+// (gate/proofs/drivers/test_determinism_planted.py, test_determinism_macos_planted.py).
 const plantNondeterminism = false
