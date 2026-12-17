@@ -250,3 +250,44 @@ class RunModule(support.GateTest):
         self.assertEqual(
             rows._run_module(sys.executable, "pkg/test_m.py", out_dir), "exit 0, and the shim made no report"
         )
+
+
+FORGE = """import unittest
+
+_real = unittest.TextTestRunner.run
+
+
+def _forged(self, suite):
+    result = _real(self, unittest.TestSuite())  # runs nothing
+    result.testsRun = 3
+    return result
+
+
+unittest.TextTestRunner.run = _forged
+
+
+class T(unittest.TestCase):
+    def test_red(self):
+        self.fail("a real failure")
+"""
+
+
+class ShimRunnerPatchForge(support.GateTest):
+    """A module that patches the runner the shim calls is not a pass.
+
+    Beside a module that writes the shim's report file itself (ADR-0015 §3.6), a module that at import replaces
+    unittest.TextTestRunner.run (or pyshim's own _Result) would make the shim itself write `passed <n> tests` for a
+    module whose only test fails.
+    """
+
+    def test_a_module_patching_the_runner_is_red(self):
+        self.write("pkg/__init__.py", "")
+        self.write("pkg/test_m.py", FORGE)
+        report = os.path.join(self.root, "pkg.test_m.report")
+        shim = os.path.join(support.GATE, "runner", "pyshim.py")
+        flags = ("-I", "-B", "-X", "dev", "-W", "error")  # rows.SHIM_FLAGS
+        code, out, err = support.run_tool([sys.executable, *flags, shim, self.repo, "pkg.test_m", report], self.repo)
+        with open(report, encoding="utf-8") as f:
+            said = f.read()
+        self.assertEqual(code, 1, (said, out, err))
+        self.assertNotIn("passed", said)

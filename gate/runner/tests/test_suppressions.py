@@ -844,5 +844,132 @@ class Enabled(unittest.TestCase):
         self.assertFalse(hasattr(suppressions, "ENABLED"), "ENABLED is removed as a constant (design §4.2)")
 
 
+LAYOUT_REASON = "the table reads better laid out by hand"
+
+
+# (comment as written; ruff 0.17.3 keeps the layout — measured with the pinned binary)
+HONOURED_BY_RUFF = (
+    f"# fmt:  skip  # {LAYOUT_REASON}",
+    f"# fmt:\tskip  # {LAYOUT_REASON}",
+    f"#  fmt:   skip  # {LAYOUT_REASON}",
+    f"# {LAYOUT_REASON}  # fmt:  skip",
+)
+REGIONS_HONOURED_BY_RUFF = ("# fmt:  off", "# fmt:\toff", "# yapf:  disable", "# yapf:\tdisable")
+
+
+class FmtSkipWhitespace(unittest.TestCase):
+    """Every `fmt: skip` form ruff honours is read as a waiver and found by the lawdelta prefilter.
+
+    The pinned ruff honours `# fmt:` followed by any run of spaces or tabs before `skip`, `off` and `on` (and
+    `# yapf:` likewise before `disable`/`enable`): `x = [1,2,   3]  # fmt:  skip` stays unformatted under
+    `ruff format --check --config ruff.toml`. A form py_markers missed would be a waiver silent in the suppressions
+    row and in LAW Δ's exemption count.
+    """
+
+    def test_every_skip_ruff_honours_is_read(self):
+        for comment in HONOURED_BY_RUFF:
+            with self.subTest(comment=comment):
+                markers, faults = suppressions.py_markers("gate/x.py", f"x = [1,2,   3]  {comment}\n")
+                self.assertNotEqual((markers, faults), ([], []), "a waiver ruff honours passes unseen")
+
+    def test_every_region_ruff_honours_is_red(self):
+        for comment in REGIONS_HONOURED_BY_RUFF:
+            with self.subTest(comment=comment):
+                _, faults = suppressions.py_markers("gate/x.py", f"{comment}\nx = [1,2,   3]\n")
+                self.assertTrue(faults, "a region ruff honours passes unseen")
+
+    def test_every_form_ruff_honours_is_found_by_lawdeltas_prefilter(self):
+        for comment in (*HONOURED_BY_RUFF, *REGIONS_HONOURED_BY_RUFF):
+            with self.subTest(comment=comment):
+                self.assertTrue(any(p in comment for p in suppressions.PREFILTER), comment)
+
+
+def _pinned_ruff_toml() -> str:
+    """The committed ruff.toml up to its per-file waivers: the ruff pin holds the whole document, so each case adds
+    its waiver to the pinned document rather than to a one-line one."""
+    with open(os.path.join(support.REPO, "ruff.toml"), encoding="utf-8") as f:
+        text = f.read()
+    return text[: text.index("[lint.per-file-ignores]")]
+
+
+SELECT = _pinned_ruff_toml()
+TOP = "ruff.toml sets top-level {key}: write per-file waivers under [lint] (ruff deprecates it)"
+EXTEND = "ruff.toml sets extend: the ruff pin reads ruff.toml alone; write every setting there"
+
+
+class RuffPinReadsEveryWaiver(support.GateTest):
+    """Every waiver pinned ruff honours from ruff.toml is either pinned in ruff.json or red.
+
+    Run as the ruff row runs it (`check --ignore-noqa --no-cache --config ruff.toml`), ruff honours the lint tables
+    and also the deprecated top-level `ignore`, `extend-ignore` and `[per-file-ignores]` (a warning on stderr, exit
+    0) and every table of a file named by `extend = "<path>"`; such a file outside a law path could change with no
+    LAW Δ line at all.
+    """
+
+    def pin(self, ruff_toml: str, base: str = "") -> list[str]:
+        self.write("ruff.toml", ruff_toml)
+        if base:
+            self.write("docs/base.toml", base)
+        with contextlib.chdir(self.repo):
+            return row.ruff_pin({})
+
+    def test_a_per_file_ignore_without_an_entry_is_red(self):
+        self.assertEqual(
+            self.pin(SELECT + '[lint.per-file-ignores]\n"gate/x.py" = ["TID251"]\n'),
+            ["ruff.toml waives TID251 for gate/x.py without an entry in tools/allowlists/ruff.json"],
+        )
+
+    def test_a_top_level_ignore_is_red(self):
+        self.assertEqual(self.pin('ignore = ["TID251"]\n' + SELECT), [TOP.format(key="ignore")])
+
+    def test_a_top_level_extend_ignore_is_red(self):
+        self.assertEqual(self.pin('extend-ignore = ["TID251"]\n' + SELECT), [TOP.format(key="extend-ignore")])
+
+    def test_a_top_level_per_file_ignores_is_red(self):
+        # the table after the top-level keys, so the waiver is the document's only change
+        self.assertEqual(
+            self.pin(SELECT + '\n[per-file-ignores]\n"gate/x.py" = ["TID251"]\n'), [TOP.format(key="per-file-ignores")]
+        )
+
+    def test_a_waiver_in_an_extended_file_is_red(self):
+        self.assertEqual(
+            self.pin(
+                'extend = "docs/base.toml"\n' + SELECT, base='[lint.per-file-ignores]\n"gate/x.py" = ["TID251"]\n'
+            ),
+            [EXTEND],
+        )
+
+
+class GeneratedHeaderIsAnExemption(unittest.TestCase):
+    """The canonical generated-code header (`// Code generated … DO NOT EDIT.` on the first line, ADR-0015 §2.1) is an
+    in-code exemption the suppressions row reads: it takes a Go file out of the coverage floor (gate/coverage/main.py)
+    and out of archcheck's globals check."""
+
+    def test_a_generated_header_is_read(self):
+        source = "// Code generated by hand. DO NOT EDIT.\n\npackage x\n\nfunc F() int { return 1 }\n"
+        self.assertEqual(
+            suppressions.read("internal/x/x.go", source),
+            ([suppressions.Directive("internal/x/x.go", 1, ("generated",), "GENERATED", {})], []),
+            "the header passes unseen",
+        )
+
+
+NOSEC = 'package x\n\nimport (\n\t"crypto/md5" // #nosec G501\n)\n\nvar _ = md5.Sum(nil) // #nosec G401 -- reason\n'
+NOSEC_FAULT = "{where}: gosec honours this form; the only waiver is //nolint:gosec // PERMANENT|TEMP …"
+
+
+class NosecIsAWaiver(unittest.TestCase):
+    """A linter-native waiver golangci honours is read like //nolint: golangci-lint's gosec honours `#nosec`, so the
+    reader go_foreign names each #nosec as a fault."""
+
+    def test_a_nosec_is_read(self):
+        directives, faults = suppressions.go_foreign("x.go", NOSEC)
+        self.assertNotEqual((directives, faults), ([], []), "a #nosec passes unseen")
+        self.assertEqual(faults, [NOSEC_FAULT.format(where="x.go:4"), NOSEC_FAULT.format(where="x.go:7")])
+
+    def test_a_nosec_is_found_by_lawdeltas_prefilter(self):
+        self.assertTrue(any(p in NOSEC for p in suppressions.PREFILTER))
+
+
 if __name__ == "__main__":
     unittest.main()
