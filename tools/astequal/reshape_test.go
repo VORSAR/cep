@@ -325,7 +325,8 @@ func TestReshapeOntoAFileGoIgnoresIsRefused(t *testing.T) {
 	wantReshapeSet(t, "accounted", r.accounted, "p/s_test.go", "p/a_test.go")
 	wantReshapeLines(t, "differ", r.differ,
 		"reshapes[0]: func example.com/m/p.TestB is in s_test.go before and in no file of the entry after")
-	wantReshapeExit(t, r, 2, "p/_x_test.go is added or deleted and no files or packages entry pairs it")
+	wantReshapeExit(t, r, 2, "p/_x_test.go is added or deleted, and go does not build it here: go ignores a name that "+
+		"starts with _; the proof cannot compare it")
 }
 
 func TestReshapeFollowsADeclarationTheMapAlsoRenames(t *testing.T) {

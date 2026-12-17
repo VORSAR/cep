@@ -62,7 +62,7 @@ func TestRenamedAddedPathUnpairedRefused(t *testing.T) {
 		"io/inmemory/source.go is added or deleted and no files or packages entry pairs it",
 		"io/memory/source.go is added or deleted and no files or packages entry pairs it",
 	}
-	if got := unpairedPaths(before, after, &renameMap{}, changedFileMapPath); !slices.Equal(got, want) {
+	if got := unpairedPaths(side{changed: before}, side{changed: after}, &renameMap{}, changedFileMapPath); !slices.Equal(got, want) {
 		t.Errorf("unpairedPaths =\n%q\nwant\n%q", got, want)
 	}
 }
@@ -75,7 +75,7 @@ func TestRenamedAddedPathPairedEqual(t *testing.T) {
 		files:    []pathMove{{from: "gate/bench/launcher.py", to: "gate/bench/proc.py"}},
 		packages: []pathMove{{from: "io/inmemory", to: "io/memory"}},
 	}
-	if got := unpairedPaths(before, after, m, changedFileMapPath); len(got) != 0 {
+	if got := unpairedPaths(side{changed: before}, side{changed: after}, m, changedFileMapPath); len(got) != 0 {
 		t.Errorf("unpairedPaths = %q, want none", got)
 	}
 	// A pair is directional: the move's to does not pair a deleted path.
@@ -84,7 +84,8 @@ func TestRenamedAddedPathPairedEqual(t *testing.T) {
 		"gate/bench/launcher.py is added or deleted and no files or packages entry pairs it",
 		"gate/bench/proc.py is added or deleted and no files or packages entry pairs it",
 	}
-	got := unpairedPaths([]string{"gate/bench/launcher.py"}, []string{"gate/bench/proc.py"}, reversed, changedFileMapPath)
+	got := unpairedPaths(side{changed: []string{"gate/bench/launcher.py"}}, side{changed: []string{"gate/bench/proc.py"}},
+		reversed, changedFileMapPath)
 	if !slices.Equal(got, want) {
 		t.Errorf("unpairedPaths reversed = %q, want %q", got, want)
 	}

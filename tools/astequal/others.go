@@ -181,20 +181,30 @@ func goldenNotInTextRefusal(path string) string {
 
 // unpairedPaths refuses, sorted, each path added or deleted (on one side only) that no files or packages entry pairs:
 // a deleted path by an entry's from, an added path by its to. The map itself is excepted.
-func unpairedPaths(changedBefore, changedAfter []string, m *renameMap, mapPath string) []string {
+func unpairedPaths(before, after side, m *renameMap, mapPath string) []string {
 	var refused []string
-	for _, p := range changedBefore {
-		if !slices.Contains(changedAfter, p) && !isPairedPath(p, m, pathMoveFrom) {
-			refused = append(refused, p+" is added or deleted and no files or packages entry pairs it")
+	for _, p := range before.changed {
+		if !slices.Contains(after.changed, p) && !isPairedPath(p, m, pathMoveFrom) {
+			refused = append(refused, unpairedRefusal(before, p, m))
 		}
 	}
-	for _, p := range changedAfter {
-		if p != mapPath && !slices.Contains(changedBefore, p) && !isPairedPath(p, m, pathMoveTo) {
-			refused = append(refused, p+" is added or deleted and no files or packages entry pairs it")
+	for _, p := range after.changed {
+		if p != mapPath && !slices.Contains(before.changed, p) && !isPairedPath(p, m, pathMoveTo) {
+			refused = append(refused, unpairedRefusal(after, p, m))
 		}
 	}
 	slices.Sort(refused)
 	return refused
+}
+
+// unpairedRefusal refuses the path p, which the side s alone has. A Go file that no unit of s compiles is refused for
+// that, with what keeps go from building it: an entry of the map would not bring its tests into a run.
+func unpairedRefusal(s side, p string, m *renameMap) string {
+	if len(s.units) > 0 && changedFileRule(p, m, "") == changedFileGoCompare && !compiledFiles(s)[p] {
+		return p + " is added or deleted, and go does not build it here: " + unbuiltReason(p, s.files[p]) +
+			"; the proof cannot compare it"
+	}
+	return p + " is added or deleted and no files or packages entry pairs it"
 }
 
 func pathMoveFrom(move pathMove) string { return move.from }

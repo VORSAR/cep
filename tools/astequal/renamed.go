@@ -406,7 +406,7 @@ func judgeOtherFiles(before, after side, m *renameMap) otherFilesJudgement {
 	if i := slices.IndexFunc(changed, isRenameMap); i >= 0 {
 		mapPath = changed[i]
 	}
-	j := otherFilesJudgement{refused: append(corpora, unpairedPaths(before.changed, after.changed, m, mapPath)...)}
+	j := otherFilesJudgement{refused: append(corpora, unpairedPaths(before, after, m, mapPath)...)}
 	kinds := changedFileRules(changed, m, mapPath, before, after)
 	for _, p := range changed {
 		j.judgeChangedPath(p, kinds[p], before, after, m)

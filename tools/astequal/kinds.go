@@ -162,6 +162,9 @@ func proveKind(bc, ac *typeCheckedSide, before, after side, m *renameMap) rename
 	changed := slices.Concat(before.changed, after.changed)
 	directives := directiveListDiffers(bothSides(changedGoFiles(bc, changed), changedGoFiles(ac, changed)))
 	ex, printed, differ, refused := kindStepsOf[k](bc, ac, before, after, m)
+	if len(refused) > 0 {
+		ex.accounted = oneSidedTestFiles(before, after)
+	}
 	others := judgeKindOtherFiles(before, after, m, ex.accounted)
 	refused = slices.Concat(refused, others.refused, staleProofRefusals(before, after),
 		regeneratedRefusals(k, before, after, m),
@@ -176,6 +179,18 @@ func proveKind(bc, ac *typeCheckedSide, before, after side, m *renameMap) rename
 		return renameOutcome{refused: orderRefused, kind: k}
 	}
 	return renameOutcome{differ: differ, read: others.read, kind: k, printed: printed}
+}
+
+// oneSidedTestFiles are the changed _test.go files that one side alone has, a test's data left out. A kind whose steps
+// refuse has accounted for none of them yet, so nothing tells which its map does not explain.
+func oneSidedTestFiles(before, after side) map[string]bool {
+	files := map[string]bool{}
+	for _, p := range slices.Concat(before.changed, after.changed) {
+		if strings.HasSuffix(p, "_test.go") && !isGoldenOrTestdata(p) && before.tracked[p] != after.tracked[p] {
+			files[p] = true
+		}
+	}
+	return files
 }
 
 // compareKindRevisions is compareKindSides for the adapter: a type error names its revision, and the refusals name the

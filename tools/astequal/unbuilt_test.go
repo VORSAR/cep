@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // unbuiltBody is the one declaration of a file this platform's build leaves out, before and after the commit.
 const (
@@ -90,4 +93,38 @@ func TestRenamesOtherRulesKeepTheirGoFiles(t *testing.T) {
 			wantRenamesExit(t, dir, 2, want, "", renamesMapPath, before, renamed)
 		})
 	}
+}
+
+// A test file that a split adds and go leaves out takes its tests out of every run. No entry that pairs the file would
+// help, so the refusal says what keeps it out.
+func TestSplitIntoAFileGoDoesNotBuildSaysWhy(t *testing.T) {
+	t.Parallel()
+	testA, testZ := emptyTest("p", "TestA"), emptyTest("p", "TestZ")
+	for _, c := range []struct{ file, head, why string }{
+		{"z_test.go", "//go:build long\n\n", "its //go:build line asks for long"},
+		{"z_test.go", "//go:build !go1.1 || race\n\n", "its //go:build line asks for !go1.1 || race"},
+		{"z_plan9_test.go", "", "its name is for plan9"},
+		{"z_js_wasm_test.go", "//go:build long\n\n", "its name is for js wasm"},
+	} {
+		dir, from, to := kindRepo(t, []string{"p/p.go", "package p\n", "p/a_test.go", testA + "\nfunc TestZ(t *testing.T) {}\n"},
+			[]string{"p/p.go", "package p\n", "p/a_test.go", testA, "p/" + c.file, c.head + testZ},
+			strings.Replace(splitMap, "z_test.go", c.file, 1))
+		want := "astequal: p/" + c.file + " is added or deleted, and go does not build it here: " + c.why +
+			"; the proof cannot compare it\n"
+		code, stdout, stderr := renamesIn(dir, kindMapPath, from, to)
+		if code != 2 || stderr != "" || !strings.Contains(stdout, want) || strings.Contains(stdout, "pairs it") {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q; want 2 with %q alone", c.file, code, stdout, stderr, want)
+		}
+	}
+}
+
+// A test moved into such a file is refused for that alone: the file it left is no missing entry of the map.
+func TestMoveIntoAFileGoDoesNotBuildIsRefusedForThatAlone(t *testing.T) {
+	t.Parallel()
+	both := []string{"p/p.go", "package p\n", "q/q.go", "package q\n", "p/b_test.go", emptyTest("p_test", "TestB")}
+	dir, from, to := kindRepo(t, append(both[:len(both):len(both)], "p/a_test.go", emptyTest("p_test", "TestA")),
+		append(both[:len(both):len(both)], "q/a_test.go", "//go:build never\n\n"+emptyTest("q_test", "TestA")), moveTestAMap)
+	want := "astequal: moves[0]: decls[0]: q/a_test.go declares p/p_test.TestA after the move, and go does not build " +
+		"that file here: its //go:build line asks for never\nastequal: refused\n"
+	wantRenamesExit(t, dir, 2, want, "", kindMapPath, from, to)
 }

@@ -110,7 +110,8 @@ func moveBuildRefusals(bc, ac *typeCheckedSide, after side, i int, mv testMove) 
 			msg := cmp.Or(fileBuildRefusal(from, to), plusBuildRefusal(from, bc.files[from]),
 				plusBuildRefusal(to, landed[to]))
 			if msg == "" && p.after == nil {
-				msg = fmt.Sprintf("%s declares %s after the move, and go does not build that file here", to, p.path)
+				msg = fmt.Sprintf("%s declares %s after the move, and go does not build that file here: %s", to, p.path,
+					unbuiltReason(to, after.files[to]))
 			}
 			if msg != "" {
 				refused = append(refused, p.at+" "+msg)
