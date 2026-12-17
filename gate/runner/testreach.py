@@ -35,10 +35,13 @@ What the rule does not see. Of a program (8):
 - a program in a string that has unittest look for tests (`unittest.main(module=None)`);
 - a support module run with `-m`: a program of the tests' own belongs in one.
 Of shared values (7):
-- one that an object is given and a method of the object changes: `Keep(ROWS).fill()`, where `fill` changes `self.rows`;
+- one that an object is given and a method of the object changes, `Keep(ROWS).fill()`, where `fill` changes `self.rows`;
+  and one a dataclass is made with, `Row(ROWS).items.append(1)`;
 - one that goes through a function the rule does not follow: a standard one that no list of testreach_shared.py names, a
   method of an object whose class is not in sight, as of a parameter, and a function taken from a table;
-- one handed on by an attribute set from outside its class: `fake.rows = ROWS`, then `fake.rows.append(1)`;
+- one handed on by an attribute that one function sets from outside the object's class, and another changes;
+- one that a function gives back after it returned for a dict and for a list: it is taken for text or a number;
+- a class method that only setUpClass names in its own file, called by a test of another file;
 - an iterator that setUpClass or a `:=` gives a class or a module, and a stream a test reads (`OUT.read()`);
 - the process's own state changed by a function testreach_shared.PROCESS does not name, as os.putenv,
   signal.pthread_sigmask and sys.path.insert, or by one another call is given, `map(os.chdir, ...)`; a patch or a
