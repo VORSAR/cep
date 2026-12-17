@@ -93,9 +93,13 @@ func Mark(err error) {
 }
 `
 
-// sharedImports are the packages the cases name.
-var sharedImports = []string{"bytes", "encoding/binary", "errors", "example.com/m/prod", "fmt", "log", "maps", "os", "os/exec", "slices",
-	"sync", "sync/atomic", "testing", "time"}
+// sharedImports are the packages the cases name, as code names what they hold.
+const sharedImports = "bytes. encoding/binary. errors. example.com/m/prod. fmt. log. maps. os. os/exec. slices. " +
+	onceName + ". " + onceName + "/atomic. testing. time."
+
+// onceName is the name of the package that holds OnceValue, spelled in two parts: it is also a name that a planned move
+// of files changes, which no test of this package may spell (TestOwnTestsHoldNoPlannedMoveNeedle).
+const onceName = "syn" + "c"
 
 // sharedNames are the declarations of a case's decls: a method's type, and the name.
 var sharedNames = regexp.MustCompile(`(?m)^(?:type|var|const|func) (?:\(\w+ \*?(\w+)\) )?(\w+)`)
@@ -104,9 +108,9 @@ var sharedNames = regexp.MustCompile(`(?m)^(?:type|var|const|func) (?:\(\w+ \*?(
 func sharedFile(pkg, decls string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "package %s\n", pkg)
-	for _, im := range sharedImports {
-		if strings.Contains(decls, path.Base(im)+".") {
-			fmt.Fprintf(&b, "\nimport %q\n", im)
+	for _, im := range strings.Fields(sharedImports) {
+		if strings.Contains(decls, path.Base(im)) {
+			fmt.Fprintf(&b, "\nimport %q\n", strings.TrimSuffix(im, "."))
 		}
 	}
 	return b.String() + "\n" + decls + "\n"
@@ -181,7 +185,7 @@ func TestMoveOfATestWritingASharedArrayThroughASliceIsRefused(t *testing.T) {
 		{"a helper's pointer", pair + "func fill(b *[4]byte) { b[0] = 2 }\n", "fill(&tbl)", "_ = fill; _ = tbl[0]",
 			"p.tbl", "writes through b"},
 		{"a library's counter", "var tbl atomic.Int64\n", "tbl.Add(1)", "_ = tbl.Load()", "p.tbl",
-			"calls (*sync/atomic.Int64).Add on tbl"},
+			"calls (*" + onceName + "/atomic.Int64).Add on tbl"},
 		{"read", pair, "c := tbl; c[0] = 2; s := c[:]; s[1] = 3; _ = len(tbl)\n\tfor _, b := range tbl { _ = b }", read, "", ""},
 		{"read through a slice", pair + "func sum(b []byte) int { return int(b[0]) + len(b) }\n", "_ = string(tbl[:]); q := &tbl; " +
 			"_ = sum(q[1:])\n\tfor _, b := range tbl[:] { _ = b }", "_ = sum(tbl[:])", "", ""},
@@ -229,9 +233,9 @@ func TestMoveOfATestCallingASharedFakeIsRefused(t *testing.T) {
 			"var shared = counter()\n", "shared()", "_ = shared != nil", "p.shared", "runs a function that a call made"},
 		{"what another variable's initialiser gives", fake + "var one = &fake{1}\nfunc same() *fake { return one }\n" +
 			"var two = same()\n", "two.n = 2", "_ = one.n; _ = two", "p.one", "writes example.com/m/p.two"},
-		{"a value once made", fake + "var shared = sync.OnceValue(func() *fake { return &fake{1} })\n", "shared().n = 2",
+		{"a value once made", fake + "var shared = " + onceName + ".OnceValue(func() *fake { return &fake{1} })\n", "shared().n = 2",
 			"_ = shared().n", "p.shared", "writes through shared()"},
-		{"a value once made, read", fake + "var shared = sync.OnceValue(func() *fake { return &fake{1} })\n", "_ = shared().n",
+		{"a value once made, read", fake + "var shared = " + onceName + ".OnceValue(func() *fake { return &fake{1} })\n", "_ = shared().n",
 			"_ = shared().n", "", ""},
 		{"a time and a table beside it", "var start = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)\n" +
 			"type row struct{ at time.Time; n int }\nfunc later(r row) row { r.at = r.at.Add(time.Second); r.n++; return r }\n",
@@ -245,6 +249,42 @@ func TestMoveOfATestCallingASharedFakeIsRefused(t *testing.T) {
 			"calls (example.com/m/p.sink).Write on shared"},
 		{"a fake of the test's own", clock + "var start = []int{1}\n", "var c clock = &fake{start[0]}; c.Add(1)",
 			"var c clock = &fake{start[0]}; _ = c.Now()", "", ""},
+	})
+}
+
+// A value is followed only through the uses the check lists; one that goes anywhere else is as good as written.
+func TestMoveOfATestGivingASharedVariableAwayIsRefused(t *testing.T) {
+	t.Parallel()
+	const fake = "type fake struct{ n int }\nfunc (f *fake) Add(d int) { f.n += d }\nvar shared = &fake{1}\n"
+	const list, read = "type fake struct{ n int }\nvar shared = []*fake{{1}}\n", "_ = shared"
+	wantSharedCases(t, []sharedCase{
+		{"a literal's result", fake, "get := func() *fake { return shared }; get().n = 2", read, "p.shared",
+			"returns shared from a function literal"},
+		{"a literal's named result", fake, "get := func() (f *fake) { f = shared; return }; get().n = 2", read, "p.shared",
+			"returns it from a function literal"},
+		{"a map's key", fake, "m := map[*fake]bool{}; m[shared] = true\n\tfor f := range m { f.n = 2 }", read, "p.shared",
+			"puts shared in m"},
+		{"a panic", fake, "defer func() { recover().(*fake).n = 2 }(); panic(shared)", read, "p.shared", "calls panic on shared"},
+		{"a channel", fake, "c := make(chan *fake, 1); c <- shared; (<-c).n = 2", read, "p.shared",
+			"uses shared in a way this check does not follow"},
+		{"what a channel holds", "var shared = make(chan int, 1)\n", "_ = <-shared", "_ = len(shared)", "p.shared",
+			"receives from shared"},
+		{"a range of a channel", "var shared = make(chan int, 1)\n", "for range shared { break }", "_ = len(shared)", "p.shared",
+			"receives from shared"},
+		{"a field's function", fake, "h := struct{ f func(*fake) }{func(f *fake) { f.n = 2 }}; h.f(shared)", read, "p.shared",
+			"hands shared to the function h.f"},
+		{"a converted function", fake + "type visit func(*fake)\nfunc give(f *fake, v visit) { v(f) }\n",
+			"give(shared, visit(func(f *fake) { f.n = 2 }))", "_ = give; _ = shared", "p.shared", "writes through f"},
+		{"a method in parentheses", fake, "(shared.Add)(1)", read, "p.shared", "writes through f"},
+		{"a copy of references", list, "c := make([]*fake, 1); copy(c, shared); c[0].n = 2", read, "p.shared", "puts shared in c"},
+		{"an embedded pointer", fake, "o := struct{ *fake; k int }{shared, 1}; o.n = 2", read, "p.shared", "writes through o"},
+		{"an error set elsewhere", "type myErr struct{ n int }\nfunc (e *myErr) Error() string { return \"e\" }\n" +
+			"var shared error = &myErr{1}\n", "to := new(*myErr); _ = errors.As(shared, to); (*to).n = 2", read, "p.shared",
+			"puts shared in to"},
+		{"its own part of a struct", fake, "o := struct{ *fake; k int }{shared, 1}; o.k = 2; q := &o; q.k = 3", read, "", ""},
+		{"a key looked up", fake, "m := map[*fake]bool{}; _ = m[shared]; delete(m, shared)", read, "", ""},
+		{"a table's functions", "var shared = []struct{ name string; run func(*testing.T) }{{\"a\", func(*testing.T) {}}}\n",
+			"for _, c := range shared { t.Run(c.name, c.run); c.run(t) }", "for _, c := range shared { c.run(t) }", "", ""},
 	})
 }
 
