@@ -348,9 +348,11 @@ def go_run_elements(output: str) -> tuple[list[Element], list[str]]:
 
 # Run in the worktree as `python3.15 -I -B -c PY_SUBTEST_PROGRAM <result-file> <dotted>...`: each module's tests run
 # with a result that records every test at its start and every subtest, a passing one included (unittest calls
-# addSubTest with outcome None), and the tests or subtests that failed; the result is a file, as for the listing. It
-# also holds every random name tempfile drew in this process: tempfile's one generator is wrapped, so a name the tests
-# spell themselves is never taken for a random one. A name a child process draws is _run_with_names' to find.
+# addSubTest with outcome None), and the tests or subtests that failed. An expected failure that passes is both, as a
+# subtest "(unexpected success)" of its own, a path no subTest can have: unittest counts the run as failed, and the test
+# no longer reads like one that fails as expected. The result is a file, as for the listing. It also holds every random
+# name tempfile drew in this process: tempfile's one generator is wrapped, so a name the tests spell themselves is never
+# taken for a random one. A name a child process draws is _run_with_names' to find.
 PY_SUBTEST_PROGRAM = """\
 import json, os, sys, tempfile, unittest
 sys.path.insert(0, os.getcwd())
@@ -379,6 +381,11 @@ class Result(unittest.TestResult):
     def addSkip(self, test, reason):
         super().addSkip(test, reason)
         failed.append([test.id(), ""])
+    def addUnexpectedSuccess(self, test):
+        super().addUnexpectedSuccess(test)
+        outcome = [test.id(), f"{test.id()} (unexpected success)"]
+        ran.append(outcome)
+        failed.append(outcome)
 suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromName(name) for name in sys.argv[2:])
 suite.run(Result())
 with open(sys.argv[1] + ".tmp", "w", encoding="utf-8") as f:
@@ -443,10 +450,11 @@ def py_run_elements(
     wt: str, modules: Sequence[str], rev: str, timeout_s: float | None = None
 ) -> tuple[list[Element], list[str]]:
     """The elements of a run of the Python test modules in wt, each module in a process of its own (PY_SUBTEST_PROGRAM),
-    and each test or subtest that failed, errored or was skipped. A subtest path's random names and worktree are unified
-    (unify_run_paths): a test that puts a fresh temporary path into its subTest parameters names the same subtest at
-    both sides, whichever process drew the path's name (_run_with_names). Each run of a module is bounded by timeout_s,
-    py_module_timeout_s of it when None; a run it kills is a Failure naming the module."""
+    and each test or subtest that failed, errored, was skipped or passed though marked an expected failure. A subtest
+    path's random names and worktree are unified (unify_run_paths): a test that puts a fresh temporary path into its
+    subTest parameters names the same subtest at both sides, whichever process drew the path's name (_run_with_names).
+    Each run of a module is bounded by timeout_s, py_module_timeout_s of it when None; a run it kills is a Failure
+    naming the module."""
     ran: list[Element] = []
     failed: list[Element] = []
     with tempfile.TemporaryDirectory(prefix="testlist-") as tmp:  # never in the worktree: git status would see it
