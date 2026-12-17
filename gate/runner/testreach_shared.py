@@ -45,6 +45,31 @@ COLLECTIONS = words(
 PAIRS = words("enumerate itertools.pairwise itertools.product itertools.zip_longest zip")
 COLLECTED = words("__iter__ copy difference intersection items keys symmetric_difference union values")
 ITEMS = words("functools.reduce max min next random.choice")
+# Calls and methods whose result is used up as it is read, and those that start from a patch.
+ITERATORS = words("ast.iter_child_nodes ast.walk csv.reader enumerate filter iter map re.finditer reversed zip")
+ITERATED = words("finditer glob iterdir rglob")
+PATCH = "unittest.mock.patch"
+# A call that changes the whole process -> what puts it back: the same function, unless another does.
+PROCESS = {
+    "atexit.register": "atexit.unregister",
+    "gc.disable": "gc.enable",
+    "locale.setlocale": "locale.setlocale",
+    "logging.disable": "logging.disable",
+    "os.chdir": "os.chdir",
+    "os.fchdir": "os.fchdir",
+    "os.umask": "os.umask",
+    "random.seed": "random.setstate",
+    "resource.setrlimit": "resource.setrlimit",
+    "signal.set_wakeup_fd": "signal.set_wakeup_fd",
+    "signal.signal": "signal.signal",
+    "socket.setdefaulttimeout": "socket.setdefaulttimeout",
+    "sys.setrecursionlimit": "sys.setrecursionlimit",
+    "sys.setswitchinterval": "sys.setswitchinterval",
+    "unittest.installHandler": "unittest.removeHandler",
+    "warnings.filterwarnings": "warnings.catch_warnings",
+    "warnings.simplefilter": "warnings.catch_warnings",
+}
+CLEANUPS = words("addAsyncCleanup addClassCleanup addCleanup callback")
 TAKEN = words("__getitem__ get pop popitem popleft setdefault")
 TEXTS = words(  # methods, and functions of os.path, that give text
     "abspath basename decode dirname format join lower lstrip normpath realpath removeprefix removesuffix replace "
@@ -56,6 +81,7 @@ INSIDE = (">",)  # at the end of a way through a collection: the item it leads t
 DEEPEST = 4  # steps kept of a way into a value; those beyond say nothing more
 CLASS_SET_UP = frozenset({"setUpClass", "tearDownClass"})  # run once, for the class: what they set is their work
 INSTANCE_SET_UP = frozenset({"__init__", "__post_init__", "asyncSetUp", "setUp"})  # run before each test, or first
+SET_UPS = INSTANCE_SET_UP | CLASS_SET_UP | {"asyncTearDown", "tearDown"}
 
 type Way = tuple[str, ...]
 
@@ -316,14 +342,14 @@ class Values:
             return
         for function in self.local.get((reach.file.module, chain_of(func)), ()) if not reach.stands_for(func) else ():
             yield reach, function, 0
-        for callee, function in self._defined(reach, func):
+        for callee, function in self.defined(reach, func):
             if isinstance(function, FUNCTIONS):
                 yield callee, function, 0
         for _, cls in self._classes(reach, ast.Call(func=func, args=[], keywords=[])):
             named = self.methods.get("__init__", []) if cls in self.families else []
             yield from ((r, m, 1) for r, m in named if r.file.parent[m] in self.families[cls])
 
-    def _defined(self, reach: Reach, node: ast.expr) -> list[tuple[Reach, ast.AST]]:
+    def defined(self, reach: Reach, node: ast.expr) -> list[tuple[Reach, ast.AST]]:
         """The functions and classes of gate/ an expression names, each with the file it is in."""
         chain = chain_of(node)
         dotted = reach.stands_for(node) or ({f"{reach.file.module}.{chain}"} if chain else set())
@@ -337,7 +363,7 @@ class Values:
             return []
         match node:
             case ast.Call(func=func):
-                return [(r, c) for r, c in self._defined(reach, func) if isinstance(c, ast.ClassDef)]
+                return [(r, c) for r, c in self.defined(reach, func) if isinstance(c, ast.ClassDef)]
             case ast.Name(id=name):
                 function = reach.function_of(node)
                 given = reach.scope(function).assigned.get(name, []) if function is not None else []
@@ -644,16 +670,15 @@ def _given(call: ast.Call, function: ast.AST, first: int) -> Iterator[tuple[str,
     value going to the parameter at `first`."""
     a = function.args
     positional = [p.arg for p in (*a.posonlyargs, *a.args)][first:]
+    spread = next((k for k, value in enumerate(call.args) if isinstance(value, ast.Starred)), len(call.args))
     for k, value in enumerate(call.args):
-        if isinstance(value, ast.Starred):  # an item of it goes to each parameter from here on
-            yield from ((name, value.value, (ITEM,)) for name in positional[k:])
-            if a.vararg is not None:
-                yield a.vararg.arg, value.value, ()
-            return
-        if k < len(positional):
-            yield positional[k], value, ()
-        elif a.vararg is not None:
-            yield a.vararg.arg, value, PUT
+        item = isinstance(value, ast.Starred)
+        node = value.value if item else value
+        # from the first `*` on, how many values stand before one is not known: it may go to any parameter there
+        for name in positional[spread:] if k >= spread else positional[k : k + 1]:
+            yield name, node, (ITEM,) if item else ()
+        if a.vararg is not None and (k >= spread or k >= len(positional)):
+            yield a.vararg.arg, node, () if item else PUT
     named = {p.arg for p in (*a.posonlyargs, *a.args, *a.kwonlyargs)}
     for keyword in call.keywords:
         if keyword.arg in named:
@@ -806,6 +831,100 @@ class Shared:
                 sources = self.values.sources(self.reach, change.node, change.way, change.sets, set())
                 if (name := next((s for s in sources if isinstance(s, str)), None)) is not None:
                     yield self._shared(node, name)
+        for name, value in self._kept_values():
+            if self._iterates(value):
+                text = "holds an iterator, which the first test that reads it uses up; make it a list or a tuple"
+                yield self.reach.finding(value, "7", f"{name} {text}")
+        yield from self._left_on()
+
+    def _kept_values(self) -> Iterator[tuple[str, ast.expr]]:
+        """(a name, a value a module or a class no function makes gives it); one a tuple of names unpacks is read."""
+        yield from ((name, v) for name, values in self.file.values.items() for v in values if v is not None)
+        for node in self.file.nodes:
+            in_class = isinstance(self.file.parent.get(node), ast.ClassDef) and not _in_function(self.file, node)
+            if in_class and isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                yield from ((t.id, node.value) for t in targets if isinstance(t, ast.Name))
+
+    def _iterates(self, value: ast.expr) -> bool:
+        match value:
+            case ast.GeneratorExp():
+                return True
+            case ast.List() | ast.Tuple() | ast.Set() | ast.Dict():
+                return any(self._iterates(item) for item, spread in _items(value) if not spread)
+            case ast.IfExp(body=body, orelse=orelse):
+                return self._iterates(body) or self._iterates(orelse)
+            case ast.ListComp(elt=item) | ast.SetComp(elt=item) | ast.DictComp(value=item):
+                return self._iterates(item)
+            case ast.Call(func=func):
+                names = self.reach.stands_for(func)
+                if names:
+                    known = any(n in ITERATORS or within(n, ("itertools",)) for n in names)
+                else:
+                    known = chain_of(func) in ITERATORS or (isinstance(func, ast.Attribute) and func.attr in ITERATED)
+                return known or any(
+                    isinstance(n, (ast.Yield, ast.YieldFrom)) and not function.decorator_list
+                    for _, function in self.values.defined(self.reach, func)
+                    if isinstance(function, FUNCTIONS)
+                    for s in function.body
+                    for n in _of_function(s)
+                )
+        return False
+
+    def _left_on(self) -> Iterator[Finding]:
+        """What a function starts, or changes for the whole process, and nothing in it or in its class's set-up ends."""
+        for node in self.file.nodes:
+            if not isinstance(node, ast.Call) or not _in_function(self.file, node):
+                continue
+            func = node.func
+            if isinstance(func, ast.Attribute) and func.attr == "start" and self._is_patch(func.value):
+                ends = (n for where in self._places(node) for n in ast.walk(where) if isinstance(n, ast.Attribute))
+                stops = (f"{chain_of(func.value) or PATCH}.stop", f"{chain_of(func.value)}.__exit__")
+                if not any(n.attr == "stopall" or chain_of(n) in stops for n in ends):
+                    text = "is started and never stopped; use it in a `with`, or give its stop to a cleanup"
+                    yield self.reach.finding(node, "7", f"this patch {text}")
+            for name in sorted(self.reach.stands_for(func) & PROCESS.keys()):
+                if not any(self._puts_back(n, PROCESS[name]) for where in self._places(node) for n in ast.walk(where)):
+                    text = "changes the whole process and nothing here puts it back; give a cleanup what does"
+                    yield self.reach.finding(node, "7", f"{name} {text}")
+
+    def _places(self, node: ast.AST) -> list[ast.AST]:
+        """The outermost function a node stands in, and the set-ups and tear-downs of its class and the bases."""
+        function = self.reach.function_of(node)
+        while (outer := self.reach.function_of(self.file.parent[function])) is not None:
+            function = outer
+        cls = self.file.parent[function]
+        family = self.values.families.get(cls, []) if isinstance(cls, ast.ClassDef) else []
+        return [function, *(m for c in family for m in c.body if isinstance(m, FUNCTIONS) and m.name in SET_UPS)]
+
+    def _is_patch(self, node: ast.expr) -> bool:
+        match node:
+            case ast.Call(func=func):
+                return any(within(n, (PATCH,)) for n in self.reach.stands_for(func))
+            case ast.Name(id=name):
+                given = [v for v, _ in self.reach.scope(self.reach.function_of(node)).assigned.get(name, [])]
+            case ast.Attribute(attr=attr):
+                given = self.reach.kept.get(attr, [])
+            case _:
+                return False
+        return any(isinstance(n, ast.Call) and self._is_patch(n) for value in given for n in ast.walk(value))
+
+    def _puts_back(self, node: ast.AST, name: str) -> bool:
+        """The function is given to a cleanup, called in a `finally`, or entered by a `with`."""
+        match node:
+            case ast.Call(func=ast.Attribute(attr=attr), args=args) if attr in CLEANUPS | {"enterContext"}:
+                return any(name in self._stands_for(a.func if isinstance(a, ast.Call) else a) for a in args[:1])
+            case ast.Try(finalbody=body):
+                return any(
+                    isinstance(n, ast.Call) and name in self._stands_for(n.func) for s in body for n in ast.walk(s)
+                )
+            case ast.With(items=items) | ast.AsyncWith(items=items):
+                entered = (i.context_expr for i in items)
+                return any(isinstance(e, ast.Call) and name in self._stands_for(e.func) for e in entered)
+        return False
+
+    def _stands_for(self, node: ast.AST) -> set[str]:
+        return self.reach.stands_for(node) if isinstance(node, (ast.Name, ast.Attribute)) else set()
 
     def _shared(self, node: ast.AST, name: str) -> Finding:
         text = f"{name} is shared by the module's tests; each test owns its world (testing.md rule 3)"

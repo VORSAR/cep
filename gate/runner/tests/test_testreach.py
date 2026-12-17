@@ -907,7 +907,7 @@ class Initialisers(Rule):
             "datetime": "datetime.datetime.fromisoformat('2026-01-01')",
             "fractions": "fractions.Fraction(1, 3)",
             "ipaddress": "ipaddress.ip_address('127.0.0.1')",
-            "itertools": "itertools.chain([1], [2])",
+            "itertools": "list(itertools.chain([1], [2]))",
             "math": "math.sqrt(4)",
             "os.path": "os.path.join('a', 'b')",
             "re": "re.compile('a')",
@@ -1031,7 +1031,6 @@ class SharedValues(Rule):
                 "a mutator": ("SEEN = []\n" + method("SEEN.append(1)"), 3, shared("SEEN")),
                 "a mutator on a part": ("SEEN = {}\n" + method("SEEN['a'].add(1)"), 3, shared("SEEN")),
                 "added to": ("SEEN = {}\n" + method("SEEN['a'] += 1"), 3, shared("SEEN")),
-                "a counter": ("import itertools\nIDS = itertools.count()\n" + method("next(IDS)"), 4, shared("IDS")),
                 "a class's attribute": ("class K:\n    n = 0\n" + method("K.n += 1"), 4, shared("K")),
                 "a function's attribute": ("def g():\n    pass\n" + method("g.calls = 1"), 4, shared("g")),
                 "in a lambda": ("SEEN = []\nX = lambda: SEEN.append(1)\n", 2, shared("SEEN")),
@@ -1112,6 +1111,9 @@ class SharedValues(Rule):
                 "a method": (case + "    def test(self):\n        self.fill(ROWS)\n", 6, shared("ROWS")),
                 "a local function": (rows + method("def f(r):\n    r.append(1)\nf(ROWS)"), 5, shared("ROWS")),
                 "a lambda": (rows + method("f = lambda r: r.append(1)\nf(ROWS)"), 4, shared("ROWS")),
+                "after a list of others": (fill + method("fill(*[1], ROWS)"), 5, shared("ROWS")),
+                "by keyword after one": (fill + method("fill(*[1], rows=ROWS)"), 5, shared("ROWS")),
+                "in a list of them": (fill + method("fill(*[1, ROWS])"), 5, shared("ROWS")),
                 "gathered": (
                     rows + "def f(*rows):\n    rows[0].append(1)\n" + method("f(ROWS)"),
                     5,
@@ -1473,6 +1475,98 @@ class SharedValues(Rule):
                 + "def f(v):\n    if isinstance(v, dict):\n        return {k: f(i) for k, i in v.items()}\n"
                 + "    if isinstance(v, list):\n        return [f(i) for i in v]\n    return v\n"
                 + method("f(ROWS)[0].append(1)"),
+            }
+        )
+
+    def test_an_iterator_kept_by_a_module_or_a_class_is_refused(self):
+        """Reading it uses it up, so the first test to read it leaves the next one nothing."""
+
+        def used_up(name: str) -> str:
+            return f"{name} holds an iterator, which the first test that reads it uses up; make it a list or a tuple"
+
+        head = "import itertools\nimport pathlib\ndef rows():\n    yield 1\n"
+        values = (
+            "iter([1])",
+            "(n for n in 'ab')",
+            "map(str, 'ab')",
+            "zip('ab', 'cd')",
+            "itertools.count()",
+            "pathlib.Path('x').glob('*.py')",
+            "rows()",
+            "[rows(), 1]",
+            "{'a': reversed('ab')}",
+            "rows() if rows else ()",
+            "[(k for k in 'ab') for n in 'ab']",
+        )
+        self.assertEach({value: (head + f"IT = {value}\n", 5, used_up("IT")) for value in values})
+        self.assertEach({"a class's": (head + "class K:\n    it = rows()\n", 6, used_up("it"))})
+        text = HEAD + "import itertools\nIDS = itertools.count()\n" + method("next(IDS)")
+        self.assertEqual(self.found({T: text}), [f"{T}:4: {used_up('IDS')}", f"{T}:6: {shared('IDS')}"])
+        self.assertAllowed(
+            {
+                "read as the module loads": head
+                + "IT = list(rows())\nA, B = (n for n in 'ab')\nD = dict(zip('a', 'b'))\n",
+                "a function's own": head + method("it = rows()\nnext(it)"),
+            }
+        )
+
+    def test_a_patch_that_is_never_stopped_is_refused(self):
+        want = "this patch is started and never stopped; use it in a `with`, or give its stop to a cleanup"
+        case = "class K(unittest.TestCase):\n    def setUp(self):\n        {}\n"
+        patch = "mock.patch('gate.x.prod.ROOT', 1)"
+        self.assertEach(
+            {
+                "in place": (case.format(f"{patch}.start()"), 3, want),
+                "by a name": (case.format(f"p = {patch}\n        p.start()"), 4, want),
+                "by an attribute": (case.format(f"self.p = {patch}\n        self.p.start()"), 4, want),
+                "another's stop": (
+                    case.format(f"p, q = {patch}, self.q\n        p.start()\n        q.stop()"),
+                    4,
+                    want,
+                ),
+            }
+        )
+        self.assertAllowed(
+            {
+                "stopped by a cleanup": case.format(f"p = {patch}\n        p.start()\n        self.addCleanup(p.stop)"),
+                "stopped by the tear-down": case.format(f"self.p = {patch}\n        self.p.start()")
+                + "    def tearDown(self):\n        self.p.stop()\n",
+                "all stopped": case.format(f"self.addCleanup(mock.patch.stopall)\n        {patch}.start()"),
+                "a thread": "import threading\n" + method("t = threading.Thread()\nt.start()"),
+            }
+        )
+
+    def test_process_state_that_is_changed_and_not_put_back_is_refused(self):
+        head = "import os\nimport signal\nimport warnings\n"
+
+        def left(name: str) -> str:
+            return f"{name} changes the whole process and nothing here puts it back; give a cleanup what does"
+
+        self.assertEach(
+            {
+                "the directory": (head + method("os.chdir('/')"), 5, left("os.chdir")),
+                "a handler": (head + method("signal.signal(signal.SIGINT, self.f)"), 5, left("signal.signal")),
+                "unittest's handler": (head + method("unittest.installHandler()"), 5, left("unittest.installHandler")),
+                "the filters": (head + method("warnings.simplefilter('ignore')"), 5, left("warnings.simplefilter")),
+                "in a helper": (head + "def go(d):\n    os.chdir(d)\n", 5, left("os.chdir")),
+                "another put back": (
+                    head + method("self.addCleanup(os.umask, 0)\nos.chdir('/')"),
+                    6,
+                    left("os.chdir"),
+                ),
+            }
+        )
+        case = "class K(unittest.TestCase):\n    def setUp(self):\n        self.addCleanup(os.chdir, os.getcwd())\n"
+        self.assertAllowed(
+            {
+                "by a cleanup": head + method("cwd = os.getcwd()\nos.chdir('/')\nself.addCleanup(os.chdir, cwd)"),
+                "by a cleanup of the set-up": head + case + "    def test(self):\n        os.chdir('/')\n",
+                "in a finally": head
+                + method("cwd = os.getcwd()\ntry:\n    os.chdir('/')\nfinally:\n    os.chdir(cwd)"),
+                "in a with": head + method("with warnings.catch_warnings():\n    warnings.simplefilter('ignore')"),
+                "unittest's handler removed": method(
+                    "unittest.installHandler()\nself.addCleanup(unittest.removeHandler)"
+                ),
             }
         )
 
@@ -2090,7 +2184,9 @@ class AskedFor(Rule):
                     "for entry in self.committed().py:\n    entry = IDS[0]\n    _resolves(entry.id)": "entry.id",
                     f"[{ids.format('IDS')} for entry in self.committed().py]": "entry.id",
                     f"self.committed = self.other\n{ids.format('self.committed().py')}": "entry.id",
-                    f"mock.patch.object(self, 'committed').start()\n{ids.format('self.committed().py')}": "entry.id",
+                    f"self.enterContext(mock.patch.object(self, 'committed'))\n{ids.format('self.committed().py')}": (
+                        "entry.id"
+                    ),
                 }.items()
             },
             tuple(
