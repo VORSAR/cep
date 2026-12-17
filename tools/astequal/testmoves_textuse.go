@@ -48,6 +48,8 @@ type textReader struct {
 	run      *runReader
 	asksName bool                 // a declaration asks a test for its name, which holds a subtest's
 	openers  map[*types.Func]bool // each production function judged → whether it may open a file
+	readers  map[*types.Func]bool // each judged → whether it only reads a text it is given
+	keepers  map[*runCode]bool    // the code of each judged → whether it may keep one
 }
 
 // newTextReader reads the declarations nodes of run's side.
@@ -55,7 +57,8 @@ func newTextReader(run *runReader, nodes []ast.Node) *textReader {
 	c := run.c
 	r := &textReader{c: c, run: run, infos: map[ast.Node]*types.Info{}, parents: map[ast.Node]ast.Node{},
 		declared: map[token.Pos]bool{}, used: map[token.Pos][]*ast.Ident{}, funcs: map[token.Pos]*ast.FuncDecl{},
-		results: map[token.Pos]bool{}, openers: map[*types.Func]bool{}}
+		results: map[token.Pos]bool{}, openers: map[*types.Func]bool{},
+		readers: map[*types.Func]bool{}, keepers: map[*runCode]bool{}}
 	for _, node := range nodes {
 		if r.infos[node] != nil { // a spec of two names is the declaration of each
 			continue
@@ -114,8 +117,8 @@ type heldText struct {
 	fields string
 }
 
-// anyPart is the fields of a text that lies deeper in a struct than maxFields. A struct may hold another of its own
-// type, and that one another, so a text is followed through no more fields than that.
+// anyPart is the fields of a text that lies somewhere in what a function returns, or deeper than maxFields. A struct
+// may hold another of its own type, and that one another, so a text is followed through no more fields than that.
 const (
 	anyPart   = "*"
 	maxFields = 8
@@ -141,6 +144,10 @@ func (r *textReader) useOf(e ast.Expr) textUse {
 			continue
 		}
 		seen[queue[0]] = true
+		if _, info := r.declaration(queue[0].at); queue[0].fields == anyPart && !holdsText(info.TypeOf(queue[0].at)) {
+			use |= comparesText // a number, or a yes or no
+			continue
+		}
 		how, next := r.step(queue[0])
 		use, queue = use|how, append(queue, next...)
 	}
@@ -298,12 +305,6 @@ func (r *textReader) given(h heldText, call *ast.CallExpr) (textUse, []heldText)
 	return r.givenLiteral(h, call)
 }
 
-// isBuiltinCall reports a call of one of the named built-in functions.
-func isBuiltinCall(info *types.Info, x *ast.CallExpr, names ...string) bool {
-	id, ok := ast.Unparen(x.Fun).(*ast.Ident)
-	return ok && info.Types[id].IsBuiltin() && slices.Contains(names, id.Name)
-}
-
 // handed is what the function fn does with the text its call is given, as an argument or behind its receiver.
 func (r *textReader) handed(h heldText, fn *types.Func, call *ast.CallExpr) (textUse, []heldText) {
 	_, info := r.declaration(call)
@@ -321,8 +322,17 @@ func (r *textReader) handed(h heldText, fn *types.Func, call *ast.CallExpr) (tex
 		return how, nil
 	case r.funcs[fn.Origin().Pos()] != nil && param != nil:
 		return r.heldBy(param, h.fields)
+	}
+	return r.handedOn(fn, call)
+}
+
+// handedOn is handed for a function that is followed no further. What one that only reads the text returns may hold it.
+func (r *textReader) handedOn(fn *types.Func, call *ast.CallExpr) (textUse, []heldText) {
+	switch {
 	case r.mayOpen(fn):
 		return handsText, nil
+	case r.onlyReads(fn):
+		return comparesText, []heldText{{call, anyPart}}
 	}
 	return losesText, nil
 }
@@ -456,20 +466,20 @@ var lookedFor = []string{"Cut", "CutLast", "CutPrefix", "CutSuffix", "Replace", 
 
 // comparers are the other functions whose result depends on how their arguments are written, and holds none of it. A
 // command's arguments are read in the command's directory, which is the same for every package (commandUses).
-var comparers = []string{"cmp.Compare", "maps.Equal", "os/exec.Command", "os/exec.CommandContext",
+var comparers = []string{"cmp.Compare", "errors.Is", "maps.Equal", "os/exec.Command", "os/exec.CommandContext",
 	"path.IsAbs", "path.Match", "path/filepath.IsAbs", "path/filepath.Match", "reflect.DeepEqual", "slices.Compare",
 	"slices.Contains", "slices.Equal", "slices.Index"}
 
 // holders are the functions of no file whose result holds the text of their arguments.
-var holders = []string{"fmt.Sprint", "fmt.Sprintf", "fmt.Sprintln", "path.Base", "path.Clean", "path.Dir", "path.Join",
-	"path/filepath.Base", "path/filepath.Clean", "path/filepath.Dir", "path/filepath.FromSlash", "path/filepath.Join",
-	"path/filepath.ToSlash"}
+var holders = []string{"bytes.NewReader", "fmt.Sprint", "fmt.Sprintf", "fmt.Sprintln", "path.Base", "path.Clean",
+	"path.Dir", "path.Join", "path/filepath.Base", "path/filepath.Clean", "path/filepath.Dir", "path/filepath.FromSlash",
+	"path/filepath.Join", "path/filepath.ToSlash", "strings.NewReader"}
 
 // libraryUse is what a function of the standard library does with the text of its argument i, or reports that its
 // result holds the text; neither for a function that is not known to do only that.
 func libraryUse(info *types.Info, fn *types.Func, call *ast.CallExpr, i int) (how textUse, held bool) {
 	if fn.Pkg() == nil {
-		return 0, false
+		return 0, fn.FullName() == "(error).Error"
 	}
 	switch at := fn.Pkg().Path(); {
 	case isPrinted(info, fn, call, i):
