@@ -209,3 +209,37 @@ func %[1]s(p string) bool { return load%[1]s(%[2]s) }`
 	lines := startLines(t, "os strings", "", cases)
 	wantStarts(t, lines, cases, "uses production code that opens a relative name (p/p.go:")
 }
+
+// Production code gives each test the name of p's bad.txt, which the test opens before the move and not after it.
+func TestMoveOpeningANameProductionGivesItIsRefused(t *testing.T) {
+	t.Parallel()
+	cases := []startCase{
+		{"Returned", `func Name() string { return "bad.txt" }`, `_, _ = os.Stat(p.Name())`},
+		{"Field", `type Config struct{ Path string }
+var Default = Config{Path: "bad.txt"}`, `_, _ = os.Stat(p.Default.Path)`},
+		{"Variable", `var File = "bad.txt"`, `_, _ = os.Stat(p.File)`},
+		{"List", `var Files = []string{"bad.txt"}`, `for _, f := range p.Files { _, _ = os.Stat(f) }`},
+		{"Folder", `func Folder() string { return "sub" }`, `_, _ = os.Stat(p.Folder() + "/bad.txt")`},
+		{"Helper", `func Helped() string { return "sub" }`, `in(p.Helped())`},
+		{"Opener", `func Opened() string { return "bad.txt" }`, `open := os.Open; _, _ = open(p.Opened())`},
+		{"Directory", `func Directory() string { return "sub" }`, `t.Chdir(p.Directory())`},
+	}
+	lines := startLines(t, "", "os path/filepath", cases,
+		`func in(dir string) { _, _ = os.Stat(filepath.Join(dir, "bad.txt")) }`)
+	const want = "opens a relative name, which production code gives it (p/p.go:"
+	inHelper := func(line string) bool { return strings.Contains(line, "p/p_test.in "+want) }
+	if !slices.ContainsFunc(lines[""], inHelper) || len(lines["Helper"]) > 0 {
+		t.Errorf("the helper: lines %q, want one of its own holding %q, and none of its caller", lines, want)
+	}
+	wantStarts(t, lines, slices.DeleteFunc(cases, func(c startCase) bool { return c.test == "Helper" }), want)
+}
+
+func TestMoveOpeningANameInADirectoryOfItsOwnIsEqual(t *testing.T) {
+	t.Parallel()
+	cases := []startCase{
+		{"Joined", `func Name() string { return "bad.txt" }`, `_, _ = os.Stat(filepath.Join(t.TempDir(), p.Name()))`},
+		{"Temporary", `var Dir = os.TempDir()`, `_, _ = os.Stat(p.Dir + "/bad.txt")`},
+		{"Handed", `func Cleaned(dir string) string { return filepath.Clean(dir) }`, `_, _ = os.Stat(p.Cleaned(t.TempDir()))`},
+	}
+	wantStarts(t, startLines(t, "os path/filepath", "os path/filepath", cases), cases, "")
+}

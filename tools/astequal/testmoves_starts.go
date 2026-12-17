@@ -64,7 +64,7 @@ func (r *placeReader) start(at reachedCode, opens ast.Expr, s textSource) {
 	if !known && s.code.moved {
 		next = append(next, givenTexts(s)...)
 	} else if !known {
-		r.say(at, unknownStart(s), opens)
+		r.sayStart(at, opens, s, unknownStart(s))
 	}
 	for _, n := range next {
 		r.start(at, opens, n)
@@ -81,6 +81,15 @@ func unknownStart(s textSource) string {
 	return "opens a path whose start is not known to be the same from every package"
 }
 
+// sayStart records how the code at opens a path that starts with s, which production code gives.
+func (r *placeReader) sayStart(at reachedCode, opens ast.Expr, s textSource, how string) {
+	if at.moved {
+		r.uses[at.by][how+", which production code gives it ("+positionOf(r.run.c, s.place().Pos())+")"] = true
+		return
+	}
+	r.say(at, how, opens)
+}
+
 // startText is start for the text itself. A relative one names a file of the code's own directory, and so does an empty
 // one before another part. The moved code's own text is compared by its shape (pathForm), but for an empty one.
 func (r *placeReader) startText(at reachedCode, opens ast.Expr, s textSource, text string) {
@@ -91,7 +100,7 @@ func (r *placeReader) startText(at reachedCode, opens ast.Expr, s textSource, te
 		r.uses[s.code.by]["leaves "+s.given.Name()+" empty, with which production code starts a path ("+
 			positionOf(r.run.c, s.place().Pos())+")"] = true
 	case !s.code.moved:
-		r.say(at, "opens a relative name", opens)
+		r.sayStart(at, opens, s, "opens a relative name")
 	}
 }
 

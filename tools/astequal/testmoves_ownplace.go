@@ -35,7 +35,7 @@ var openedArgs = map[string][]int{
 	"debug/elf.Open": {0}, "debug/macho.Open": {0}, "debug/macho.OpenFat": {0}, "debug/pe.Open": {0},
 	"debug/plan9obj.Open": {0}, "runtime/coverage.WriteCountersDir": {0}, "runtime/coverage.WriteMetaDir": {0},
 	"archive/zip.OpenReader": {0}, "crypto/tls.LoadX509KeyPair": {0, 1}, "net/http.ServeFile": {2}, "plugin.Open": {0},
-	"(*testing.common).Chdir": {0}, "(testing.TB).Chdir": {0},
+	"(*testing.T).Chdir": {0}, "(*testing.common).Chdir": {0}, "(testing.TB).Chdir": {0},
 }
 
 // lookPath finds a program: it opens its argument as a path when that holds a separator, and looks for any other name
