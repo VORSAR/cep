@@ -9,8 +9,8 @@ import json
 import unittest
 
 from gate.bench import rename_map, rename_pairing
-from gate.bench.tests import support_rename_editscope as test_rename_editscope
-from gate.bench.tests import support_rename_scan as test_rename_scan
+from gate.bench.tests import support_rename_editscope as editscope_harness
+from gate.bench.tests import support_rename_scan as scan_harness
 
 SOURCES = {"gate/zz/zz_out.py": "def go():\n    pass\n"}
 MOVED = [{"from": "gate/zz/zz_out.py", "to": "gate/zz/zz_handoff.py"}]
@@ -21,7 +21,7 @@ def literal_refusals(before_value: str, after_value: str) -> list[str]:
     """The scan's refusals for one YAML line glob: "<before_value>" a literal turns into "<after_value>"."""
     before, after = f'glob: "{before_value}"\n', f'glob: "{after_value}"\n'
     literal = {"file": YAML, "line": 1, "from": f'"{before_value}"', "to": f'"{after_value}"'}
-    return test_rename_scan.scan(SOURCES, {YAML: after}, {YAML: before}, files=MOVED, literals=[literal])[0]
+    return scan_harness.scan(SOURCES, {YAML: after}, {YAML: before}, files=MOVED, literals=[literal])[0]
 
 
 def outside(old: str, new: str) -> str:
@@ -58,7 +58,7 @@ def py_literal_refusals(before_value: str, after_value: str) -> list[str]:
     sources = {**SOURCES, USES: f'NAME = "{before_value}"\n'}
     after = {USES: f'NAME = "{after_value}"\n'}
     literal = {"file": USES, "line": 1, "from": f'"{before_value}"', "to": f'"{after_value}"'}
-    return test_rename_editscope.scan(sources, sources, after, files=MOVED, literals=[literal])
+    return editscope_harness.scan(sources, sources, after, files=MOVED, literals=[literal])
 
 
 def py_outside(old: str, new: str) -> str:
