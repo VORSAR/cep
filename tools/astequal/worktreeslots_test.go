@@ -78,6 +78,31 @@ func TestRunRemovesWhatADeadRunLeftAndNothingOfALiveOne(t *testing.T) {
 	}
 }
 
+// A slot whose worktree cannot be removed whole keeps its lock's file, so that a later run finds it and tries again.
+func TestSlotThatIsNotRemovedWholeStaysADeadRuns(t *testing.T) {
+	t.Parallel()
+	root, repo := t.TempDir(), gitRepo(t, tinyModuleFiles())
+	dead := slotAt(t, root, repo)
+	dead.kill(t)
+	held := filepath.Join(dead.tree, "p")
+	if err := os.Chmod(held, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	clearDeadSlots(root)
+	if _, err := os.Stat(held); err == nil { // it is gone for a user whom no mode stops
+		if _, err := os.Stat(filepath.Join(dead.dir, slotOwner)); err != nil {
+			t.Errorf("the worktree is still there and the lock's file is not: %v", err)
+		}
+		if err := os.Chmod(held, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	clearDeadSlots(root)
+	if left := slotsIn(t, root); len(left) > 0 || worktreeCount(t, repo) != 1 {
+		t.Errorf("slots %q and %d worktrees are left; want none and the repository's own", left, worktreeCount(t, repo))
+	}
+}
+
 // A run that opened a dead run's lock, and finds the slot made anew by the time it has it, leaves the slot alone.
 func TestLockOfASlotMadeAnewIsNotTheDeadRunsAnyMore(t *testing.T) {
 	t.Parallel()

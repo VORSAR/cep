@@ -78,10 +78,13 @@ func (s *worktreeSlot) release(repo string) {
 }
 
 // removeSlot removes the slot dir and unregisters its worktree from repo. The tree goes first: git removes the record
-// of a worktree that is gone whatever state a killed git left it in, the second --force also one still locked.
+// of a worktree that is gone whatever state a killed git left it in, the second --force also one still locked. While
+// the tree cannot be removed whole the slot keeps its owner's file, so that a later run tries again.
 func removeSlot(dir, repo string) {
 	tree := filepath.Join(dir, "wt")
-	_ = os.RemoveAll(tree)
+	if os.RemoveAll(tree) != nil {
+		return
+	}
 	_, _ = git(repo, "worktree", "remove", "--force", "--force", tree)
 	_ = os.RemoveAll(dir)
 }
