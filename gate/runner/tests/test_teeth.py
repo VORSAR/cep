@@ -1,4 +1,5 @@
-"""gate/runner/teeth.py: the strength rule over synthetic driver sources, and the parse of archcheck's -cases listing.
+"""gate/runner/teeth.py: the strength rule over synthetic driver sources, the parse of archcheck's -cases listing, and
+the pin that ties an instrument's proof to its row.
 
 `python_cases(source)` is pure (ast, no import): (case names, faults). A counted case must reach, in live code, a red
 helper (assertRed, assertGateFailed, assertParityStops, assertRefusedAtLoad, assertHookRefused, assertRegenRefused,
@@ -11,9 +12,12 @@ A case fault is asserted by the method's name inside it, and a driver's faults b
 from the driver's source alone, so these fixtures use the driver's own methods only.
 """
 
+import json
+import os
 import unittest
 
-from gate.runner import teeth
+from gate.runner import allowlists, law, registry, teeth
+from gate.runner.tests import support
 
 HEAD = "from gate.zz.drivers import support\n\n\nclass D(support.DriverTest):\n"
 RED = "    def test_red(self):\n        run = self.run_row()\n        self.assertRed(run, 'lint', 'x', 'exit 1')\n\n"
@@ -391,6 +395,112 @@ class GoCases(unittest.TestCase):
 
     def test_an_empty_listing(self):
         self.assertEqual(teeth.go_cases(""), {})
+
+
+DRIVER = """import contextlib
+import unittest
+
+from gate.zz.drivers import support
+
+
+class Planted(support.DriverTest):
+{body}
+"""
+RED_ASSERTION_LINE = '        self.assertRed(run, "lint", "suppressions", "exit 1: failed: x")\n'
+HOLLOWED = {
+    "the helper re-defined as a no-op": (
+        "    def assertRed(self, *args):\n        pass\n\n    def test_a(self):\n        run = self.gate()\n"
+        + RED_ASSERTION_LINE
+    ),
+    "the failure swallowed by contextlib.suppress": (
+        "    def test_a(self):\n        run = self.gate()\n        with contextlib.suppress(AssertionError):\n    "
+        + RED_ASSERTION_LINE
+    ),
+    "the failure swallowed by try/except": (
+        "    def test_a(self):\n        run = self.gate()\n        try:\n    "
+        + RED_ASSERTION_LINE
+        + "        except AssertionError:\n            pass\n"
+    ),
+    "dead under if 0": "    def test_a(self):\n        run = self.gate()\n        if 0:\n    " + RED_ASSERTION_LINE,
+    "dead in a loop over ()": "    def test_a(self):\n        run = self.gate()\n        for _ in ():\n    "
+    + RED_ASSERTION_LINE,
+    "dead after an if True: return": (
+        "    def test_a(self):\n        run = self.gate()\n        if True:\n            return\n" + RED_ASSERTION_LINE
+    ),
+}
+
+
+class TeethSeesAHollowedCase(unittest.TestCase):
+    """A case whose red assertion cannot fail is a fault, not a counted red case: teeth.python_cases sees a red
+    helper re-defined as a no-op, a failure swallowed, and a call made dead by any form, not only `if False:`."""
+
+    def test_the_plain_case_is_counted_as_a_control(self):
+        source = DRIVER.format(body="    def test_a(self):\n        run = self.gate()\n" + RED_ASSERTION_LINE)
+        self.assertEqual(teeth.python_cases(source, "d.py"), (["Planted.test_a"], []))
+
+    def test_each_hollowed_case_is_a_fault(self):
+        for why, body in HOLLOWED.items():
+            with self.subTest(why=why):
+                cases, faults = teeth.python_cases(DRIVER.format(body=body), "d.py")
+                self.assertEqual(cases, ["Planted.test_a"])
+                self.assertTrue(faults, f"{why}: counted as a red case")
+
+
+RUNS_LESS = {
+    "a load_tests hook": "\n\ndef load_tests(loader, tests, pattern):\n    return unittest.TestSuite()\n",
+    "a case deleted after the class": "\n\ndel Planted.test_a\n",
+}
+
+
+class TeethCountsWhatRuns(unittest.TestCase):
+    """A driver whose module keeps unittest from loading a counted case is a fault: the pin counts a driver's cases
+    from its source while the proofs row runs what unittest loads. The Go side is
+    tools/archcheck/breakit_s11c2_test.go."""
+
+    def test_each_module_that_runs_less_than_it_counts_is_a_fault(self):
+        for why, tail in RUNS_LESS.items():
+            with self.subTest(why=why):
+                source = (
+                    DRIVER.format(body="    def test_a(self):\n        run = self.gate()\n" + RED_ASSERTION_LINE) + tail
+                )
+                cases, faults = teeth.python_cases(source, "d.py")
+                self.assertEqual(cases, ["Planted.test_a"])
+                self.assertTrue(faults, f"{why}: the case is counted but never runs")
+
+    def test_a_case_in_a_class_unittest_does_not_load_is_a_fault(self):
+        source = DRIVER.format(body="    def test_a(self):\n        run = self.gate()\n" + RED_ASSERTION_LINE)
+        source = source.replace("class Planted(support.DriverTest):", "class Planted:")  # not a TestCase
+        cases, faults = teeth.python_cases(source, "d.py")
+        self.assertTrue(faults, f"{cases} counted from a class unittest never loads")
+
+
+TEETH = os.path.join(support.GATE, "runner", "testdata", "teeth")
+
+
+def teeth_fixture(name: str) -> dict:
+    with open(os.path.join(TEETH, name), encoding="utf-8") as f:
+        return json.load(f)
+
+
+class PinTiesAProofToItsRow(unittest.TestCase):
+    """The pin ties a proof to its instrument's row: an instrument naming another row's driver as its proof is red, on
+    test_instruments_pin's own fixture."""
+
+    def test_an_instrument_borrowing_another_rows_driver_is_red(self):
+        manifest, rows, world = teeth_fixture("law.json"), teeth_fixture("registry.json"), teeth_fixture("world.json")
+        with open(os.path.join(TEETH, "teeth.json"), encoding="utf-8") as f:
+            targets = frozenset(e.target for e in allowlists.load(f.read(), "teeth").entries)
+        by_id = {i["id"]: i for i in manifest["instruments"]}
+        by_id["docsync"]["proofs"] = by_id["lawdelta"]["proofs"]  # docsync's own driver gone, lawdelta's borrowed
+        counted = {path: (c["cases"], c["faults"]) for path, c in world["counted"].items()}
+        faults = teeth.pin(
+            law.load_manifest(json.dumps(manifest)),
+            registry.loads(json.dumps(rows)),
+            frozenset(world["tracked"]),
+            counted,
+            targets,
+        )
+        self.assertTrue(faults, "the docsync instrument passes on the lawdelta row's driver")
 
 
 if __name__ == "__main__":

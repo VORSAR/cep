@@ -21,7 +21,7 @@ import os
 import unittest
 from datetime import date
 
-from gate.runner import knownissues, rows, sprintid
+from gate.runner import knownissues, law, rows, sprintid
 from gate.runner.tests import support
 
 TODAY = date(2026, 11, 12)
@@ -198,6 +198,35 @@ class RealTree(unittest.TestCase):
         order = sprintid.load_order(self.read_repo(sprintid.SPRINTS))
         table = self.read_repo(knownissues.TABLE)
         self.assertEqual(knownissues.check(data, table, order, read, today=rows.today()), [])
+
+
+# Every entry carries correctness and opened, so the refusal seen is the id listed twice.
+ISSUE = (
+    '{{"id": "S3.3-2-1", "first_seen": "{first_seen}", "forward": "", "decision": "", '
+    '"correctness": false, "opened": "2026-11-01"}}'
+)
+ONE = '{"schema": 1, "note": "n", "entries": [' + ISSUE.format(first_seen="S3.3") + "]}"
+TWICE = (
+    '{"schema": 1, "note": "n", "entries": ['
+    + ISSUE.format(first_seen="S3.3")
+    + ", "
+    + ISSUE.format(first_seen="S1.1c-2")
+    + "]}"
+)
+ISSUE_ORDER = sprintid.Order((sprintid.Row("S3.3", True), sprintid.Row("S1.1c", False)))
+
+
+class KnownIssueListedTwice(unittest.TestCase):
+    """gate/known-issues.json lists each id once, as allowlists.load refuses a target listed twice: keyed by id, a
+    second entry would hide the first from the pin. LAW Δ counts every entry."""
+
+    def test_the_pin_refuses_an_id_listed_twice(self):
+        table = "| Id | Found |\n|---|---|\n| S3.3-2-1 | S1.1c-2 |\n"
+        faults = knownissues.check(TWICE, table, ISSUE_ORDER, lambda path: None, today=date(2026, 11, 12))
+        self.assertTrue(any("listed twice" in f for f in faults), faults)
+
+    def test_law_delta_counts_every_entry(self):
+        self.assertEqual(law.delta("known-issues", ONE, TWICE)[0], "(2 entries)")
 
 
 if __name__ == "__main__":
