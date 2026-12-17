@@ -1,9 +1,11 @@
-"""The metric tripwire's and the two-OS determinism proof's planted failures (ADR-0015 §3.11 and §4).
+"""The metric tripwire's and the two-OS determinism proof's planted failures (ADR-0015 §3.11 and §4), a class for each
+row.
 
-The world holds the gate, the engine with its tests, the corpus's example programs and gate/tripwire.json. Planted:
-an outbox ceiling of 0, so the corpus's first output is one over it (a single Advance emitting past the ceiling); a
-ceilings file with no entry for sink-depth (zero-config-is-failure); and, in the determinism test's own path, 64 keys
-written in map iteration order, which no golden can match (3,000 runs at 64 keys gave 3,000 orders).
+The world holds the gate, the engine with its tests, the corpus's example programs and gate/tripwire.json. Planted for
+the tripwire row: an outbox ceiling of 0, so the corpus's first output is one over it (a single Advance emitting past
+the ceiling), and a ceilings file with no entry for sink-depth (zero-config-is-failure). Planted for the determinism
+row: in its test's own path, 64 keys written in map iteration order, which no golden can match (3,000 runs at 64 keys
+gave 3,000 orders).
 """
 
 import json
@@ -57,6 +59,12 @@ class TripwirePlanted(support.DriverTest):
         self.assertEqual(record["verdict"], "fail", run.stdout)
         self.assertRed(run, "test", "tripwire", TRIPWIRE_RED)  # the exact reason
         self.assertIn("no ceiling configured for sink-depth", run.row_file("test", "tripwire", "test.json"))
+
+
+class DeterminismPlanted(support.DriverTest):
+    # Borrowed helpers only: inheriting TripwirePlanted would run its tests again here.
+    engine_world = TripwirePlanted.engine_world
+    run_row = TripwirePlanted.run_row
 
     def test_a_map_order_nondeterminism_is_red_against_the_golden(self):
         self.engine_world()
