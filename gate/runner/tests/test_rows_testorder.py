@@ -281,6 +281,9 @@ class TestOrder(GoRows):
     def test_a_stopped_row_leaves_no_test_process(self):
         self.assertNothingOutlives(signal.SIGTERM)
 
+    def test_a_killed_row_leaves_no_test_process_and_no_temporary_folder(self):
+        self.assertNothingOutlives(signal.SIGKILL)
+
     def assertNothingOutlives(self, signum):
         # The row's own process group alone is told to stop, as the runner tells it; the test binary is in a session of
         # its own, and the child the test started holds the witness.

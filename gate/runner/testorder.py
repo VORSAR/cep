@@ -30,7 +30,11 @@ And a run of one test in which another runs as well, as a TestMain can choose, i
 
 Runs of one package go side by side in its directory, as no `go test` runs them: a test that writes to a fixed path
 fails here. Each run has a session of its own, and what is left of its process group is killed when the run ends, when
-its time is up and when this process is stopped, so nothing a test starts in its group outlives the run.
+its time is up and when this process is stopped, so nothing a test starts in its group outlives the run. A KILL lets
+this process stop nothing, so the folder that holds the test binaries and the runs' temporary folders belongs to a
+second process, in a session of its own (sweep): when the pipe from this one closes, it kills every group with a
+command that names the folder, then removes it. Not covered: a process that a test left running, when the KILL comes
+between the end of that test's binary and the end of its group; and a `go list`, which ends by itself.
 
 A test must also finish the same subtests alone as in every seed's order, so one that ranges over what another test
 filled cannot check less, or other, when it runs alone and still pass. Where they differ the test runs alone once
@@ -67,11 +71,12 @@ import shutil
 import signal
 import stat
 import subprocess
+import sys
 import tempfile
 import threading
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 
-from gate import term
+from gate import term, wait
 from gate.runner import git, jsonstream, proc
 
 # The seeds of -test.shuffle. Between them they run every two tests of a package in both orders, whatever its number of
@@ -84,6 +89,7 @@ BUILD_TIMEOUT_S = 900  # one package's test binary, its dependencies not yet com
 LIST_TIMEOUT_S = 120
 QUIT_GRACE_S = 5  # for a stopped Go binary to print its goroutines
 STOP_GRACE_S = 2  # when this process is stopped: inside the gate runner's own 5 s grace
+SWEEP_CAP_S = 60  # for the runs of a killed process to be gone
 TAIL_LINES = 30  # shown of each of a failed run's two outputs
 NAMES_SHOWN = 5  # of the files or subtests a finding names
 
@@ -201,13 +207,13 @@ class Ended:
 
 class Runs:
     """Child processes, at most at_once at a time, each with its output in files under out_dir and its temporary
-    folder under tmp_dir."""
+    folder under tmp_dir, which holds nothing else with a number for its name."""
 
     def __init__(self, at_once: int, env: Mapping[str, str], out_dir: str, tmp_dir: str) -> None:
         self._at_once = at_once
         self._env = dict(env)
         self._out_dir = out_dir
-        self._tmp_dir = tmp_dir
+        self.tmp_dir = tmp_dir
         self._lock = threading.Lock()
         self._live: dict[int, proc.Group] = {}  # by run number
         self._started = 0
@@ -225,7 +231,7 @@ class Runs:
             number = self._started
             self._live[number] = group
         out, err = (os.path.join(self._out_dir, f"run{number}.{stream}") for stream in ("stdout", "stderr"))
-        tmp = os.path.join(self._tmp_dir, str(number))
+        tmp = os.path.join(self.tmp_dir, str(number))
         try:
             os.mkdir(tmp, 0o700)
             child = group.spawn(argv, cwd=cwd, env={**self._env, "PWD": cwd, "TMPDIR": tmp}, stdout=out, stderr=err)
@@ -285,12 +291,39 @@ def _read(path: str) -> str:
         return f.read().decode("utf-8", errors="replace")
 
 
+_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_SWEEP = "import sys; sys.path.insert(0, sys.argv[1]); from gate.runner import testorder; testorder.sweep(sys.argv[2])"
+
+
+def sweep(where: str) -> None:
+    """The second process's work: make a temporary folder in where, print its name and wait for stdin to close, which it
+    does however the first process ends. Then kill what still runs from the folder, and remove it."""
+    with tempfile.TemporaryDirectory(prefix="testorder-", dir=where, ignore_cleanup_errors=True) as folder:
+        print(folder, flush=True)
+        sys.stdin.read()
+
+        def gone() -> bool:
+            argv = ["ps", "-A", "-ww", "-o", "pgid=,command="]
+            listed = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, check=True).stdout
+            groups = {int(line.split()[0]) for line in listed.splitlines() if os.fsencode(folder) in line}
+            for group in groups:
+                with contextlib.suppress(ProcessLookupError, PermissionError):
+                    os.killpg(group, signal.SIGKILL)
+            return not groups
+
+        wait.until("the runs of a killed process to be gone", gone, cap_s=SWEEP_CAP_S)
+
+
 @contextlib.contextmanager
-def _temporary_folder() -> Iterator[str]:
-    """Outside the tree, where a test that runs go or git in its own temporary folder finds no module and no
-    repository above it."""
-    with tempfile.TemporaryDirectory(prefix="testorder-", ignore_cleanup_errors=True) as tmp:
-        yield tmp
+def _runs(at_once: int, env: Mapping[str, str], out_dir: str) -> Iterator[Runs]:
+    """Runs whose temporary folders are outside the tree, where a test that runs go or git in its own finds no module
+    and no repository above it. Leaving the block removes them."""
+    argv = [sys.executable, "-I", "-B", "-c", _SWEEP, _REPO, tempfile.gettempdir()]
+    with term.popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as sweeper:
+        folder = os.fsdecode(sweeper.stdout.readline()).removesuffix("\n")
+        if not folder:
+            raise RuntimeError("the process that keeps the temporary folder did not start")
+        yield Runs(at_once, env, out_dir, folder)
 
 
 def list_packages(
@@ -300,8 +333,7 @@ def list_packages(
     patterns that match nothing, are a ListFailed."""
     where = os.path.join(root, module) if module != "." else root
     argv = ["go", "list", "-json=ImportPath,Dir,TestGoFiles,XTestGoFiles", *patterns]
-    with _temporary_folder() as tmp:
-        runs = Runs(1, env, out_dir, tmp)
+    with _runs(1, env, out_dir) as runs:
         [ended] = runs.map(lambda command: runs.run(command, where, LIST_TIMEOUT_S), [argv])
     what = f"go list {' '.join(patterns)} in {module}"
     if ended.code != 0 or ended.killed:
@@ -705,18 +737,16 @@ def check(
     directories: Collection[str] | None = None,
 ) -> Report:
     """Build each package's test binary, run each of its tests alone and the package once per seed, at most at_once
-    processes at a time. The binaries are under out_dir while this runs. Every test file of the tree must be one of the
-    packages'; when packages are only a part of the tree's, directories names the ones whose test files must be."""
+    processes at a time. Every test file of the tree must be one of the packages'; when packages are only a part of the
+    tree's, directories names the ones whose test files must be."""
     tested = [p for p in packages if p.test_files]
     tree = _Tree(root)
     left_out = _left_out(packages, tree, directories)
-    binaries = os.path.join(out_dir, "bin")
     apart = {p.rel for p in tested} | {os.path.relpath(os.path.realpath(out_dir), os.path.realpath(root))}
     outside = _Directory(tree, ".", apart) if "." not in apart else None  # what no package under test holds
-    with contextlib.ExitStack() as stack:
-        runs = Runs(at_once, env, out_dir, stack.enter_context(_temporary_folder()))
+    with _runs(at_once, env, out_dir) as runs:
+        binaries = os.path.join(runs.tmp_dir, "bin")
         os.mkdir(binaries)
-        stack.callback(shutil.rmtree, binaries, ignore_errors=True)
         checks = [
             _Check(p, os.path.join(binaries, f"{i}.test"), limits, _Directory(tree, p.rel, apart - {p.rel}))
             for i, p in enumerate(tested)
