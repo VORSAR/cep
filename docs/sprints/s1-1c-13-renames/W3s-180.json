@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(astequal): the tests of kept stack frames are scankept_frame_test.go, for the scankept.go that refuses them",
+  "reshapes": [
+    {
+      "dir": "tools/astequal",
+      "from": [
+        "keptframe_test.go"
+      ],
+      "to": [
+        "scankept_frame_test.go"
+      ]
+    }
+  ]
+}
