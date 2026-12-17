@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-136#0",
+      "assertion": "internal/playback/recorder_test.go:404",
+      "file": "internal/runtime/lifecycle.go",
+      "find": "func (r *Runtime) Add(ctx context.Context, app App) (AppID, error) {",
+      "replace": "func (r *Runtime) Add(ctx context.Context, app App) (AppID, error) {\n\tif s := fmt.Sprintf(\"%v\", app.Recorder); len(s) > 2 && s[len(s)-2:] == \"3}\" {\n\t\treturn 0, errors.New(\"planted: Add refuses the app whose recorder fails its 3rd call\")\n\t}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestRecorderCallOrder"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestAFailedRecorderIsNeverCalledAgain"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-136#1",
+      "assertion": "internal/playback/recorder_test.go:413",
+      "file": "internal/runtime/recorder.go",
+      "find": "err = q.rec.BatchEnd(it.stream, it.batch)\n\t}\n\treturn err",
+      "replace": "err = q.rec.BatchEnd(it.stream, it.batch)\n\t}\n\treturn nil",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestRecorderCallOrder"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestAFailedRecorderIsNeverCalledAgain"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-136#2",
+      "assertion": "internal/playback/recorder_test.go:416",
+      "file": "internal/plan/body.go",
+      "find": "if a.Set && e.Ts <= addSat(a.At, b.every) {",
+      "replace": "if a.Set {",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestRecorderCallOrder"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestAFailedRecorderIsNeverCalledAgain"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-136#3",
+      "assertion": "internal/playback/recorder_test.go:419",
+      "file": "internal/runtime/recorder.go",
+      "find": "q.records++",
+      "replace": "q.records += 2",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestRecorderCallOrder"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestAFailedRecorderIsNeverCalledAgain"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-136#4",
+      "assertion": "internal/playback/recorder_test.go:427",
+      "file": "internal/plan/plan.go",
+      "find": "func Build(app *model.App) (*App, error) {",
+      "replace": "func Build(app *model.App) (*App, error) {\n\treturn nil, errors.New(\"planted: Build refuses every app\")",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestAFailedRecorderIsNeverCalledAgain"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestAFailedRecorderIsNeverCalledAgain"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-136#5",
+      "assertion": "internal/playback/recorder_test.go:429",
+      "file": "internal/runtime/runtime.go",
+      "find": "func Start(cfg Config, apps []App) (*Runtime, error) {",
+      "replace": "func Start(cfg Config, apps []App) (*Runtime, error) {\n\treturn nil, errors.New(\"planted: Start refuses every app\")",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestAFailedRecorderIsNeverCalledAgain"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestAFailedRecorderIsNeverCalledAgain"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-136#6",
+      "assertion": "internal/playback/recorder_test.go:438",
+      "file": "internal/runtime/recorder.go",
+      "find": "err = q.rec.BatchEnd(it.stream, it.batch)\n\t}\n\treturn err",
+      "replace": "err = q.rec.BatchEnd(it.stream, it.batch)\n\t}\n\treturn error(nil)",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestAFailedRecorderIsNeverCalledAgain"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestAFailedRecorderIsNeverCalledAgain"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-136#7",
+      "assertion": "internal/playback/recorder_test.go:441",
+      "file": "internal/plan/body.go",
+      "find": "if a.Set && e.Ts <= addSat(a.At, b.every) {",
+      "replace": "if a.Set || e.Ts < 0 {",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestAFailedRecorderIsNeverCalledAgain"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestAFailedRecorderIsNeverCalledAgain"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-136#8",
+      "assertion": "internal/playback/recorder_test.go:444",
+      "file": "internal/runtime/recorder.go",
+      "find": "q.records++",
+      "replace": "q.records += 3",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestAFailedRecorderIsNeverCalledAgain"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestAFailedRecorderIsNeverCalledAgain"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
