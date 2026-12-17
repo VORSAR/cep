@@ -1,0 +1,11 @@
+{
+  "schema": 2,
+  "commit": "test(astequal): the shape whose third type has an unlinked method is unlinkedTypeShape",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/tools/astequal",
+      "object": "nr1Shape",
+      "to": "unlinkedTypeShape"
+    }
+  ]
+}

@@ -59,7 +59,7 @@ func TestRenamedMethodKeepsSatisfactionSetEqual(t *testing.T) {
 
 func TestRenamedInterfaceMethodNoOtherSatisfierEqual(t *testing.T) {
 	t.Parallel()
-	src := nr1Shape("Title")
+	src := unlinkedTypeShape("Title")
 	wantRenamesOfPEqual(t, []string{"Labeler.Label", "Name", "T.Label", "Name"}, src, swapped(src, "Label()", "Name()"))
 }
 
