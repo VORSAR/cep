@@ -575,6 +575,12 @@ func buildInPlaceRouter(t *testing.T, timeAttr, shards int, edit func(*App)) *in
 	return w
 }
 
+// goneAppEdits makes the app unreachable the two ways the router checks: its slot nil, or its ingest step gone.
+var goneAppEdits = map[string]func(w *inPlaceRouter){
+	"nil slot":   func(w *inPlaceRouter) { list := []*appState{nil}; w.r.apps.Store(&list) },
+	"nil ingest": func(w *inPlaceRouter) { w.a.ing = nil },
+}
+
 // acceptingRecorder is a Recorder that accepts every call; the tests read the app's recording queue, never the Recorder.
 type acceptingRecorder struct{}
 

@@ -1,0 +1,23 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the router's hand-off, lifecycle, broadcast and stats tests and the shard's message tests stand beside the files they test; router_intake_internal_test.go keeps the intake's",
+  "reshapes": [
+    {
+      "dir": "internal/runtime",
+      "from": [
+        "helpers_internal_test.go",
+        "router_intake_internal_test.go",
+        "router_lifecycle_internal_test.go"
+      ],
+      "to": [
+        "helpers_internal_test.go",
+        "router_handoff_internal_test.go",
+        "router_intake_internal_test.go",
+        "router_internal_test.go",
+        "router_lifecycle_internal_test.go",
+        "shard_internal_test.go",
+        "stats_internal_test.go"
+      ]
+    }
+  ]
+}
