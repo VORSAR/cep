@@ -1,0 +1,22 @@
+{
+  "schema": 2,
+  "commit": "test(expr): the Appendix F test is named for what it asserts: expr.Builtins holds the functions SPEC Appendix F lists",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "TestDocsyncAppendixF",
+      "to": "TestBuiltinsMatchSpecAppendixF"
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/59/go_test",
+      "from": "internal/expr.TestDocsyncAppendixF",
+      "to": "internal/expr.TestBuiltinsMatchSpecAppendixF"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md"
+  ]
+}

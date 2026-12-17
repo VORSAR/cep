@@ -2114,7 +2114,7 @@
           "test": "TestAppendixFDriftIsNamed"
         }
       ],
-      "go_test": "internal/expr.TestDocsyncAppendixF"
+      "go_test": "internal/expr.TestBuiltinsMatchSpecAppendixF"
     },
     {
       "id": "docsync-d",
