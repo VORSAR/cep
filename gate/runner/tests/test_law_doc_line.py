@@ -16,7 +16,7 @@ FLAG = "SPEC changed — owner decision required"
 SECTIONS = "".join(f"## {n}. S{n}\n\nold {n}\n\n" for n in (5, 6, 9, 10))
 
 
-class DocLine(unittest.TestCase):
+class DocLineHeadingsAndMarkers(unittest.TestCase):
     def test_four_sections_name_three_and_one_more(self):
         new = SECTIONS
         for n in (5, 6, 9, 10):
