@@ -1524,6 +1524,41 @@ class UnlistedReaderTest(unittest.TestCase):
                 self.assertEqual(code, 1, lines)
                 self.assertIn("may run it: it gives a test to product code", lines[0])
 
+    def test_a_class_made_where_it_is_used_is_followed(self) -> None:
+        """A class inside a test, or inside its class, binds no name of the module."""
+        keeps = "def __init__(self, case):\n                self.case = case\n\n            "
+        local = "class Local:\n            {}\n\n        {}"
+        kit = "\n    class Kit:\n        def go(case):\n            {}\n"
+        for call, tail in (
+            (local.format(keeps + "def go(self):\n                prod.drive(self.case)", "Local(self).go()"), ""),
+            (local.format("def go(self, case):\n                prod.drive(case)", "Local().go(self)"), ""),
+            ("type(self).Kit.go(self)", kit.format("prod.drive(case)")),
+            ("type(self).Kit.go(self)", kit.format("getattr(case, 'test_' + 'one')()")),
+        ):
+            with self.subTest(call, tail=tail):
+                code, lines = self._given(call, "", tail)
+                self.assertEqual(code, 1, lines)
+
+    def test_what_python_calls_on_a_fixture_is_given_the_test(self) -> None:
+        """An operator, an item or a call of a fixture runs a special method of it, which nothing names."""
+        keeps = "class Box:\n    def __init__(self, case=None):\n        self.case = case\n\n    def {}\n\n\n"
+        for method, call in {
+            "__call__(self, case):\n        prod.drive(case)": "Box()(self)",
+            "__add__(self, case):\n        prod.drive(case)": "Box() + self",
+            "__setitem__(self, name, case):\n        prod.drive(case)": "Box()['a'] = self",
+            "__iter__(self):\n        yield self.case": "[prod.drive(case) for case in Box(self)]",
+            "__getitem__(self, name):\n        return self.case": "prod.drive(Box(self)['a'])",
+            "__getattr__(self, name):\n        return self.case": "prod.drive(Box(self).any)",
+            "__enter__(self):\n        return self.case\n\n    def __exit__(self, *_):\n        pass": (
+                "with Box(self) as case:\n            prod.drive(case)"
+            ),
+        }.items():
+            with self.subTest(call):
+                code, lines = self._given(call, keeps.format(method))
+                self.assertEqual(code, 1, lines)
+        code, lines = self._given("prod.drive(Box(self))", keeps.format("size(self):\n        return 1"))
+        self.assertEqual(code, 0, lines)
+
     def test_product_code_given_what_a_test_owns_runs_none(self) -> None:
         for name, case in {
             "a value of the test": ("self.n = [1]\n        prod.drive(self.n)",),
