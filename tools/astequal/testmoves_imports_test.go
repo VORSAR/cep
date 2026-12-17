@@ -67,7 +67,7 @@ func listedSide(t *testing.T, fset *token.FileSet, pairs []string) side {
 func builtSide(t *testing.T, fset *token.FileSet, pairs []string) (s side, dir string) {
 	t.Helper()
 	dir, files := writeModule(t, pairs)
-	s, err := listRevisionSide(dir, "the fixture", fset)
+	s, err := newProver().listRevisionSide(dir, "the fixture", fset)
 	if err != nil {
 		t.Fatalf("listRevisionSide: %v", err)
 	}
@@ -313,7 +313,7 @@ func TestInitOrderIsTheOneTheTestBinaryRuns(t *testing.T) {
 	pairs := append(libModule(zSetsMode), "q/q.go", modeProd, "q/z_test.go", callsZ("q_test", "TestZ"), "q/v_test.go",
 		"package q_test\n\nimport \"example.com/m/q\"\n\nvar mode = map[string]string{\"q\": q.Mode}\n")
 	dir, _ := writeModule(t, pairs)
-	s, err := listRevisionSide(dir, "the fixture", token.NewFileSet())
+	s, err := newProver().listRevisionSide(dir, "the fixture", token.NewFileSet())
 	if err != nil {
 		t.Fatalf("listRevisionSide: %v", err)
 	}

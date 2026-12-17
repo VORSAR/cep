@@ -98,7 +98,7 @@ func projectGoldenVerdict(dir, sidecar, base, head, through string) ([]string, i
 		return nil, 0, err
 	}
 	fset := token.NewFileSet()
-	s, _, cleanup, err := loadRevisionSide(dir, base, fset)
+	s, _, cleanup, err := newProver().loadRevisionSide(dir, base, fset)
 	if err != nil {
 		return nil, 0, err
 	}

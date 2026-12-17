@@ -20,16 +20,15 @@ func changesGo(before, after *side) bool {
 
 // startupRefusals refuses each start-up effect the before or after tree holds, for a commit that changes a Go file, and
 // loads each tree into its side.
-func startupRefusals(before, after *side, beforeTree, afterTree string) ([]string, error) {
+func (p *prover) startupRefusals(before, after *side, beforeTree, afterTree string) ([]string, error) {
 	if !changesGo(before, after) {
 		return nil, nil
 	}
-	loader := startupfx.NewLoader() // both sides link the same libraries
-	refusedBefore, err := sideStartupRefusals(loader, "before", before, beforeTree)
+	refusedBefore, err := sideStartupRefusals(p.judge, "before", before, beforeTree)
 	if err != nil {
 		return nil, err
 	}
-	refusedAfter, err := sideStartupRefusals(loader, "after", after, afterTree)
+	refusedAfter, err := sideStartupRefusals(p.judge, "after", after, afterTree)
 	return append(refusedBefore, refusedAfter...), err
 }
 
