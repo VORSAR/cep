@@ -348,7 +348,7 @@ Sibling-repo adapters (decision #10) implement exactly the three Phase-1 interfa
 | SEMANTICS | Package | Proven by |
 |---|---|---|
 | §1 data model, null | `internal/event`, `internal/validate` (E-NULL lints) | conformance: null cases |
-| §2 clocks, watermarks, idleness, order | `internal/clock` | conformance: RT-01/RT-10 ports of `docs/language/checks/` (sprint S4.1, with clock-level unit tests in S3.1); *RT-09 deferred to Phase 2 — it needs a rule consuming a derived stream, which v0.1 rejects (annotated 2026-11-02)* |
+| §2 clocks, watermarks, idleness, order | `internal/clock` | conformance: RT-01/RT-10 ports of `docs/language/checks/` (sprint S4.1, with clock-level unit tests in S3.1); *the check `2.1 · derived stream` is deferred to Phase 2 — it needs a rule consuming a derived stream, which v0.1 rejects (annotated 2026-11-02)* |
 | §5 text matching | `internal/text` (+ `internal/expr` operator nodes) | conformance: term/substring/set/regex/fold cases |
 | §2.5/§5.10 expressions, typing, functions | `internal/expr` | validator E-TYPE/E-FN tests; Appendix F registry diff |
 | §6 patterns | `internal/pattern` | conformance: kill-switch composite + boundary cases |
