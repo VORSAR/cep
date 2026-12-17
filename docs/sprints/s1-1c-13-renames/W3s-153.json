@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the register's validator entries are re-run in package parser, beside the register reader they come from",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/parser.TestTheRegistersValidatorEntriesFailAtTheValidator",
+      "finding": "G8-116",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-153.json"
+        ]
+      }
+    }
+  ]
+}

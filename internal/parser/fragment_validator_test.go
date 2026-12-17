@@ -1,4 +1,4 @@
-package parser_test
+package parser
 
 // The register's validator stage, re-run: each entry of
 // tools/allowlists/fragments.json whose reason begins `validator: <code> <pkg>.<Test>/<case>` is wrapped in a fixed
@@ -9,7 +9,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/vorsar/cep/internal/parser"
 	"github.com/vorsar/cep/internal/validate"
 )
 
@@ -35,7 +34,7 @@ func partitionProgram(span string) string {
 
 func TestTheRegistersValidatorEntriesFailAtTheValidator(t *testing.T) {
 	t.Parallel()
-	cases, err := parser.FragmentValidatorCases("../..", "../../tools/allowlists/fragments.json")
+	cases, err := FragmentValidatorCases("../..", "../../tools/allowlists/fragments.json")
 	if err != nil {
 		t.Fatalf("the register tools/allowlists/fragments.json: %v", err)
 	}
@@ -46,7 +45,7 @@ func TestTheRegistersValidatorEntriesFailAtTheValidator(t *testing.T) {
 }
 
 // runValidatorCases wraps, parses and validates each case, wanting its listed code.
-func runValidatorCases(t *testing.T, cases []parser.FragmentValidatorCase) {
+func runValidatorCases(t *testing.T, cases []FragmentValidatorCase) {
 	t.Helper()
 	for _, c := range cases {
 		t.Run(c.File+": "+c.Span, func(t *testing.T) {
@@ -56,7 +55,7 @@ func runValidatorCases(t *testing.T, cases []parser.FragmentValidatorCase) {
 				t.Fatalf("no fixed program for kind %s", c.Kind)
 			}
 			src := wrap(c.Bound)
-			res, err := parser.Parse("fragment.cep", src)
+			res, err := Parse("fragment.cep", src)
 			if err != nil {
 				t.Fatalf("fails at grammar, listed at validator: %v\n%s", err, src)
 			}
