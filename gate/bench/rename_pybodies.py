@@ -401,7 +401,9 @@ class _Sides:
         self.reach = (_Reach(self.index[0]), _Reach(self.index[1]))
         self.brings = tuple(rename_brings.Brings(index) for index in self.index)
         self.looks = tuple(
-            rename_looks.Looks(reach.hierarchy, reach.references, brings, lambda side=side: self.runs(side))
+            rename_looks.Looks(
+                reach.hierarchy, reach.references, reach.nodes, brings, lambda side=side: self.runs(side)
+            )
             for side, (reach, brings) in enumerate(zip(self.reach, self.brings, strict=True))
         )
         # the compared modules' elements and every other module's at a side: a test or a helper of any of them may use a
@@ -633,6 +635,7 @@ class _Users:
         left = [e for e in self.users() if (e.owner or e.key) in kin]
         read: dict[str, rename_looks.Read] = {}
         looks = self.sides.looks[self.side]
+        holding = {function for cls in sorted(kin) for function in looks.class_methods(cls)}
 
         def holds(element: _Element) -> bool:
             names = {key.rpartition(".")[2] for key in element.names}
@@ -647,17 +650,17 @@ class _Users:
             parts += sorted(reached, key=lambda found: isinstance(found[1], ast.ClassDef))
             for key, part in parts:
                 is_kin = key.rpartition(".")[0] in kin
-                for name, found in looks.names_read(key, part, is_kin=is_kin).items():
+                for name, found in looks.names_read(key, part, holding).items():
                     read.setdefault(name, found)
-                if is_kin and (line := self._handed_to_product(key.partition(":")[0], part)):
+                if is_kin and (line := self._handed_to_product(key.partition(":")[0], part, holding)):
                     read.setdefault(rename_looks.ANY_NAME, rename_looks.Read(key, line, HANDS))
         return read
 
-    def _handed_to_product(self, module: str, part: ast.AST) -> int:
+    def _handed_to_product(self, module: str, part: ast.AST, holding: set[rename_looks.Function]) -> int:
         """The line of the first call of product code a method gives its instance or its class, which may look any
         member of it up; 0 when it has none."""
         found = self.reach.references(module)
-        receivers = {"self", *rename_looks.class_names(part)}
+        receivers = {"self", *(rename_looks.first_parameter(n) for n in ast.walk(part) if n in holding)}
         for call in (inner for inner in ast.walk(part) if isinstance(inner, ast.Call)):
             given = [*call.args, *(keyword.value for keyword in call.keywords)]
             if any(isinstance(value, ast.Name) and value.id in receivers for value in given):

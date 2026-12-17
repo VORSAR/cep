@@ -7,11 +7,12 @@ import ast
 import dataclasses
 import re
 import types
-from collections.abc import Callable, Container, Iterator, Mapping
+from collections.abc import Callable, Collection, Container, Iterator, Mapping
 
 from gate.bench import rename_brings, rename_reach, rename_scopes
 
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+type Function = ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
 # No member has either name, so no string in the source can be taken for one: a name that test code makes, and one that
 # product code does, which holds a test's instance only when a test hands it over.
 ANY_NAME, ANY_IN_PRODUCT = "", "*"
@@ -56,15 +57,8 @@ def _looked_at(node: ast.AST) -> set[int]:
     return found
 
 
-def class_names(node: ast.AST) -> set[str]:
-    """The names that hold the class itself in a member of it: a class method's first parameter."""
-    names: set[str] = set()
-    for inner in ast.walk(node):
-        if isinstance(inner, FUNCTIONS) and any(
-            isinstance(decorator, ast.Name) and decorator.id == "classmethod" for decorator in inner.decorator_list
-        ):
-            names.update(argument.arg for argument in (*inner.args.posonlyargs, *inner.args.args)[:1])
-    return names
+def first_parameter(function: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda) -> str:
+    return next((argument.arg for argument in (*function.args.posonlyargs, *function.args.args)), "")
 
 
 def _given(target: ast.expr, value: ast.expr | None) -> Iterator[tuple[ast.expr, ast.expr | None]]:
@@ -134,10 +128,11 @@ class Looks:
         self,
         hierarchy: rename_scopes.Hierarchy,
         references: Callable[[str], Mapping[ast.expr, rename_scopes.Reference]],
+        nodes: Callable[[str], list[ast.stmt]],
         brings: rename_brings.Brings,
         tests: Callable[[], Container[str]],
     ) -> None:
-        self.hierarchy, self.references, self.brings = hierarchy, references, brings
+        self.hierarchy, self.references, self.nodes, self.brings = hierarchy, references, nodes, brings
         self.tests = tests  # the classes unittest runs, and each that one of them derives from, by key
         self._values: dict[int, dict[str, list[ast.expr | None]]] = {}  # a node, by id -> _local_values
 
@@ -200,19 +195,42 @@ class Looks:
             for owner in self.hierarchy.mro(cls)
         )
 
-    def names_read(self, key: str, node: ast.AST, *, is_kin: bool) -> dict[str, Read]:
+    def functions(self, module: str, value: ast.expr) -> list[Function]:
+        """The defs and lambdas a value names or is."""
+        if isinstance(value, ast.Lambda):
+            return [value]
+        named = self.hierarchy.denoted(module, value, self.references(module).get(value))
+        objects = [n for n in named if isinstance(n, rename_scopes.Binding) and n.holder < 0]
+        found = [node for n in objects for node in self.nodes(f"{n.module}:{'.'.join((*n.scope, n.name))}")]
+        return [node for node in found if isinstance(node, FUNCTIONS)]
+
+    def class_methods(self, cls: str) -> list[Function]:
+        """The functions that hold a class under their first parameter, the one at a key: its class methods, each made
+        by the decorator, by a call or by its name."""
+        module = cls.partition(":")[0]
+        found: list[Function] = []
+        for node in (n for n in self.nodes(cls) if isinstance(n, ast.ClassDef)):
+            for member in (m for m in node.body if isinstance(m, FUNCTIONS)):
+                made = any(isinstance(d, ast.Name) and d.id == "classmethod" for d in member.decorator_list)
+                if made or member.name in ("__new__", "__init_subclass__", "__class_getitem__"):
+                    found.append(member)
+            for given in rename_scopes.made_by(node, "classmethod"):
+                found += self.functions(module, given)
+        return found
+
+    def names_read(self, key: str, node: ast.AST, holding: Collection[Function]) -> dict[str, Read]:
         """Each name a node of the object at key may read on an object whose class the proof does not follow, with its
         first read: an attribute's, a class pattern's, one that a string spells (`getattr(self, "verify")`,
         `"{0.want}".format(self)`), and ANY_NAME for a name that is made as it runs and for a read of every name an
         object has (ANY_IN_PRODUCT in product code). In test code an object's class as a value is one too: called with
-        a test's name, `type(self)(name)`, it makes the case that runs that test. is_kin says whether the object at key
-        is of a test class, whose class methods hold the class."""
+        a test's name, `type(self)(name)`, it makes the case that runs that test. holding are the functions whose first
+        parameter is the class."""
         module = key.partition(":")[0]
         is_test = rename_reach.is_judged(module)
         looked_at = _looked_at(node) if is_test else set()
         any_name = ANY_NAME if is_test else ANY_IN_PRODUCT
         hands_out = HANDS_OUT if is_test else {"__dict__"}
-        classes = class_names(node) if is_test and is_kin else set()
+        classes = {first_parameter(n) for n in ast.walk(node) if n in holding} - {""}
         found: dict[str, Read] = {}
 
         def is_open(value: ast.expr) -> bool:

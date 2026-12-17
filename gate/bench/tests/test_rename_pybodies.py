@@ -1379,6 +1379,29 @@ class UnlistedReaderTest(unittest.TestCase):
             with self.subTest(name):
                 self._another_runs(before + case.format(name) + other, "OneTest.case")
 
+    def test_a_class_method_made_by_assignment_hands_out_its_class(self) -> None:
+        """`made = classmethod(made)` is what the decorator writes, and takes a function of any kind."""
+        body = "(kind, name):\n        return kind('test_' + name)\n"
+        outside = "def make(kind, name):\n    return kind('test_' + name)\n\n\nclass OneTest"
+        for name, member, user in (
+            ("under its name", f"\n    def made{body}\n    made = classmethod(made)\n", "OneTest.made"),
+            ("under another", f"\n    def _made{body}\n    made = classmethod(_made)\n", "OneTest._made"),
+            ("a lambda", "\n    made = classmethod(lambda kind, name: kind('test_' + name))\n", "OneTest.made"),
+            ("a module's function", "\n    made = classmethod(make)\n", "make"),
+        ):
+            with self.subTest(name):
+                before = PAIR.replace(UNLISTED, "self.made('one').debug()").replace("class OneTest", outside) + member
+                self._another_runs(before, user)
+
+    def test_a_static_method_or_a_property_made_by_assignment_is_read_as_one(self) -> None:
+        """A static method's first parameter is whatever a caller gives it, a property's is the instance."""
+        box = "class Box:\n    def look(item, name):\n        return getattr(item, 'test_' + name)\n\n"
+        box += "    look = staticmethod(look)\n\n\nclass OneTest"
+        before = PAIR.replace(UNLISTED, "Box.look(self, 'one')()").replace("class OneTest", box)
+        self._another_runs(before, "Box.look")
+        kind = "\n    def kind(case):\n        return case.__class__\n\n    kind = property(kind)\n"
+        self._another_runs(PAIR.replace(UNLISTED, "self.kind('test_' + 'one').debug()") + kind, "OneTest.kind")
+
     def test_a_listed_test_whose_class_is_handed_out_is_used(self) -> None:
         """Whoever holds the class can run any test of it, so each thing that names the class by itself runs them."""
         other = "\n\nclass OtherTest(unittest.TestCase):\n    def test_o(self):\n        {}\n"
