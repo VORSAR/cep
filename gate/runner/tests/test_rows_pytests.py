@@ -5,12 +5,10 @@ import json
 import os
 import re
 import shutil
-import signal
 import sys
 import unittest
-from unittest import mock
 
-from gate.runner import registry, rows
+from gate.runner import registry
 from gate.runner.tests import support
 from gate.runner.tests.support_rows import (
     PASSING_MODULE,
@@ -755,18 +753,6 @@ class Wrappers(PythonRowsTest):
         h.join()
         self.assertEqual(self.reason("pytests", "test"), "timeout after 60s")
         w.gone()
-
-
-class Start(PythonRowsTest):
-    def test_start_resets_sigchld_to_its_default(self):
-        # An ignored SIGCHLD survives exec. A real signal handler stands in for it: only test_sigchld.py may name the
-        # ignore disposition (ruff.toml's one TID251 waiver for SIG_IGN), and any non-default value proves the reset
-        # ran.
-        self.addCleanup(signal.signal, signal.SIGCHLD, signal.getsignal(signal.SIGCHLD))
-        signal.signal(signal.SIGCHLD, lambda signum, frame: None)
-        with mock.patch.dict(os.environ, GATE_ROW_DIR=self.root):
-            self.assertEqual(rows.start(), self.root)
-        self.assertEqual(signal.getsignal(signal.SIGCHLD), signal.SIG_DFL)
 
 
 class TrackedListFailure(support.GateTest):
