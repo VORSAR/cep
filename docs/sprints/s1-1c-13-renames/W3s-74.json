@@ -1,0 +1,18 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the vulns row's tests take its world from support_vulns, so no test module imports test_vulns_row",
+  "moves": [
+    {
+      "from": "gate.runner.tests.test_vulns_row",
+      "to": "gate.runner.tests.support_vulns",
+      "decls": [
+        "ENTRY_ID",
+        "AFFECTED",
+        "clean_db",
+        "Scan"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ]
+}

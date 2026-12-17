@@ -18,7 +18,7 @@ from gate.runner import vulndb
 from gate.runner.rows import deps as deps_row
 from gate.runner.rows import gomods, vulns
 from gate.runner.tests import support
-from gate.runner.tests import test_vulns_row as base
+from gate.runner.tests import support_vulns as base
 from gate.runner.tests.support_deps import entry, listing
 from gate.runner.tests.support_vulndb import ROOT, SHA, member_db, semver, stamp
 from gate.runner.tests.support_vulndb import entry as osv_entry
@@ -226,7 +226,7 @@ class UtcDays(support.GateTest):
 
 
 class _Row(support.GateTest):
-    """The row with gomods.load faked (test_vulns_row), a register, and the waivers in WAIVERS."""
+    """The row with gomods.load faked (support_vulns' Scan), a register, and the waivers in WAIVERS."""
 
     scan = base.Scan.scan
     WAIVERS: tuple[dict, ...] = ()
