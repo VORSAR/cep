@@ -64,7 +64,7 @@ def faults(text: str, rules: Sequence[testnames.Rule]) -> list[str]:
         if not isinstance(word, str) or not WORD.fullmatch(word) or testnames.tokens(word) != word:
             found.append(f"topic {i}: {word!r} is not a snake_case token run")
             continue
-        hits = testnames.match(rules, word)
+        hits = testnames.match(rules, word, "file")  # the word is a file's name, so the rules for file names hold
         if hits:
             found.append(f"topic {i}: {word} matches the naming rule's {', '.join(hits)}")
         if word in seen:
@@ -132,6 +132,11 @@ PLANTS: tuple[tuple[str, str, list[str]], ...] = (
         "a word the naming rule reads as a wave",
         document(topic("wave2", "r")),
         ["topic 0: wave2 matches the naming rule's lane or wave"],
+    ),
+    (
+        "a word the naming rule refuses in a file name",
+        document(topic("kinds_review", "r")),
+        ["topic 0: kinds_review matches the naming rule's review word in a file name"],
     ),
     ("a word listed twice", document(LIFECYCLE, REAL_CLOCK, LIFECYCLE), ["topic 2: lifecycle is listed twice"]),
     ("a word out of order", document(REAL_CLOCK, LIFECYCLE), ["topic 1: lifecycle is out of order after real_clock"]),

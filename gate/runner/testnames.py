@@ -4,11 +4,12 @@
 
 A pure matcher, names in and verdicts out. Each name is normalised to a run of lowercase tokens (split on `_`, `-`
 and `.`, and at lower->Upper, Upper->Upper-lower and digit->Upper), and a rule of the word list gate/testnames.json
-matches a whole run of tokens. The names are those of test files: the file's own name, Go top-level functions and
-methods and the types, vars and consts of top-level declarations (grouped and multi-name included); Python classes
-and their methods, top-level functions and module-level names. Subtest strings stay manual.
+matches a whole run of tokens; a rule that carries a kind judges the names of that kind alone, such as a file's own
+name. The names are those of test files: the file's own name, Go top-level functions and methods and the types, vars
+and consts of top-level declarations (grouped and multi-name included); Python classes and their methods, top-level
+functions and module-level names. Subtest strings stay manual, and so do the Python names `py_names` does not read.
 
-With no paths, `main` reads every tracked `*_test.go`, `test_*.py`, `support.py` and `support_<topic>.py` outside
+With no paths, `main` reads every tracked `*_test.go`, `test_*.py`, `support.py` and `support_<name>.py` outside
 `testdata` (from the working directory's git index). It prints one line per hit, sorted, then a count line, and exits 1
 when there is a hit and 0 when there is none. `--report` lists the same lines and exits 0 with hits too, its count line
 ending `(report only)`, for a survey of the tree. A file or word list it cannot read, a Python file that does not parse
@@ -42,6 +43,7 @@ _CASE = re.compile(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[0-9])(?=[
 _IDENT = re.compile(r"[^\W\d]\w*")
 _MORE = re.compile(r"\s*,\s*([^\W\d]\w*)")
 _DECLS = ("type", "var", "const")
+KINDS = ("class", "const", "file", "func", "method", "type", "var")  # every kind of name a file yields
 _OPEN, _CLOSE = "([{", ")]}"
 
 
@@ -57,6 +59,7 @@ class Fault(Exception):
 class Rule:
     id: str
     rx: re.Pattern[str]
+    kind: str = ""  # the one kind of name the rule judges; "" for every name
 
 
 @dataclasses.dataclass(frozen=True)
@@ -87,8 +90,9 @@ def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
 
 
 def load_rules(path: str) -> tuple[Rule, ...]:
-    """The word list at `path`: keys exactly schema, note and rules; schema 1; each rule exactly id and pattern, its id
-    unique and its pattern compiling, alone and held to whole tokens. Anything else is a ValueError naming the file."""
+    """The word list at `path`: keys exactly schema, note and rules; schema 1; each rule an id, a pattern and, when it
+    judges one kind of name, that kind; its id unique and its pattern compiling, alone and held to whole tokens.
+    Anything else is a ValueError naming the file."""
     with open(path, "rb") as f:
         raw = f.read()
     try:
@@ -105,11 +109,13 @@ def load_rules(path: str) -> tuple[Rule, ...]:
         raise ValueError(f"{path}: rules must be a list of at least one rule")
     rules: list[Rule] = []
     for i, rule in enumerate(data["rules"]):
-        if not isinstance(rule, dict) or set(rule) != {"id", "pattern"}:
-            raise ValueError(f"{path}: rule {i}: the keys must be exactly id and pattern")
+        if not isinstance(rule, dict) or set(rule) - {"kind"} != {"id", "pattern"}:
+            raise ValueError(f"{path}: rule {i}: the keys must be id and pattern, and kind for one kind of name")
         rule_id, pattern = rule["id"], rule["pattern"]
         if not isinstance(rule_id, str) or not rule_id or not isinstance(pattern, str) or not pattern:
             raise ValueError(f"{path}: rule {i}: id and pattern must be non-empty strings")
+        if "kind" in rule and rule["kind"] not in KINDS:
+            raise ValueError(f"{path}: rule {i}: kind must be one of {', '.join(KINDS)}")
         if any(r.id == rule_id for r in rules):
             raise ValueError(f"{path}: rule {i}: the id {rule_id!r} repeats")
         try:
@@ -117,7 +123,7 @@ def load_rules(path: str) -> tuple[Rule, ...]:
             re.compile(_anchored(pattern))
         except re.error as e:
             raise ValueError(f"{path}: rule {rule_id!r}: the pattern does not compile: {e}") from e
-        rules.append(Rule(rule_id, rx))
+        rules.append(Rule(rule_id, rx, rule.get("kind", "")))
     return tuple(rules)
 
 
@@ -126,17 +132,18 @@ def tokens(name: str) -> str:
     return "_".join(p.lower() for part in _SPLIT.split(name) for p in _CASE.split(part) if p)
 
 
-def match(rules: Sequence[Rule], name: str) -> tuple[str, ...]:
-    """The sorted ids of the rules that match a whole run of `name`'s tokens."""
+def match(rules: Sequence[Rule], name: str, kind: str = "") -> tuple[str, ...]:
+    """The sorted ids of the rules that match a whole run of `name`'s tokens: the rules for every name, and those for
+    names of `kind`."""
     tok = tokens(name)
-    return tuple(sorted(r.id for r in rules if re.search(_anchored(r.rx.pattern), tok)))
+    return tuple(sorted(r.id for r in rules if r.kind in ("", kind) and re.search(_anchored(r.rx.pattern), tok)))
 
 
 PY_SCOPE = ("test_*.py", "support.py", "support_*.py")
 
 
 def in_scope(path: str) -> bool:
-    """A file the rule reads: a `*_test.go`, a `test_*.py` or a support module (`support.py`, `support_<topic>.py`),
+    """A file the rule reads: a `*_test.go`, a `test_*.py` or a support module (`support.py`, `support_<name>.py`),
     with no `testdata` directory on its path."""
     parts = path.split("/")
     if "testdata" in parts[:-1]:
@@ -251,7 +258,9 @@ def _targets(path: str, target: ast.expr) -> list[Name]:
 
 
 def py_names(path: str, text: str) -> list[Name]:
-    """The names a Python test module declares at its top level, in source order, its own name first."""
+    """The names a Python test module declares at its top level, in source order, its own name first: classes and the
+    methods in their bodies, functions, and the names plain assignments bind. A class's constants, nested classes and
+    methods assigned in its body, and what a top-level `if`, `try`, `for` or `with` declares, are not read."""
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", SyntaxWarning)  # an escape warning says nothing about a name
@@ -289,7 +298,7 @@ def names(path: str, text: str) -> list[Name]:
 
 def judge(rules: Sequence[Rule], found: Sequence[Name]) -> list[Hit]:
     """The names at least one rule matches, each with the ids of its rules."""
-    return [Hit(name, ids) for name in found if (ids := match(rules, name.name))]
+    return [Hit(name, ids) for name in found if (ids := match(rules, name.name, name.kind))]
 
 
 def _kill_group(pid: int, sig: int) -> None:

@@ -816,7 +816,7 @@
       "proofs": [
         {
           "path": "gate/proofs/drivers/test_testnames_planted.py",
-          "cases": 10
+          "cases": 11
         }
       ],
       "tiers": [

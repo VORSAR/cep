@@ -1,6 +1,7 @@
 """The naming rule's word list, pinned to the rule: gate/testnames.json matches a sample of every token the rule names
-(sprint ids, review steps, lane and wave words, review ids with a digit, and the review-role and sprint-shorthand
-prefixes as whole tokens) and of each name the list was widened for, and a list that drops a prefix misses its sample.
+(sprint ids and numbers, review steps, lane and wave words, review ids with a digit, and the review-role and
+sprint-shorthand prefixes as whole tokens), of each name the list was widened for and of each word it refuses in a
+file's name, and a list that drops a prefix misses its sample.
 
 Every sample and every expected miss was written by hand from the rule, never read from the list it checks.
 """
@@ -16,7 +17,7 @@ from gate.runner.tests import support
 WORDS = os.path.join(support.GATE, "testnames.json")
 PREFIX = "review-role or sprint-shorthand prefix"
 # The rule's review-role and sprint-shorthand prefixes.
-PREFIXES = ("bk", "qa", "qb", "pq", "pa", "cv", "cvi", "cn", "q2", "pb")
+PREFIXES = ("bk", "qa", "qb", "pq", "pa", "cv", "cvi", "cn", "pb")
 NAMING_RULE_SAMPLES = (
     "s1_1c_7",
     "S3_2b_1",
@@ -28,7 +29,10 @@ NAMING_RULE_SAMPLES = (
     "bk2",
     *(f"{prefix}_world" for prefix in PREFIXES),
     "BkWorld",
-    # The names the list was widened for: a decision id, review ids with a digit, the vsc prefix, the review word.
+    # The names the list was widened for: a sprint's number, a decision id, review ids with a digit, the vsc prefix,
+    # the review word.
+    "TestSprint4Rows",
+    "sprint_4_rows",
     "TestRuleClock_D1_X",
     "TestVSCF1X",
     "test_pr3_case",
@@ -40,13 +44,16 @@ NAMING_RULE_SAMPLES = (
     "vscRule",
     "Fix",
 )
+# A file's own names, without the suffix: each word refused in a file's name, beside a word that is not.
+FILE_NAME_SAMPLES = ("nfa_fix", "nfa_fixes", "test_review", "test_reviews", "nfa_round2", "nfa_round_2")
 # What a list without each prefix misses: its own sample, and BkWorld too once bk is gone (bk2 stays a review id).
 MISSED_WITHOUT = {prefix: [f"{prefix}_world"] for prefix in PREFIXES} | {"bk": ["bk_world", "BkWorld"]}
 
 
 def unmatched(rules: Sequence[testnames.Rule]) -> list[str]:
-    """The samples no rule of `rules` matches, in the samples' order."""
-    return [sample for sample in NAMING_RULE_SAMPLES if not testnames.match(rules, sample)]
+    """The samples no rule of `rules` matches, in the samples' order, the file names' last."""
+    missed = [sample for sample in NAMING_RULE_SAMPLES if not testnames.match(rules, sample)]
+    return missed + [sample for sample in FILE_NAME_SAMPLES if not testnames.match(rules, sample, "file")]
 
 
 class WordList(support.GateTest):

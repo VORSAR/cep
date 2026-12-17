@@ -6,8 +6,8 @@ test module and a support module. Each red case adds one file whose name, or one
 is named for an id: in Go the file, a test and a helper; in Python the module, a class, a method, a helper and a
 support module's class. The row is red at T2 with that name's hit line as its reason and its only failure. The green
 twin holds sprint ids as data inside bodies (a Go string, a const declared inside a function, a Python string inside
-a method), and the row covers all five files. The T0 case stages the Go file plant on a committed world: the row,
-cut to the staged file, is red at T0 too.
+a method), and the row covers all five files. The T0 cases stage a Go file on a committed world, named for a sprint's
+id and for a sprint's number and its review: the row, cut to the staged file, is red at T0 too.
 """
 
 from gate.proofs.drivers import support
@@ -27,6 +27,13 @@ BASE = {
 GO_SPRINT_FILE = f"{GO_PACKAGE}/breakit_s3_2_test.go"
 GO_SPRINT_TEXT = 'package x\n\nimport "testing"\n\nfunc TestSums(t *testing.T) {}\n'
 GO_SPRINT_HIT = f"{GO_SPRINT_FILE}:1: file breakit_s3_2: review step, sprint id"
+# A file and its test named in plain words for a sprint and its review, and the hit lines of the two names.
+GO_REVIEW_FILE = f"{GO_PACKAGE}/nfa_sprint4_review_fixes_test.go"
+GO_REVIEW_TEXT = 'package x\n\nimport "testing"\n\nfunc TestSprint4ReviewFindings(t *testing.T) {}\n'
+GO_REVIEW_HITS = (
+    f"{GO_REVIEW_FILE}:1: file nfa_sprint4_review_fixes: review word in a file name, sprint id",
+    f"{GO_REVIEW_FILE}:5: func TestSprint4ReviewFindings: sprint id",
+)
 GO_PLANT = f"{GO_PACKAGE}/sum_test.go"
 PY_PLANT = f"{PY_PACKAGE}/test_sum.py"
 SUMS = "class Sums(unittest.TestCase):\n    def test_sums(self):\n        self.assertEqual(1 + 2, 3)\n"
@@ -44,12 +51,12 @@ class TestNamesPlanted(support.DriverTest):
         self.world.commit()
         return self.world.run(registry=self.world.registry(support.registry_row(ROW)))
 
-    def assertNamed(self, run: support.Run, want: str) -> None:
-        """The row red with exactly one failure line: the planted name's hit."""
+    def assertNamed(self, run: support.Run, *wants: str) -> None:
+        """The row red with exactly one failure line for each planted name: its hit, the first one the row's reason."""
         self.assertParityPassed(run, JOB)
         failed = [out for out in run.row_stdout(JOB, ROW).split("\n") if out.startswith("failed: ")]
-        self.assertEqual(failed, [f"failed: {want}"], run.stdout)
-        self.assertRed(run, JOB, ROW, f"exit 1: {want}")
+        self.assertEqual(failed, [f"failed: {want}" for want in wants], run.stdout)
+        self.assertRed(run, JOB, ROW, f"exit 1: {wants[0]}")
 
     def test_a_go_file_named_for_a_sprint_is_red(self):
         self.assertNamed(self.run_row(GO_SPRINT_FILE, GO_SPRINT_TEXT), GO_SPRINT_HIT)
@@ -97,9 +104,18 @@ class TestNamesPlanted(support.DriverTest):
         # The row id written literally: teeth counts a pass only on a literal row id.
         self.assertRow(run, JOB, "testnames", True, f"covered {len(BASE) + 2}")
 
-    def test_a_staged_history_named_file_is_refused_at_t0(self):
+    def run_staged(self, rel: str, text: str) -> support.Run:
+        """The row at T0 on a committed world with one file staged, not committed."""
         self.world.commit()
-        self.world.track(GO_SPRINT_FILE, GO_SPRINT_TEXT)  # staged, not committed
-        run = self.world.run(registry=self.world.registry(support.registry_row(ROW)), tier="T0")
+        self.world.track(rel, text)
+        return self.world.run(registry=self.world.registry(support.registry_row(ROW)), tier="T0")
+
+    def test_a_staged_history_named_file_is_refused_at_t0(self):
+        run = self.run_staged(GO_SPRINT_FILE, GO_SPRINT_TEXT)
         self.assertNamed(run, GO_SPRINT_HIT)
+        self.assertIn("GATE_COVERED 1\n", run.row_stdout(JOB, ROW), run.stdout)  # cut to the one staged file
+
+    def test_a_staged_file_named_for_a_numbered_sprint_and_its_review_is_refused_at_t0(self):
+        run = self.run_staged(GO_REVIEW_FILE, GO_REVIEW_TEXT)
+        self.assertNamed(run, *GO_REVIEW_HITS)
         self.assertIn("GATE_COVERED 1\n", run.row_stdout(JOB, ROW), run.stdout)  # cut to the one staged file
