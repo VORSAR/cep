@@ -299,10 +299,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        if: runner.environment == 'github-hosted'
         with:
           path: ~/.cache/vorsar/cep/tools
           key: tools-${{ runner.os }}-${{ hashFiles('tools.json') }}
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        if: runner.environment == 'github-hosted'
         id: go-cache
         with:
           path: |
@@ -313,7 +315,7 @@ jobs:
       - run: make setup tools
       - run: python3 -I -B gate/bootstrap.py exec -- --tier T4 --job determinism-macos --run-id ${{ github.run_id }}-${{ github.run_attempt }} --commit ${{ github.sha }} --run-dir .gate/ci/determinism-macos
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        if: github.ref == 'refs/heads/main' && steps.go-cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.go-cache.outputs.cache-hit != 'true' && runner.environment == 'github-hosted'
         with:
           path: |
             ~/.cache/go-build
