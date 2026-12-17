@@ -1056,8 +1056,9 @@ def go_elements_at(wt: str, rev: str, dirs: Sequence[str], go_ids: Collection[st
 
 def ensure_order_free(wt: str, rev: str, side: str, dirs: Sequence[str], go_ids: Collection[str]) -> None:
     """A Failure naming the side when a test of a package in dirs that has tests there does not pass alone, or the
-    package does not pass shuffled with one of testorder's seeds, or a run leaves the tree other than it was. Its
-    details name every such run, with the command that repeats it in a checkout of rev and the end of its output."""
+    package does not pass shuffled with one of testorder's seeds, or a run leaves the tree other than it was, or the
+    build leaves out a test file of one of dirs. Its details name every such run, with the command that repeats it in a
+    checkout of rev and the end of its output."""
     present = {_go_id_parts(i)[0] for i in go_ids}
     patterns: dict[str, list[str]] = {}
     for d in dirs:
@@ -1070,7 +1071,14 @@ def ensure_order_free(wt: str, rev: str, side: str, dirs: Sequence[str], go_ids:
             packages = [
                 p for module in patterns for p in testorder.list_packages(wt, module, patterns[module], go_env, tmp)
             ]
-            report = testorder.check(packages, root=wt, env=go_env, out_dir=tmp, at_once=workers.parse(os.environ))
+            report = testorder.check(
+                packages,
+                root=wt,
+                env=go_env,
+                out_dir=tmp,
+                at_once=workers.parse(os.environ),
+                directories=dirs,
+            )
         except testorder.ListFailed as e:
             raise Failure(f"{e}, at the {side} revision {rev}") from e
     if report.findings:

@@ -15,8 +15,18 @@ Every run needs its witness, never the exit code alone: a test has passed when t
 test's own PASS line. A test that fails, skips, times out or never ran is a finding, a skipped subtest too (the unit
 row's rule: a skip is never green). The first run of a package that has to be stopped ends that package: its other
 runs would each wait out the same limit, so they are left out and the package is not complete. A package that go does
-not build, or whose tests cannot be listed, is a finding. A package with no test is complete, with nothing to run;
+not build, or whose tests cannot be listed, is a finding. A package with no test is complete, with no test to run;
 one whose test files hold tests that its binary does not list is a finding.
+
+No test is passed over in silence, so each of these is a finding too, and its package is not complete:
+- a listing with a line that is not a test's name: what TestMain prints there without a newline stands before the first
+  test's name, which then cannot be read;
+- a listing that names a test twice, as when TestMain runs the suite twice: no run of that binary is a first one alone;
+- a test that runs in a seed's order and that the listing does not name ("Benchmark" printed before its name makes it
+  a benchmark's);
+- a test file that this build leaves out, for its build tag, its file name, or a directory or a module that ./... does
+  not reach. Only what stands in a testdata directory is none: it is what the tests of the package above it read.
+And a run of one test in which another runs as well, as a TestMain can choose, is a finding: it was not alone.
 
 Runs of one package go side by side in its directory, as no `go test` runs them: a test that writes to a fixed path
 fails here. Each run has a session of its own, and what is left of its process group is killed when the run ends, when
@@ -135,9 +145,9 @@ class Finding:
 
 @dataclasses.dataclass(frozen=True)
 class Report:
-    findings: tuple[Finding, ...]  # by package: the tests alone, the seeds, then the directory
+    findings: tuple[Finding, ...]  # the files left out; then by package, its tests alone, its seeds, its directory
     alone: int  # the tests that ran alone
-    complete: frozenset[str]  # the import paths of the packages whose every run took place
+    complete: frozenset[str]  # the import paths of the packages whose every test was found and every run took place
 
 
 @dataclasses.dataclass(frozen=True)
@@ -152,6 +162,10 @@ class Ended:
     def ends(self) -> dict[str, str]:
         """PASS, FAIL or SKIP of each test and subtest that came to its end."""
         return {m[2]: m[1] for m in _END.finditer(self.out)}
+
+    def tests(self) -> set[str]:
+        """The tests that came to their end, or a subtest of theirs did."""
+        return {n.partition("/")[0] for n in self.ends()}
 
     def subtests(self, name: str) -> set[str]:
         """The subtests of the test that came to their end, at every depth."""
@@ -325,6 +339,8 @@ def alone_problem(name: str, ended: Ended) -> str:
         return f"skips when it runs alone{under}"
     if ends.get(name) != "PASS":
         return "did not run to its end alone, though its binary exited 0"
+    if others := ended.tests() - {name}:
+        return f"is not alone when it runs alone: {_some(others)} runs too"
     return ""
 
 
@@ -374,6 +390,10 @@ def _some(names: Collection[str]) -> str:
     return ", ".join(shown[:NAMES_SHOWN]) + (f" and {more} more" if more > 0 else "")
 
 
+def _it(names: Collection[str]) -> str:
+    return "it" if len(names) == 1 else "them"
+
+
 class _Tree:
     """What git says of the tree at root, read once before the first run."""
 
@@ -383,6 +403,8 @@ class _Tree:
             self.tracked = frozenset(git.ls_files(["."], cwd=root))
         except git.GitError as e:
             raise ListFailed(f"{root}: {e}") from e
+        there = self._git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*_test.go")
+        self.test_files = sorted(p for p in there if os.path.lexists(os.path.join(root, p)))  # not those git ignores
         ignored = self._git("ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
         self.unread = frozenset({".git", *(p.rstrip("/") for p in ignored if p.endswith("/"))})
 
@@ -504,13 +526,21 @@ class _Check:
             what = f"{package.path}: its tests cannot be listed: exit {listed.code}"
             self.broken = Finding(package.path, what, _repeat(package, "-list", "'.*'"), listed.tail())
             return
-        found = [m for line in listed.out.splitlines() if (m := _LISTED.fullmatch(line))]
-        self.names = [m[0] for m in found if m[1] != "Benchmark"]
+        lines = listed.out.splitlines()
         sources = (_read(os.path.join(package.directory, name)) for name in package.test_files)
-        if not found and any(_DECLARED.search(source) for source in sources):
+        what = ""
+        if unread := [line for line in lines if not _LISTED.fullmatch(line)]:
+            what = f"{package.path}: its test listing holds a line that is no test's name: {unread[0]!r}"
+        elif len(set(lines)) < len(lines):
+            twice = next(line for line, count in collections.Counter(lines).items() if count > 1)
+            what = f"{package.path}: its test listing names {twice} more than once"
+        elif not lines and any(_DECLARED.search(source) for source in sources):
             # A TestMain that never calls m.Run: go test says ok and runs nothing.
             what = f"{package.path}: its test files hold tests, and its test binary lists none"
+        if what:
             self.broken = Finding(package.path, what, _repeat(package, "-list", "'.*'"), listed.tail())
+            return
+        self.names = [line for line in lines if not line.startswith("Benchmark")]
 
     def _run(self, runs: Runs, flag: str) -> Ended | None:
         """One run of the binary as `go test -json` makes it; None once a run of this package hung."""
@@ -610,10 +640,19 @@ class _Check:
             if problem := shuffled_problem(seed, self.names, ended, skip_alone):
                 repeat = _repeat(self.package, f"-shuffle={seed}")
                 found.append(Finding(path, f"{path}: {problem}", repeat, ended.tail()))
+        if unlisted := self._unlisted():
+            seed, names = next(iter(unlisted.items()))
+            what = f"runs {_some(names)} shuffled with seed {seed}, and its test listing does not name {_it(names)}"
+            found.append(Finding(path, f"{path}: {what}", _repeat(self.package, "-list", "'.*'"), ()))
         for name, differ in sorted(self._subtests.items()):
             repeat = _repeat(self.package, "-run", f"'^{name}$'")
             found.append(Finding(path, f"{path}: {name} {differ}", repeat, ()))
         return found + self._left_behind()
+
+    def _unlisted(self) -> dict[int, set[str]]:
+        """By seed, the tests its run held that the listing does not name: none of them ran alone."""
+        ran = {seed: ended.tests() - set(self.names) for seed, ended in sorted(self.shuffled.items())}
+        return {seed: names for seed, names in ran.items() if names}
 
     def _left_behind(self) -> list[Finding]:
         """A finding for each run that changes the package's directory, and one for the changes no run makes again."""
@@ -638,7 +677,7 @@ class _Check:
         return _repeat(self.package, "-run", f"'^{_label(flag)}$'")
 
     def complete(self) -> bool:
-        return self.broken is None and not self.hung.is_set()
+        return self.broken is None and not self.hung.is_set() and not self._unlisted()
 
 
 def check(
@@ -649,11 +688,14 @@ def check(
     out_dir: str,
     at_once: int,
     limits: Limits = LIMITS,
+    directories: Collection[str] | None = None,
 ) -> Report:
     """Build each package's test binary, run each of its tests alone and the package once per seed, at most at_once
-    processes at a time. The binaries are under out_dir while this runs."""
+    processes at a time. The binaries are under out_dir while this runs. Every test file of the tree must be one of the
+    packages'; when packages are only a part of the tree's, directories names the ones whose test files must be."""
     tested = [p for p in packages if p.test_files]
     tree = _Tree(root)
+    left_out = _left_out(packages, tree, directories)
     binaries = os.path.join(out_dir, "bin")
     apart = {p.rel for p in tested} | {os.path.relpath(os.path.realpath(out_dir), os.path.realpath(root))}
     outside = _Directory(tree, ".", apart) if "." not in apart else None  # what no package under test holds
@@ -667,18 +709,39 @@ def check(
         ]
         runs.map(lambda c: c.build(runs, root), checks)
         runs.map(lambda item: item[0].run_alone(runs, item[1]), [(c, name) for c in checks for name in c.names])
-        testing = [c for c in checks if c.names]
+        testing = [c for c in checks if c.broken is None]  # one that lists no test too: a run shows the one it hides
         runs.map(lambda item: item[0].run_shuffled(runs, item[1]), [(c, seed) for c in testing for seed in SEEDS])
         runs.map(lambda c: c.settle(runs, tree), testing, at_once=1)
-    findings = [f for c in checks for f in c.findings()]
+    findings = left_out + [f for c in checks for f in c.findings()]
     if outside is not None:
         findings += _outside(outside, tree)
     untested = {p.path for p in packages if not p.test_files}
+    complete = untested | {c.package.path for c in checks if c.complete()}
     return Report(
         findings=tuple(findings),
         alone=sum(len(c.alone) for c in checks),
-        complete=frozenset(untested | {c.package.path for c in checks if c.complete()}),
+        complete=frozenset(complete - {f.package for f in left_out}),
     )
+
+
+def _left_out(packages: Sequence[Package], tree: _Tree, directories: Collection[str] | None) -> list[Finding]:
+    """A finding for each directory, of directories when they are given, with a test file that is no package's."""
+    built = {os.path.normpath(os.path.join(p.rel, name)) for p in packages for name in p.test_files}
+    by_directory: dict[str, list[str]] = {}
+    for path in tree.test_files:
+        directory = os.path.dirname(path) or "."
+        judged = directories is None or directory in directories
+        if judged and path not in built and "testdata" not in path.split("/"):
+            by_directory.setdefault(directory, []).append(path)
+    names = {p.rel: p.path for p in packages}
+    found = []
+    for directory, paths in sorted(by_directory.items()):
+        package = names.get(directory, f"./{directory}")
+        what = f"{package}: this build leaves out {_some(paths)}: no test in {_it(paths)} runs"
+        chdir = "" if directory == "." else f"-C {directory} "
+        repeat = f"CGO_ENABLED=0 go {chdir}list -f '{{{{.TestGoFiles}}}} {{{{.XTestGoFiles}}}}' ."
+        found.append(Finding(package, what, repeat, ()))
+    return found
 
 
 def _outside(directory: _Directory, tree: _Tree) -> list[Finding]:

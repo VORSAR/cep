@@ -57,6 +57,11 @@ LEAVES = HEAD + (
 )
 LEAVES_IN_PLACE = LEAVES.replace("LEFT", '"left.txt"')
 LEAVES_IN_TEMP = LEAVES.replace("LEFT", 'os.TempDir()+"/left.txt"')
+# TestMain's print stands on the listing's first line, before the first test's name.
+PRINTS = HEAD + (
+    'func TestMain(m *testing.M) {\n\tos.Stdout.WriteString("setup: ")\n\tos.Exit(m.Run())\n}\n\n'
+    "func TestA(t *testing.T) {}\n\nfunc TestB(t *testing.T) {}\n"
+)
 # The second checks one subtest for each entry the first writes: two in the suite's order, none when it runs alone.
 FILLS = HEAD + (
     "var entries = map[string]bool{}\n\n"
@@ -184,6 +189,47 @@ class TestOrder(GoRows):
         )
         self.assertIn("\n    repeat: CGO_ENABLED=0 go test -count=1 -v -run '^TestBChecks$' ./a\n", self.out())
         self.assertNotIn("TestAFills runs", self.out())
+
+    def test_a_listing_with_a_line_that_is_no_tests_name_is_red_and_its_package_is_not_counted(self):
+        self.package("a", PRINTS)
+        line = "ex.com/m/a: its test listing holds a line that is no test's name: 'setup: TestA'"
+        self.assertEqual(self.order(), f"exit 1: {line}")
+        self.assertFinding(line, "CGO_ENABLED=0 go test -count=1 -v -list '.*' ./a", "setup: TestA")
+        self.assertIn("\nGATE_COVERED 0\n", self.out())
+
+    def test_a_package_whose_test_file_the_build_leaves_out_is_red_and_not_counted(self):
+        self.package("a", "//go:build race\n\n" + CLEAN)
+        self.package("b", CLEAN)
+        line = "ex.com/m/a: this build leaves out a/a_test.go: no test in it runs"
+        self.assertEqual(self.order(), f"exit 1: {line}")
+        self.assertIn("\nGATE_COVERED 1\n", self.out())
+
+    def test_a_directory_go_lists_no_package_for_is_red_when_it_holds_a_test_file(self):
+        self.package("a", CLEAN)
+        self.track("b/c/b_test.go", "//go:build race\n\n" + CLEAN)
+        self.track("other/go.mod", "module ex.com/other\n\ngo 1.27.0\n")
+        skipped = (
+            "_off/off_test.go",
+            "b/.off/off_test.go",
+            "other/o_test.go",
+        )  # no ./... of the two modules holds them
+        for path in skipped:
+            self.track(path, CLEAN)
+        self.order()
+        self.assertEqual(
+            [line for line in self.out().splitlines() if line.startswith("failed: ")],
+            [
+                f"failed: ./{os.path.dirname(path)}: this build leaves out {path}: no test in it runs"
+                for path in sorted((*skipped, "b/c/b_test.go"))
+            ],
+        )
+        self.assertIn("\nGATE_COVERED 1\n", self.out())
+
+    def test_a_test_file_among_a_packages_test_data_is_no_finding(self):
+        # It is input of the package's own tests, as a tool's test reads planted Go code there.
+        self.package("a", CLEAN)
+        self.track("a/testdata/planted/p_test.go", "//go:build race\n\n" + VARIABLE)
+        self.assertEqual(self.order(), "covered 1")
 
     def test_the_second_modules_packages_run_too_and_their_commands_name_the_module(self):
         self.package("a", CLEAN)
