@@ -29,7 +29,7 @@ func nowFromStamps(stamps ...int64) func() int64 {
 func TestRecordingStampsNeverFallBelowTheStart(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "arrival.cep", arrivalStreamProgram)
-	w := &rcRec{}
+	w := &memoryRecording{}
 	start := ldT0 + 10*ldSec
 	live := startLive(t, p, 1, nowFromStamps(start, start-ldSec, start-2*ldSec, start+ldSec), playback.NewRecorder(w, p))
 	if err := live.r.Tick(live.ctx, start-5*ldSec); err != nil {

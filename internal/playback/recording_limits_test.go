@@ -41,7 +41,7 @@ rule R
 func TestATextInvisiblesKeyPartReplaysAsLive(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "invis-key.cep", invisiblesKeySrc)
-	w := &rcRec{}
+	w := &memoryRecording{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	for i, slot := range []bool{true, false} {
 		ts := ldT0 + int64(i)*ldSec
@@ -86,7 +86,7 @@ rule Fwd
 func TestAPayloadWhoseCleanedTextOutgrowsTheLineIsRejectedOrReplays(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "fwd.cep", forwardSrc)
-	w := &rcRec{}
+	w := &memoryRecording{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	bad := strings.Repeat("\xff", 6<<20)
 	payload := fmt.Sprintf(`{"k":"%s","ts":%q}`, bad, rfc3339Millis(ldT0))
@@ -111,7 +111,7 @@ func TestAPayloadWhoseCleanedTextOutgrowsTheLineIsRejectedOrReplays(t *testing.T
 func TestTableWriteOfARowLongerThanARecordingLineIsRefusedOrRecorded(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "fwd.cep", forwardSrc)
-	w := &rcRec{}
+	w := &memoryRecording{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	big := strings.Repeat("x", event.MaxLogLine)
 	err := live.r.TableWrite(live.ctx, 0, 0, runtime.TablePut, [][]event.Value{{ldStr(big)}})
@@ -129,7 +129,7 @@ func TestTableWriteOfARowLongerThanARecordingLineIsRefusedOrRecorded(t *testing.
 func TestRecordingStatsCountOneRecordPerWrittenLine(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "fwd.cep", forwardSrc)
-	w := &rcRec{}
+	w := &memoryRecording{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	if err := live.r.TableWrite(live.ctx, 0, 0, runtime.TablePut, [][]event.Value{{ldStr("x")}, {ldStr("y")}, {ldStr("z")}}); err != nil {
 		t.Fatalf("TableWrite: %v", err)
@@ -152,7 +152,7 @@ func TestRecordingStatsCountOneRecordPerWrittenLine(t *testing.T) {
 func TestSendOfABatchIDLongerThanARecordingLineIsRefusedOrRecorded(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "fwd.cep", forwardSrc)
-	w := &rcRec{}
+	w := &memoryRecording{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	e := event.Event{StreamID: 0, Ts: ldT0, BatchID: strings.Repeat("b", event.MaxLogLine), Values: []event.Value{ldStr("a"), {Kind: event.TTimestamp, T: ldT0}}}
 	err := live.r.Send(live.ctx, 0, e)
@@ -183,7 +183,7 @@ rule Fwd
 func TestTheDeepestAcceptedPayloadAndObjectRecordAndReplay(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "obj.cep", objectSrc)
-	w := &rcRec{}
+	w := &memoryRecording{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	nest := func(n int) string { return strings.Repeat("[", n) + strings.Repeat("]", n) }
 	live.payload(0, fmt.Sprintf(`{"k":"u","x":%s,"ts":%q}`, nest(event.MaxDepth-2), rfc3339Millis(ldT0)))
@@ -244,7 +244,7 @@ rule All
 func TestConcurrentPayloadSendsReplayToTheLiveOutputs(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "keyed.cep", keyedRecordingSrc)
-	w := &rcRec{}
+	w := &memoryRecording{}
 	live := startLive(t, p, 4, newSteppingClock(ldT0, 7).now, playback.NewRecorder(w, p))
 	const workers, each = 8, 150
 	var wg sync.WaitGroup
@@ -306,7 +306,7 @@ func TestConcurrentPayloadSendsReplayToTheLiveOutputs(t *testing.T) {
 func TestATickPastTheYear9999NeverLeavesAnUnreadableRecording(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "fwd.cep", forwardSrc)
-	w := &rcRec{}
+	w := &memoryRecording{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	live.payload(0, fmt.Sprintf(`{"k":"a","ts":%q}`, rfc3339Millis(ldT0)))
 	const y10000 int64 = 253402300800000 // 10000-01-01T00:00:00Z

@@ -85,9 +85,9 @@ func TestArrivalStampsLiveEventsInArrivalOrder(t *testing.T) {
 	}
 }
 
-// rcRec is a recording kept in memory; its Write can fail at the failAt-th call (0: never), and every call
+// memoryRecording is a recording kept in memory; its Write can fail at the failAt-th call (0: never), and every call
 // after that one fails too and is counted in after, so a test can check there was none.
-type rcRec struct {
+type memoryRecording struct {
 	mu     sync.Mutex
 	buf    bytes.Buffer
 	writes int
@@ -95,7 +95,7 @@ type rcRec struct {
 	after  int // writes after the failure
 }
 
-func (w *rcRec) Write(b []byte) (int, error) {
+func (w *memoryRecording) Write(b []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.writes++
@@ -109,7 +109,7 @@ func (w *rcRec) Write(b []byte) (int, error) {
 	return w.buf.Write(b)
 }
 
-func (w *rcRec) text() string {
+func (w *memoryRecording) text() string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.buf.String()
@@ -122,7 +122,7 @@ func (w *rcRec) text() string {
 func TestArrivalRecordingReplaysByteForByte(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "arrival.cep", arrivalStreamProgram)
-	w := &rcRec{}
+	w := &memoryRecording{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	if err := live.r.Send(live.ctx, 0, typedArrivalEvent("a", ldT0+60*ldMin)); err != nil {
 		t.Fatalf("Send: %v", err)
@@ -236,7 +236,7 @@ func assertCountersEqual(t *testing.T, live, replay *runOutputs, nStreams, nRule
 func TestRecorderReplayGivesTheLiveRun(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "recorder.cep", keyedRecorderProgram)
-	w := &rcRec{}
+	w := &memoryRecording{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	sendMixedFaults(t, live)
 	res := live.finish()
@@ -275,7 +275,7 @@ func TestRecorderFailureLeavesDetectionRunning(t *testing.T) {
 	sendMixedFaults(t, plain)
 	want := plain.finish()
 	for _, n := range []int{1, 2, 3, 9} {
-		w := &rcRec{failAt: n}
+		w := &memoryRecording{failAt: n}
 		live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 		sendMixedFaults(t, live)
 		res := live.finish()
@@ -302,8 +302,8 @@ func TestRecorderFailureLeavesDetectionRunning(t *testing.T) {
 	}
 }
 
-// rcCall is one recorder call as the double saw it.
-type rcCall struct {
+// recorderCall is one recorder call as the double saw it.
+type recorderCall struct {
 	kind    string
 	stream  int
 	arrival int64
@@ -311,14 +311,14 @@ type rcCall struct {
 	payload string
 }
 
-// rcDouble is a runtime.Recorder that logs its calls and fails the failAt-th (0: never).
-type rcDouble struct {
+// recorderSpy is a runtime.Recorder that logs its calls and fails the failAt-th (0: never).
+type recorderSpy struct {
 	mu     sync.Mutex
-	calls  []rcCall
+	calls  []recorderCall
 	failAt int
 }
 
-func (d *rcDouble) add(c rcCall) error {
+func (d *recorderSpy) add(c recorderCall) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.calls = append(d.calls, c)
@@ -328,26 +328,26 @@ func (d *rcDouble) add(c rcCall) error {
 	return nil
 }
 
-func (d *rcDouble) Header(start int64) error {
-	return d.add(rcCall{kind: "header", arrival: start})
+func (d *recorderSpy) Header(start int64) error {
+	return d.add(recorderCall{kind: "header", arrival: start})
 }
-func (d *rcDouble) Event(e *event.Event, arrival int64, payload []byte) error {
-	return d.add(rcCall{kind: "event", stream: e.StreamID, arrival: arrival, payload: string(payload)})
+func (d *recorderSpy) Event(e *event.Event, arrival int64, payload []byte) error {
+	return d.add(recorderCall{kind: "event", stream: e.StreamID, arrival: arrival, payload: string(payload)})
 }
-func (d *rcDouble) Rejected(stream int, arrival int64, fault *event.DecodeError) error {
-	c := rcCall{kind: "rejected", stream: stream, arrival: arrival}
+func (d *recorderSpy) Rejected(stream int, arrival int64, fault *event.DecodeError) error {
+	c := recorderCall{kind: "rejected", stream: stream, arrival: arrival}
 	if fault != nil {
 		c.reason = fault.Reason
 	}
 	return d.add(c)
 }
-func (d *rcDouble) Tick(now int64) error { return d.add(rcCall{kind: "tick", arrival: now}) }
-func (d *rcDouble) Table(table int, op runtime.TableOp, rows [][]event.Value) error {
-	return d.add(rcCall{kind: "table", stream: table})
+func (d *recorderSpy) Tick(now int64) error { return d.add(recorderCall{kind: "tick", arrival: now}) }
+func (d *recorderSpy) Table(table int, op runtime.TableOp, rows [][]event.Value) error {
+	return d.add(recorderCall{kind: "table", stream: table})
 }
-func (d *rcDouble) Stop() error { return d.add(rcCall{kind: "stop"}) }
-func (d *rcDouble) BatchEnd(stream int, batch string) error {
-	return d.add(rcCall{kind: "batch_end", stream: stream})
+func (d *recorderSpy) Stop() error { return d.add(recorderCall{kind: "stop"}) }
+func (d *recorderSpy) BatchEnd(stream int, batch string) error {
+	return d.add(recorderCall{kind: "batch_end", stream: stream})
 }
 
 // TestRecorderCallOrder: the recorder's call order, through a recorder double — the header first; one call per
@@ -357,7 +357,7 @@ func (d *rcDouble) BatchEnd(stream int, batch string) error {
 func TestRecorderCallOrder(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "recorder.cep", keyedRecorderProgram)
-	d := &rcDouble{}
+	d := &recorderSpy{}
 	clk := newSteppingClock(ldT0, ldSec)
 	live := startLive(t, p, 2, clk.now, d)
 	good := keyedPayload(0, "a", 4, 2, "")
@@ -405,7 +405,7 @@ func TestRecorderCallOrder(t *testing.T) {
 func TestAFailedRecorderIsNeverCalledAgain(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "recorder.cep", keyedRecorderProgram)
-	f := &rcDouble{failAt: 3}
+	f := &recorderSpy{failAt: 3}
 	failingRun := startLive(t, p, 2, newSteppingClock(ldT0, ldSec).now, f)
 	for i := range 6 {
 		failingRun.payload(0, keyedPayload(int64(i)*2*ldMin, "a", 4, 2, ""))

@@ -66,7 +66,7 @@ func TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly(t *testing.T) 
 	t.Parallel()
 	p := buildProgram(t, "duration-overflow.cep", durationOverflowProgram)
 	s := streamIndex(t, p, "S")
-	w := &rcRec{}
+	w := &memoryRecording{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	for i, ev := range durationOverflowEvents {
 		live.payload(s, fmt.Sprintf(`{"k":%q,"n":%d,"d":%d,"ts":%q}`, ev.k, ev.n, ev.d, rfc3339Millis(ldT0+int64(i)*ldSec)))
@@ -139,7 +139,7 @@ func TestOverflowDropsTheEventForThatRuleOnly(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "overflow.cep", intOverflowProgram)
 	s := streamIndex(t, p, "S")
-	w := &rcRec{}
+	w := &memoryRecording{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
 	for i, ev := range intOverflowEvents {
 		live.payload(s, fmt.Sprintf(`{"k":%q,"n":%d,"ts":%q}`, ev.k, ev.n, rfc3339Millis(ldT0+int64(i)*ldSec)))
