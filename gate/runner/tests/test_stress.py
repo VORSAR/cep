@@ -351,7 +351,6 @@ class Hogs(support.GateTest):
         term.install()
         # a program started with SIGINT ignored, as a shell's background job is, has no handler of its own
         self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.default_int_handler))
-        module = stress.os if at == "killpg" else stress.signal
         real, sent = {"killpg": os.killpg, "pthread_sigmask": signal.pthread_sigmask}[at], []
 
         def with_the_stop(*args):
@@ -365,10 +364,15 @@ class Hogs(support.GateTest):
                 signal.raise_signal(stop)
             return answer
 
+        wrapped = (
+            mock.patch.object(stress.os, "killpg", with_the_stop)
+            if at == "killpg"
+            else mock.patch.object(stress.signal, "pthread_sigmask", with_the_stop)
+        )
         procs: list[subprocess.Popen[bytes]] = []
         error: BaseException | None = None
         try:
-            with mock.patch.object(module, at, with_the_stop), stress.hogs(3, sys.executable) as procs:
+            with wrapped, stress.hogs(3, sys.executable) as procs:
                 for p in procs:
                     self.addCleanup(p.wait)
                     self.addCleanup(p.kill)
