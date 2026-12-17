@@ -173,3 +173,46 @@ func TestMoveRebasingAPathForProductionIsEqual(t *testing.T) {
 	}`), nil},
 	})
 }
+
+// The text decides a comparison's result, so an edit of it changes the test though another text names a file.
+func TestMoveEditingComparedTextDiffers(t *testing.T) {
+	t.Parallel()
+	const opens = `_ = p.Stat(p.Name()); `
+	edit := func(name, imports, code string, decls ...string) textCase {
+		return textCase{name, imports, strings.ReplaceAll(code, "%", "bad.txt"), strings.ReplaceAll(code, "%", "../p/bad.txt"), decls}
+	}
+	wantTextLines(t, textDiffers, []textCase{
+		edit("a local", "", testBody(opens+`want := "%"; if got := p.Name(); got == want`+failWhenOpen)),
+		edit("a case", "", testBody(opens+`switch p.Name() { case "%": t.Fatal("ran") }`)),
+		edit("a table's field", "", testBody(opens+`for _, tc := range []struct{ want string }{{"%"}} { if p.Name() == tc.want`+
+			failWhenOpen+" }")),
+		edit("a list", "slices", testBody(opens+`if slices.Contains([]string{"%"}, p.Name())`+failWhenOpen)),
+		edit("a helper's argument", "", "func same(got, want string) bool { return got == want }\n\n"+
+			testBody(opens+`if same(p.Name(), "%")`+failWhenOpen), "TestP", "same"),
+		edit("a closure's argument", "", testBody(opens+`same := func(got, want string) bool { return got == want }; `+
+			`if same(p.Name(), "%")`+failWhenOpen)),
+		edit("a constant", "", "const want = \"%\"\n\n"+testBody(opens+`if p.Name() == want`+failWhenOpen), "TestP", "want"),
+		edit("a map's key", "", testBody(opens+`if map[string]bool{p.Name(): true}["%"]`+failWhenOpen)),
+		edit("production's argument", "", testBody(opens+`if p.Upper("%") == p.Name()`+failWhenOpen)),
+		edit("an opened name compared too", "", testBody(`name := "%"; _ = p.Stat(name); if name == p.Name()`+failWhenOpen)),
+	})
+}
+
+func TestMoveOfComparedTextIsEqual(t *testing.T) {
+	t.Parallel()
+	wantTextLines(t, "", []textCase{
+		{"a table", "fmt strings", testBody(`for _, tc := range []struct{ name, want string }{{"./bad", "../q"}, {name: "sub", want: "."}} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, _, _ := strings.Cut(p.Upper("x")+fmt.Sprintf("%s", tc.name), ".")
+			if strings.HasPrefix(got, tc.want) { t.Errorf("%s: got %q, want %q", tc.name, got, tc.want) }
+		})
+	}`), "", nil},
+		{"a moved helper", "", "func same(t *testing.T, got, want string) { if got != want { t.Error(got, want) } }\n\n" +
+			testBody(`same(t, p.Upper("x"), "./bad")`), "", []string{"TestP", "same"}},
+		{"a separator", "strings", testBody(`_ = strings.Split(p.Upper("a.b"), ".")`), "", nil},
+		{"a command in a new directory", "os/exec", testBody(`c := exec.Command("ls", "./"); c.Dir = t.TempDir(); if c.Run() != nil { t.Error(p.Upper("x")) }`),
+			"", nil},
+		{"a file system's name", "io/fs os", testBody(`root, _ := os.OpenRoot(t.TempDir()); if _, err := root.Stat("bad.txt"); err == nil { t.Error(p.Upper("x")) }
+	if _, err := fs.Stat(root.FS(), "sub"); err == nil { t.Error("./sub") }`), "", nil},
+	})
+}

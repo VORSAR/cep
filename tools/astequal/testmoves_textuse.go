@@ -425,7 +425,7 @@ func libraryUse(info *types.Info, fn *types.Func, call *ast.CallExpr, i int) (ho
 	switch at := fn.Pkg().Path(); {
 	case isPrinted(info, fn, call, i):
 		return printsText, false
-	case slices.Contains(comparers, fn.FullName()):
+	case slices.Contains(comparers, fn.FullName()), isInFileSystem(fn):
 		return comparesText, false
 	case slices.Contains(holders, fn.FullName()):
 		return 0, true
@@ -445,6 +445,11 @@ func isPrinted(info *types.Info, fn *types.Func, call *ast.CallExpr, i int) bool
 		return isParsedText(info, fn, call) && i == 1
 	}
 	return false
+}
+
+// isInFileSystem reports a function that reads a name in a file system it is given, not in the working directory.
+func isInFileSystem(fn *types.Func) bool {
+	return fn.Pkg().Path() == "io/fs" || fn.Pkg().Path() == "embed" || strings.HasPrefix(fn.FullName(), "(*os.Root).")
 }
 
 // textFuncUse is libraryUse of a function of package strings or bytes.
