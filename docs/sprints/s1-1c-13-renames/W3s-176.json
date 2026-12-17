@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(astequal): the tests of a net value with an edit and a kept entry are netsrule_kept_test.go, for the netsrule.go that judges them",
+  "reshapes": [
+    {
+      "dir": "tools/astequal",
+      "from": [
+        "design_others_test.go"
+      ],
+      "to": [
+        "netsrule_kept_test.go"
+      ]
+    }
+  ]
+}
