@@ -13,9 +13,9 @@ import unittest
 from datetime import date
 
 from gate.runner import allowlists, deps, sprintid
+from gate.runner.tests.support_deps import REF
 
 ORDER = sprintid.Order(tuple(sprintid.Row(id, closed) for id, closed in (("S1.1a-1", True), ("S1.1c", False))))
-REF = "docs/sprints/decisions.md#owner-decisions-2026-11-11"
 
 
 def resolve(ref: str) -> str:
