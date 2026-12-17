@@ -1,0 +1,16 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the live run's order per key is tested in live_per_key_order_test.go; ingest_test.go keeps the ingest step against the driver",
+  "reshapes": [
+    {
+      "dir": "internal/playback",
+      "from": [
+        "ingest_test.go"
+      ],
+      "to": [
+        "ingest_test.go",
+        "live_per_key_order_test.go"
+      ]
+    }
+  ]
+}
