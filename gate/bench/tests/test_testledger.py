@@ -732,12 +732,12 @@ class FindingIds(unittest.TestCase):
             self.findings(s), ['id G8-3: disposition "won\'t fix" is not fixed by, rejected:, forwarded: or gone:']
         )
 
-    def test_g7_id_in_tests_without_a_disposition_is_named(self):
+    def test_comment_row_with_an_id_but_no_disposition_is_named(self):
         s = fixture()
         s["rows"].remove(self.disposition(s, "G7-1"))
         self.assertEqual(self.findings(s), ["id G7-1 missing"])
 
-    def test_comment_row_beyond_g7_with_no_ids_needs_no_disposition(self):
+    def test_comment_row_with_no_ids_needs_no_disposition(self):
         s = fixture()
         self.assertEqual(s["rows"][8]["ids"], [])  # the witness: the row is there, with no id
         self.assertEqual(self.findings(s), [])
@@ -953,7 +953,7 @@ class Names(unittest.TestCase):
     def test_the_fixture_tree_is_named(self):
         self.assertEqual(self.faults(), [])
 
-    def test_breakit_test_go_named_for_no_file_or_topic_is_named(self):
+    def test_go_file_named_for_no_file_or_topic_is_named(self):
         self.assertEqual(
             self.faults("internal/runtime/breakit_test.go"),
             ["name internal/runtime/breakit_test.go: breakit names no file of its directory and no listed topic"],
