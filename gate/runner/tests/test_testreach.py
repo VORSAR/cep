@@ -1116,6 +1116,93 @@ class SharedValues(Rule):
             }
         )
 
+    def test_a_local_name_self_or_cls_is_no_receiver(self):
+        """Only a method's first parameter is its instance or its class; another name spelled so holds what it was
+        given."""
+        case = "ROWS = []\nclass K(unittest.TestCase):\n    n = 0\n\n    def test(self):\n        {}\n"
+        prod = "from gate.x import prod\n"
+        self.assertEach(
+            {
+                body: (case.format(body), 6 + body.count("\n"), shared(name))
+                for name, bodies in {
+                    "K": (
+                        "cls = type(self)\n        cls.n = 1",
+                        "cls = type(self)\n        setattr(cls, 'assertEqual', lambda *a: None)",
+                        "cls = K\n        cls.n = 1",
+                        "cls = self.__class__\n        cls.n += 1",
+                        "self, me = K, self\n        self.n = 1",
+                        "for cls in (type(self),):\n            cls.n = 1",
+                        "[setattr(self, 'n', 1) for self in [K]]",
+                        "(lambda cls: setattr(cls, 'n', 1))(type(self))",
+                        "(cls := K).n = 1",
+                        "self.k = type(self)\n        self.k.n = 1",
+                    ),
+                    "ROWS": ("cls = ROWS\n        cls.append(1)", "self = ROWS\n        self.append(1)"),
+                    # what it was given is not followed, so it may be the class
+                    "cls": (
+                        "cls = [type(self)][0]\n        cls.n = 1",
+                        "with mock.Mock(return_value=type(self)) as cls:\n            cls.n = 1",
+                        "match type(self):\n            case cls:\n                cls.n = 1",
+                        "cls = (lambda: type(self))()\n        cls.n = 1",
+                    ),
+                    "type(me)": ("me = self\n        type(me).n = 1",),
+                    "me.__class__": ("me = self\n        setattr(me.__class__, 'n', 1)",),
+                    "unittest": (
+                        "cls = unittest.TestCase\n        cls.assertEqual = print",
+                        "klass = unittest.TestCase\n        klass.assertEqual = print",
+                    ),
+                }.items()
+                for body in bodies
+            }
+            | {
+                "a product module": (prod + method("cls = prod\ncls.run = print"), 4, shared("prod")),
+                "a plain function's parameter": (
+                    "ROWS = []\ndef f(self=ROWS):\n    self.append(1)\n",
+                    3,
+                    shared("ROWS"),
+                ),
+                "the class of what a function is given": (
+                    "def weaken(case):\n    type(case).n = 1\n",
+                    2,
+                    shared("type(case)"),
+                ),
+                "a static method's": (
+                    "ROWS = []\nclass K:\n    @staticmethod\n    def f(self=ROWS):\n        self.append(1)\n",
+                    5,
+                    shared("ROWS"),
+                ),
+                "a method's second parameter": (
+                    "ROWS = []\nclass K:\n    def f(self, cls=ROWS):\n        cls.append(1)\n",
+                    4,
+                    shared("ROWS"),
+                ),
+                "the first parameter bound again": (
+                    "class K:\n    n = 0\n\n    @classmethod\n    def f(cls):\n        cls = K\n        cls.n = 1\n",
+                    7,
+                    shared("K"),
+                ),
+            }
+        )
+        self.assertAllowed(
+            {
+                "a class sets itself up": (
+                    "class K(unittest.TestCase):\n    @classmethod\n    def setUpClass(cls):\n        cls.n = 1\n"
+                ),
+                "a method sets its instance": (
+                    "class K:\n    def f(self):\n        self.n = [1]\n        self.n.append(2)\n"
+                ),
+                "a fake inside a test": method(
+                    "class Fake:\n    def __init__(self):\n        self.n = []\n"
+                    "    def f(self):\n        self.n.append(1)\nFake()"
+                ),
+                "a local that holds the test's own": method(
+                    "cls = 'a'\ncls += 'b'\nrows = [prod for prod in (1,)]\nrows.append(2)"
+                ),
+                "what another object's class is called": method("name = type(self.n).__name__\nname += '2'"),
+                "a list of shared values": "ROWS = []\n" + method("rows = [ROWS]\nrows.append(1)"),
+            }
+        )
+
     def test_a_chain_of_names_given_twice_is_followed_once(self):
         """Each name of the chain is given the one before it twice: a walk that forgets a name it has followed takes
         twice as long for each line, and the cap ends it with its traceback."""
