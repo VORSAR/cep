@@ -1,0 +1,32 @@
+{
+  "schema": 2,
+  "commit": "test(gate/canary/tests): the summary's job-rule tests join test_summary",
+  "moves": [
+    {
+      "from": "gate.canary.tests.test_f1b_summary",
+      "to": "gate.canary.tests.test_summary",
+      "decls": [
+        "PIN",
+        "RUFF",
+        "records",
+        "SummaryChoices"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/23/min_wants",
+      "from": 37,
+      "to": 36
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/22/min_wants",
+      "from": 37,
+      "to": 36
+    }
+  ]
+}
