@@ -187,23 +187,35 @@ type listedImporter struct {
 // Import is the package at an import path already resolved, as a module unit's importer asks for it.
 func (l *listedImporter) Import(path string) (*types.Package, error) { return l.gc.Import(path) }
 
-// cgoFiles are the names of the files of package pkg, its test files left out, that only a build with cgo compiles. go
-// list runs without cgo, so it names them among the files it ignores, beside those no build here compiles. A file
-// that cannot be judged counts.
-func (l *listedImporter) cgoFiles(pkg string) []string {
-	withCgo := build.Default
-	withCgo.CgoEnabled = true
+// unlistedFiles are the names of the files of package pkg, its test files left out, that a build with cgo and tags
+// compiles and go list, which runs without either, names among those it ignores. A file that cannot be judged counts.
+func (l *listedImporter) unlistedFiles(pkg string, tags ...string) []string {
+	other := build.Default
+	other.CgoEnabled, other.BuildTags = true, tags
 	var files []string
 	for _, file := range l.ignored[pkg] {
 		dir, name := filepath.Split(file)
 		if strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		if built, err := withCgo.MatchFile(dir, name); built || err != nil {
+		if built, err := other.MatchFile(dir, name); built || err != nil {
 			files = append(files, name)
 		}
 	}
 	return files
+}
+
+// unreadBuild is what of package pkg the gate's other builds compile and the loaded tree does not hold, in words: the
+// files of a build with cgo, else those of one with the race detector, which is built with cgo too. "" when both
+// compile no more than go list names.
+func (l *listedImporter) unreadBuild(pkg string) string {
+	if files := l.unlistedFiles(pkg); len(files) > 0 {
+		return "cgo (" + strings.Join(files, ", ") + ")"
+	}
+	if files := l.unlistedFiles(pkg, "race"); len(files) > 0 {
+		return "-race (" + strings.Join(files, ", ") + ")"
+	}
+	return ""
 }
 
 // initOrder is the order in which the test binary of the module package pkg initialises its packages, by import path,

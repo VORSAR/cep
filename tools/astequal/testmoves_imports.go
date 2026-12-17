@@ -189,12 +189,12 @@ func binaryImports(s side, dir string) map[string]bool {
 }
 
 // startupWork names what the package pkgPath does when a binary of the side s starts beyond computing its variables
-// (startupfx.Tree.StartupWork); "" for nothing. A package with files only a build with cgo compiles has work the tool
-// cannot read: the loaded tree, built without cgo, does not hold them.
+// (startupfx.Tree.StartupWork); "" for nothing. A package with files that only a build with cgo or with the race
+// detector compiles has work the tool cannot read: the loaded tree, built without either, does not hold them.
 func startupWork(s side, pkgPath string) string {
 	if listed, ok := s.external.(*listedImporter); ok {
-		if files := listed.cgoFiles(pkgPath); len(files) > 0 {
-			return "is not read: cgo (" + strings.Join(files, ", ") + ")"
+		if unread := listed.unreadBuild(pkgPath); unread != "" {
+			return "is not read: " + unread
 		}
 	}
 	return s.startup.StartupWork(pkgPath)
