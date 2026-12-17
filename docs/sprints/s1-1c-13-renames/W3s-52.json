@@ -1,0 +1,30 @@
+{
+  "schema": 2,
+  "commit": "test(gate/toolchain/tests): the canary's archive-pins tests join the toolchain's test_archive_pins, beside the function they check",
+  "moves": [
+    {
+      "from": "gate.canary.tests.test_archive_pins",
+      "to": "gate.toolchain.tests.test_archive_pins",
+      "decls": [
+        "SMALL_TOOL_MEMBERS",
+        "ArchivePinsAgainstTheInstaller"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/23/min_wants",
+      "from": 42,
+      "to": 41
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/22/min_wants",
+      "from": 42,
+      "to": 41
+    }
+  ]
+}
