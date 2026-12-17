@@ -104,7 +104,7 @@ class Expired(unittest.TestCase):
     def test_a_marker_at_a_part_before_every_listed_row_expires_none(self):
         self.assertEqual(self.expired("S1.1c-1"), [])
 
-    def test_the_marker_at_s4_2_expires_the_same_three(self):
+    def test_a_marker_past_the_first_listed_row_expires_the_same_three_files(self):
         self.assertEqual(
             self.expired("S4.2"),
             [
