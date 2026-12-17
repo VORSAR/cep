@@ -274,3 +274,36 @@ class LoadModules(support.GateTest):
         # load_modules carries the replacement; the allowlist decides (compare).
         self.assertEqual([f for f in failures if "replace" in f], [], f"failures {failures}")
         self.assertEqual([m.replace for m in modules if m.path == "example.com/dep"], ["example.com/dep v1.0.0"])
+
+
+class TidyExitCode(support.GateTest):
+    """The tidy line's "could not run" is keyed on the exit code, never on what stderr holds."""
+
+    def tidy(self, outputs: dict[str, tuple[str, str, int]]) -> list[str]:
+        fake = FakeRun({mod: (out, err) for mod, (out, err, _) in outputs.items()})
+
+        def run_status(row_dir, env, cwd, name, argv, *, ok=(0,)):
+            return outputs[cwd][2], fake(row_dir, env, cwd, name, argv, ok=ok)
+
+        with mock.patch.object(gomods, "run_status", run_status):
+            return deps_row.tidy_lines(self.run_dir, {})
+
+    def test_exit_0_with_a_stderr_warning_is_clean(self):
+        warning = "go: warning: ignoring go.mod in system temp root\n"
+        self.assertEqual(self.tidy({".": ("", warning, 0), "gate/proofs": ("", warning, 0)}), [])
+
+    def test_exit_1_with_no_header_and_only_downloads_is_could_not_run(self):
+        self.assertEqual(
+            self.tidy({".": ("", "", 0), "gate/proofs": ("", "go: downloading example.com/a v1.0.0\n", 1)}),
+            [
+                "deps: go mod tidy could not run offline in gate/proofs: exit 1 and no diff header: run go mod"
+                " download in gate/proofs"
+            ],
+        )
+
+    def test_exit_1_quotes_the_last_stderr_line_not_a_download(self):
+        err = "go: downloading example.com/a v1.0.0\ngo: first\ngo: last\ngo: downloading example.com/b v1.0.0\n"
+        self.assertEqual(
+            self.tidy({".": ("", err, 1), "gate/proofs": ("", "", 0)}),
+            ["deps: go mod tidy could not run offline in .: go: last: run go mod download in ."],
+        )
