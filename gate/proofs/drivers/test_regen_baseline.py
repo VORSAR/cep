@@ -63,9 +63,9 @@ rule StagingRisk
 LAST_LINE_09 = "  insert into RiskAlerts;"
 
 
-def go_bin() -> str:
-    tool = support.tool("go")
-    return os.path.join(support.home(support.real_cache(), "go"), tool.path_dir)
+def pinned_go_bin_dir() -> str:
+    pinned = support.tool("go")
+    return os.path.join(support.home(support.real_cache(), "go"), pinned.path_dir)
 
 
 def canonical(value: dict) -> str:
@@ -92,7 +92,7 @@ class RegenBaseline(support.DriverTest):
         self.world.copy("go.mod")
         self.world.copy("go.sum")
         out, err = os.path.join(self.world.root, "list.stdout"), os.path.join(self.world.root, "list.stderr")
-        argv = [os.path.join(go_bin(), "go"), "list", "-deps", "-test", "-f", MAIN_DIRS, "./conformance"]
+        argv = [os.path.join(pinned_go_bin_dir(), "go"), "list", "-deps", "-test", "-f", MAIN_DIRS, "./conformance"]
         argv += ["./internal/playback"]
         env = {**self.world.env, **GO_ENV}
         code = support.run_process(argv, cwd=support.REPO, env=env, out=out, err=err, cap_s=support.RUN_CAP_S)
@@ -146,7 +146,7 @@ class RegenBaseline(support.DriverTest):
         if accept:
             argv += ["--accept", " ".join(accept)]
         env = {**self.world.env, "VORSAR_CEP_TOOLS_CACHE": support.real_cache()}
-        env["PATH"] = os.pathsep.join([go_bin(), env.get("PATH", "")])
+        env["PATH"] = os.pathsep.join([pinned_go_bin_dir(), env.get("PATH", "")])
         out, err = os.path.join(self.world.root, "regen.stdout"), os.path.join(self.world.root, "regen.stderr")
         code = support.run_process(argv, cwd=self.world.repo, env=env, out=out, err=err, cap_s=support.RUN_CAP_S)
         return code, support.read_text(out) + support.read_text(err)

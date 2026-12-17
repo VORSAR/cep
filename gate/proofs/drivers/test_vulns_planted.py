@@ -158,12 +158,12 @@ def zip_of(members: dict[str, bytes]) -> bytes:
 
 
 def go_binary() -> str:
-    return executable("go")
+    return tool_executable("go")
 
 
-def executable(name: str) -> str:
-    tool = support.tool(name)
-    return os.path.join(support.home(support.real_cache(), name), tool.path_dir, tool.command)
+def tool_executable(name: str) -> str:
+    pinned = support.tool(name)
+    return os.path.join(support.home(support.real_cache(), name), pinned.path_dir, pinned.command)
 
 
 class VulnsPlanted(support.DriverTest):
@@ -218,7 +218,7 @@ class VulnsPlanted(support.DriverTest):
 
     def binary_go(self) -> str:
         """The declared binary's Go version, read by the pinned go; a release tag the cases can step past."""
-        line = self.go(".", ["version", executable(TOOL)]).strip()
+        line = self.go(".", ["version", tool_executable(TOOL)]).strip()
         version = line.rpartition(": ")[2]
         self.assertRegex(version, r"^go1\.[0-9]+\.[0-9]+$", line)
         self.assertNotEqual(version, self.go_version, "the cases need the binary's go apart from the engine's")
