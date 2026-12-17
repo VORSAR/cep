@@ -1,0 +1,29 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the rows package's start test moves to test_rows",
+  "moves": [
+    {
+      "from": "gate.runner.tests.test_rows_pytests",
+      "to": "gate.runner.tests.test_rows",
+      "decls": [
+        "Start"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/24/min_wants",
+      "from": 88,
+      "to": 89
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/23/min_wants",
+      "from": 88,
+      "to": 89
+    }
+  ]
+}
