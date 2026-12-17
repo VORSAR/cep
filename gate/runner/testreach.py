@@ -16,7 +16,8 @@ clauses 1e and 3 judge. One clause each:
 4. a module and a class body only import, define and assign, and no name unittest or Python reads on a module is bound;
 5. the values, decorators, defaults and base classes evaluated as the module loads have no effect;
 6. a test does not read its own module's name or a docstring;
-7. a function changes no value the module's tests share;
+7. a function changes no value the module's tests share, no module or class holds an iterator, and what a test starts
+   or changes for the whole process (a patch, the working directory, a signal's handler) it also ends;
 8. no string holds an import of a test or support module that exists: the text of a program a child process runs; and
    no child process is given a test module to run: no command that starts Python holds its name or its file, no
    function that starts Python holds either in any text, and unittest is never left to look for tests by itself.
@@ -38,9 +39,11 @@ Of shared values (7):
 - one that goes through a function the rule does not follow: a standard one that no list of testreach_shared.py names, a
   method of an object whose class is not in sight, as of a parameter, and a function taken from a table;
 - one handed on by an attribute set from outside its class: `fake.rows = ROWS`, then `fake.rows.append(1)`;
-- a module-level iterator that a `for` or a `list` uses up;
-- a patch that is started and never stopped;
-- the process's own state: `os.chdir`, `unittest.installHandler`.
+- an iterator that setUpClass or a `:=` gives a class or a module, and a stream a test reads (`OUT.read()`);
+- the process's own state changed by a function testreach_shared.PROCESS does not name, as os.putenv,
+  signal.pthread_sigmask and sys.path.insert, or by one another call is given, `map(os.chdir, ...)`; a patch or a
+  context entered by hand, `.__enter__()`, and a patch taken from a list to be started;
+- whether what puts the state back, or stops a patch, runs in every case: only that it is there.
 Of look-ups (3):
 - another test file opened and read as text;
 - a module reached through a traceback's or a task's stack, or by xmlrpc.server.resolve_dotted_attribute;
