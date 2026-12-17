@@ -24,7 +24,7 @@ CAP_S = 30  # hashing a small fake tool takes milliseconds
 def returns_within_cap(test, call, fifo: str) -> object:
     """call()'s result; fails the test, naming the FIFO, if it has not returned after CAP_S."""
     result: list[object] = []
-    worker = threading.Thread(target=lambda: result.append(call()), name="qb3-call", daemon=True)
+    worker = threading.Thread(target=lambda: result.append(call()), name="hash-call", daemon=True)
     worker.start()
     try:
         wait.until(f"the call to return though {fifo} is a FIFO", lambda: not worker.is_alive(), cap_s=CAP_S)

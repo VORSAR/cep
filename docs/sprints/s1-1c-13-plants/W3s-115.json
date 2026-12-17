@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-115#0",
+      "assertion": "gate/toolchain/tests/test_fifo_at_a_hashed_path.py:60",
+      "file": "gate/toolchain/manifest.py",
+      "find": "os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)\n",
+      "replace": "os.O_RDONLY | os.O_NOFOLLOW)\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_fifo_at_a_hashed_path.ParityFifo.test_a_fifo_at_a_hashed_path_is_named_instead_of_hanging"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_fifo_at_a_hashed_path.ParityFifo.test_a_fifo_at_a_hashed_path_is_named_instead_of_hanging"
+      }
+    },
+    {
+      "id": "W3s-115#1",
+      "assertion": "gate/toolchain/tests/test_fifo_at_a_hashed_path.py:61",
+      "file": "gate/toolchain/parity.py",
+      "find": "        return manifest.sha256_file(path) != want\n    except OSError:\n        return True\n",
+      "replace": "        return manifest.sha256_file(path) != want\n    except OSError:\n        return False\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_fifo_at_a_hashed_path.ParityFifo.test_a_fifo_at_a_hashed_path_is_named_instead_of_hanging"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_fifo_at_a_hashed_path.ParityFifo.test_a_fifo_at_a_hashed_path_is_named_instead_of_hanging"
+      }
+    },
+    {
+      "id": "W3s-115#2",
+      "assertion": "gate/toolchain/tests/test_fifo_at_a_hashed_path.py:83",
+      "file": "gate/toolchain/manifest.py",
+      "find": "os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)\n",
+      "replace": "os.O_RDONLY | os.O_NOFOLLOW)\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_fifo_at_a_hashed_path.ExecGateFifo.test_a_fifo_interpreter_is_refused_instead_of_hanging"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_fifo_at_a_hashed_path.ExecGateFifo.test_a_fifo_interpreter_is_refused_instead_of_hanging"
+      }
+    },
+    {
+      "id": "W3s-115#3",
+      "assertion": "gate/toolchain/tests/test_fifo_at_a_hashed_path.py:84",
+      "file": "gate/toolchain/install.py",
+      "find": "            raise InstallError(f\"{python.name}: cannot read {path} in {home}: {e.strerror}: run make tools\") from e\n",
+      "replace": "            raise InstallError(f\"{python.name}: cannot read the interpreter: {e.strerror}: run make tools\") from e\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_fifo_at_a_hashed_path.ExecGateFifo.test_a_fifo_interpreter_is_refused_instead_of_hanging"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_fifo_at_a_hashed_path.ExecGateFifo.test_a_fifo_interpreter_is_refused_instead_of_hanging"
+      }
+    },
+    {
+      "id": "W3s-115#4",
+      "assertion": "gate/toolchain/tests/test_fifo_at_a_hashed_path.py:85",
+      "file": "gate/toolchain/install.py",
+      "find": "            raise InstallError(f\"{python.name}: cannot read {path} in {home}: {e.strerror}: run make tools\") from e\n",
+      "replace": "            execv(interpreter, [interpreter])\n            raise InstallError(f\"{python.name}: cannot read {path} in {home}: {e.strerror}: run make tools\") from e\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_fifo_at_a_hashed_path.ExecGateFifo.test_a_fifo_interpreter_is_refused_instead_of_hanging"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_fifo_at_a_hashed_path.ExecGateFifo.test_a_fifo_interpreter_is_refused_instead_of_hanging"
+      }
+    }
+  ]
+}
