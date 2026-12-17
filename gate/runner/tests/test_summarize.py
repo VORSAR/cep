@@ -66,7 +66,7 @@ class BuildSummary(support.GateTest):
         fields.update(over)
         return records.make(**fields)
 
-    def set(self, job: str, row_id: str, artifact: str | None = None, **over: object) -> None:
+    def put_record(self, job: str, row_id: str, artifact: str | None = None, **over: object) -> None:
         name = artifact or f"records-{job}-{ATTEMPT}"
         previous = self.tree[f"records-{job}-{ATTEMPT}"]["records"].get((job, row_id))
         fields = (
@@ -150,8 +150,8 @@ class BuildSummary(support.GateTest):
 
     def test_the_footer_spans_every_record_across_offset_clocks(self):
         """wall = latest ended_ms - earliest started_ms over every record; summed = the sum of duration_ms."""
-        self.set("test", "parity", started_ms=50_000_000, ended_ms=50_000_300, duration_ms=300)
-        self.set("test", "unit", started_ms=50_000_400, ended_ms=50_009_000, duration_ms=8600)
+        self.put_record("test", "parity", started_ms=50_000_000, ended_ms=50_000_300, duration_ms=300)
+        self.put_record("test", "unit", started_ms=50_000_400, ended_ms=50_009_000, duration_ms=8600)
         recs = [r for art in self.tree.values() for r in art["records"].values()]
         wall = max(r["ended_ms"] for r in recs) - min(r["started_ms"] for r in recs)
         summed = sum(r["duration_ms"] for r in recs)
@@ -160,7 +160,7 @@ class BuildSummary(support.GateTest):
         self.assertEqual(out.split("\n")[-4], summary.footer(wall, summed), out)
 
     def test_a_non_blocking_fail_is_a_warn_and_green(self):
-        self.set("lint", "ruff", verdict="fail", reason="exit 1: x", exit_code=1)
+        self.put_record("lint", "ruff", verdict="fail", reason="exit 1: x", exit_code=1)
         code, out = self.summarize()
         self.assertEqual(self.cells(out, "lint", "ruff")[2], "WARN", out)
         self.assertEqual((code, self.tail(out)), (0, ["GATE PASSED", "exit: 0"]), out)
@@ -191,8 +191,8 @@ class BuildSummary(support.GateTest):
         ])  # fmt: skip  # one row per line
         self.tree = {f"records-lint-{ATTEMPT}": {"job": "lint", "registry_sha256": self.digest, "records": {}}}
         for row_id in ("parity", "gofmt"):
-            self.set("lint", row_id)
-        self.set("lint", "unit")
+            self.put_record("lint", row_id)
+        self.put_record("lint", "unit")
         code, out = self.summarize()
         self.assertEqual((code, self.tail(out)), (1, ["GATE FAILED", "exit: 1"]), out)
         self.assertEqual(self.cells(out, "lint", "gofmt")[2], "PASS", out)  # the witness: the lint job was judged
@@ -210,7 +210,7 @@ class BuildSummary(support.GateTest):
         )
 
     def test_a_duplicate_is_red(self):
-        self.set("lint", "gofmt", artifact=f"records-test-{ATTEMPT}")
+        self.put_record("lint", "gofmt", artifact=f"records-test-{ATTEMPT}")
         self.assertRed("lint", "gofmt", "duplicate")
 
     def test_invalid_json_is_malformed(self):
@@ -224,11 +224,11 @@ class BuildSummary(support.GateTest):
         self.assertRed("lint", "gofmt", "malformed")
 
     def test_another_run_id_is_stale(self):
-        self.set("lint", "gofmt", run_id="4241-1")
+        self.put_record("lint", "gofmt", run_id="4241-1")
         self.assertRed("lint", "gofmt", "stale")
 
     def test_another_commit_is_stale(self):
-        self.set("lint", "gofmt", commit="b" * 40)
+        self.put_record("lint", "gofmt", commit="b" * 40)
         self.assertRed("lint", "gofmt", "stale")
 
     def test_a_job_only_from_an_earlier_attempt_is_stale(self):
@@ -252,31 +252,31 @@ class BuildSummary(support.GateTest):
         self.assertNotIn("duplicate", out.lower(), out)
 
     def test_a_wrong_tier_is_red(self):
-        self.set("lint", "gofmt", tier="T2")
+        self.put_record("lint", "gofmt", tier="T2")
         self.assertRed("lint", "gofmt", "tier")
 
     def test_an_unknown_row_is_red(self):
-        self.set("lint", "bogus")
+        self.put_record("lint", "bogus")
         self.assertRed("lint", "bogus", "unknown")
 
     def test_a_row_not_at_t4_is_unknown(self):
-        self.set("lint", "fast")
+        self.put_record("lint", "fast")
         self.assertRed("lint", "fast", "unknown")
 
     def test_a_pass_with_a_nonzero_exit_is_inconsistent(self):
-        self.set("lint", "gofmt", exit_code=1)
+        self.put_record("lint", "gofmt", exit_code=1)
         self.assertRed("lint", "gofmt", "inconsistent")
 
     def test_covered_not_expected_is_inconsistent(self):
-        self.set("lint", "gofmt", covered=1, expected=2)
+        self.put_record("lint", "gofmt", covered=1, expected=2)
         self.assertRed("lint", "gofmt", "inconsistent")
 
     def test_blocking_not_the_registrys_is_inconsistent(self):
-        self.set("lint", "gofmt", blocking=False)
+        self.put_record("lint", "gofmt", blocking=False)
         self.assertRed("lint", "gofmt", "inconsistent")
 
     def test_a_record_that_ends_before_it_starts_is_inconsistent(self):
-        self.set("test", "unit", started_ms=9_000_000, ended_ms=8_999_000, duration_ms=1)
+        self.put_record("test", "unit", started_ms=9_000_000, ended_ms=8_999_000, duration_ms=1)
         self.assertRed("test", "unit", "inconsistent")
 
     def test_a_foreign_registry_is_red(self):
@@ -289,7 +289,9 @@ class BuildSummary(support.GateTest):
         self.assertEqual(self.cells(out, "test", "unit")[2], "PASS", out)
 
     def test_a_skip_at_t4_is_red(self):
-        self.set("lint", "gofmt", verdict="skip", reason="skip: nothing staged in scope (3 tracked)", exit_code=-1)
+        self.put_record(
+            "lint", "gofmt", verdict="skip", reason="skip: nothing staged in scope (3 tracked)", exit_code=-1
+        )
         self.assertRed("lint", "gofmt", "skip")
 
     # The LAW delta block through the record.
@@ -316,7 +318,7 @@ class BuildSummary(support.GateTest):
 
     def test_a_passing_lawdelta_record_with_no_law_is_inconsistent(self):
         self.with_lawdelta_row()
-        self.set("lint", "lawdelta")
+        self.put_record("lint", "lawdelta")
         out = self.assertRed("lint", "lawdelta", "inconsistent")
         self.assertEqual(self.cells(out, "lint", "lawdelta")[4], "inconsistent: pass with no LAW Δ block", out)
         self.assertEqual(out.split("\n")[0], "LAW Δ: FAILED — see the lawdelta row", out)
@@ -324,14 +326,16 @@ class BuildSummary(support.GateTest):
     def test_a_passing_lawdelta_record_gives_the_block_first(self):
         self.with_lawdelta_row()
         block = ["LAW Δ (1 files, vs abc1234)", "gate/current-sprint +1/−1 — marker S1.1c-1 → S4.1"]
-        self.set("lint", "lawdelta", law=block)
+        self.put_record("lint", "lawdelta", law=block)
         code, out = self.summarize()
         self.assertEqual(out.split("\n")[:4], [*block, "", "job  | step     | verdict | time | reason"], out)
         self.assertEqual((code, self.tail(out)), (0, ["GATE PASSED", "exit: 0"]), out)
 
     def test_a_failing_lawdelta_record_is_failed_in_the_block(self):
         self.with_lawdelta_row()
-        self.set("lint", "lawdelta", verdict="fail", reason="exit 1: lawdelta: no merge base with main", exit_code=1)
+        self.put_record(
+            "lint", "lawdelta", verdict="fail", reason="exit 1: lawdelta: no merge base with main", exit_code=1
+        )
         out = self.assertRed("lint", "lawdelta", "merge base")
         self.assertEqual(out.split("\n")[0], "LAW Δ: FAILED — see the lawdelta row", out)
 
