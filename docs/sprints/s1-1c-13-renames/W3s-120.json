@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the vulns and regen drivers find the pinned tools through support; their own copies go",
+  "moves": [
+    {
+      "from": "gate.proofs.drivers.test_vulns_planted",
+      "to": "gate.proofs.drivers.support",
+      "decls": [
+        "tool_executable"
+      ],
+      "qualifiers": {},
+      "copies": []
+    },
+    {
+      "from": "gate.proofs.drivers.test_regen_baseline",
+      "to": "gate.proofs.drivers.support",
+      "decls": [
+        "pinned_go_bin_dir"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ]
+}
