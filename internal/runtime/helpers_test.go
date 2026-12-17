@@ -435,8 +435,9 @@ func (b *lcFwd) OnEvent(_ *partition.Instance, e event.Event) {
 }
 
 // checkEveryEntryPointErrClosed calls each entry point of r, which Close has stopped, on app id (Add offers an empty
-// App: a closed runtime refuses it before reading it) and returns nil when every one returns ErrClosed, else one error
-// per entry point that did not, joined in call order.
+// App: a closed runtime refuses it before reading it), in one order and then in the reverse, so a call that changes what
+// another answers is seen whichever comes first. It returns nil when every call returns ErrClosed, else one error per
+// call that did not, joined in call order.
 func checkEveryEntryPointErrClosed(ctx context.Context, r *runtime.Runtime, id runtime.AppID) error {
 	calls := []struct {
 		name string
@@ -453,10 +454,12 @@ func checkEveryEntryPointErrClosed(ctx context.Context, r *runtime.Runtime, id r
 		{"Stats", func() error { _, err := r.Stats(ctx); return err }},
 		{"Remove", func() error { return r.Remove(ctx, id) }},
 	}
+	reversed := slices.Clone(calls)
+	slices.Reverse(reversed)
 	var errs []error
-	for _, c := range calls {
+	for i, c := range slices.Concat(calls, reversed) {
 		if err := c.call(); !errors.Is(err, runtime.ErrClosed) {
-			errs = append(errs, fmt.Errorf("%s after Close: %v; want ErrClosed", c.name, err))
+			errs = append(errs, fmt.Errorf("%s after Close, call %d: %v; want ErrClosed", c.name, i+1, err))
 		}
 	}
 	return errors.Join(errs...)
