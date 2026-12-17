@@ -5,7 +5,7 @@
 
 *This record holds the plan check, the owner's decisions at the gates, every proof as it is made, the done-done checklist and the retro. Status stays in code and git.*
 
-***Close-out draft, first written on 2026-12-16 on `main` @ e1c7b2e2, brought up to date on 2026-12-17 on `main` @ bed5a06e (cf5520f1 and #88) while the sprint runs.** "OPEN:" marks a fact not known yet or an answer not given yet; no OPEN may be left at G5. An open pull request's commits are named by their subject, because a rebase changes their shas.*
+***Close-out draft, first written on 2026-12-16 on `main` @ e1c7b2e2, brought up to date in the evening of 2026-12-17 on `main` @ 9d299dbb, after #107; only #100 and #108 are still open.** "OPEN:" marks a fact not known yet or an answer not given yet; no OPEN may be left at G5. An open pull request's commits are named by their subject, because a rebase changes their shas.*
 
 ---
 
@@ -42,6 +42,10 @@ The full plan is [s1-1c-13-plan-check.md](s1-1c-13-plan-check.md) (v2), drafted 
 
 **The last merges, the open survey findings and the file names — the owner, 2026-12-17** ([decisions](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), the paragraph of that name; six answers, four as recommended): #99 merges with QB99-1 forwarded to a follow-up (#108) before the sprint closes; **of 139 survey findings with no end, the 33 should-fix are fixed in this sprint and the 106 later go on one list that every S4.x sprint picks from (≠ R)**; the 44 badly named test files renamed, moved or given a topic, and the check switched on; **all eleven QC findings fixed in #100 (≠ R)**; G8-17 and G8-163 rejected with their reasons; the 30 [plant exceptions](#plant-exceptions-approved-on-2026-12-17) approved.
 
+**The rules for test names before they go on, and the ends of the last findings — the owner, 2026-12-17, later the same day** ([decisions](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), the paragraph of that name; six answers, five as recommended): the naming rule refuses "sprint" with a number anywhere, and fix, review and a numbered round in a test file's name; `q2` is allowed and a test file may carry its directory's name; the topics `go_rows`, `coverage`, `api` and `astequal` go, so 133 remain; G8-116 ends rejected, and `rgCount` and `rgState` (G4-206) go to S1.1c-15; **G8-88 stays on the S4.x list (≠ R)**; a S4.x sprint takes the listed findings of the directories it touches first.
+
+**The proof tools' last findings and where they stop — the owner, 2026-12-17, in the evening** ([decisions](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), the paragraph of that name; nine answers, four as recommended): **QE-1 to -7 fixed in #108, QD-1 to -9 in #100 (≠ R)**; after that no more blind checks of the two tools: each is finished when every case the checkers found is judged right and every real commit passes, 249 for Go and 187 for Python; **the about fifteen older findings on the tools are fixed now too, also those that only contrived code reaches (≠ R, two answers)**; QAL2-10 and ARCH-P-14 closed; R1 to R6, QA94-4 and QA92-11 go to S1.1c-15, with the lost stop (R6) a known issue until then; QA-L-4 fixed by calling every entry point in one order and in the reverse; ARCH-P-8 to -13 go to S1.1c-15; **QA-P-2's two plants reworked (≠ R)**.
+
 **Outside the sprint, at G1's close (2026-12-05):** the 15 `golangci-lint` entries of `tools/allowlists/vulns.json` (expiry 2026-12-14) are not renewed now; upstream's latest release is still v2.15.0.
 
 **At G0 — 2026-12-04:** the marker commit 579511a3; main's CI green on #81's merge 6072b817 (the owner's report).
@@ -76,15 +80,15 @@ Times are the merge's, in UTC; each was rebased onto `main`.
 | #104 | 2026-12-17 06:17 | 9 | The last eleven history names in the Go tests, and a test's environment marker |
 | #88 | 2026-12-17 11:47 | 69 | PR 4: the gate's Python tests (support, runner, bench, drivers, toolchain, canary, CI, hooks, coverage); it holds #89's commits too |
 | #89 | closed 2026-12-17 | 0 | PR 4b, merged inside #88 |
-| #100 | OPEN | 69 | The gaps that the reviews of #90 and of itself found in the Go move proof, and the nightly `test-order` row. Waits for a green gate run, the re-proof of the Go commits with its last version and the check of the QC fixes |
-| #102 | OPEN | 98 | PR 4c: shared Python helpers into support modules, the last moves and names, the semantics checks' labels. Waits for the re-proof of its commits |
-| #105 | OPEN, on #102 | 23 | `testnames`, `testimports` and the file-name check on, with no exceptions; 13 files renamed or moved, 14 topics. Gate green at 68464724 (run 50041614587) |
-| #106 | OPEN | 23 | The Go half of the 33 should-fix survey findings. Re-proven at f1fe81dc (run 50010493451); three commits came after |
-| #107 | OPEN, on #102 | 20 | The Python half. Its gate run 50011616097 is red only because one macOS job never got a runner |
-| #108 | OPEN | 4 | QB99-1 to -3: the Python proof sees a test that reaches a changed helper or test indirectly. Waits for the re-proof of the Python commits with it; its gate run 50043080434 is red for the reason #107's is |
+| #102 | 2026-12-17 14:00 | 100 | PR 4c: shared Python helpers into support modules, the last moves and names, the semantics checks' labels. Imports between test modules: 93 before, none after |
+| #106 | 2026-12-17 14:01 | 24 | The Go half of the 33 should-fix survey findings, and QA-L-4 |
+| #105 | 2026-12-17 14:14 | 37 | `testnames`, `testimports` and the file-name check on, with no exceptions; 18 test files and support modules renamed or moved, 133 topics; at T0 a row's floor judges all the files its scope lists |
+| #107 | 2026-12-17 14:21 | 27 | The Python half of the 33; the determinism row's proof in a driver of its own; the last three old names in live files |
+| #100 | OPEN | 69 | The gaps that the reviews of #90 and of itself found in the Go move proof, and the nightly `test-order` row. Gate green at c22c9e4f (run 50044815206). Waits for the fixes of QD-1 to -9 and of the older findings on the tool, a green gate and nightly on its last head, and the re-proof of the 249 Go commits with its last version (line 4 below) |
+| #108 | OPEN | 4 | QB99-1 to -3: the Python proof sees a test that reaches a changed helper or test indirectly. Its gate run 50043080434 is red only because a re-run of one job cannot turn the summary green (below). Waits for the fixes of QE-1 to -7 and of the older findings on the tool, a green gate, and the re-proof of the 187 Python commits with its last version |
 | This close-out | OPEN | | This record, the [survey findings](s1-1c-13-findings.md), the reviews and the owner's answers |
 
-Outside the sprint: #91 (2026-12-13, 4 commits), golangci-lint v2.16.0 and Go 1.27.5 ([owner](decisions.md#owner-decisions-2026-12-12--outside-the-sprint-the-linters-advisory-and-the-macos-runners)); #109 (OPEN, 1 commit), the macOS jobs on the project's own Mac while its runners are up.
+Outside the sprint: #91 (2026-12-13, 4 commits), golangci-lint v2.16.0 and Go 1.27.5 ([owner](decisions.md#owner-decisions-2026-12-12--outside-the-sprint-the-linters-advisory-and-the-macos-runners)); #109 (2026-12-17 13:22, 2 commits), the macOS jobs on the project's own Mac while its runners are up ([owner](decisions.md#owner-decisions-2026-12-12--outside-the-sprint-the-linters-advisory-and-the-macos-runners), 5).
 
 ## Measured results
 
@@ -92,22 +96,22 @@ Outside the sprint: #91 (2026-12-13, 4 commits), golangci-lint v2.16.0 and Go 1.
 
 - **The new nightly race rows' walls** (20 race runs of one package, the first nightly on the branch, run 47351544949; the local provisional walls in brackets): race-stress-conformance 16.9 s (5.7), race-stress-validate 60.8 s (89), race-stress-event 981.9 s (776), race-stress-plan 25.3 s (42). Each go timeout is at least 3 × its wall: event's rises from 39m to 50m (timeout_s 3180); the others keep 5m (480). The run's `pytests` job was never given a macOS runner (GitHub's capacity notice), so its failed jobs were re-run.
 
-### The acceptance lines ([the card](s1-1c-13-plan-check.md#12-the-card)), checked on `main` @ cf5520f1 and again on bed5a06e, with #88
+### The acceptance lines ([the card](s1-1c-13-plan-check.md#12-the-card)), checked on `main` @ 9d299dbb, with every pull request of the refactor
 
-The tree of bed5a06e is the one that #88's last gate run judged (49991126042, green); cf5520f1's own run is 49990668642, green.
+`main`'s own gate runs are green on the last four merges: 0cd793c7 (#102, 50070289234), f265409f (#106, 50070357220), 0eb64a58 (#105, 50072971746) and 9d299dbb (#107, 50074543749). bed5a06e's (#88, 50045660394) is red because its one macOS job never got a machine. The row counts below are from 50073324808, #107's last run, on the same tree as 9d299dbb.
 
 | # | Line | State | Evidence |
 |---|---|---|---|
-| 1 | Every test file has a row, lives where it says, and is named for a production file or a listed topic | **not met; waits for #105** | The table is not committed ([owner, 2026-12-06](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), 8), so only the names are checked. `testledger.name_faults`, run by hand, names 64 files on cf5520f1 (42 Python, 22 Go), 55 on bed5a06e (33, 22), 46 on #102 and none on #105, whose `TreeNames` test holds the whole tree to the rule |
-| 2 | No history name in a test or support module | **not met; waits for #102 and #105** | `gate/runner/testnames.py`, run by hand: 110 hits on cf5520f1, none in Go since #104; 33 on bed5a06e; none on #102. The row is registered in #105 only (PASS, 629 files, run 50041614587), with no exceptions ([owner, 2026-12-16](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built)) |
-| 3 | No Python test or support module imports a test module | **not met; waits for #102 and #105** | `gate/runner/rows/testimports.py`, run by hand: 39 imports on cf5520f1, 33 on bed5a06e, none on #102. The row is registered in #105 only (PASS, 254 files, the same run) |
-| 4 | Every commit keeps what each test checks and what runs it | **met for the Go commits of #98, #85, #86 and #87 and for #88; open for the rest** | CI re-proves every commit ([owner, 2026-12-06](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), 5). Go: all 249 commits passed with #90's proof (runs 49751787233, 49752096749, 49752161548, 49757345210) and with two later states of #100's (49764522281 at 772bf86c, 49989685047 at 2d378735). #88: all 69 passed with #99's proof (49991168381). #104: one map; the other renames, which the proof refuses, were checked by putting the old names back and by 18 plants (its description). #102: 96 of 98 passed (49992253255); the two others change the semantics checks' labels and the row's docstring, forms that run's script did not know. OPEN: the Go commits with #100's last version; #88, #102 and #107 with #108's; #106's last three commits; where the coordinator's comparison of plants with touched checks is recorded |
-| 5 | The scenario package imports only public packages | **met** | `tools/importcheck/rules.json`'s entry, pinned by `tools/archcheck/scenariorule_test.go`; `archcheck` PASS, 366 files, in both runs |
-| 6 | Each package keeps its floor from its own unit tests | **met** | `coverage-inclusion` PASS, covered 16, in both runs; at T4 on each earlier head: 49751641655 (#98), 49756800048 (#85), 49761891461 (#86), 49762942139 (#87). #105 (50041614587), #102 (49992158118) and #106 at f1fe81dc (50010356634) pass too. OPEN: the open pull requests' last heads |
-| 7 | Every survey finding has one disposition | **not met; two findings have none** | [s1-1c-13-findings.md](s1-1c-13-findings.md) lists all 878: 708 fixed, 62 of them in #102, #106 or #107, 50 forwarded, 12 rejected, and the 106 rated later on the list for the S4.x sprints ([owner, 2026-12-17](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), 2). OPEN: G4-23 and G4-24, two drivers' file names and homes, being finished on `s1-1c-13/fix33-left`; the list with these numbers is on `docs/s1-1c-13-findings` |
-| 8 | No net escapes: the nightly `nets` job green on each branch before its merge | **missed for #98, #85, #86, #87 and #88; open for the rest** | No nightly ran on the heads that merged. After the Go merges, `nets` is green on `main` @ e1c7b2e2 (49776408595, all 22 jobs green) and on cf5520f1 (50020846518). #88's commits were in #102's nightly of 2026-12-16, before both were rebased: `nets` green (49778802723, at 2de4ea54). #100 at c938d012: all 23 jobs green (49991946868). OPEN: the first nightly on `main` with #88; a nightly on the last heads of #100, #102, #105, #106 and #107 |
-| 9 | No old name left in a live file | **not met; waits for #102 and for three fixes that no open pull request holds** | The seven mentions found on e1c7b2e2 are gone (#101). A scan of bed5a06e's live files for the 88 test files and 351 Go tests that the sprint removed or renamed, sample data aside, finds four: line 210 of `gate/runner/tests/test_breakit_s11c2.py` names `breakit_s11c2_test.go` (gone in #102); OPEN: line 5 of `internal/validate/grouped_keys_test.go` names `TestStatic`, line 194 of `tools/shape/main_test.go` names `TestLoweringCodes`, and `SLOWEST_CI_ENTRY_S` in `gate/bench/tests/test_load.py` still has `TestIngestFlagDeclaredStream`. `PAST_SITES` in `gate/bench/rename_reach.py` names old files on purpose and goes at this close-out |
-| 10 | Every fuzz seed directory names its target | **met** | `gate/runner/tests/test_rows_gofuzz_corpus.py`, in the `pytests-runner` job, green in both runs. #100 adds that a moved target takes its seeds with it |
+| 1 | Every test file has a row, lives where it says, and is named for a production file or a listed topic | **met for the names; the table is not committed** | The owner kept the table out ([2026-12-06](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), 8), so only the names are checked. `testledger.name_faults`, run by hand, names no file (64 on cf5520f1), with 133 topics; its `TreeNames` test, in the `pytests-bench` job, holds the whole tree to the rule since #105 |
+| 2 | No history name in a test or support module | **met** | The `testnames` row, on since #105 with no exceptions ([owner, 2026-12-16](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built)): PASS, 635 files. Run by hand: no hit (110 on cf5520f1) |
+| 3 | No Python test or support module imports a test module | **met** | The `testimports` row, on since #105: PASS, 255 files. Run by hand: no import (39 on cf5520f1) |
+| 4 | Every commit keeps what each test checks and what runs it | **met for the Go commits of #98, #85, #86 and #87 and for #88; open for the rest** | CI re-proves every commit ([owner, 2026-12-06](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), 5). Go: all 249 commits passed with #90's proof (runs 49751787233, 49752096749, 49752161548, 49757345210) and with two later states of #100's (49764522281 at 772bf86c, 49989685047 at 2d378735). #88: all 69 passed with #99's proof (49991168381). #102, 92 of 100 commits with a map: 96 of the 98 refactor commits passed before its last rebase (49992253255); the two others change the semantics checks' labels and the row's docstring, forms that run's script did not know. #106, 14 of 24 with a map: the first 20 passed (50010493451 at f1fe81dc). #104, one map, #105, 14 of 37, and #107, 21 of 27: no CI run re-proves them commit by commit; their descriptions say what was run, and what was checked by putting the old names back. OPEN: every Go commit with #100's last version and every Python commit with #108's (the last tries, 50052422996 and 50044230829, were cancelled). The 249 Go commits of the evening's answer 3 are those of #98, #85, #86 and #87; the 23 Go commits with a map in #104, #106 and #105 are not among them. OPEN too: where the coordinator's comparison of plants with touched checks is recorded |
+| 5 | The scenario package imports only public packages | **met** | `tools/importcheck/rules.json`'s entry, pinned by `tools/archcheck/scenariorule_test.go`; `archcheck` PASS, 371 files |
+| 6 | Each package keeps its floor from its own unit tests | **met** | `coverage-inclusion` PASS, covered 16; at T4 on the last head of each: 49751641655 (#98), 49756800048 (#85), 49761891461 (#86), 49762942139 (#87), 49991126042 (#88), 50063970706 (#102), 50063323455 (#106), 50071466451 (#105), 50073324808 (#107). OPEN: the last heads of #100 and #108 |
+| 7 | Every survey finding has one disposition | **not met; one has a part left** | [s1-1c-13-findings.md](s1-1c-13-findings.md) lists all 878: 709 fixed, all on `main`, 50 forwarded, 12 rejected, and the 106 rated later on the list for the S4.x sprints ([owner, 2026-12-17](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built)). OPEN: G4-24. Its proof has a driver of its own now, but the plant is still written out in both determinism drivers; waits for a commit or the owner's word |
+| 8 | No net escapes: the nightly `nets` job green on each branch before its merge | **met for #102 and #106; missed for #98, #85, #86, #87, #88, #105 and #107; open for #100** | #102 and #106 were run joined (50065931770 at 0f016b87, whose tree is the one `main` had after both, f265409f): `nets` PASS. That run is red: its `unit` row hit its limit of 600 s on the project's Mac, which was overloaded; the whole `test` job, run again by hand there on the same commit at the nightly tier, passed (`unit` in 469 s). No nightly ran on the heads of #98, #85, #86, #87 and #88 that merged; #88's commits were in #102's nightly of 2026-12-16, before both were rebased: `nets` green (49778802723, at 2de4ea54). #105 and #107 merged without one: the joined nightly did not hold them. `main` after the Go merges: `nets` green on e1c7b2e2 (49776408595) and cf5520f1 (50020846518). #100 at c938d012: all 23 jobs green (49991946868). OPEN: the first nightly on `main` with #105 and #107; a nightly on #100's last head |
+| 9 | No old name left in a live file | **met, but for `PAST_SITES`** | A scan of 9d299dbb's live files for the 118 test files and 353 Go tests that the sprint removed or renamed finds only sample data, the naming guide's examples and `PAST_SITES` in `gate/bench/rename_reach.py`, which names old files on purpose. OPEN: `PAST_SITES` goes at this close-out |
+| 10 | Every fuzz seed directory names its target | **met** | `gate/runner/tests/test_rows_gofuzz_corpus.py`, in the `pytests-runner` job: green. #100 adds that a moved target takes its seeds with it |
 
 ## Test material
 
@@ -115,7 +119,7 @@ The tree of bed5a06e is the one that #88's last gate run judged (49991126042, gr
 
 ### Plant exceptions approved on 2026-12-17
 
-A changed check needs a plant that turns it red. The owner approved these lines without one ([decisions](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), "The last merges, the open survey findings and the file names", 6). W3s-117, -127, -128 and -129 are in #107, the others in #106. They are 27 lines and count as 30: W3s-117's two and W3s-127's one are listed for both sides of their commit. The line numbers are those of the map's own commit. Earlier exceptions are in [decisions.md](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built).
+A changed check needs a plant that turns it red. The owner approved these lines without one ([decisions](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), "The last merges, the open survey findings and the file names", 6). W3s-117, -127, -128 and -129 came with #107, the others with #106. They are 27 lines and count as 30: W3s-117's two and W3s-127's one are listed for both sides of their commit. The line numbers are those of the map's own commit. Earlier exceptions are in [decisions.md](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built).
 
 | Map | File: lines | Reason |
 |---|---|---|
@@ -141,11 +145,11 @@ A changed check needs a plant that turns it red. The owner approved these lines 
 
 - **2026-12-04, design re-review** ([owner](decisions.md#owner-decisions-2026-12-04--s11c-13s-design-re-review-and-the-sprints-size)): W1 measured at ≈ 20 SP (plan ≈ 6); the sprint ≈ 35 → ≈ 49 SP (inferred); TG and TP split before they start; in — the history ids of `docs/language/checks/executor.py` and `test_semantics.py`.
 - **2026-12-06, the scope-down** ([owner](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built)): out — the ledger's enforcement (the plant runner's proof mode, the whole-table mode, the committed tests table), the tools' break-it and the dry run; in — a pilot lane (G1), the coordinator's re-run of every commit's proof and listing per pull request, a no-production-change check per pull request; PR 1 squashed by tool area; the refactor is 307 commits in five pull requests. Not built and listed: `testlist`'s wider Python listing (`docs/language/checks/test_semantics.py`), the Python proof's judgement of a literal's `test` key (`testlist` names a wrong one as a lost subtest), the commit order of maps in the re-anchor pairs.
-- **2026-12-16 and 2026-12-17** ([owner](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built)): in — every Go test run alone and shuffled, as a nightly row and in the proof (#100); the last history names renamed by hand and the naming rule on with no exceptions (#104, #102, #105); the file-name check on (#105); the 33 should-fix survey findings with no end (#106, #107). Out — the 106 later ones, to the S4.x sprints.
+- **2026-12-16 and 2026-12-17** ([owner](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built)): in — every Go test run alone and shuffled, as a nightly row and in the proof (#100); the last history names renamed by hand and the naming rule on with no exceptions (#104, #102, #105); the file-name check on (#105); the 33 should-fix survey findings with no end (#106, #107); in the evening, the older findings on the two proof tools, also those that only contrived code reaches (#100, #108). Out — the 106 later ones, to the S4.x sprints; R1 to R6, QA94-4, QA92-11 and ARCH-P-8 to -13, to S1.1c-15.
 
 ## Findings
 
-The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-plan-check); the design note's and the table's in their reviews in [docs/reviews](../reviews/). Below, each later blind review. A sha is on `main` unless its section says otherwise; a fix on an open pull request is named by the pull request and, in quotes, by its commit's subject or a part of it. "Proposed" is the draft's word where no disposition is recorded yet. The reviews of #90, #93, #94, #99, #100 and of the late Go fixes are in [docs/reviews](../reviews/) (`s1-1c-13-pr…-qa.md`, `s1-1c-13-late-go-fixes-qa.md`). The earlier reports, behind the PR1B, RULES, RR, RR2, QA92, R, ARCH-G, QA-G, ARCH-L, QA-L, ARCH-P and QA-P rows, are there too, each linked above its table.
+The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-plan-check); the design note's and the table's in their reviews in [docs/reviews](../reviews/). Below, each later blind review. A sha is on `main` unless its section says otherwise; a fix on an open pull request is named by the pull request and, in quotes, by its commit's subject or a part of it, and counts only when #100 or #108 merges. "The evening's answer" is the owner's of 2026-12-17, ["The proof tools' last findings and where they stop"](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built). The reviews of #90, #93, #94, #99, #100 and of the late Go fixes are in [docs/reviews](../reviews/) (`s1-1c-13-pr…-qa.md`, `s1-1c-13-late-go-fixes-qa.md`). The earlier reports, behind the PR1B, RULES, RR, RR2, QA92, R, ARCH-G, QA-G, ARCH-L, QA-L, ARCH-P and QA-P rows, are there too, each linked above its table.
 
 **The tools of PR 1** ([QA](../reviews/s1-1c-13-pr1-qa.md), 2026-12-06), fixed inside #82; the shas are on `s1-1c-13/w1-history`, since #82 was squashed by tool area:
 
@@ -153,7 +157,7 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 |---|---|---|
 | QA-1 and -2, -3, -4, -5, -6, -11 | blocker | fixed, 565e7fba, dbfa3dec, 55892db6, 5c5eeb97, 24f87201, 3ce9c855 |
 | QA-7, QA-9 | should-fix, later | fixed, 55426a0c, b5752361 |
-| QA-8, QA-10 | should-fix, later | OPEN: no disposition recorded; waits for the owner's word |
+| QA-8, QA-10 | should-fix, later | OPEN: to be fixed in #100 (the evening's answer 4); waits for its merge |
 
 **The Go proof** (tools/astequal, tools/archcheck/startupfx; [PR1B](../reviews/s1-1c-13-pr1b-qa.md), [RULES](../reviews/s1-1c-13-start-up-rules-qa.md), [RR](../reviews/s1-1c-13-start-up-rules-recheck-qa.md), [RR2](../reviews/s1-1c-13-start-up-rules-recheck-2-qa.md)):
 
@@ -162,7 +166,7 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | PR1B-1, -2 | blocker | fixed, e78dbd2e |
 | PR1B-3 | blocker | fixed, 3d63ac07 (the owner's 2026-12-10 rule), then replaced by the start-up rule, 7289376d |
 | PR1B-4 | should-fix | fixed, d0dbd54e |
-| PR1B-9, -10 | later | OPEN: proposed forwarded, S1.1c-15; waits for the owner's word |
+| PR1B-9, -10 | later | OPEN: to be fixed in #100 (the evening's answer 4); waits for its merge |
 | RULES-1 to -6 | blocker | fixed, b9a90f29, 522b68ea, 38ae0702, 217af825, dbffd919, 7742b573 |
 | RULES-7, -8 | later | rejected: the behaviour is right as written, d4dcecaa and a38ca4b8 say why |
 | RR-1 to RR-7 | blocker | fixed, 4490bc17, da3e4478, 56e8d4ed, 0a2b0311, 30316f51, 3de8f26e, 4d351afb |
@@ -185,7 +189,7 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | QA90-8 | question | answered ([owner, 2026-12-16](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built)): running each test alone covers it; since QC-10 a move of a test that sets such state is refused too |
 | QA90-9 | should-fix | fixed in #100: "arriving variables whose values depend on no place in the order may arrive in another"; "an initialiser that reads a variable of an imported package alone may stand at any place of the order" |
 | QA90-10 | should-fix | fixed in #100: "a library function that only reads a shared table it is given is no writer of it" |
-| QA90-11 | later | OPEN: proposed forwarded, S1.1c-15; waits for the owner's word |
+| QA90-11 | later | OPEN: to be fixed in #100 (the evening's answer 4); waits for its merge |
 | QA90-12 | later | fixed in #100: "a side keeps no package sources and no import list read from types"; "the order check knows no initialiser a method may read" |
 | QA90-13 | blocker | fixed in #100: "a moved declaration is compared by every field of its syntax tree" |
 | QA90-14 | blocker | fixed in #100: "a fuzz target that moves or takes another name carries its seed corpus" |
@@ -194,7 +198,7 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | QA90-17 | blocker | fixed in #100: "a parser definition whose method reads a variable of its package's test files is refused" |
 | QA90-18 | blocker | fixed in #100: "a move between two TestMains is judged by what each reaches of production code" |
 | QA90-19 | blocker | fixed in #100: "a move is refused when a test file gives a production type a method" |
-| QA90-20 | later | OPEN: proposed forwarded, S1.1c-15; waits for the owner's word |
+| QA90-20 | later | OPEN: to be fixed in #100 (the evening's answer 5); waits for its merge |
 
 **#100** ([QA](../reviews/s1-1c-13-pr100-qa.md)); the owner had all twelve fixed before the merge (2026-12-16):
 
@@ -213,7 +217,7 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | QG2-11 | should-fix | fixed in #100: "the test-order row refuses a listing it cannot read, a test the listing does not name and a test file the build leaves out" |
 | QG2-12 | later | fixed in #100: "a moved test's text is a path only where the code opens it or hands it to code that may"; "the test-order row runs a package of up to 60 tests in nine shuffled orders"; "a KILL of the test-order row ends its test binaries and removes their folder" |
 
-**#100, the check of those fixes** ([QA](../reviews/s1-1c-13-pr100-recheck-qa.md)); the owner had all eleven fixed in #100 (2026-12-17). OPEN: the check of these last fixes, under way on 2026-12-17:
+**#100, the check of those fixes** ([QA](../reviews/s1-1c-13-pr100-recheck-qa.md)); the owner had all eleven fixed in #100 (2026-12-17):
 
 | Finding | Severity | End |
 |---|---|---|
@@ -229,6 +233,12 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | QC-10 | should-fix | fixed in #100: "a move is refused when the moved test, or a test beside it, sets the environment, the working directory or the standard logger for the whole process" |
 | QC-11 | later | fixed in #100: "the test-order row names the test that writes a file outside its package's directory, one git ignores too" |
 
+**#100, its last blind check** (2026-12-17; OPEN: its report is not in [docs/reviews](../reviews/) yet); no further check follows, by the evening's answer 3:
+
+| Finding | Severity | End |
+|---|---|---|
+| QD-1 to -9 | not recorded here | OPEN: to be fixed in #100 (the evening's answer 2); waits for its merge. Five of them came with the last rewrite |
+
 **The Python proof and `testlist`** (gate/bench, gate/runner's reach rule; [PR1B](../reviews/s1-1c-13-pr1b-qa.md), [QA92](../reviews/s1-1c-13-pr92-qa.md)):
 
 | Finding | Severity | End |
@@ -239,7 +249,8 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | QA92-5, -8 | should-fix | fixed, 0399f6e6, c18083af |
 | QA92-6 | later | fixed, 56abd026 |
 | QA92-7 | later | fixed, 094676e5 "the move proof stops guessing from strings, and asks of every import whether it brings a test": the search it found fault with is gone; a `sys.modules` reached by another name is refused since da9a46b9 and 3e3444b4, as QA93-1 |
-| QA92-9, -10, -11 | later | OPEN: no disposition recorded; waits for the owner's word |
+| QA92-9, -10 | later | OPEN: to be fixed in #108 (the evening's answer 4); waits for its merge |
+| QA92-11 | later | forwarded, S1.1c-15 (owner, 2026-12-17), with R6, below |
 
 **#93** ([QA](../reviews/s1-1c-13-pr93-qa.md)); every fix but QA93-14's is in #99:
 
@@ -254,10 +265,10 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | QA93-7 | question | answered (owner, 2026-12-15): computed names are banned, as QA93-1 |
 | QA93-8 | should-fix | fixed, 094676e5 "the move proof stops guessing from strings, and asks of every import whether it brings a test" |
 | QA93-9 | should-fix | fixed, 094676e5, as QA93-8, and 9c484cd8 "the move proof sees a reader outside the rule's scope, and a class with tests a split imports" |
-| QA93-10 | later | in part: the patched functions and the constants bound again are refused since da9a46b9 and 3e3444b4, as QA93-1. OPEN: a `str` subclass given to `os.path.basename`; proposed forwarded, S1.1c-15; waits for the owner's word |
-| QA93-11 | later | OPEN: proposed forwarded, S1.1c-15; waits for the owner's word |
+| QA93-10 | later | in part: the patched functions and the constants bound again are refused since da9a46b9 and 3e3444b4, as QA93-1. OPEN: a `str` subclass given to `os.path.basename`, to be fixed in #108 (the evening's answer 5); waits for its merge |
+| QA93-11 | later | OPEN: to be fixed in #108 (the evening's answer 4); waits for its merge |
 | QA93-12 | later | fixed, 130d922b "the reach rule refuses a string that goes through a test module to what it imported" and 0083063f "the reach rule refuses a program in a string that imports a support module too" (owner, 2026-12-15 and 2026-12-16) |
-| QA93-13 | later | OPEN: proposed forwarded, S1.1c-15; waits for the owner's word |
+| QA93-13 | later | OPEN: to be fixed in #108 (the evening's answer 4); waits for its merge |
 | QA93-14 | later | fixed, 6c35dda4 "the owner's answers of 2026-12-13 and 2026-12-15" |
 
 **#99** ([QA](../reviews/s1-1c-13-pr99-qa.md)), fixed inside #99:
@@ -271,10 +282,10 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | QA99-5 | blocker | fixed, 59d53677 "a class that may hold a test is neither re-pointed nor copied into a support module" |
 | QA99-6 | blocker | fixed, 3e317620 "a move whose objects read a name their module deletes, binds again or imports below them is refused" |
 | QA99-7 | should-fix | fixed, 81f04b4b "a past finding of the reach rule is accepted in its own function, as often as it stood there" |
-| QA99-8 | should-fix | fixed, 7f4edbc0 "the testreach row refuses a test module run by a child process, and a class set through its instance". OPEN: the other forms are listed as not seen in `gate/runner/testreach.py`'s docstring; no answer says that this is enough; waits for the owner's word |
+| QA99-8 | should-fix | fixed, 7f4edbc0 "the testreach row refuses a test module run by a child process, and a class set through its instance". OPEN: the other forms, to be fixed in #108 (the evening's answer 5); waits for its merge |
 | QA99-9 | should-fix | fixed, 4a25cb15 "an allowed lookup is waived only for what its reason names" |
 | QA99-10 | later | fixed, f5d5f68f "the testreach row ends on names given each other over and over" |
-| QA99-11 | later | in part: fixed, 6ccc71e4 "a removal takes a class whole with its last test". OPEN: the split whose import leaves with its base, and the library calls refused at module level; no disposition recorded; waits for the owner's word |
+| QA99-11 | later | in part: fixed, 6ccc71e4 "a removal takes a class whole with its last test". OPEN: the split whose import leaves with its base, and the library calls refused at module level; to be fixed in #108 (the evening's answer 4); waits for its merge |
 | QA99-12 | later | fixed, 05e81e27 "a Python file whose bytes are not UTF-8, or that names another encoding, is refused" |
 
 **#99, the check of those fixes** ([QA](../reviews/s1-1c-13-pr99-recheck-qa.md)):
@@ -284,13 +295,28 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | QB99-1 | blocker | forwarded past #99 with the owner's consent (2026-12-17); fixed in #108: "a changed helper is an unlisted test's too when that test reaches it through a member it never names" |
 | QB99-2 | should-fix | fixed in #108: "the testreach row trusts self and cls only as a method's own first parameter" |
 | QB99-3 | should-fix | fixed in #108: "a listed test changes only when no unlisted one may run it by a made-up name or through its class" |
-| QB99-4 | later | OPEN: no disposition recorded; waits for the owner's word |
-| QB99-5 | later | OPEN: no disposition recorded; waits for the owner's word |
-| QB99-6 | later | OPEN: no disposition recorded; waits for the owner's word |
-| QB99-7 | later | OPEN: no disposition recorded; waits for the owner's word |
-| QB99-8 | later | OPEN: no disposition recorded; waits for the owner's word |
-| QB99-9 | later | OPEN: no disposition recorded; waits for the owner's word |
-| QB99-10 | later | OPEN: no disposition recorded; waits for the owner's word |
+| QB99-4 | later | OPEN: to be fixed in #108 (the evening's answer 5); waits for its merge |
+| QB99-5 | later | OPEN: to be fixed in #108 (the evening's answer 4); waits for its merge |
+| QB99-6 | later | OPEN: to be fixed in #108 (the evening's answer 4); waits for its merge |
+| QB99-7 | later | OPEN: to be fixed in #108 (the evening's answer 4); waits for its merge |
+| QB99-8 | later | OPEN: to be fixed in #108 (the evening's answer 5); waits for its merge |
+| QB99-9 | later | OPEN: to be fixed in #108 (the evening's answer 5); waits for its merge |
+| QB99-10 | later | OPEN: to be fixed in #108 (the evening's answer 4); waits for its merge |
+
+**#108, its blind check** (2026-12-17; OPEN: its report is not in [docs/reviews](../reviews/) yet); no further check follows, by the evening's answer 3:
+
+| Finding | Severity | End |
+|---|---|---|
+| QE-1 to -7 | not recorded here | OPEN: to be fixed in #108 (the evening's answer 1); waits for its merge. Four of them can happen by accident or are new |
+
+**The last four merges, each blind-checked on 2026-12-17.** OPEN: their reports are not in [docs/reviews](../reviews/) yet. This is what the pull requests' descriptions say:
+
+| PR | What the check found | End |
+|---|---|---|
+| #102 | May merge. 4,289 tests compared at both ends with every helper they reach: none lost, none run by no row or by two. One test had become weaker, two notes were out of date | fixed, c9257ca6, 0cd793c7 |
+| #106 | 17 planted defects. One test had become weaker (`TestMultiPartKeysLiveEqualsReplay` drained twice and hid a first drain that returned early), an attribute written twice in an output line was accepted, three comments were not true | fixed, 517a24b8, dd5a7fdf, 52626a24 |
+| #105 | Merge after fixes: words the naming rule let through, loose topics, nested test directories the import rule did not read, no real floors | fixed, 9f962ff4 to 0eb64a58 |
+| #107 | May merge. 38 planted faults: no check lost, two stronger; findings on wording | fixed inside #107 |
 
 **The gate's processes** (#94, [QA](../reviews/s1-1c-13-pr94-qa.md); R1 to R6 are from the same reviewer's [check of #96](../reviews/s1-1c-13-pr96-qa.md)):
 
@@ -299,12 +325,12 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | QA94-1 | blocker | fixed, 96c221ac "a stop that lands while the CPU hogs are being killed no longer leaves the rest running" |
 | QA94-2 | should-fix | fixed, 80955822 "load.py shows a run's counts and why it is red when a hog died too" |
 | QA94-3 | should-fix | fixed, 6666bfce "a hog already reaped gets no signal, pinned by the kills the cleanup sends" |
-| QA94-4 | later | forwarded with R6, below; OPEN: its sprint |
+| QA94-4 | later | forwarded, S1.1c-15 (owner, 2026-12-17), with R6, below |
 | QA94-5 | later | fixed, c09ce63b "the real nets anchors test fails when nets.py crashes after its summary line" |
 | QA94-6 | later | rejected: a dead hog fails the run on Linux too, which is right (#96's description) |
 | QA94-7 | later | fixed, 5aa09103 "a broken stdout no longer replaces the error of a block that also lost a hog" |
-| R1 to R5 | later | forwarded, below; OPEN: their sprint |
-| R6 | should-fix | forwarded, below; OPEN: its sprint |
+| R1 to R5 | later | forwarded, S1.1c-15 (owner, 2026-12-17), below |
+| R6 | should-fix | forwarded, S1.1c-15 (owner, 2026-12-17), and a known issue until then, below |
 
 **The Go tests** (#98, #85 to #87; the lanes: [ARCH-G](../reviews/s1-1c-13-go-lanes-architecture.md), [QA-G](../reviews/s1-1c-13-go-lanes-qa.md); the late commits: [ARCH-L](../reviews/s1-1c-13-late-go-architecture.md), [QA-L](../reviews/s1-1c-13-late-go-qa.md)):
 
@@ -328,8 +354,8 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | ARCH-L-6, -9 | should-fix, later | fixed, c8b85276, 7237ed4b and 8a6f2da0; 8996a981, 42cd126f, 17f52950 and 64ea05da; `t0`, `fcAB` and `qa-eq` forwarded, below |
 | ARCH-L-7, -8 | later | fixed, beacc42e; 16f53afc and 2e10f74e |
 | QA-L-1, -2 | should-fix | fixed, a4109933; 3c2aaa83 and 245aca36 |
-| QA-L-3 | should-fix | fixed in #102, as QAL2-2 |
-| QA-L-4 | later | OPEN: the owner had every QA-L finding fixed ([2026-12-13](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), "The late Go reviews", 1) and no commit fixes this one; waits for a fix or the owner's word |
+| QA-L-3 | should-fix | fixed, 383e2c4b, as QAL2-2 |
+| QA-L-4 | later | fixed, f265409f "every entry point of a closed runtime is called in one order and then in the reverse, so a call that changes what another answers is seen" (the evening's answer 7) |
 | QA-L-5 | later | rejected: both checks stand before the first changed statement, so no plant is owed |
 | QA-L-6, -7, -8 | later | fixed, 16f53afc; beacc42e; the maps as merged prove |
 
@@ -338,7 +364,7 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | Finding | Severity | End |
 |---|---|---|
 | QAL2-1 | should-fix | fixed, 54e0bd42 "the error-semantics and invisibles-flag tests run on a live harness of their own": the harness refuses a timestamp that RFC 3339 cannot write |
-| QAL2-2 | should-fix | fixed in #102, with QA-L-3: "the counted-but-never-run case's docstring names the Go test that holds the same rule" |
+| QAL2-2 | should-fix | fixed, with QA-L-3, 383e2c4b "the counted-but-never-run case's docstring names the Go test that holds the same rule" |
 | QAL2-3 | later | fixed, 54e0bd42, as QAL2-1 |
 | QAL2-4 | later | fixed, 96844739 "the live error-semantics and invisibles-flag tests move from playback to runtime, which they test" |
 | QAL2-5 | later | fixed, 16f53afc "runtime's tests may import parser and validate, so they build their programs from rule text": the subject is right as merged |
@@ -346,7 +372,7 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | QAL2-7 | later | fixed, 8a6f2da0 "the Source tests push the one forwarding program's rows and park on one context type" and b430bb90 "the deadline of the Close at a test's end is closeDeadline"; `t0` forwarded, below |
 | QAL2-8 | later | fixed, a4109933 "the nightly race-stress-scenario row" |
 | QAL2-9 | later | fixed, e1c7b2e2 "the fragments instrument lists fragment_register_test.go beside its sibling topic tests" |
-| QAL2-10 | later | OPEN: proposed rejected (a form only; the proof accepts both); waits for the owner's word |
+| QAL2-10 | later | closed (the evening's answer 5): it concerns merged commits, and the proof accepts both forms |
 | QAL2-11 | later | fixed: the branches merged in #85 to #87 and #98 without the two conflicts |
 
 **The Python tests** (#88, #102, #105, #107; [ARCH-P](../reviews/s1-1c-13-python-lanes-architecture.md), [QA-P](../reviews/s1-1c-13-python-lanes-qa.md)):
@@ -354,40 +380,44 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | Finding | Severity | End |
 |---|---|---|
 | ARCH-P-1, -2 | should-fix | fixed in #102: the shared helpers are in support modules and no import of a test module is left (line 3 above) |
-| ARCH-P-3 | should-fix | fixed: in #102 "the docsync driver commits and runs its row through support.commit_and_run" and "the expect driver runs go list through support.tool_executable"; in #107 "the vulns and regen drivers find the pinned tools through support; their own copies go" |
-| ARCH-P-4 | should-fix | fixed in #102: "the ruff-row tests name the suppressions row module suppressions_row" |
-| ARCH-P-5 | blocker for exit | fixed: in #102 the proofs row's, the drivers' world's, the canary's archive-pins and the smells' go-files tests live with what they test; in #105 "the stop module's tests live with gate/term.py" and "the tests of gate/wait.py, gate/run.py and gate/bootstrap.py live beside the stop module's" |
+| ARCH-P-3 | should-fix | fixed, fcb9af52 "the docsync driver commits and runs its row through support.commit_and_run", aeabd746 "the expect driver runs go list through support.tool_executable" and 0d994c92 "the vulns and regen drivers find the pinned tools through support; their own copies go" |
+| ARCH-P-4 | should-fix | fixed, a48c1c14 "the ruff-row tests name the suppressions row module suppressions_row" |
+| ARCH-P-5 | blocker for exit | fixed: in #102 the proofs row's, the drivers' world's, the canary's archive-pins and the smells' go-files tests live with what they test; b96c350d "the stop module's tests live with gate/term.py" and f67f8579 "the tests of gate/wait.py, gate/run.py and gate/bootstrap.py live beside the stop module's" |
 | ARCH-P-6 | should-fix | fixed in #102: no test module carries a history name (line 2 above) |
-| ARCH-P-7 | should-fix | fixed in #102: "two removed-constant checks fail with messages that say what they assert, without a design section" |
-| ARCH-P-8, -9, -11, -13, -14 | later | OPEN: no disposition recorded; waits for the owner's word |
-| ARCH-P-10 | later | in part: fixed in #102 (for one, "the pytests rows' second planted driver is named for what it is, SECOND_DRIVER") and #107 ("the FIFO tests' hashing thread is hash-call", "the failed stamp write's world is a vulndb- temporary directory"). OPEN: `T09`, `INDENT_07_36` and `LAST_LINE_09`; waits for the owner's word |
-| ARCH-P-12 | later | in part: `PythonRowsTest` in #102 ("the pytests rows' world, its passing module and its wrapper command are named for what they hold"). OPEN: bench's `Base`, and `Scan` beside `VulnsScan`; waits for the owner's word |
+| ARCH-P-7 | should-fix | fixed, 9df9f20b "two removed-constant checks fail with messages that say what they assert, without a design section" |
+| ARCH-P-8, -9, -11, -13 | later | forwarded, S1.1c-15 (the evening's answer 8) |
+| ARCH-P-14 | later | closed (the evening's answer 5): it concerns merged commits |
+| ARCH-P-10 | later | in part: fixed, 39a8c7ed "the pytests rows' second planted driver is named for what it is, SECOND_DRIVER", 27c7bc9a "the FIFO tests' hashing thread is hash-call" and db39f7b9 "the failed stamp write's world is a vulndb- temporary directory", among others. `T09`, `INDENT_07_36` and `LAST_LINE_09` forwarded, S1.1c-15 (the evening's answer 8) |
+| ARCH-P-12 | later | in part: `PythonRowsTest`, f10eec14 "the pytests rows' world, its passing module and its wrapper command are named for what they hold". Bench's `Base`, and `Scan` beside `VulnsScan`, forwarded, S1.1c-15 (the evening's answer 8) |
 | QA-P-1 | should-fix | fixed, 06e9ce18 "the gorun tests check a process is gone through support.alive": its plant file now has both plants (`test_gorun.py:84` and `:258`) |
-| QA-P-2, -3, -4, -6 | later | recorded: plants keyed, broad or on a neighbour, accepted as such. OPEN: the plants keyed on the thread count wait to be shown to the owner |
+| QA-P-2 | later | recorded: plants keyed on what the test gives, accepted as such. OPEN: its two plants keyed on the thread count (`P3-4.json`) are to be reworked (the evening's answer 9); waits for that commit on `main` |
+| QA-P-3, -4, -6 | later | recorded: plants broad or on a neighbour, accepted as such |
 | QA-P-5 | later | rejected: the owner approved the class of exception (2026-12-04) |
 | QA-P-7 | later | forwarded, S1.1c-15 |
 
-**Seen at the close-out:** a nightly whose failed jobs alone are run again cannot turn green: `strict-gate` asks for every job's records under the new attempt's number (`records-lint-2`), and the jobs that passed at first uploaded theirs under `-1`. Runs 49667483542 and 47351544949 are red for it alone after the re-run. OPEN: proposed should-fix, a backlog row; waits for the owner's word. A re-run of the whole run can: 49776408595 is green on its second attempt.
+**Seen at the close-out:** a nightly whose failed jobs alone are run again cannot turn green: `strict-gate` asks for every job's records under the new attempt's number (`records-lint-2`), and the jobs that passed at first uploaded theirs under `-1`. Runs 49667483542 and 47351544949 are red for it alone after the re-run. So is #108's run 50043080434. Forwarded to the small sprint that brings the Linux jobs to the project's Mac ([owner, 2026-12-17](decisions.md#owner-decisions-2026-12-12--outside-the-sprint-the-linters-advisory-and-the-macos-runners), 6). A re-run of the whole run can: 49776408595 is green on its second attempt.
 
 ## Forwarded
 
 | What | To |
 |---|---|
-| **R6, should-fix, older than the sprint:** a stop raised inside an object's destructor is lost (`gate/term.py:41-47`): Python prints "Exception ignored", later TERMs are ignored, and the program runs on until SIGKILL. Seen once for real | OPEN: the owner's sprint. Proposed: a known issue, S1.1c-15 |
-| R1 to R3: `gate/runner/stress.py`'s kill loop can end early on an unexpected `killpg` error, two signals at exact moments, or a signal on another thread; one fix covers all three (catch per hog, go on, raise at the end) | OPEN: with R6 |
-| R4, R5, QA94-4: the dead hog is printed while signals are held; `load.py` gives no reason for two kinds of red run with a dead hog; a refused kill waits without limit | OPEN: with R6 |
+| **R6, should-fix, older than the sprint:** a stop raised inside an object's destructor is lost (`gate/term.py:41-47`): Python prints "Exception ignored", later TERMs are ignored, and the program runs on until SIGKILL. Seen once for real | S1.1c-15, and known issue S1.1c-13-1 until then (owner, 2026-12-17) |
+| R1 to R3: `gate/runner/stress.py`'s kill loop can end early on an unexpected `killpg` error, two signals at exact moments, or a signal on another thread; one fix covers all three (catch per hog, go on, raise at the end) | S1.1c-15, with R6 |
+| R4, R5, QA94-4, QA92-11: the dead hog is printed while signals are held; `load.py` gives no reason for two kinds of red run with a dead hog; after a refused kill, `gate/runner/stress.py` and `gate/toolchain/parity.py` wait without limit | S1.1c-15, with R6 |
 | RR-8: fresh memory a start-up builder hands to a test helper counts as a shared write (a false refusal) | S1.1c-15 (owner, 2026-12-13) |
 | G3-127: `internal/expr`'s `call` helper and the variables built through it | S1.1c-15 (owner, 2026-12-09) |
 | ARCH-G-9: `TestFromPlanCarriesNoBlocks` belongs in runtime; the proof reads its `"."` as the package's directory | S1.1c-15 |
 | `fragment_test.go`'s split by topic and the merge of `incidentRe` into `arrowBeforeAbsencePattern`; `fragment_research_test.go`'s rename | S1.1c-15 |
 | The stale `t0` in `io/inmemory`: #100 lets the proof accept its removal | OPEN: waits for #100's merge |
-| `tools/astequal/tokenrule_test.go`'s case labels (`P-E4 …`); `docs/language/checks/test_semantics.py`'s are done in #102 ("the semantics checks' labels say what each check shows") | OPEN: waits for a sprint to be named |
+| `tools/astequal/tokenrule_test.go`'s case labels (`P-E4 …`); `docs/language/checks/test_semantics.py`'s were done in #102, 842bcf27 | OPEN: waits for a sprint to be named |
 | ARCH-G-13 to -21, QA-G-7 to -10, QA-P-7 | S1.1c-15 |
-| The 106 survey findings rated later that have no end ([list](s1-1c-13-findings.md)) | every S4.x sprint picks from them until the list is empty (owner, 2026-12-17) |
+| ARCH-P-8 to -13, or what is left of them: weak names and copied helpers in the gate's Python tests | S1.1c-15 (owner, 2026-12-17) |
+| The summary job stays red when only a run's failed jobs are run again | the small sprint for the Linux jobs (owner, 2026-12-17) |
+| The 106 survey findings rated later that have no end ([list](s1-1c-13-findings.md)) | every S4.x sprint picks from them until the list is empty, those of the directories it touches first (owner, 2026-12-17) |
 | `TestHandleReachesNoModel`'s walk stops at the runtime's app list, behind an atomic pointer, so nothing in it is checked (#103's description; older than the sprint) | OPEN: waits for its backlog row |
-| `PAST_SITES` in `gate/bench/rename_reach.py` (#99) | deleted at this close-out, after the last Python commit is re-proven |
+| `PAST_SITES` in `gate/bench/rename_reach.py` (#99) | OPEN: deleted at this close-out, after the last Python commit is re-proven |
 
-**Names the proof refused, kept as they are** ([owner, 2026-12-07](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built): a refused rename goes to S1.1c-15). Each was looked up on `main` @ bed5a06e. The owner changed this on [2026-12-16](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built) for the names that tell history: they are renamed by hand, and the naming rule finds none of the names below.
+**Names the proof refused, kept as they are** ([owner, 2026-12-07](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built): a refused rename goes to S1.1c-15). Each was looked up on `main` @ 9d299dbb. The owner changed this on [2026-12-16](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built) for the names that tell history: they are renamed by hand, and the naming rule finds none of the names below.
 
 | Why | Names |
 |---|---|
@@ -412,17 +442,17 @@ Entry (G0)   ☑ card complete and approved (the plan check §12; decisions 2026
              ☑ `gate/current-sprint` set, the first commit (579511a3)
 Design (G1)  ☑ architecture + the-fool findings resolved ☑ QA testability findings resolved
              ☑ owner decisions recorded ☐ ADRs written for lasting decisions (none written: the lasting rules are naming.md and testing.md; the owner to confirm at G5)
-Build (G2)   ☐ every lane at T2 (OPEN) ☐ T3 combine-check exit 0 (OPEN: T4 ran in CI on each pull request, which holds T3's rows)
+Build (G2)   ☐ every lane at T2 (OPEN: #100 and #108) ☐ T3 combine-check exit 0 (OPEN: the same two; T4, which holds T3's rows, ran in CI on every merged one)
              ☑ conformance cases for every construct shipped or changed — n/a (no construct)
-             ☐ tests on the real code ☐ every breaker's red test committed (OPEN: #100, #108)
-Review (G3)  ☐ architecture review of the combined diff: no drift (Go lanes: done, ARCH-G and ARCH-L; OPEN: Python as combined)
+             ☐ tests on the real code ☐ every breaker's red test committed (OPEN: those of #100 and #108, at their merge)
+Review (G3)  ☐ architecture review of the combined diff: no drift (Go lanes: done, ARCH-G and ARCH-L; Python lanes: done, ARCH-P; OPEN: Python as combined)
              ☐ QA break-it run ☐ every finding fixed, forwarded (owner consent for blockers) or rejected with reason (OPEN: the rows above)
-Verify (G4)  ☐ T4 strict-gate / CI exit 0, run complete (#98 49751641655, #85 49756800048, #86 49761891461, #87 49762942139; #88 49991126042; main @ cf5520f1 49990668642; OPEN: the rest)
+Verify (G4)  ☐ T4 strict-gate / CI exit 0, run complete (#98 49751641655, #85 49756800048, #86 49761891461, #87 49762942139, #88 49991126042, #102 50063970706, #106 50063323455, #105 50071466451, #107 50073324808; main @ 9d299dbb 50074543749; OPEN: #100, #108 and this close-out)
              ☐ owner's check passed (OPEN)
-             ☐ every acceptance line met by its named proof (met: 5, 6, 10, and 4 for #98, #85, #86, #87 and #88; missed for those five: 8; not met yet: 1, 2, 3, 7, 9 and the rest of 4)
-Exit (G5)    ☐ the pull requests above, ≤ 100 commits each, merged by the owner (OPEN: #100, #102, #105 to #108 and this close-out)
-             ☐ main CI green on the merge commit (cf5520f1 green, 49990668642; OPEN: bed5a06e and the merges to come)
-             ☐ sprint record + five-line retro ☐ known issues (OPEN: R6) ☐ sprint-plan §Status line
+             ☐ every acceptance line met by its named proof (met: 1 for the names, 2, 3, 5, 6, 10; 9 but for PAST_SITES; 4 for #98, #85, #86, #87 and #88; 8 for #102 and #106, missed for the seven other merges; not met yet: 7, for G4-24, and the rest of 4)
+Exit (G5)    ☐ the pull requests above, ≤ 100 commits each, merged by the owner (OPEN: #100, #108 and this close-out)
+             ☐ main CI green on the merge commit (9d299dbb green, 50074543749, as each merge since #102; OPEN: the merges to come)
+             ☐ sprint record + five-line retro ☐ known issues (S1.1c-13-1, R6; OPEN: its row on main) ☐ sprint-plan §Status line
              ☐ documents reconciled (plan + reasons only) ☐ memory updated
              ☐ worktrees removed ☐ points and duration recorded (≈ 49 SP inferred at the design re-review; from 2026-12-04 to OPEN)
              ☐ the row closed in gate/sprints.json as in the plan table (the T2 pin; S1.1c-1)
@@ -433,8 +463,8 @@ Exit (G5)    ☐ the pull requests above, ≤ 100 commits each, merged by the ow
 ### Mini-retro — S1.1c-13 (draft)
 
 1. **Worked —** each Go commit carries its own proof: 249 commits changed 309 Go test files in four pull requests, each re-proven in CI, and no production file changed.
-2. **Missed —** the proofs were not sound when the lanes began. PR 1's blind review ran beside the pilot lane, not before it, and every later review of the two proofs found false passes (PR1B, RULES, RR, RR2, QA90, QG2 and QC in Go; PR1B, QA92, QA93, QA99 and QB99 in Python). No real commit was found to use one, but each fix meant proving the recorded commits again.
-3. **Missed —** the card's nightly on each branch before its merge ran for none of the four Go pull requests, nor for #88's last head, though S1.1c-12's retro had made the rigs a checklist.
+2. **Missed —** the proofs were not sound when the lanes began. PR 1's blind review ran beside the pilot lane, not before it, and every later review of the two proofs found false passes (PR1B, RULES, RR, RR2, QA90, QG2, QC and QD in Go; PR1B, QA92, QA93, QA99, QB99 and QE in Python). No real commit was found to use one, but each fix meant proving the recorded commits again.
+3. **Missed —** the card's nightly on each branch before its merge ran for none of the four Go pull requests, nor for #88's last head, #105 or #107, though S1.1c-12's retro had made the rigs a checklist.
 4. **Friction —** #92 and #94 merged before their blind reviews ended; those found four blockers and one, and #93 and #96 had to follow.
 5. **Change next sprint** *(1 is agreed; 2 to 4 are proposals for the owner, ground rule 22)* **—**
    1. a proof tool passes its blind review before the work that relies on it starts;
