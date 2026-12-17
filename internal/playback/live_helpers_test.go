@@ -8,7 +8,8 @@ package playback_test
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"slices"
 	"sort"
@@ -361,11 +362,11 @@ func lateRow(ss []runtime.StreamStats) []int64 {
 const zeroWidthSpaceEscape = `\u200b`
 
 // attrJSON is attribute name's value in an AppendEvent line as JSON, the bytes AppendEvent wrote; "<absent>" when the
-// event has no such attribute, and "<not an event: …>" for a line that is not an event's JSON. Neither is JSON, so
-// neither equals a value.
+// event has no such attribute, and "<not an event: …>" for a line that is not an event's JSON or writes a member twice.
+// Neither is JSON, so neither equals a value.
 func attrJSON(line, name string) string {
 	var e struct {
-		Attrs map[string]json.RawMessage `json:"attrs"`
+		Attrs map[string]jsontext.Value `json:"attrs"`
 	}
 	if err := json.Unmarshal([]byte(line), &e); err != nil {
 		return fmt.Sprintf("<not an event: %v>", err)
