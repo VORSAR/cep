@@ -130,14 +130,14 @@ class _Reach:
 
     def _targets(self, module: str, node: ast.AST) -> list[tuple[ast.expr, str]]:
         """Each reference inside a node to an object of the index, with the object's key, in source order."""
-        found = self.references(module)
+        found, either = self.references(module), self.hierarchy.either(module)
         targets: list[tuple[ast.expr, str]] = []
-        for inner in ast.walk(node):
-            reference = found.get(inner) if isinstance(inner, ast.expr) else None
-            if isinstance(reference, rename_scopes.Binding) and reference.holder < 0:
-                target = f"{reference.module}:{'.'.join((*reference.scope, reference.name))}"
-                if self.nodes(target):
-                    targets.append((inner, target))
+        for inner in (n for n in ast.walk(node) if isinstance(n, ast.expr)):
+            for reference in (found.get(inner), either.get(inner)):
+                if isinstance(reference, rename_scopes.Binding) and reference.holder < 0:
+                    target = f"{reference.module}:{'.'.join((*reference.scope, reference.name))}"
+                    if self.nodes(target):
+                        targets.append((inner, target))
         return sorted(targets, key=lambda t: t[0].lineno)
 
     def from_keys(self, keys: Collection[str], nodes: Collection[tuple[str, ast.AST]] = ()) -> set[str]:
