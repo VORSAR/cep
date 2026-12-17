@@ -847,6 +847,46 @@ class T(unittest.TestCase):
 """
 
 
+# One test that names two files of a directory another process made under a name of its own drawing: a Python child, the
+# mktemp command, or a fork of the test process.
+CHILD_MODULE = """import os, shutil, subprocess, sys, tempfile, unittest
+
+
+def said(*argv):
+    return subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def python(**names):
+    return said(sys.executable, "-I", "-c", f"import tempfile; print(tempfile.mkdtemp(**{{names!r}}))")
+
+
+def mktemp():
+    return said("mktemp", "-d")
+
+
+def fork():
+    read, write = os.pipe()
+    pid = os.fork()
+    if pid == 0:
+        os.write(write, tempfile.mkdtemp().encode())
+        os._exit(0)
+    os.close(write)
+    with open(read, encoding="utf-8") as f:
+        made = f.read()
+    os.waitpid(pid, 0)
+    return made
+
+
+class T(unittest.TestCase):
+    def test_a(self):
+        made = {drawer}
+        self.addCleanup(shutil.rmtree, made)
+        for name in {files}:
+            with self.subTest(path=os.path.join(made, name + ".json")):
+                pass
+"""
+
+
 class PythonTempPaths(unittest.TestCase):
     def test_the_same_subtest_in_two_runs_with_two_temporary_paths_is_equal(self) -> None:
         faulthandler.dump_traceback_later(CAP_S, exit=True)
@@ -859,11 +899,11 @@ class PythonTempPaths(unittest.TestCase):
         root = tempfile.gettempdir()
         expected = [
             (a, ""),
-            (a, f"(argv='{root}/gate-toolchain-<rand>/bad')"),
-            (a, f"(argv=['--timing', '{root}/tmp<rand>/timing.json', '--', './...'])"),
+            (a, f"(argv='{root}/gate-toolchain-<rand1>/bad')"),
+            (a, f"(argv=['--timing', '{root}/tmp<rand1>/timing.json', '--', './...'])"),
             (b, ""),
-            (b, f"(path='{root}/gate-<rand>/registry.json')"),
-            (b, f"(path='{root}/gate-<rand>/registry.json')"),
+            (b, f"(path='{root}/gate-<rand1>/registry.json')"),
+            (b, f"(path='{root}/gate-<rand1>/registry.json')"),
         ]
         for elements, failed in sides:
             self.assertEqual((sorted(elements), failed), (expected, []))
@@ -908,9 +948,9 @@ class PythonTempPaths(unittest.TestCase):
             "                with self.subTest(path=f.name): pass"
         )
         for key, kept, lost, left, right in (
-            ("prefix", "ok-", "bad-", "ok-<rand>", "bad-<rand>"),
-            ("suffix", ".json", ".txt", "tmp<rand>.json", "tmp<rand>.txt"),
-            ("suffix", "_expected", "_actuals", "tmp<rand>_expected", "tmp<rand>_actuals"),
+            ("prefix", "ok-", "bad-", "ok-<rand1>", "bad-<rand1>"),
+            ("suffix", ".json", ".txt", "tmp<rand1>.json", "tmp<rand1>.txt"),
+            ("suffix", "_expected", "_actuals", "tmp<rand1>_expected", "tmp<rand1>_actuals"),
         ):
             with self.subTest(kept):
                 before = loop.format(key=key, first=kept, second=lost)
@@ -945,24 +985,100 @@ class PythonTempPaths(unittest.TestCase):
         self.assertEqual(one, two)
         self.assertEqual(
             testlist.subtest_lines([(b, ""), one, two], [(b, ""), one], testlist.IdMap()),
-            ([f"testlist: - {b}/(path='/tmp/gate-<rand>/registry.json')"], []),
+            ([f"testlist: - {b}/(path='/tmp/gate-<rand1>/registry.json')"], []),
         )
+
+    def test_two_random_names_of_one_subtest_stay_apart(self) -> None:
+        root = tempfile.gettempdir()
+        loop = (
+            "with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:\n"
+            "            for pair in {}:\n                with self.subTest(pair=pair): pass"
+        )
+        apart, alike = (f"{LOOP_TEST}/(pair=('{root}/tmp<rand1>', '{root}/tmp<rand{n}>'))" for n in (2, 1))
+        self.assertEqual(
+            self._differences(loop.format("((a, b), (b, a))"), loop.format("((a, a), (b, b))")),
+            [f"testlist: - {apart}"] * 2 + [f"testlist: + {alike}"] * 2,
+        )
+        self.assertEqual(self._differences(loop.format("((a, b), (b, a))"), loop.format("((b, a), (a, b))")), [])
+
+    def test_a_random_name_a_child_process_drew_is_recognised(self) -> None:
+        root = tempfile.gettempdir()
+        for drawer, expected in (
+            ("python()", "tmp<rand1>"),
+            ("python(prefix='gate-')", "gate-<rand1>"),
+            ("python(prefix='ok_')", "ok_<rand1>"),
+            ("mktemp()", "tmp.<rand1>"),
+            ("fork()", "tmp<rand1>"),
+        ):
+            with self.subTest(drawer):
+                before, after = (self._child_module_run(drawer, files) for files in (("a", "b"), ("a", "a")))
+                a, b = (f"(path='{root}/{expected}/{name}.json')" for name in ("a", "b"))
+                self.assertEqual([sub for _, sub in before], ["", a, b])
+                self.assertEqual(testlist.subtest_lines(before, before, testlist.IdMap()), ([], []))
+                self.assertEqual(
+                    testlist.subtest_lines(before, after, testlist.IdMap())[0],
+                    [f"testlist: - {LOOP_TEST}/{b}", f"testlist: + {LOOP_TEST}/{a}"],
+                )
+
+    def _child_module_run(self, drawer: str, files: tuple[str, str]) -> list[testlist.Element]:
+        """The elements of CHILD_MODULE's one test, whose two subtests name files in the directory drawer makes."""
+        faulthandler.dump_traceback_later(CAP_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "test_tmp.py"), "w", encoding="utf-8") as f:
+                f.write(CHILD_MODULE.format(drawer=drawer, files=files))
+            elements, failed = testlist.py_run_elements(tmp, ["test_tmp"], "a revision")
+        self.assertEqual(failed, [])
+        return elements
+
+    def test_a_name_made_up_by_the_test_is_not_taken_for_a_random_one(self) -> None:
+        # "casecase1" stands nowhere in the test's source, but each run names it again
+        loop = "for n in {}:\n            with self.subTest(path=f'/tmp/{{\"case\" * 2}}{{n}}'): pass"
+        self.assertEqual(
+            self._differences(loop.format("(1, 2)"), loop.format("(1, 1)")),
+            [
+                f"testlist: - {LOOP_TEST}/(path='/tmp/casecase2')",
+                f"testlist: + {LOOP_TEST}/(path='/tmp/casecase1')",
+            ],
+        )
+
+    def test_a_second_run_that_differs_in_more_than_its_names_explains_none(self) -> None:
+        # Each case's second run finds the marker its first one left: it fails, or runs one subtest fewer.
+        faulthandler.dump_traceback_later(CAP_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        name = f"(path='/tmp/{'case' * 2}1')"
+        for again, failed in (("self.fail('planted')", [LOOP_TEST]), ("return", [])):
+            with self.subTest(again), tempfile.TemporaryDirectory() as tmp:
+                body = (
+                    f"if os.path.exists('ran'): {again}\n        open('ran', 'w').close()\n"
+                    "        with self.subTest(path=f'/tmp/{\"case\" * 2}1'): pass"
+                )
+                with open(os.path.join(tmp, "test_tmp.py"), "w", encoding="utf-8") as f:
+                    f.write(LOOP_MODULE.format(body=body))
+                self.assertEqual(
+                    testlist.py_run_elements(tmp, ["test_tmp"], "a revision"),
+                    ([(LOOP_TEST, ""), (LOOP_TEST, name)], failed),
+                )
 
     def test_only_a_drawn_name_and_the_worktree_are_replaced(self) -> None:
         drawn = frozenset({"yrhwlzfj", "ts9uxji2", "xcxn__fz", "q1w2e3r4", "k2j4h5g6"})
         worktree = "/tmp/mutate-wt-m1n2b3v4/wt"
         cases = {
             "(argv=['--timing', '/tmp/tmpyrhwlzfj/timing.json', '--', './...'])": (
-                "(argv=['--timing', '/tmp/tmp<rand>/timing.json', '--', './...'])"
+                "(argv=['--timing', '/tmp/tmp<rand1>/timing.json', '--', './...'])"
             ),
             "[('--tier', 'T9', '--registry', '/tmp/gate-ts9uxji2/registry.json')]": (
-                "[('--tier', 'T9', '--registry', '/tmp/gate-<rand>/registry.json')]"
+                "[('--tier', 'T9', '--registry', '/tmp/gate-<rand1>/registry.json')]"
             ),
-            "(argv='/tmp/gate-toolchain-xcxn__fz/bad')": "(argv='/tmp/gate-toolchain-<rand>/bad')",
-            "(dir='/tmp/tmpyrhwlzfj')": "(dir='/tmp/tmp<rand>')",
-            "(p='/tmp/gate-row-k2j4h5g6/tmpq1w2e3r4.json')": "(p='/tmp/gate-row-<rand>/tmp<rand>.json')",
-            "(p='/var/folders/cc/96ryh1p90/T/tmpyrhwlzfj/t')": "(p='/var/folders/cc/96ryh1p90/T/tmp<rand>/t')",
-            "(a='yrhwlzfjts9uxji2')": "(a='<rand><rand>')",
+            "(argv='/tmp/gate-toolchain-xcxn__fz/bad')": "(argv='/tmp/gate-toolchain-<rand1>/bad')",
+            "(dir='/tmp/tmpyrhwlzfj')": "(dir='/tmp/tmp<rand1>')",
+            "(p='/tmp/gate-row-k2j4h5g6/tmpq1w2e3r4.json')": "(p='/tmp/gate-row-<rand1>/tmp<rand2>.json')",
+            "(p='/var/folders/cc/96ryh1p90/T/tmpyrhwlzfj/t')": "(p='/var/folders/cc/96ryh1p90/T/tmp<rand1>/t')",
+            "(a='yrhwlzfjts9uxji2')": "(a='<rand1><rand2>')",
+            # numbered in the order they first appear, a name that comes again by the number it has
+            "(a='/tmp/tmpyrhwlzfj', b='/tmp/tmpts9uxji2', c='/tmp/tmpyrhwlzfj/x')": (
+                "(a='/tmp/tmp<rand1>', b='/tmp/tmp<rand2>', c='/tmp/tmp<rand1>/x')"
+            ),
             "(p='/tmp/mutate-wt-m1n2b3v4/wt/gate/x.py')": "(p='<worktree>/gate/x.py')",
             # Not drawn in the run: another name of the same shape, one character short, or in capitals.
             "(p='/tmp/tmpa1b2c3d4/x')": "(p='/tmp/tmpa1b2c3d4/x')",
@@ -988,8 +1104,8 @@ class PythonTempPaths(unittest.TestCase):
                     testlist.subtest_lines(before, ran(tier, "x1y2z3w4", file), testlist.IdMap()),
                     (
                         [
-                            f"testlist: - {t}/{shape.format('T9', '<rand>', 'r')}",
-                            f"testlist: + {t}/{shape.format(tier, '<rand>', file)}",
+                            f"testlist: - {t}/{shape.format('T9', '<rand1>', 'r')}",
+                            f"testlist: + {t}/{shape.format(tier, '<rand1>', file)}",
                         ],
                         [],
                     ),
