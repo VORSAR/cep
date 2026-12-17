@@ -771,6 +771,28 @@ class PythonSubtestRun(unittest.TestCase):
         )
         self.assertEqual(failed, ["py:test_sub.X.test_b/[bad]"])
 
+    def test_an_expected_failure_that_passes_is_a_result_of_its_own(self) -> None:
+        faulthandler.dump_traceback_later(CAP_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        t = "py:test_expected.X.test_a"
+        unexpected = (t, "(unexpected success)")
+        sides = []
+        for body, ran, not_passed in (
+            ("self.fail('a known fault')", [(t, "")], []),
+            ("pass", [(t, ""), unexpected], [f"{t}/(unexpected success)"]),
+        ):
+            with self.subTest(body), tempfile.TemporaryDirectory() as tmp:
+                with open(os.path.join(tmp, "test_expected.py"), "w", encoding="utf-8") as f:
+                    f.write("import unittest\n\n\nclass X(unittest.TestCase):\n    @unittest.expectedFailure\n")
+                    f.write(f"    def test_a(self):\n        {body}\n")
+                elements, failed = testlist.py_run_elements(tmp, ["test_expected"], "rev")
+                self.assertEqual((elements, failed), (ran, not_passed))
+            sides.append(elements)
+        self.assertEqual(
+            testlist.subtest_lines(sides[0], sides[1], testlist.IdMap()),
+            ([f"testlist: + {t}/(unexpected success)"], []),
+        )
+
     def test_a_run_past_its_cap_is_killed_and_named(self) -> None:
         faulthandler.dump_traceback_later(CAP_S, exit=True)
         self.addCleanup(faulthandler.cancel_dump_traceback_later)
