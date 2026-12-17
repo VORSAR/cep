@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -19,11 +20,14 @@ func isTestModuleFile(file string) bool {
 		strings.HasPrefix(file, "gate/proofs/drivers/")
 }
 
-// isProductionSource reports whether file is Go or Python source that is neither a test's nor a test's data.
+// isProductionSource reports whether file is Go or Python source, or names the modules a build takes source from, and
+// is neither a test's nor a test's data.
 func isProductionSource(file string) bool {
-	switch {
+	switch base := path.Base(file); {
 	case isGoldenOrTestdata(file):
 		return false
+	case base == "go.mod" || base == "go.sum":
+		return true
 	case strings.HasSuffix(file, ".go"):
 		return !strings.HasSuffix(file, "_test.go")
 	}
