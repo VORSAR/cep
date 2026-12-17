@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(astequal): the tests of a commit changing more than its kind allows are kinds_stray_changes_test.go",
+  "reshapes": [
+    {
+      "dir": "tools/astequal",
+      "from": [
+        "kinds_review_test.go"
+      ],
+      "to": [
+        "kinds_stray_changes_test.go"
+      ]
+    }
+  ]
+}
