@@ -312,7 +312,7 @@ func TestRuleClockEqualWithinAndForBoundsFireTheAlert(t *testing.T) {
 	}
 }
 
-// Harness check "2.2 · D1" (SEMANTICS §2.2) — same millisecond, two streams, arriving in
+// Harness check "2.2 · same millisecond" (SEMANTICS §2.2) — same millisecond, two streams, arriving in
 // reverse declared order while the clock sits on that millisecond: released in declared order. Playback, S1 =
 // stream 0, S2 = stream 1, d = 0; one key.
 //
