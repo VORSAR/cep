@@ -85,8 +85,8 @@ func TestArrivalStampsLiveEventsInArrivalOrder(t *testing.T) {
 	}
 }
 
-// rcRec is a recording kept in memory; its writer can fail at its failAt-th Write (0: never) and fails the test if
-// written after that.
+// rcRec is a recording kept in memory; its Write can fail at the failAt-th call (0: never), and every call
+// after that one fails too and is counted in after, so a test can check there was none.
 type rcRec struct {
 	mu     sync.Mutex
 	buf    bytes.Buffer
@@ -101,10 +101,10 @@ func (w *rcRec) Write(b []byte) (int, error) {
 	w.writes++
 	switch {
 	case w.failAt > 0 && w.writes == w.failAt:
-		return 0, errors.New("rcRec: the disk is full")
+		return 0, errors.New("the disk is full")
 	case w.failAt > 0 && w.writes > w.failAt:
 		w.after++
-		return 0, errors.New("rcRec: written after a failure")
+		return 0, errors.New("written after a failure")
 	}
 	return w.buf.Write(b)
 }
@@ -323,7 +323,7 @@ func (d *rcDouble) add(c rcCall) error {
 	defer d.mu.Unlock()
 	d.calls = append(d.calls, c)
 	if d.failAt > 0 && len(d.calls) == d.failAt {
-		return errors.New("rcDouble: refused")
+		return errors.New("the recorder's planted refusal")
 	}
 	return nil
 }
