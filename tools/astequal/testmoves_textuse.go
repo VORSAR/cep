@@ -17,17 +17,24 @@ import (
 type textUse uint8
 
 const (
-	opensText    textUse = 1 << iota // it opens the path, or hands it to code that may
+	opensText    textUse = 1 << iota // it opens the path
+	handsText                        // it hands the text to production code that may open it, or only compare it
 	comparesText                     // its result depends on how the text is written
 	printsText                       // it writes the text in a test's output
 	losesText                        // it hands the text on where its use is not followed
 )
 
 // isText reports a text that names no file the code opens.
-func (u textUse) isText() bool { return u&(opensText|losesText) == 0 }
+func (u textUse) isText() bool { return u&(opensText|handsText|losesText) == 0 }
 
-// isPath reports a text whose only use, beside a test's output, is to name a file the code opens.
-func (u textUse) isPath() bool { return u&^printsText == opensText }
+// isPath reports a text whose only use, beside a test's output, is to name a file the code opens. Production code that
+// may open a file is taken to open text that starts as no other text does, with a dot or two: dotted.
+func (u textUse) isPath(dotted bool) bool {
+	if dotted && u&handsText != 0 {
+		u = u&^handsText | opensText
+	}
+	return u&^printsText == opensText
+}
 
 // textReader follows the texts of some declarations of one side.
 type textReader struct {
@@ -279,7 +286,7 @@ func (r *textReader) handed(h heldText, fn *types.Func, call *ast.CallExpr) (tex
 	case r.funcs[fn.Origin().Pos()] != nil && param != nil:
 		return r.heldBy(param, h.fields)
 	case r.mayOpen(fn):
-		return opensText, nil
+		return handsText, nil
 	}
 	return losesText, nil
 }

@@ -39,6 +39,8 @@ func (c Config) Open() bool { _, err := os.Stat(filepath.Join(c.Root, "x.txt"));
 func Name() string { return "bad.txt" }
 
 func Upper(s string) string { return s }
+
+func IsOrOpens(name, want string) bool { return name == want || want == "" && Stat(name) }
 `
 
 // textCase is a move of TestP, or of the other declarations named, from p to q: before is the moved code and after
@@ -170,11 +172,11 @@ func TestMoveGivingProductionAPathIsRefused(t *testing.T) {
 func TestMoveRebasingAPathForProductionIsEqual(t *testing.T) {
 	t.Parallel()
 	wantTextLines(t, "", []textCase{
-		{"a path for production", "", testBody(`if !p.Stat("bad.txt") { t.Fatal("none") }`),
+		{"a path for production", "", testBody(`if !p.Stat("./bad.txt") { t.Fatal("none") }`),
 			testBody(`if !p.Stat("../p/bad.txt") { t.Fatal("none") }`), nil},
-		{"a directory for production", "", testBody(`if !p.Has("sub") { t.Fatal("none") }`),
+		{"a directory for production", "", testBody(`if !p.Has("./sub") { t.Fatal("none") }`),
 			testBody(`if !p.Has("../p/sub") { t.Fatal("none") }`), nil},
-		{"paths in a table", "", testBody(`for _, tc := range []struct{ file string; opens bool }{{"bad.txt", true}} {
+		{"paths in a table", "", testBody(`for _, tc := range []struct{ file string; opens bool }{{"./bad.txt", true}} {
 		if p.Stat(tc.file) != tc.opens { t.Errorf("%s", tc.file) }
 	}`), testBody(`for _, tc := range []struct{ file string; opens bool }{{"../p/bad.txt", true}} {
 		if p.Stat(tc.file) != tc.opens { t.Errorf("%s", tc.file) }
@@ -202,6 +204,8 @@ func TestMoveEditingComparedTextDiffers(t *testing.T) {
 		edit("a constant", "", "const want = \"%\"\n\n"+testBody(opens+`if p.Name() == want`+failWhenOpen), "TestP", "want"),
 		edit("a map's key", "", testBody(opens+`if map[string]bool{p.Name(): true}["%"]`+failWhenOpen)),
 		edit("production's argument", "", testBody(opens+`if p.Upper("%") == p.Name()`+failWhenOpen)),
+		edit("the argument of production that may open it", "strings",
+			testBody(`if p.IsOrOpens(strings.ToLower("BAD.TXT"), "%")`+failWhenOpen)),
 		edit("an opened name compared too", "", testBody(`name := "%"; _ = p.Stat(name); if name == p.Name()`+failWhenOpen)),
 	})
 }
