@@ -1036,6 +1036,13 @@ class Names(unittest.TestCase):
                     self.faults(path), [f"name {path}: {stem} names no module of {pkg} and no listed topic"]
                 )
 
+    def test_a_topic_no_test_file_is_named_for_is_named(self):
+        tree = (*TREE, "internal/runtime/testdata/unused_test.go", "gate/bench/unused.py")
+        self.assertEqual(testledger.idle_topics(tree, TOPICS), [])
+        self.assertEqual(
+            testledger.idle_topics(tree, (*TOPICS, "unused")), ["topic unused: no tracked test file is named for it"]
+        )
+
     def test_the_topics_file_parses(self):
         with open(os.path.join(REPO, testledger.TOPICS), encoding="utf-8") as f:
             topics = testledger.parse_topics(f.read())

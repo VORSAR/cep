@@ -698,6 +698,17 @@ def name_faults(tracked: Sequence[str], topics: Collection[str], registry_rows: 
     return faults
 
 
+def idle_topics(tracked: Sequence[str], topics: Collection[str]) -> list[str]:
+    """Each listed topic no tracked test file or support module outside testdata is named for: a word that would
+    license a name nothing uses."""
+    named: set[str] = set()
+    for path in filter(_is_test_or_support, tracked):
+        base = path.rpartition("/")[2]
+        stem = base.removesuffix("_test.go") if base.endswith(".go") else base.removesuffix(".py").partition("_")[2]
+        named.update(p for p, _ in _prefixes(stem))
+    return [f"topic {t}: no tracked test file is named for it" for t in sorted(topics) if t not in named]
+
+
 def _modules(directory: str, in_dir: Mapping[str, set[str]]) -> set[str]:
     return {b.removesuffix(".py") for b in in_dir.get(directory, ()) if b.endswith(".py") and b != "__init__.py"}
 
