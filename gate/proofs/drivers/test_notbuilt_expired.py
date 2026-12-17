@@ -80,7 +80,7 @@ class NotBuiltExpired(support.DriverTest):
         self.assertRow(run, "test", "notbuilt", True, "covered 1")
         self.assertEqual(run.tail(), ["GATE PASSED", "exit: 0"], run.stdout)
 
-    def test_the_marker_at_s4_2_expires_the_same_three(self):
+    def test_a_marker_past_the_listed_sprint_expires_its_files(self):
         self.marker("S4.2\n")
         self.assertExpired(self.run_row(), "S4.2", FILES_LISTED_FOR_THE_FIRST_DUE_SPRINT)
 
