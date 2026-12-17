@@ -29,6 +29,7 @@ type goListPackage struct {
 	Dir            string
 	GoFiles        []string
 	IgnoredGoFiles []string
+	EmbedFiles     []string
 	Imports        []string
 	ImportMap      map[string]string
 	Export         string
@@ -126,6 +127,7 @@ func (p *prover) listedRevisionSide(l *goListing, revName string, fset *token.Fi
 	}
 	tree := l.tree
 	s := side{files: map[string][]byte{}, module: mainModulePath(entries), listing: l.stdout.Bytes()}
+	s.embedded = embeddedFiles(tree, entries, s.module)
 	exports := map[string]string{}
 	listed := &listedImporter{imports: map[string][]string{},
 		ignored:   map[string][]string{},

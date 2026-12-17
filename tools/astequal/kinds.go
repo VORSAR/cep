@@ -135,7 +135,8 @@ func compareKindSides(before, after side, m *renameMap, fset *token.FileSet) (re
 	if _, isPy := m.languages(); isPy || k == kindPyMove || k == kindSplit {
 		return renameOutcome{refused: []string{pythonMapRefusal}, kind: k}, nil
 	}
-	if refused := kindPathRefusals(m, slices.Concat(before.changed, after.changed)); len(refused) > 0 {
+	if refused := kindPathRefusals(m, slices.Concat(before.changed, after.changed),
+		changedProduction(before, after)); len(refused) > 0 {
 		return renameOutcome{refused: refused, kind: k}, nil
 	}
 	before.fileSet, after.fileSet = fset, fset
@@ -187,9 +188,10 @@ func compareKindRevisions(b, a side, m *renameMap, fset *token.FileSet, revs [2]
 	return v, nil
 }
 
-// kindPathRefusals is step 1 of every kind but a rename: every changed .go path is a test file, and no rename map but
-// the map being proven (m.path) changes; a re-anchor changes gate/nets.json and its own map only.
-func kindPathRefusals(m *renameMap, changed []string) []string {
+// kindPathRefusals is step 1 of every kind but a rename: every changed .go path is a test file, production
+// (changedProduction) is empty, and no rename map but the map being proven (m.path) changes; a re-anchor changes
+// gate/nets.json and its own map only.
+func kindPathRefusals(m *renameMap, changed, production []string) []string {
 	k := m.kind()
 	var refused []string
 	for _, p := range slices.Compact(slices.Sorted(slices.Values(changed))) {
@@ -202,7 +204,7 @@ func kindPathRefusals(m *renameMap, changed []string) []string {
 		case isUnderMapDir(p):
 			refused = append(refused, fmt.Sprintf("%s: %s is a rename map; a %s commit changes no map but its own",
 				k, p, k))
-		case strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go"):
+		case strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go"), slices.Contains(production, p):
 			refused = append(refused, fmt.Sprintf("%s: %s is not a test file; a %s changes test files only", k, p, k))
 		}
 	}

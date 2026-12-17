@@ -42,6 +42,9 @@ type side struct {
 	// (testBinaryDeps); nil for a side built without go list, as the tests' fixtures are: nothing is known of its
 	// binaries, so none is judged.
 	binaryDeps map[string]map[string]bool
+	// embedded are the repo-relative paths of the files the module's packages embed, their test files' embeds left out;
+	// nil for a side built without go list.
+	embedded map[string]bool
 	// changed are the repo-relative paths git diff names between the two sides (renames off) that are files of this side.
 	changed []string
 	// tracked holds every path git tracks at this revision; the path forms anchor to the before side's.
@@ -311,11 +314,12 @@ func structPath(st *types.Struct, field *types.Var) string {
 const nothingComparedRefusal = "the map renames Go objects but no .go file differs between the sides; " +
 	"nothing was compared"
 
-// compareRenamed is the pure core: both sides type-checked with one file set; the refusals in order (resolution, scope,
-// link, reflective, directives, a kept stack frame, nothing compared, the Go literals, every other changed file), any
-// of which stops it; then the listed Go literals applied to the before side, the compared files' identifiers rewritten
-// to their symbolic keys, the before side's under the map, and the two canonical forms compared (compareRewritten), the
-// other files' differing lines and read lines joining the verdict. A type error is the error.
+// compareRenamed is the pure core: both sides type-checked with one file set; the refusals in order (resolution,
+// production code a map of tests changes, scope, link, reflective, directives, a kept stack frame, nothing compared,
+// the Go literals, every other changed file), any of which stops it; then the listed Go literals applied to the
+// before side, the compared files' identifiers rewritten to their symbolic keys, the before side's under the map,
+// and the two canonical forms compared (compareRewritten), the other files' differing lines and read lines joining
+// the verdict. A type error is the error.
 func compareRenamed(before, after side, m *renameMap, fset *token.FileSet) (verdict, error) {
 	v, _, err := compareRenamedSides(before, after, m, fset)
 	return v, err
@@ -355,6 +359,7 @@ func compareRenamedSides(before, after side, m *renameMap, fset *token.FileSet) 
 	others = reshaped.others
 	targets, refused := bc.resolveTargets(m)
 	spellings := newSpellings(targets, m)
+	refused = append(refused, testsOnlyRefusals(bc, before, after, m, targets)...)
 	refused = append(refused, scopeRefusals(bc, m, targets, spellings)...)
 	linkRefused, linked := linkRefusals(bc, ac, m, targets, spellings)
 	refused = append(refused, linkRefused...)
