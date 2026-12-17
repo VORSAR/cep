@@ -1,0 +1,97 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the tests of a doc line's headings, fences and marker hunks are named for it: test_law_doc_line.py",
+  "files": [
+    {
+      "from": "gate/runner/tests/test_law_lane_d.py",
+      "to": "gate/runner/tests/test_law_doc_line.py"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/runner/tests/test_teeth.py",
+      "line": 154,
+      "index": 0,
+      "text": "\"d.py\""
+    },
+    {
+      "file": "gate/runner/tests/test_teeth.py",
+      "line": 160,
+      "index": 0,
+      "text": "\"d.py\""
+    },
+    {
+      "file": "gate/runner/tests/test_teeth.py",
+      "line": 244,
+      "index": 0,
+      "text": "\"d.py\""
+    },
+    {
+      "file": "gate/runner/tests/test_teeth.py",
+      "line": 279,
+      "index": 0,
+      "text": "\"d.py\""
+    },
+    {
+      "file": "gate/runner/tests/test_teeth.py",
+      "line": 283,
+      "index": 0,
+      "text": "\"d.py\""
+    },
+    {
+      "file": "gate/runner/tests/test_teeth.py",
+      "line": 290,
+      "index": 0,
+      "text": "\"d.py\""
+    },
+    {
+      "file": "gate/runner/tests/test_teeth.py",
+      "line": 301,
+      "index": 0,
+      "text": "\"d.py\""
+    },
+    {
+      "file": "gate/runner/tests/test_teeth.py",
+      "line": 308,
+      "index": 0,
+      "text": "\"d.py\""
+    },
+    {
+      "file": "gate/runner/tests/test_teeth.py",
+      "line": 317,
+      "index": 0,
+      "text": "\"d.py\""
+    },
+    {
+      "file": "gate/runner/tests/test_teeth.py",
+      "line": 439,
+      "index": 0,
+      "text": "\"d.py\""
+    },
+    {
+      "file": "gate/runner/tests/test_teeth.py",
+      "line": 444,
+      "index": 0,
+      "text": "\"d.py\""
+    },
+    {
+      "file": "gate/runner/tests/test_teeth.py",
+      "line": 466,
+      "index": 0,
+      "text": "\"d.py\""
+    },
+    {
+      "file": "gate/runner/tests/test_teeth.py",
+      "line": 473,
+      "index": 0,
+      "text": "\"d.py\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-13-renames/W3s-77.json",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s1-1c-7-plants/survey-index.json"
+  ]
+}
