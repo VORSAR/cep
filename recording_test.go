@@ -104,10 +104,10 @@ func TestRecordingReplaysToTheLiveOutputs(t *testing.T) {
 	}
 }
 
-// bkErrWriter is a recording writer that refuses every write.
-type bkErrWriter struct{}
+// fullDiskWriter is a recording writer that refuses every write.
+type fullDiskWriter struct{}
 
-func (bkErrWriter) Write([]byte) (int, error) { return 0, errors.New("disk full") }
+func (fullDiskWriter) Write([]byte) (int, error) { return 0, errors.New("disk full") }
 
 // TestRecordingWithBatchesTablesAndASourceReplays: a recorded app fed by
 // a source (rows in batches, each closed by EndBatch), by Input, with starting table rows and an Upsert mid-run;
@@ -214,7 +214,7 @@ func TestRecordingWriterErrorMarksTheRecordingFailed(t *testing.T) {
 	ctx := fcCeiling(t)
 	r := fcNew(t, cep.Config{})
 	sink, bind := fcSink("O")
-	h := fcDeploy(t, ctx, r, "recerr", fcFwdSrc, bind, cep.WithRecording(bkErrWriter{}))
+	h := fcDeploy(t, ctx, r, "recerr", fcFwdSrc, bind, cep.WithRecording(fullDiskWriter{}))
 	fcStart(t, ctx, h)
 	in := fcInput(t, h, "S")
 	for i := range 3 {
