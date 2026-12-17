@@ -62,7 +62,7 @@ type useWalk struct {
 	rc   *runCode
 	use  *valueUse
 	copy bool // the value is an error no code can change (isFixedVar)
-	made bool // the value lies in one the code made, behind its elements
+	made bool // the expression's own memory is the code's; the value lies behind it
 }
 
 // useOf follows the value that lies in the field in of the expression start of rc.
@@ -112,6 +112,7 @@ func (w *useWalk) partStep(e ast.Expr, parent ast.Node) (next ast.Expr, isPart b
 	case *ast.UnaryExpr:
 		return w.unary(e, p), true
 	case *ast.IndexExpr:
+		w.made = w.made && e != p.X
 		return p, e == p.X
 	case *ast.SliceExpr:
 		return p, e == p.X
@@ -185,6 +186,7 @@ func (w *useWalk) selected(e ast.Expr, p *ast.SelectorExpr) ast.Expr {
 		w.part = ""
 	}
 	if sel.Kind() == types.FieldVal {
+		w.made = false
 		return p
 	}
 	return w.method(e, p)
