@@ -82,11 +82,13 @@ func multipartEventLine(stream, attrs string, arrival int64) string {
 	return fmt.Sprintf(`{"stream":%q,"attrs":{%s}}`, stream, attrs)
 }
 
-// runLive runs a log's records live on shards shards, Config.Now being now.
+// runLive runs a log's records live on shards shards, Config.Now being now. It leaves out the log's stop, so finish makes
+// the run's only Drain: a second one would hide a first that returned before its outputs were delivered.
 func runLive(t *testing.T, p *plan.App, recs []playback.Record, shards int, now func() int64) *runOutputs {
 	t.Helper()
 	live := startLive(t, p, shards, now, nil)
-	if _, err := feedRecords(live.ctx, live.r, recs); err != nil {
+	fed := slices.DeleteFunc(slices.Clone(recs), func(rec playback.Record) bool { return rec.Kind == playback.RecStop })
+	if _, err := feedRecords(live.ctx, live.r, fed); err != nil {
 		t.Fatal(err)
 	}
 	return live.finish()
