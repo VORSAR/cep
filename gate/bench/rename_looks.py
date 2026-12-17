@@ -13,9 +13,10 @@ from gate.bench import rename_brings, rename_reach, rename_scopes
 
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 type Function = ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
-# No member has either name, so no string in the source can be taken for one: a name that test code makes, and one that
-# product code does, which holds a test's instance only when a test hands it over.
-ANY_NAME, ANY_IN_PRODUCT = "", "*"
+# No member has one of these names, so no string in the source can be taken for one: a name that test code makes, or a
+# product class a test derives from; one that other product code makes, which holds a test's instance only when a test
+# hands it over; and one that a standard base of a test's class calls, which is no test's.
+ANY_NAME, ANY_IN_PRODUCT, ANY_HELPER = "", "*", "+"
 _WORD = re.compile(r"\w+")
 
 # What gives the class of an object, or every name it has, and what a case of unittest runs: whoever reads one may run
@@ -28,6 +29,7 @@ TAKES_A_CLASS = frozenset({"assertEqual", "assertIn", "assertIs", "assertIsInsta
 
 MAKES = "looks up a name it makes on what may be a test"
 TAKES = "takes the class of what may be a test"
+CALLS = "derives from {base}, which may call any member"
 
 
 def _looked_at(node: ast.AST) -> set[int]:

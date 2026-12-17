@@ -133,6 +133,7 @@ class Brings:
         self._operators: bool | None = None  # whether a module binds an operator's method
         self._texts: bool | None = None  # what texts_are_plain gives
         self._returns: dict[tuple[str, str], int] = {}  # (module, function) -> what it gives
+        self._bound: dict[str, collections.Counter[str]] = {}  # a module -> binding_counts
 
     def no_test(self, importer: str, node: ast.Import | ast.ImportFrom, alias: ast.alias) -> bool:
         """Whether an import's alias brings no test to the module importer."""
@@ -346,10 +347,10 @@ class Brings:
         """The standard library's or a builtin's object an expression of a module names; None when it names none."""
         spelled = ast.unparse(node) if isinstance(node, (ast.Name, ast.Attribute)) else ""
         root, _, rest = spelled.partition(".")
-        bound = module_bindings(self.index[module].tree)
-        if root not in bound:
+        bound = self._counts(module)
+        if not bound[root]:
             return (getattr(builtins, root),) if root and not rest and hasattr(builtins, root) else None
-        for statement in self.index[module].tree.body if bound.count(root) == 1 else []:
+        for statement in self.index[module].tree.body if bound[root] == 1 else []:
             for alias in statement.names if isinstance(statement, (ast.Import, ast.ImportFrom)) else []:
                 if (alias.asname or alias.name.partition(".")[0]) != root:
                     continue
@@ -360,6 +361,11 @@ class Brings:
                 source, _, name = f"{dotted}.{rest}".rstrip(".").rpartition(".")
                 return self._outside(source, name) if source else self._outside(name, "")
         return None
+
+    def _counts(self, module: str) -> collections.Counter[str]:
+        if module not in self._bound:
+            self._bound[module] = binding_counts(self.index[module].tree)
+        return self._bound[module]
 
     def _outside(self, source: str, name: str) -> tuple[object] | None:
         """The object a from-import of name from source, a module outside the repository, binds, looked up in the pinned
