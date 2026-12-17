@@ -1,6 +1,7 @@
 """testlist: the Go and Python test ids of two revisions compared."""
 
 import contextlib
+import dataclasses
 import faulthandler
 import io
 import json
@@ -577,7 +578,10 @@ class Subtests(unittest.TestCase):
         m = _map(moves=[{"from": ".", "to": "conformance/scenario", "decls": ["cep_test.TestT"]}])
         moved = f"go:{CEP}/conformance/scenario.TestT"
         before = [(f"go:{CEP}.TestT", ""), (f"go:{CEP}.TestT", "a"), (f"go:{CEP}.TestT", "b")]
-        self.assertEqual(_subtests([m], before, [(moved, ""), (moved, "a")]), ([f"testlist: - {moved}/b"], []))
+        self.assertEqual(
+            _subtests([m], before, [(moved, ""), (moved, "a")]),
+            ([f"testlist: - go:{CEP}.TestT/b (the map makes it {moved}/b)"], []),
+        )
 
     def test_moved_table_test_with_the_same_subtests_is_equal(self) -> None:
         m = _map(moves=[{"from": ".", "to": "conformance/scenario", "decls": ["cep_test.TestT"]}])
@@ -732,7 +736,40 @@ class Subtests(unittest.TestCase):
         m = _map(files=[{"from": "gate/a/tests/test_x.py", "to": "gate/b/tests/test_x.py"}])
         old, new = "py:gate.a.tests.test_x.X.test_a", "py:gate.b.tests.test_x.X.test_a"
         before = [(old, ""), (old, "[one]"), (old, "[two]")]
-        self.assertEqual(_subtests([m], before, [(new, ""), (new, "[one]")]), ([f"testlist: - {new}/[two]"], []))
+        self.assertEqual(
+            _subtests([m], before, [(new, ""), (new, "[one]")]),
+            ([f"testlist: - {old}/[two] (the map makes it {new}/[two])"], []),
+        )
+
+    def test_a_lost_subtest_is_shown_by_the_name_it_had_before(self) -> None:
+        m = _map(go=[_go("internal/playback", "TestOld", "TestNew")])
+        go_old, go_new = f"go:{CEP}/internal/playback.TestOld", f"go:{CEP}/internal/playback.TestNew"
+        py = f"py:{LOAD}.LoadBudget.test_each_timing_entry_cap"
+        row = "(pkg='internal/playback', test='{}')".format
+        # the map renames the Go test and the data row that names it stays: the subtest did not follow
+        self.assertEqual(
+            _subtests([m], [(go_old, ""), (py, row("TestOld"))], [(go_new, ""), (py, row("TestOld"))]),
+            (
+                [
+                    f"testlist: - {py}/{row('TestOld')} (the map makes it {py}/{row('TestNew')})",
+                    f"testlist: + {py}/{row('TestOld')}",
+                ],
+                [],
+            ),
+        )
+
+    def test_a_lost_subtest_of_a_changed_test_is_shown_by_the_name_it_had_before(self) -> None:
+        test = f"{GT}.TestX"
+        m = _map(changed=[_changed(test)])
+        idmap = dataclasses.replace(
+            testlist.id_map_of([("m.json", m)], [test], before_rev="B"),
+            literals={test: (("old case", "new case"),)},
+        )
+        self.assertEqual(
+            testlist.subtest_lines([(test, "old_case"), (test, "kept")], [(test, "kept")], idmap),
+            ([], [f"testlist: lost {test}/old_case"]),
+        )
+        self.assertEqual(testlist.subtest_lines([(test, "old_case")], [(test, "new_case")], idmap), ([], []))
 
     def test_removed_tests_elements_are_dropped(self) -> None:
         removed = {"id": f"{GT}.TestGone", "what": "test", "proof": {"covered": "unchanged"}}
@@ -1486,7 +1523,8 @@ class MappedAdapter(unittest.TestCase):
     def test_adapter_go_rename_dropping_a_subtest_is_named(self) -> None:
         self.go_rename('"case one"')
         self.assertEqual(
-            self.run_testlist(self.good, "HEAD", "--map", "m.json"), (1, f"testlist: - go:{CEP}/a.TestNew/case_two\n")
+            self.run_testlist(self.good, "HEAD", "--map", "m.json"),
+            (1, f"testlist: - go:{CEP}/a.TestOld/case_two (the map makes it go:{CEP}/a.TestNew/case_two)\n"),
         )
 
     def order_rename(
