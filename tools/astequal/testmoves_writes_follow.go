@@ -2,6 +2,7 @@ package main
 
 import (
 	"go/ast"
+	"go/token"
 	"go/types"
 	"maps"
 	"slices"
@@ -180,35 +181,60 @@ func (f *following) unsure(h step, how string) {
 	f.use(h.rc, &valueUse{how: how, unsure: true}, h.byTest)
 }
 
-// given follows the value to the functions the local or the parameter h holds: those assigned to it, or those each call
-// of its function gives it.
+// given follows the value to the functions the local or the parameter h holds: those the code gives it, and those each
+// call of its function does.
 func (f *following) given(h step) {
 	giveTo := func(rc *runCode, fn ast.Expr) {
 		w := &useWalk{r: f.tc.r, rc: rc, use: &valueUse{}}
 		w.give(fn, fn)
 		f.use(rc, w.use, h.byTest)
 	}
-	if fn, isFunc := h.rc.obj.(*types.Func); isFunc {
-		for i := range fn.Signature().Params().Len() {
-			if fn.Signature().Params().At(i).Pos() != h.at {
-				continue
-			}
-			f.calls(h, func(rc *runCode, x *ast.CallExpr) {
-				for j := i; j < len(x.Args) && (j == i || fn.Signature().Variadic()); j++ {
-					giveTo(rc, x.Args[j])
-				}
-			})
-			return
-		}
-	}
-	local := h.rc.locals[h.at][0]
-	values, all := givenValues(h.rc.info, h.rc.body, h.rc.info.ObjectOf(local))
+	f.args(h, giveTo)
+	values, all := h.rc.sources(h.at)
 	if !all {
-		f.unsure(h, "hands it to the function "+local.Name+", which may be any")
+		f.unsure(h, "hands it to the function "+h.rc.locals[h.at][0].Name+", which may be any")
 	}
 	for _, value := range values {
 		giveTo(h.rc, value)
 	}
+}
+
+// args does do for each argument the calls in the code give h, when it is a parameter of its function.
+func (f *following) args(h step, do func(*runCode, ast.Expr)) {
+	fn, isFunc := h.rc.obj.(*types.Func)
+	if !isFunc {
+		return
+	}
+	params := fn.Signature().Params()
+	for i := range params.Len() {
+		if params.At(i).Pos() != h.at {
+			continue
+		}
+		f.calls(h, func(rc *runCode, x *ast.CallExpr) {
+			args := x.Args[receivers(rc, x):]
+			if len(args) == 1 && isTuple(rc.info.TypeOf(args[0])) {
+				f.unsure(h, "gives "+codeName(fn)+" the results of "+types.ExprString(args[0]))
+			}
+			for j := i; j < len(args) && (j == i || fn.Signature().Variadic() && i == params.Len()-1); j++ {
+				do(rc, args[j])
+			}
+		})
+	}
+}
+
+// sources are the values the code gives its local or parameter declared at at, beside what the calls of the function
+// give a parameter; all is false when it may hold another: what code this check does not read gives it, or what the
+// calls of a function literal do.
+func (rc *runCode) sources(at token.Pos) (values []ast.Expr, all bool) {
+	local := rc.info.ObjectOf(rc.locals[at][0])
+	byCalls, isParam := rc.params[at]
+	isSet := slices.ContainsFunc(rc.locals[at], func(id *ast.Ident) bool { return isAssigned(rc.parents[id], id) })
+	if isParam && !isSet && !slices.Contains(addressed(rc.info, rc.body), local) {
+		return nil, byCalls
+	}
+	values, all = givenValues(rc.info, rc.body, local)
+	values = slices.DeleteFunc(values, func(v ast.Expr) bool { return rc.info.TypeOf(v) == nil }) // declared with none
+	return values, all && (byCalls || !isParam)
 }
 
 // holding are the variables whose memory the variable v may refer to: itself, and those its initialiser gives it
