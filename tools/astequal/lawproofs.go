@@ -70,13 +70,20 @@ func followsItsTest(m *renameMap, law any, edit lawEdit) bool {
 	edited := replaceAt(value, start, edit.from, edit.to)
 	switch owner.keys[steps[len(steps)-1]] {
 	case "path":
-		return m.takesTest(owner.stringAt("test"), path.Dir(value), path.Dir(edited)) || m.reshapesFile(value, edited)
+		return m.takesProof(owner.stringAt("test"), value, edited)
 	case "go_test":
 		from, test, _ := strings.CutLast(value, ".")
 		to, same, _ := strings.CutLast(edited, ".")
 		return test == same && m.takesTest(test, from, to)
 	}
 	return false
+}
+
+// takesProof reports whether the map takes the test from a file of one name to a test file of the other, by a move of
+// the test or by a reshapes entry of the files.
+func (m *renameMap) takesProof(test, from, to string) bool {
+	moved := strings.HasSuffix(to, "_test.go") && m.takesTest(test, path.Dir(from), path.Dir(to))
+	return moved || m.reshapesFile(from, to)
 }
 
 // takesTest reports whether a move of the map takes the test from one directory to the other.
