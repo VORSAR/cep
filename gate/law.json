@@ -2041,7 +2041,7 @@
       "proofs": [
         {
           "path": "gate/proofs/drivers/test_testorder_planted.py",
-          "cases": 7
+          "cases": 9
         }
       ],
       "tiers": [

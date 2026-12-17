@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Mapping
 from unittest import mock
 
 from gate.bench import rename_map, testlist
@@ -1329,12 +1330,17 @@ class MappedAdapter(unittest.TestCase):
             self.run_testlist(self.good, "HEAD", "--map", "m.json"), (1, f"testlist: - go:{CEP}/a.TestNew/case_two\n")
         )
 
-    def order_rename(self, before: str, after: str, *flags: str) -> tuple[int, str]:
-        """testlist over a commit renaming TestOld to TestNew in package a, whose test file is before, then after."""
+    def order_rename(
+        self, before: str, after: str, *flags: str, also: Mapping[str, str] | None = None
+    ) -> tuple[int, str]:
+        """testlist over a commit renaming TestOld to TestNew in package a, whose test file is before, then after; the
+        commit adds the files of also."""
         self.write("a/a_test.go", before)
         self.commit("base")
         base = self.git("rev-parse", "HEAD").strip()
         self.write("a/a_test.go", after)
+        for path, text in (also or {}).items():
+            self.write(path, text)
         entry = {"pkg": f"{CEP}/a", "object": "TestOld", "to": "TestNew"}
         self.write("m.json", json.dumps({"schema": 2, "commit": "test(a): TestOld is TestNew", "go": [entry]}))
         self.commit("rename")
@@ -1370,6 +1376,35 @@ class MappedAdapter(unittest.TestCase):
         self.assertRegex(out.splitlines()[-1], f"^{LEANS_ALONE.format('New', '.*', 'after', 'HEAD')}$")
         self.assertIn("no file was left", out)
         self.assertRegex(out, rf"(?m)^{CEP}/a: its directory changed while .*: a/left\.txt appeared$")
+
+    def test_adapter_a_test_that_the_listing_hides_is_refused(self) -> None:
+        # Printed before the first name, "Benchmark" makes the listed TestAaa a benchmark at both sides.
+        main = '\nfunc TestMain(m *testing.M) {{\n\tos.Stdout.WriteString("Benchmark")\n\tos.Exit(m.Run())\n}}\n'
+        hides = STANDS.replace('import "testing"', 'import (\n\t"os"\n\t"testing"\n)') + main
+        code, out = self.order_rename(hides.format(name="Old"), hides.format(name="New"))
+        base = self.git("rev-parse", "HEAD~1").strip()
+        self.assertEqual(code, 2, out)
+        self.assertRegex(
+            out.splitlines()[-1],
+            rf"^testlist: {CEP}/a: runs TestAaa shuffled with seed \d+, and its test listing does not name it, "
+            rf"at the before revision {base}$",
+        )
+
+    def test_adapter_a_test_file_the_build_leaves_out_is_refused_when_the_commit_changes_it(self) -> None:
+        race = {"b/b_test.go": "//go:build race\n\npackage b\n"}
+        code, out = self.order_rename(STANDS.format(name="Old"), STANDS.format(name="New"), also=race)
+        left_out = "./b: this build leaves out b/b_test.go: no test in it runs"
+        self.assertEqual(code, 2, out)
+        self.assertEqual(out.splitlines()[0], left_out)
+        self.assertEqual(out.splitlines()[-1], f"testlist: {left_out}, at the after revision HEAD")
+
+    def test_adapter_test_files_that_are_test_data_or_that_the_commit_leaves_alone_are_not_judged(self) -> None:
+        self.write("b/b_test.go", "//go:build race\n\npackage b\n")  # in the base commit: the nightly row's to judge
+        planted = {"a/testdata/p/p_test.go": "//go:build race\n\npackage p\n"}
+        self.assertEqual(
+            self.order_rename(STANDS.format(name="Old"), STANDS.format(name="New"), also=planted),
+            (0, "testlist: 6 Go and 1 Python tests equal\n"),
+        )
 
     def test_adapter_without_the_runs_no_order_is_run(self) -> None:
         self.assertEqual(

@@ -23,11 +23,13 @@ def ended(out="", err="", code=0, killed=False):
 
 
 class OrderTest(support.GateTest):
-    def check(self, test, limits=testorder.LIMITS, at_once=4):
-        """The report over one package, a, whose test file is TESTS and `test`."""
+    def check(self, test, limits=testorder.LIMITS, at_once=4, imports=()):
+        """The report over one package, a, whose test file is TESTS, with imports added to its own, and `test`."""
         self.write("go.mod", MOD)
         self.write("a/a.go", "package p\n")
-        self.write("a/a_test.go", TESTS + test)
+        self.write(
+            "a/a_test.go", TESTS.replace("import (\n", "".join(["import (\n", *(f'\t"{i}"\n' for i in imports)])) + test
+        )
         return self.check_tree(["ex.com/m/a"], limits, at_once)
 
     def check_tree(self, paths, limits=testorder.LIMITS, at_once=4):
@@ -94,10 +96,7 @@ class Order(OrderTest):
         self.assertEqual((report.findings, report.alone, report.complete), ((), 0, frozenset({"ex.com/m/a"})))
 
     def test_a_test_binary_that_lists_none_of_its_tests_is_a_finding(self):
-        # What TestMain prints is not a listed test.
-        report = self.check(
-            'func TestMain(m *testing.M) {\n\tos.Stdout.WriteString("set up\\n")\n\tos.Exit(0)\n}\n\n' + OK
-        )
+        report = self.check("func TestMain(m *testing.M) { os.Exit(0) }\n\n" + OK)
         self.assertEqual(self.whats(report), ["ex.com/m/a: its test files hold tests, and its test binary lists none"])
         self.assertEqual(report.complete, frozenset())
 
@@ -277,6 +276,55 @@ class Subtests(OrderTest):
         found = self.subtests(f"if len(entries) == 0 {{ {self.run_one('"first"')} }}")
         self.assertEqual(len(found), 1, found)
         self.assertRegex(found[0], r"shuffled with seed \d+: only alone: TestB/first$")
+
+
+class Listing(OrderTest):
+    """Every test the package holds is listed, and runs alone by the name the listing gives it."""
+
+    HIDES = 'func TestMain(m *testing.M) {\n\tos.Stdout.WriteString("Benchmark")\n\tos.Exit(m.Run())\n}\n\n' + OK
+    HIDDEN = f"ex.com/m/a: runs TestOk shuffled with seed {testorder.SEEDS[0]}, and its test listing does not name it"
+
+    def test_a_test_whose_name_the_listing_gives_as_a_benchmarks_is_named(self):
+        report = self.check(self.HIDES + "func TestToo(t *testing.T) {}\n")
+        self.assertEqual(self.whats(report), [self.HIDDEN])
+        self.assertEqual((report.alone, report.complete), (1, frozenset()))
+
+    def test_a_packages_only_test_whose_name_the_listing_gives_as_a_benchmarks_is_named(self):
+        report = self.check(self.HIDES)
+        self.assertEqual(self.whats(report), [self.HIDDEN])
+        self.assertEqual((report.alone, report.complete), (0, frozenset()))
+
+    def test_a_listing_that_names_a_test_twice_is_red(self):
+        # TestMain runs the suite twice, so in each run the second time round leans on the first.
+        report = self.check("func TestMain(m *testing.M) {\n\tm.Run()\n\tos.Exit(m.Run())\n}\n\n" + OK)
+        self.assertEqual(self.whats(report), ["ex.com/m/a: its test listing names TestOk more than once"])
+        self.assertEqual((report.alone, report.complete), (0, frozenset()))
+
+    def test_a_binary_that_runs_every_test_whichever_it_is_told_to_run_is_red(self):
+        # Each run alone is the whole suite, where a test that leans on another passes.
+        report = self.check(
+            'func TestMain(m *testing.M) {\n\tflag.Parse()\n\t_ = flag.Set("test.run", "")\n\tos.Exit(m.Run())\n}\n\n'
+            + OK
+            + "func TestToo(t *testing.T) {}\n",
+            imports=("flag",),
+        )
+        self.assertEqual(
+            self.whats(report),
+            [
+                "ex.com/m/a: TestOk is not alone when it runs alone: TestToo runs too",
+                "ex.com/m/a: TestToo is not alone when it runs alone: TestOk runs too",
+            ],
+        )
+
+    def test_a_left_out_test_file_is_named_beside_the_runs_of_the_files_the_build_takes(self):
+        self.write("a/b_test.go", "//go:build race\n\npackage p\n")
+        self.write("a/_c_test.go", "package p\n")
+        report = self.check(OK)
+        self.assertEqual(
+            self.whats(report),
+            ["ex.com/m/a: this build leaves out a/_c_test.go, a/b_test.go: no test in them runs"],
+        )
+        self.assertEqual((report.alone, report.complete), (1, frozenset()))
 
 
 class Judging(unittest.TestCase):

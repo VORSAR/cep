@@ -1,5 +1,5 @@
-"""The test-order row's planted proof: each way a Go test can lean on another test of its package is red through the
-real row at the nightly tier, and a tree whose tests stand alone is green.
+"""The test-order row's planted proof: each way a Go test can lean on another test of its package, or stay out of the
+row's sight, is red through the real row at the nightly tier, and a tree whose tests stand alone is green.
 
 The world holds both Go modules: the root (gate/proofs's go.mod, with internal/control) and gate/proofs itself, each
 with a package whose tests stand alone. Planted beside them, one package a run:
@@ -9,12 +9,15 @@ with a package whose tests stand alone. Planted beside them, one package a run:
 - one that fails when another test ran before it, which only a shuffled run shows;
 - one that skips itself when no test ran before it;
 - one that leaves a file in the package's directory, which a later test could need;
-- one that runs a subtest for each entry an earlier test writes, so none when it runs alone.
+- one that runs a subtest for each entry an earlier test writes, so none when it runs alone;
+- one whose name the package's test listing gives as a benchmark's;
+- one in a file that the build leaves out.
 Every planted package passes `go test` in its own order, shown in each run by the `unit` row beside it: the red is the
 row's own.
 """
 
 from gate.proofs.drivers import support
+from gate.runner import testorder
 
 ROW = "test-order"
 MODULE = "github.com/vorsar/cep/gate/proofs"  # both modules' path: the root's go.mod is a copy of gate/proofs's
@@ -44,6 +47,10 @@ FILLS = HEAD + (
     'func TestAFills(t *testing.T) { entries["one"], entries["two"] = true, true }\n\n'
     "func TestBReads(t *testing.T) {\n\tfor name := range entries {\n"
     "\t\tt.Run(name, func(t *testing.T) {})\n\t}\n}\n"
+)
+HIDES = HEAD + (
+    'func TestMain(m *testing.M) {\n\tos.Stdout.WriteString("Benchmark")\n\tos.Exit(m.Run())\n}\n\n'
+    "func TestHidden(t *testing.T) {}\n"
 )
 ALONE = f"{MODULE}/{PLANTED}: TestBReads"
 
@@ -127,6 +134,20 @@ class TestOrderPlanted(support.DriverTest):
         self.assertIn(line, out)
         seed = out.partition(line)[2].partition(":")[0]
         self.assertRed(run, ROW, ROW, f"exit 1: {line}{seed}: not alone: TestBReads/one, TestBReads/two")
+
+    def test_the_row_catches_a_test_that_the_listing_names_as_a_benchmark(self):
+        run = self.run_over(HIDES)
+
+        self.assertSuitePassed(run, 2)
+        line = f"{MODULE}/{PLANTED}: runs TestHidden shuffled with seed {testorder.SEEDS[0]}"
+        self.assertRed(run, ROW, ROW, f"exit 1: {line}, and its test listing does not name it")
+
+    def test_the_row_catches_a_test_file_that_the_build_leaves_out(self):
+        run = self.run_over("//go:build race\n\n" + VARIABLE)
+
+        self.assertSuitePassed(run, 2)
+        left_out = f"this build leaves out {PLANTED}/planted_test.go: no test in it runs"
+        self.assertRed(run, ROW, ROW, f"exit 1: {MODULE}/{PLANTED}: {left_out}")
 
     def test_the_row_passes_packages_whose_tests_stand_alone(self):
         run = self.run_over()
