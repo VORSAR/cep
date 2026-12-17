@@ -16,7 +16,7 @@ from gate.runner import rows
 from gate.runner.tests import support
 
 SHIM = os.path.join(support.GATE, "runner", "pyshim.py")
-FLAGS = ("-I", "-B", "-X", "dev", "-W", "error")
+FLAGS = rows.SHIM_FLAGS  # the flags the rows start the shim with
 HEAD = "import unittest\n\n\nclass T(unittest.TestCase):\n"
 
 
