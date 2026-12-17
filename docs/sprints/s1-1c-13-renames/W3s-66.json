@@ -1,0 +1,156 @@
+{
+  "schema": 2,
+  "commit": "test(language): the semantics checks' labels say what each check shows, not a sprint, decision or finding id",
+  "literals": [
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 142,
+      "from": "\"2.1 · RT-09\"",
+      "to": "\"2.1 · derived stream\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 160,
+      "from": "\"every input quiet: the absence still fires on time — a quiet \"\n                      \"stream's floor moves from its own last event at wall speed (D3, D5)\"",
+      "to": "\"every input quiet: the absence still fires on time — a quiet \"\n                      \"stream's floor moves from its own last event at wall speed\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 176,
+      "from": "\"a source that always delivers 2 s late (d = 0) loses nothing after a \"\n                      \"quiet spell: its floor runs from its own last event, not the wall (D5); \"\n                      \"the release waits for the floor to pass the instant (owner 2026-11-05, D1)\"",
+      "to": "\"a source that always delivers 2 s late (d = 0) loses nothing after a \"\n                      \"quiet spell: its floor runs from its own last event, not the wall; \"\n                      \"the release waits for the floor to pass the instant\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 200,
+      "from": "\"2.1 · seal\"",
+      "to": "\"2.1 · pending timer\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 200,
+      "from": "\"the seal is retired (owner 2026-11-05, D1): an event at the instant of \"\n                     \"a key's pending timer, arriving after the clock reached that instant, is \"\n                     \"admitted and processed before the timer\"",
+      "to": "\"an event at the very instant of a key's pending timer, arriving after the \"\n                              \"clock reached that instant, is admitted and processed before the timer\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 224,
+      "from": "\"2.2 · D1\"",
+      "to": "\"2.2 · same millisecond\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 224,
+      "from": "\"same millisecond, two streams, arriving in reverse declared order while \"\n                   \"the clock sits on that millisecond: processed in declared order \"\n                   \"(owner 2026-11-05, D1)\"",
+      "to": "\"same millisecond, two streams, arriving in reverse declared order while \"\n                                 \"the clock sits on that millisecond: processed in declared order\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 245,
+      "from": "\"an unrelated event never changes a result: one advance or many, the \"\n                     \"same matches — overrun partials go at their instant (D1)\"",
+      "to": "\"an unrelated event never changes a result: one advance or many, the \"\n                     \"same matches — overrun partials go at their instant\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 259,
+      "from": "\"a TTL purge due inside one advance comes before the key's later event: \"\n                   \"the returning key starts fresh and matches again (D1)\"",
+      "to": "\"a TTL purge due inside one advance comes before the key's later event: \"\n                   \"the returning key starts fresh and matches again\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 270,
+      "from": "\"skip-past-last compares in 2.2 order: a partial that began after the \"\n                     \"completed match's last event survives, though both share its instant (D8)\"",
+      "to": "\"skip-past-last compares in 2.2 order: a partial that began after the \"\n                     \"completed match's last event survives, though both share its instant\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 296,
+      "from": "\"6.4 · RT-03\"",
+      "to": "\"6.4 · continuous absence\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 315,
+      "from": "\"absence at the boundary: approval at +5 min +1 ms is irrelevant; \"\n              \"alert releases when wm > 10:05 (first event with ts > 10:07, d = 2 min; \"\n              \"owner 2026-11-05, D1)\"",
+      "to": "\"absence at the boundary: approval at +5 min +1 ms is irrelevant; \"\n              \"alert releases when wm > 10:05 (first event with ts > 10:07, d = 2 min)\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 335,
+      "from": "\"6.4 · RT-18\"",
+      "to": "\"6.4 · completion rule\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 384,
+      "from": "\"6.5 · RT-04\"",
+      "to": "\"6.5 · skip-past-last\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 395,
+      "from": "\"6.5 · RT-20\"",
+      "to": "\"6.5 · partial tie-break\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 395,
+      "from": "\"partial tie-break: equal first_ts broken by 2.2 anchor order, \"\n                      \"then spawn sequence\"",
+      "to": "\"partial tie-break: equal first_ts broken by 2.2 anchor order\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 459,
+      "from": "\"7 · RT-17\"",
+      "to": "\"7 · sort ties\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 469,
+      "from": "\"9 · RT-06\"",
+      "to": "\"9 · purge retractions\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 495,
+      "from": "\"7 · RT-21\"",
+      "to": "\"7 · batch\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 578,
+      "from": "\"9 · RT-07\"",
+      "to": "\"9 · at-most-once marks\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 604,
+      "from": "\"multi-part keys (SPEC rev 5, S3.2b-2 design 1.1): a key is the tuple of its parts — \"\n       \"(t1, alice), (t1, bob), (t1, alice) give 2 alerts, (t2, alice) a third; a null part is \"\n       \"a key error for the rule (no output, no instance)\"",
+      "to": "\"multi-part keys: a key is the tuple of its parts — \"\n            \"(t1, alice), (t1, bob), (t1, alice) give 2 alerts, (t2, alice) a third; a null part is \"\n            \"a key error for the rule (no output, no instance)\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 650,
+      "from": "\"5.2 · RT-22\"",
+      "to": "\"5.2 · tokenization\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 665,
+      "from": "\"5.1 · RT-13\"",
+      "to": "\"5.1 · invisibles\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 692,
+      "from": "\"5.1 · RT-12\"",
+      "to": "\"5.1 · simple fold\""
+    },
+    {
+      "file": "docs/language/checks/test_semantics.py",
+      "line": 746,
+      "from": "\"10 · S3.2c\"",
+      "to": "\"10 · integer overflow\""
+    }
+  ]
+}
