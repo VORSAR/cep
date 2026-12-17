@@ -601,7 +601,7 @@
         ":(glob)**/support_*.py",
         ":(glob,exclude)**/testdata/**"
       ],
-      "min_wants": 1,
+      "min_wants": 600,
       "lands_in": "S1.1c-13",
       "exclusive": false,
       "command": [
@@ -634,11 +634,12 @@
       ],
       "expected_scope": [
         "git",
-        ":(glob)gate/**/tests/*.py",
+        ":(glob)gate/**/tests/**/*.py",
         ":(glob)gate/proofs/drivers/*.py",
-        ":(glob)docs/language/checks/*.py"
+        ":(glob)docs/language/checks/*.py",
+        ":(glob,exclude)gate/**/testdata/**"
       ],
-      "min_wants": 1,
+      "min_wants": 240,
       "lands_in": "S1.1c-13",
       "exclusive": false,
       "command": [

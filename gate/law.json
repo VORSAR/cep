@@ -816,7 +816,7 @@
       "proofs": [
         {
           "path": "gate/proofs/drivers/test_testnames_planted.py",
-          "cases": 11
+          "cases": 12
         }
       ],
       "tiers": [
@@ -826,7 +826,7 @@
         "T3",
         "T4"
       ],
-      "min_wants": 1,
+      "min_wants": 600,
       "expected_scope": [
         "git",
         ":(glob)**/*_test.go",
@@ -857,7 +857,7 @@
       "proofs": [
         {
           "path": "gate/proofs/drivers/test_testimports_planted.py",
-          "cases": 8
+          "cases": 10
         }
       ],
       "tiers": [
@@ -867,12 +867,13 @@
         "T3",
         "T4"
       ],
-      "min_wants": 1,
+      "min_wants": 240,
       "expected_scope": [
         "git",
-        ":(glob)gate/**/tests/*.py",
+        ":(glob)gate/**/tests/**/*.py",
         ":(glob)gate/proofs/drivers/*.py",
-        ":(glob)docs/language/checks/*.py"
+        ":(glob)docs/language/checks/*.py",
+        ":(glob,exclude)gate/**/testdata/**"
       ]
     },
     {

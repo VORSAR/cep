@@ -11,11 +11,18 @@ import os
 import sys
 import unittest
 
+from gate.runner import registry
 from gate.runner.rows import testimports
 from gate.runner.tests import support
 
 WRAPPER = os.path.join(support.GATE, "runner", "rows", "testimports.py")
-SCOPE = ("git", ":(glob)gate/**/tests/*.py", ":(glob)gate/proofs/drivers/*.py", ":(glob)docs/language/checks/*.py")
+SCOPE = (
+    "git",
+    ":(glob)gate/**/tests/**/*.py",
+    ":(glob)gate/proofs/drivers/*.py",
+    ":(glob)docs/language/checks/*.py",
+    ":(glob,exclude)gate/**/testdata/**",
+)
 PATH = "gate/x/tests/test_a.py"
 BORROW = "borrow from a support module"
 
@@ -165,10 +172,17 @@ class Wrapper(support.GateTest):
     def test_the_row_reads_every_file_of_its_scope(self):
         self.track("gate/tests/test_top.py", "from gate.tests import support\n")
         self.track("gate/x/tests/test_y.py", "from gate.x.tests.support_x import Base\n")
+        self.track("gate/x/tests/deep/test_z.py", "from gate.x.tests.support_x import Base\n")
         self.track("gate/proofs/drivers/test_p.py", "from gate.zz.tests import support\n")
         self.track("docs/language/checks/test_c.py", "import unittest\n")
-        self.track("gate/x/helper.py", "from gate.x.tests.test_y import Base\n")  # outside the scope: not read
-        self.assertEqual(self.run_row(), "covered 4")
+        # Outside the scope: read, either would turn the row red.
+        self.track("gate/x/helper.py", "from gate.x.tests.test_y import Base\n")
+        self.track("gate/x/tests/testdata/test_planted.py", "from gate.x.tests.test_y import Base\n")
+        self.assertEqual(self.run_row(), "covered 5")
+
+    def test_the_registered_scope_is_the_one_these_tests_run(self):
+        rows = [r for r in registry.load(os.path.join(support.GATE, "registry.json")) if r.id == "testimports"]
+        self.assertEqual([r.expected_scope for r in rows], [SCOPE])
 
     def test_every_hit_is_named_in_order(self):
         self.track("gate/x/tests/test_b.py", "from gate.x.tests.test_a import A\n")
