@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(playback): a recorder that failed is never called again, tested on its own in TestAFailedRecorderIsNeverCalledAgain",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestAFailedRecorderIsNeverCalledAgain",
+      "finding": "G4-170",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-135.json"
+        ]
+      }
+    }
+  ]
+}
