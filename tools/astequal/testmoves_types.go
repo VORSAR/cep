@@ -13,8 +13,9 @@ import (
 // that hands a value to an interface, to fmt or to errors.Is then computes something else, though it names no method.
 
 // typeMethodRefusals refuse each moved or copied type of m whose methods differ between the sides, however the type
-// comes by them, on its value or its pointer: a copy's destination may have held the type all along. The pairwise
-// compare proves the bodies, since a type is listed with the methods declared on it, and so is each type it embeds.
+// comes by them, on its value or its pointer: a copy's destination may have held the type all along. Such a type also
+// keeps the methods it had there (heldTypeLines). The pairwise compare proves the bodies, since a type is listed
+// with the methods declared on it, and so is each type it embeds.
 func typeMethodRefusals(bc, ac *typeCheckedSide, before, after side, m *renameMap) []string {
 	var pairs []movedPair
 	for i, mv := range m.moves {
@@ -29,15 +30,30 @@ func typeMethodRefusals(bc, ac *typeCheckedSide, before, after side, m *renameMa
 	}
 	var refused []string
 	for _, p := range pairs {
-		if p.before == nil || p.after == nil || !isTypeName(p.before) || !isTypeName(p.after) {
+		if !isTypeName(p.before) || !isTypeName(p.after) {
 			continue
 		}
 		b, a := methodsByKey(kb, p.before, kappa.apply), methodsByKey(ka, p.after, closureMap{}.apply)
 		lines := slices.Concat(methodsMissing(b, a, p.path, p.afterPath), methodsMissing(a, b, p.afterPath, p.path),
 			otherBuildMethods(before, bc, p.path), otherBuildMethods(after, ac, p.afterPath))
+		if p.copied {
+			lines = append(lines, heldTypeLines(lookupTestObject(bc, mustTestObject(p.afterPath)), kb, a, p.afterPath)...)
+		}
 		refused = append(refused, labelled(p.at+" ", lines)...)
 	}
 	return refused
+}
+
+// heldTypeLines name each method that the copy of a type to the place path gives or takes from held, the type the place
+// had before the move, nil for none: after are the methods it has now. The tests of the destination use the type too,
+// and one that prints it or asks for the method then does something else.
+func heldTypeLines(held types.Object, kb *symbolicKeyer, after map[string]bool, path string) []string {
+	if !isTypeName(held) {
+		return nil
+	}
+	before := methodsByKey(kb, held, closureMap{}.apply)
+	return slices.Concat(methodsMissing(before, after, path+" before the move", path+" after it"),
+		methodsMissing(after, before, path+" after the move", path+" before it"))
 }
 
 // methodsByKey are the methods of the type obj and of its pointer, promoted ones included, by key read through read:
