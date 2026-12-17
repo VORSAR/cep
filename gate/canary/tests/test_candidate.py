@@ -14,7 +14,7 @@ import tempfile
 import unittest
 
 from gate.canary import candidate
-from gate.canary.candidate import CanaryError, Upgrade
+from gate.canary.candidate import CanaryError, DigestMismatch, Upgrade
 from gate.canary.tests import support as fs
 from gate.toolchain import manifest
 
@@ -466,6 +466,30 @@ class FloorHasNoNewerLine(unittest.TestCase):
         cand = candidate.build(copy.deepcopy(self.pins), self.feeds, self.archive)
         self.assertIn("python-floor", [u.name for u in cand.upgrades], "the floor's build move is still an upgrade")
         self.assertEqual([line for line in cand.newer_lines if line.startswith("python-floor ")], [])
+
+
+# The errors feeds.downloader, the real archive seam, raises: build names each with the tool and the platform.
+class BuildNamesTheSeamsErrors(unittest.TestCase):
+    def setUp(self) -> None:
+        self.pins = fs.pinned()
+        self.archive = fs.FakeArchive(self, self.pins)
+
+    def build_with(self, error: Exception) -> str:
+        ruff = "https://github.com/astral-sh/ruff/releases/download/0.17.5/ruff-x86_64-unknown-linux-gnu.tar.gz"
+        self.archive.fail[ruff] = error
+        with self.assertRaises(CanaryError) as cm:
+            candidate.build(copy.deepcopy(self.pins), fs.feeds(), self.archive)
+        self.assertIn(ruff, self.archive.urls(), "build reached the ruff download")
+        return str(cm.exception)
+
+    def test_digest_mismatch_from_the_real_seam_is_named(self):
+        text = self.build_with(DigestMismatch("some url: sha256 a is not the published b"))
+        self.assertEqual(text, "ruff linux-amd64: the download's sha256 is not the published one")
+
+    def test_a_failed_download_is_named(self):
+        text = self.build_with(OSError("timed out"))
+        self.assertTrue(text.startswith("ruff linux-amd64: the download failed: https://github.com/"), text)
+        self.assertTrue(text.endswith(": timed out"), text)
 
 
 if __name__ == "__main__":
