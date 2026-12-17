@@ -99,18 +99,25 @@ func TestMoveOrRenameIntoADirectoryGoLeavesOutIsNotAccepted(t *testing.T) {
 }
 
 // A name with a second dot is read by go up to its first one, so a declaration that moves there is built for the
-// platform before it.
+// platform before it. The refusal is one text on every platform, though no one of them builds every file here: a
+// declaration that this platform does not build in its new file is judged by that file.
 func TestMoveOrSplitIntoAFileOfAnotherBuildIsRefused(t *testing.T) {
 	t.Parallel()
 	testA := func(pkg string) string { return emptyTest(pkg, "TestA") }
+	moveTo := func(name, to, head, refused string) buildNameCase {
+		return buildNameCase{name: name, mapBody: moveTestAMap, before: map[string]string{"p/a_test.go": testA("p_test")},
+			after: map[string]string{"q/" + to: head + testA("q_test")}, refused: "moves[0]: decls[0]: " + refused}
+	}
+	const asPlain = "go reads p/a_test.go as a test file and q/"
 	runBuildNameCases(t, []buildNameCase{
-		{name: "a move", mapBody: moveTestAMap, before: map[string]string{"p/a_test.go": testA("p_test")},
-			after: map[string]string{"q/a_darwin.x_test.go": testA("q_test")}, refused: "moves[0]: decls[0]: go reads " +
-				"p/a_test.go as a test file and q/a_darwin.x_test.go as a test file for darwin"},
-		{name: "a move under a +build line", mapBody: moveTestAMap,
-			before:  map[string]string{"p/a_test.go": testA("p_test")},
-			after:   map[string]string{"q/a_test.go": "// +build !linux\n\n" + testA("q_test")},
-			refused: "moves[0]: decls[0]: q/a_test.go has a // +build line"},
+		moveTo("a move", "a_darwin.x_test.go", "", asPlain+"a_darwin.x_test.go as a test file for darwin"),
+		moveTo("a move to linux", "a_linux.x_test.go", "", asPlain+"a_linux.x_test.go as a test file for linux"),
+		moveTo("a move to a plain name", "a_windows_test.go", "", asPlain+"a_windows_test.go as a test file for windows"),
+		moveTo("a move under a +build line", "a_test.go", "// +build !linux\n\n", "q/a_test.go has a // +build line"),
+		moveTo("a move under a +build line for linux", "a_test.go", "// +build linux\n\n",
+			"q/a_test.go has a // +build line"),
+		moveTo("a move under a constraint no platform meets", "a_test.go", "//go:build never\n\n",
+			"q/a_test.go declares p/p_test.TestA after the move, and go does not build that file here"),
 		{name: "a split", mapBody: strings.Replace(splitMap, "z_test.go", "z_darwin.x_test.go", 1),
 			before:  map[string]string{"p/a_test.go": testA("p") + "\nfunc TestZ(t *testing.T) {}\n"},
 			after:   map[string]string{"p/a_test.go": testA("p"), "p/z_darwin.x_test.go": emptyTest("p", "TestZ")},
@@ -118,5 +125,7 @@ func TestMoveOrSplitIntoAFileOfAnotherBuildIsRefused(t *testing.T) {
 		{name: "a plain split", mapBody: splitMap,
 			before: map[string]string{"p/a_test.go": testA("p") + "\nfunc TestZ(t *testing.T) {}\n"},
 			after:  map[string]string{"p/a_test.go": testA("p"), "p/z_test.go": emptyTest("p", "TestZ")}},
+		{name: "a plain move", mapBody: moveTestAMap, before: map[string]string{"p/a_test.go": testA("p_test")},
+			after: map[string]string{"q/a_test.go": testA("q_test")}},
 	})
 }
