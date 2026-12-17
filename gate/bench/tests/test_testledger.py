@@ -1039,7 +1039,7 @@ class Names(unittest.TestCase):
     def test_the_topics_file_parses(self):
         with open(os.path.join(REPO, testledger.TOPICS), encoding="utf-8") as f:
             topics = testledger.parse_topics(f.read())
-        self.assertEqual(len(topics), 123)
+        self.assertEqual(len(topics), 137)
         self.assertIn("lifecycle", topics)
         with self.assertRaises(Unreadable):
             testledger.parse_topics('{"schema": 1, "topics": [{"word": "x"}]}')
