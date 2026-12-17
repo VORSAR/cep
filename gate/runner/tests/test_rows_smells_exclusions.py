@@ -6,7 +6,7 @@ The row's world, its fake tools and the report builders are test_rows_smells.py'
 
 import unittest
 
-from gate.runner.tests.support_smells import FUNLEN, GOCYCLO, WAIVES_NOTHING, World, clean, issue, package, temp
+from gate.runner.tests.support_rows_smells import FUNLEN, GOCYCLO, WAIVES_NOTHING, World, clean, issue, package, temp
 
 
 class Exclusions(World):

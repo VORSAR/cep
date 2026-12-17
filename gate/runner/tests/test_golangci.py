@@ -15,7 +15,7 @@ import unittest
 
 from gate.runner import golangci
 from gate.runner.tests.support_rows import DESIGN_TOML
-from gate.runner.tests.support_smells import MODULE, UNCLAIMED, package
+from gate.runner.tests.support_rows_smells import MODULE, UNCLAIMED, package
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 TESTDATA = os.path.join(REPO, "gate", "runner", "testdata", "golangci")

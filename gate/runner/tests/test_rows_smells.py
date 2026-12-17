@@ -18,7 +18,18 @@ import os
 import unittest
 
 from gate.runner import golangci
-from gate.runner.tests.support_smells import ENABLED, GOCYCLO, PANIC, REPO, World, clean, issue, package, report, temp
+from gate.runner.tests.support_rows_smells import (
+    ENABLED,
+    GOCYCLO,
+    PANIC,
+    REPO,
+    World,
+    clean,
+    issue,
+    package,
+    report,
+    temp,
+)
 
 
 class Exit(World):
