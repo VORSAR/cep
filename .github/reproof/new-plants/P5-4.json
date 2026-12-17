@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P5-4#18",
+      "assertion": "gate/proofs/drivers/test_aging_planted.py:77",
+      "successor": "gate/proofs/drivers/support.py:475",
+      "file": "gate/registry.json",
+      "find": "\"expected_scope\": [\n        \"git\",\n        \"gate/known-issues.json\",",
+      "replace": "\"expected_scope\": [\n        \"glob\",\n        \"gate/known-issues.json\",",
+      "before": {
+        "py": "gate.proofs.drivers.test_aging_planted.AgingPlanted.test_the_real_tree_ages_green"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_aging_planted.AgingPlanted.test_the_real_tree_ages_green"
+      }
+    },
+    {
+      "id": "P5-4#19",
+      "assertion": "gate/proofs/drivers/test_suppressions_planted.py:110",
+      "successor": "gate/proofs/drivers/support.py:475",
+      "file": "gate/registry.json",
+      "find": "\"git\",\n        \":(glob)**/*.go\",\n        \":(glob)tools/allowlists/*.json\",",
+      "replace": "\"files\",\n        \":(glob)**/*.go\",\n        \":(glob)tools/allowlists/*.json\",",
+      "before": {
+        "py": "gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_expired_temp_entry_is_green_at_t2"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_expired_temp_entry_is_green_at_t2"
+      }
+    },
+    {
+      "id": "P5-4#20",
+      "assertion": "gate/proofs/drivers/test_testhygiene_planted.py:55",
+      "successor": "gate/proofs/drivers/support.py:475",
+      "file": "gate/registry.json",
+      "find": "\"git\",\n        \":(glob)**/*_test.go\",\n        \":(glob,exclude)bench/**\",\n",
+      "replace": "\"tree\",\n        \":(glob)**/*_test.go\",\n        \":(glob,exclude)bench/**\",\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_testhygiene_planted.TestHygienePlanted.test_bench_is_not_read_and_a_context_cap_is_green"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_testhygiene_planted.TestHygienePlanted.test_bench_is_not_read_and_a_context_cap_is_green"
+      }
+    }
+  ]
+}

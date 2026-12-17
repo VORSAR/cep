@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P5-5#10",
+      "assertion": "gate/proofs/drivers/test_api_planted.py:93",
+      "file": "tools/apipartition/main.go",
+      "find": "\t\twrite, args = true, args[1:]\n",
+      "replace": "\t\twrite = true\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change"
+      }
+    },
+    {
+      "id": "P5-5#11",
+      "assertion": "gate/proofs/drivers/test_api_planted.py:95",
+      "file": "tools/apipartition/main.go",
+      "find": "\t\tif err := os.WriteFile(golden, []byte(text), 0o644); err != nil {\n",
+      "replace": "\t\tif _, err := os.Stat(golden); err != nil {\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change"
+      }
+    }
+  ]
+}

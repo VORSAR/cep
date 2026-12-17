@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-48#0",
+      "assertion": "gate/canary/tests/test_fix_s11c4.py:133",
+      "file": "tools.json",
+      "find": "      \"version\": \"go1.27.5\",\n",
+      "replace": "      \"version\": \"go1.99.0\",\n",
+      "before": {
+        "py": "gate.canary.tests.test_fix_s11c4.GoOnlyCandidate.test_the_toolchain_line_tests_fail_under_a_go_move_only_by_their_pinned_pattern"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_toolchain_lines.ToolchainLinesUnderACandidate.test_the_toolchain_line_tests_fail_under_a_go_move_only_by_their_pinned_pattern"
+      }
+    },
+    {
+      "id": "W3s-48#1",
+      "assertion": "gate/canary/tests/test_fix_s11c4.py:143",
+      "file": "gate/toolchain/manifest.py",
+      "find": "    \"\"\"Load and validate tools.json for one platform, in file order.\"\"\"\n",
+      "replace": "    \"\"\"Load and validate tools.json for one platform, in file order.\"\"\"\n    raise ManifestError(\"planted\")\n",
+      "before": {
+        "py": "gate.canary.tests.test_fix_s11c4.GoOnlyCandidate.test_the_toolchain_line_tests_fail_under_a_go_move_only_by_their_pinned_pattern"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_toolchain_lines.ToolchainLinesUnderACandidate.test_the_toolchain_line_tests_fail_under_a_go_move_only_by_their_pinned_pattern"
+      }
+    },
+    {
+      "id": "W3s-48#2",
+      "assertion": "gate/canary/tests/test_fix_s11c4.py:145",
+      "patch": "diff --git a/gate/proofs/go.mod b/gate/proofs/go.mod\nindex 8b9f62d..0d53c89 100644\n--- a/gate/proofs/go.mod\n+++ b/gate/proofs/go.mod\n@@ -2,7 +2,7 @@ module github.com/vorsar/cep/gate/proofs\n \n go 1.27.0\n \n-toolchain go1.27.5\n+toolchain go1.99.0\n \n // The gate's API-diff tool, declared here so an embedder's module graph never carries it.\n tool golang.org/x/exp/cmd/apidiff\ndiff --git a/go.mod b/go.mod\nindex b0939f8..380ef62 100644\n--- a/go.mod\n+++ b/go.mod\n@@ -2,7 +2,7 @@ module github.com/vorsar/cep\n \n go 1.27.0\n \n-toolchain go1.27.5\n+toolchain go1.99.0\n \n require (\n \tgithub.com/alecthomas/participle/v2 v2.1.4\n",
+      "before": {
+        "py": "gate.canary.tests.test_fix_s11c4.GoOnlyCandidate.test_the_toolchain_line_tests_fail_under_a_go_move_only_by_their_pinned_pattern"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_toolchain_lines.ToolchainLinesUnderACandidate.test_the_toolchain_line_tests_fail_under_a_go_move_only_by_their_pinned_pattern"
+      }
+    },
+    {
+      "id": "W3s-48#3",
+      "assertion": "gate/canary/tests/test_fix_s11c4.py:148",
+      "file": "gate/toolchain/manifest.py",
+      "find": "        version=_file_name(fields[\"version\"], \"version\", where),\n",
+      "replace": "        version=_file_name(fields[\"version\"], \"version\", where).removesuffix(\".0\" if \"candidate/\" in where else \"-\"),\n",
+      "before": {
+        "py": "gate.canary.tests.test_fix_s11c4.GoOnlyCandidate.test_the_toolchain_line_tests_fail_under_a_go_move_only_by_their_pinned_pattern"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_toolchain_lines.ToolchainLinesUnderACandidate.test_the_toolchain_line_tests_fail_under_a_go_move_only_by_their_pinned_pattern"
+      }
+    },
+    {
+      "id": "W3s-48#4",
+      "assertion": "gate/canary/tests/test_fix_s11c4.py:149",
+      "file": "gate/canary/pin_tests.json",
+      "find": "\"id\": \"gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_a_missing_toolchain_line_is_named\",\n      \"measured\": \"unmeasured\",\n      \"pattern\": \"tools",
+      "replace": "\"id\": \"gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_a_missing_toolchain_line_is_named\",\n      \"measured\": \"unmeasured\",\n      \"pattern\": \"no such tools",
+      "before": {
+        "py": "gate.canary.tests.test_fix_s11c4.GoOnlyCandidate.test_the_toolchain_line_tests_fail_under_a_go_move_only_by_their_pinned_pattern"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_toolchain_lines.ToolchainLinesUnderACandidate.test_the_toolchain_line_tests_fail_under_a_go_move_only_by_their_pinned_pattern"
+      }
+    }
+  ]
+}

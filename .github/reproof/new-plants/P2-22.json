@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P2-22#6",
+      "assertion": "gate/runner/tests/test_vulns_row.py:85",
+      "file": "gate/runner/rows/vulns.py",
+      "find": "({sum(1 for m in loaded.modules if m.built)} built)",
+      "replace": "({sum(1 for m in loaded.modules if not m.built)} built)",
+      "before": {
+        "py": "gate.runner.tests.test_vulns_row.Scan.test_one_module_read_and_no_finding_is_green"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_vulns_row.VulnsScan.test_one_module_read_and_no_finding_is_green"
+      }
+    }
+  ]
+}

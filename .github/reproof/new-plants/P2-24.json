@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P2-24#19",
+      "assertion": "subtest:py:gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused/(spelling='// nolint:lll')",
+      "file": "gate/runner/suppressions.py",
+      "find": "        line, text = c.line, c.text\n",
+      "replace": "        line, text = c.line, c.text.removeprefix(\" \")\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused",
+        "subtest": "(spelling='// nolint:lll')"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      }
+    },
+    {
+      "id": "P2-24#20",
+      "assertion": "subtest:py:gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused/(spelling='//nolint: lll')",
+      "file": "gate/runner/suppressions.py",
+      "find": "CANONICAL = re.compile(r\"nolint:([\\w-]+(?:,[\\w-]+)*)(?=\\s|$)\", re.ASCII)",
+      "replace": "CANONICAL = re.compile(r\"nolint: ?([\\w-]+(?:,[\\w-]+)*)(?=\\s|$)\", re.ASCII)",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused",
+        "subtest": "(spelling='//nolint: lll')"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      }
+    },
+    {
+      "id": "P2-24#21",
+      "assertion": "subtest:py:gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused/(spelling='//nolint:LLL')",
+      "file": "gate/runner/suppressions.py",
+      "find": "        if m is None or m.group(1) != m.group(1).lower():\n",
+      "replace": "        if m is None:\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused",
+        "subtest": "(spelling='//nolint:LLL')"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      }
+    },
+    {
+      "id": "P2-24#22",
+      "assertion": "subtest:py:gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused/(spelling='//  nolint:lll')",
+      "file": "gate/runner/suppressions.py",
+      "find": "        line, text = c.line, c.text\n",
+      "replace": "        line, text = c.line, c.text.removeprefix(\"  \")\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused",
+        "subtest": "(spelling='//  nolint:lll')"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_golangcis_table"
+      }
+    },
+    {
+      "id": "P2-24#23",
+      "assertion": "subtest:py:gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused/(spelling='//nolint:lll,')",
+      "file": "gate/runner/suppressions.py",
+      "find": "CANONICAL = re.compile(r\"nolint:([\\w-]+(?:,[\\w-]+)*)(?=\\s|$)\", re.ASCII)",
+      "replace": "CANONICAL = re.compile(r\"nolint:([\\w-]+(?:,[\\w-]+)*),?(?=\\s|$)\", re.ASCII)",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused",
+        "subtest": "(spelling='//nolint:lll,')"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_a_trailing_comma_is_refused"
+      }
+    },
+    {
+      "id": "P2-24#24",
+      "assertion": "subtest:py:gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused/(spelling='//nolint')",
+      "file": "gate/runner/suppressions.py",
+      "find": "HONOURED = re.compile(r\"nolint(?: |:|$)\")",
+      "replace": "HONOURED = re.compile(r\"nolint(?::|$)\")",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused",
+        "subtest": "(spelling='//nolint')"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_a_bare_nolint_is_refused"
+      }
+    },
+    {
+      "id": "P2-24#25",
+      "assertion": "subtest:py:gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused/(spelling='//nolint:lll // x')",
+      "file": "gate/runner/suppressions.py",
+      "find": "KIND = re.compile(r\"[A-Z]+\")",
+      "replace": "KIND = re.compile(r\"[A-Za-z]+\")",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Nolint.test_a_nolint_variant_golangci_honours_is_refused",
+        "subtest": "(spelling='//nolint:lll // x')"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.GoDirectives.test_a_canonical_nolint_without_metadata_names_the_metadata"
+      }
+    }
+  ]
+}

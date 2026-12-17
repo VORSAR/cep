@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-150#19",
+      "assertion": "internal/validate/operands_test.go:261",
+      "file": "internal/validate/bounds.go",
+      "find": "\t\tbad[k] = true\n\t\tc.report(\"E-PART-004\", k.Pos,\n",
+      "replace": "\t\tc.report(\"E-PART-004\", k.Pos,\n",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

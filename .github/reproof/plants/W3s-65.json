@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-65#0",
+      "assertion": "gate/proofs/drivers/test_expect_planted.py:109",
+      "file": "docs/language/examples/09-params-and-quoting.cep",
+      "find": "risk: 0.75",
+      "replace": "risk: 0.76",
+      "before": {
+        "py": "gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_the_clean_corpus_passes"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_the_clean_corpus_passes"
+      }
+    },
+    {
+      "id": "W3s-65#1",
+      "assertion": "gate/proofs/drivers/test_expect_planted.py:118",
+      "file": "internal/playback/verdict.go",
+      "find": "\"the nearest output is %d: %s is %s, expected %s\"",
+      "replace": "\"the nearest output is %d: %s is %s, wanted %s\"",
+      "before": {
+        "py": "gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_a_wrong_expected_value_is_red_naming_the_attribute"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_a_wrong_expected_value_is_red_naming_the_attribute"
+      }
+    },
+    {
+      "id": "W3s-65#2",
+      "assertion": "gate/proofs/drivers/test_expect_planted.py:134",
+      "file": "internal/playback/verdict.go",
+      "find": "\"; the rule emitted %d\"",
+      "replace": "\"; the rule emits %d\"",
+      "before": {
+        "py": "gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_an_expected_output_the_rule_never_emits_is_red"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_an_expected_output_the_rule_never_emits_is_red"
+      }
+    },
+    {
+      "id": "W3s-65#3",
+      "assertion": "gate/proofs/drivers/test_expect_planted.py:150",
+      "file": "internal/playback/verdict.go",
+      "find": "\"; the then-list has %d\"",
+      "replace": "\"; the then-list holds %d\"",
+      "before": {
+        "py": "gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_an_output_the_then_list_lacks_is_red"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_an_output_the_then_list_lacks_is_red"
+      }
+    },
+    {
+      "id": "W3s-65#4",
+      "assertion": "gate/proofs/drivers/test_expect_planted.py:167",
+      "file": "internal/playback/verdict.go",
+      "find": "\"the outputs are in another order: then-record %d matches output %d\"",
+      "replace": "\"the outputs are in a different order: then-record %d matches output %d\"",
+      "before": {
+        "py": "gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_outputs_in_another_order_are_red"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_outputs_in_another_order_are_red"
+      }
+    },
+    {
+      "id": "W3s-65#5",
+      "assertion": "gate/proofs/drivers/test_expect_planted.py:172",
+      "file": "internal/playback/verdict.go",
+      "find": "\"; the then-list is empty\"",
+      "replace": "\"; the then-list is bare\"",
+      "before": {
+        "py": "gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_an_output_under_an_empty_then_is_red"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_an_output_under_an_empty_then_is_red"
+      }
+    },
+    {
+      "id": "W3s-65#6",
+      "assertion": "gate/proofs/drivers/test_expect_planted.py:188",
+      "file": "internal/playback/verdict.go",
+      "find": "\"the nearest output is %d: %s is %s, expected %s\"",
+      "replace": "\"the closest output is %d: %s is %s, expected %s\"",
+      "before": {
+        "py": "gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_a_wrong_expected_timestamp_is_red"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_a_wrong_expected_timestamp_is_red"
+      }
+    },
+    {
+      "id": "W3s-65#7",
+      "assertion": "gate/proofs/drivers/test_expect_planted.py:205",
+      "file": "gate/runner/rows/unit.py",
+      "find": "{e['Test']}\" for e in events if e.get(\"Action\") == \"fail\" and \"Test\" in e]",
+      "replace": "{e['Test']} failed\" for e in events if e.get(\"Action\") == \"fail\" and \"Test\" in e]",
+      "before": {
+        "py": "gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_empty_corpus_is_red"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_expect_planted.ExpectPlanted.test_empty_corpus_is_red"
+      }
+    }
+  ]
+}

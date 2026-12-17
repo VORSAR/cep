@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-153#0",
+      "assertion": "internal/parser/fragment_validator_test.go:40",
+      "file": "tools/allowlists/fragments.json",
+      "find": "\"rule\": \"fragments\"",
+      "replace": "\"rule\": \"fragment\"",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestTheRegistersValidatorEntriesFailAtTheValidator"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestTheRegistersValidatorEntriesFailAtTheValidator"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-153#1",
+      "assertion": "internal/parser/fragment_validator_test.go:43",
+      "patch": "--- a/tools/allowlists/fragments.json\n+++ b/tools/allowlists/fragments.json\n@@ -13,21 +13,21 @@\n     {\n       \"target\": \"docs/language/SPEC.md: (k) of S\",\n       \"kind\": \"PERMANENT\",\n-      \"reason\": \"validator: E-PART-005 internal/validate.TestGroupedKeyFindings/a single key in brackets\",\n+      \"reason\": \"lowering: E-PART-005 internal/validate.TestGroupedKeyFindings/a single key in brackets\",\n       \"ref\": \"docs/sprints/decisions.md#owner-decisions-2026-11-12--s11c-3s-plan-check\",\n       \"sprint\": \"S1.1c-3\"\n     },\n     {\n       \"target\": \"docs/language/SPEC.md: <timestamp> + <timestamp>\",\n       \"kind\": \"PERMANENT\",\n-      \"reason\": \"validator: E-TYPE-001 internal/expr.TestTypingRules/timestamp + timestamp is not defined\",\n+      \"reason\": \"lowering: E-TYPE-001 internal/expr.TestTypingRules/timestamp + timestamp is not defined\",\n       \"ref\": \"docs/sprints/decisions.md#owner-decisions-2026-11-12--s11c-3s-plan-check\",\n       \"sprint\": \"S1.1c-3\"\n     },\n     {\n       \"target\": \"docs/language/SPEC.md: <duration> / <duration>\",\n       \"kind\": \"PERMANENT\",\n-      \"reason\": \"validator: E-TYPE-001 internal/expr.TestTypingRules/duration / duration is not defined\",\n+      \"reason\": \"lowering: E-TYPE-001 internal/expr.TestTypingRules/duration / duration is not defined\",\n       \"ref\": \"docs/sprints/decisions.md#owner-decisions-2026-11-12--s11c-3s-plan-check\",\n       \"sprint\": \"S1.1c-3\"\n     },\n@@ -69,7 +69,7 @@\n     {\n       \"target\": \"docs/language/errors.md: k of S, j of S\",\n       \"kind\": \"PERMANENT\",\n-      \"reason\": \"validator: E-PART-004 internal/validate.TestGroupedKeyFindings/a stream keyed twice\",\n+      \"reason\": \"lowering: E-PART-004 internal/validate.TestGroupedKeyFindings/a stream keyed twice\",\n       \"ref\": \"docs/sprints/decisions.md#owner-decisions-2026-11-12--s11c-3s-plan-check\",\n       \"sprint\": \"S1.1c-3\"\n     },\n@@ -104,7 +104,7 @@\n     {\n       \"target\": \"docs/language/errors.md: <timestamp> + <timestamp>\",\n       \"kind\": \"PERMANENT\",\n-      \"reason\": \"validator: E-TYPE-001 internal/expr.TestTypingRules/timestamp + timestamp is not defined\",\n+      \"reason\": \"lowering: E-TYPE-001 internal/expr.TestTypingRules/timestamp + timestamp is not defined\",\n       \"ref\": \"docs/sprints/decisions.md#owner-decisions-2026-11-12--s11c-3s-plan-check\",\n       \"sprint\": \"S1.1c-3\"\n     },\n",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestTheRegistersValidatorEntriesFailAtTheValidator"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestTheRegistersValidatorEntriesFailAtTheValidator"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-153#2",
+      "assertion": "internal/parser/fragment_validator_test.go:56",
+      "file": "docs/language/SPEC.md",
+      "find": "`(k) of S`<!--cep-invalid:partkey-->",
+      "replace": "`(k) of S`<!--cep-invalid:source-->",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestTheRegistersValidatorEntriesFailAtTheValidator"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestTheRegistersValidatorEntriesFailAtTheValidator"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-153#3",
+      "assertion": "internal/parser/fragment_validator_test.go:61",
+      "file": "internal/parser/parse.go",
+      "find": "src = strings.TrimPrefix(src, \"\\xEF\\xBB\\xBF\")",
+      "replace": "src = strings.TrimPrefix(src, \"\\xEF\\xBB\\xBF\")\n\tif name == \"fragment.cep\" {\n\t\treturn nil, errors.New(\"planted\")\n\t}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestTheRegistersValidatorEntriesFailAtTheValidator"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestTheRegistersValidatorEntriesFailAtTheValidator"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-153#4",
+      "assertion": "internal/parser/fragment_validator_test.go:69",
+      "file": "internal/validate/bounds.go",
+      "find": "c.report(\"E-PART-005\", k.Pos, \"the partition key",
+      "replace": "c.report(\"E-PART-004\", k.Pos, \"the partition key",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestTheRegistersValidatorEntriesFailAtTheValidator"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestTheRegistersValidatorEntriesFailAtTheValidator"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

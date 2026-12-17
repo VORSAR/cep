@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-103#1",
+      "assertion": "gate/proofs/drivers/test_differential_swap.py:86",
+      "file": "gate/runner/rows/differential.py",
+      "find": "            failures += compare(rel, verdict, lark_shapes, report)\n",
+      "replace": "            failures += [] if failures else compare(rel, verdict, lark_shapes, report)\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_differential_swap.DifferentialSwap.test_a_grouped_key_shaped_as_a_single_key_is_red"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_differential_swap.DifferentialSwap.test_a_grouped_key_shaped_as_a_single_key_is_red"
+      }
+    },
+    {
+      "id": "W3s-103#2",
+      "assertion": "gate/proofs/drivers/test_differential_swap.py:91",
+      "file": "gate/runner/rows/differential.py",
+      "find": "    if verdict == \"reject\" and engine_accepts:\n",
+      "replace": "    if verdict == \"reject\" and not engine_accepts:\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_differential_swap.DifferentialSwap.test_a_grouped_key_shaped_as_a_single_key_is_red"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_differential_swap.DifferentialSwap.test_a_grouped_key_shaped_as_a_single_key_is_red"
+      }
+    }
+  ]
+}
