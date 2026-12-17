@@ -38,13 +38,15 @@ type textReader struct {
 	used     map[token.Pos][]*ast.Ident  // the names that use each object, by its place
 	funcs    map[token.Pos]*ast.FuncDecl // the functions among the declarations, by place
 	results  map[token.Pos]bool          // the named results of their functions
-	run      *runReader                  // nil until a production function is judged
-	openers  map[*types.Func]bool        // each production function judged → whether it may open a file
+	run      *runReader
+	asksName bool                 // a declaration asks a test for its name, which holds a subtest's
+	openers  map[*types.Func]bool // each production function judged → whether it may open a file
 }
 
-// newTextReader reads the declarations nodes of c.
-func newTextReader(c *typeCheckedSide, nodes []ast.Node) *textReader {
-	r := &textReader{c: c, infos: map[ast.Node]*types.Info{}, parents: map[ast.Node]ast.Node{},
+// newTextReader reads the declarations nodes of run's side.
+func newTextReader(run *runReader, nodes []ast.Node) *textReader {
+	c := run.c
+	r := &textReader{c: c, run: run, infos: map[ast.Node]*types.Info{}, parents: map[ast.Node]ast.Node{},
 		declared: map[token.Pos]bool{}, used: map[token.Pos][]*ast.Ident{}, funcs: map[token.Pos]*ast.FuncDecl{},
 		results: map[token.Pos]bool{}, openers: map[*types.Func]bool{}}
 	for _, node := range nodes {
@@ -85,6 +87,7 @@ func (r *textReader) list(info *types.Info, n ast.Node) {
 		}
 		if obj := info.Uses[n]; obj != nil {
 			r.used[obj.Pos()] = append(r.used[obj.Pos()], n)
+			r.asksName = r.asksName || obj.Pkg() != nil && obj.Pkg().Path() == "testing" && obj.Name() == "Name"
 		}
 	}
 }
@@ -263,6 +266,9 @@ func (r *textReader) handed(h heldText, fn *types.Func, call *ast.CallExpr) (tex
 	_, info := r.declaration(call)
 	i := slices.Index(call.Args, h.at)
 	how, held := libraryUse(info, fn, call, i)
+	if how == printsText && fn.Name() == "Run" && r.asksName {
+		return losesText, nil
+	}
 	switch param := paramOf(fn.Origin(), i); {
 	case slices.Contains(openedBy(info, call), h.at):
 		return opensText, nil

@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/types"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -19,7 +20,8 @@ type pathForm struct {
 
 // pathOf is the repo path of the expression n when it is a constant that has the shape of a path and is no mere text
 // to the code (textUse), or text the code opens whose value is known (one of paths); ok is false for a nil form and
-// for any other node. A path whose use is unsure is told with its spelling, so it equals none of another directory.
+// for any other node. A path whose use is unsure is told with its spelling, so it equals none of another directory, and
+// so is text that holds a path (heldPath).
 func (f *pathForm) pathOf(info *types.Info, n ast.Node, paths map[ast.Expr]openedPath) (string, bool) {
 	e, ok := n.(ast.Expr)
 	if f == nil || !ok {
@@ -28,14 +30,15 @@ func (f *pathForm) pathOf(info *types.Info, n ast.Node, paths map[ast.Expr]opene
 	if open := paths[e]; open.known {
 		return f.join(open.value), !path.IsAbs(open.value)
 	}
-	value, isConst := constantText(info, e)
-	if !isConst || !f.isShaped(value) {
+	value, _ := constantText(info, e) // "" has no shape
+	shaped := f.isShaped(value)
+	if !shaped && !heldPath.MatchString(value) {
 		return "", false
 	}
 	switch use := f.uses.useOf(e); {
 	case use.isText():
 		return "", false
-	case use.isPath(), isTestdata(value):
+	case shaped && (use.isPath() || isTestdata(value)):
 		return f.join(value), true
 	}
 	return f.join(value) + " spelled " + value, true
@@ -53,6 +56,10 @@ func (f *pathForm) isShaped(value string) bool {
 	first, _, _ := strings.Cut(value, "/")
 	return first == "." || first == ".." || first == "testdata" || f.names(f.join(value)) || f.matches(f.join(value))
 }
+
+// heldPath is text that gives a path a name, as a flag or a variable does: name=./path. A path anywhere else in a
+// longer text is not seen.
+var heldPath = regexp.MustCompile(`^[-\w.]+=(\.\.?/|testdata(/|$))`)
 
 // isTestdata reports a path in the testdata of the code's own directory.
 func isTestdata(value string) bool {

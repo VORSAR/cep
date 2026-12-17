@@ -20,6 +20,8 @@ type Config struct{ Root, Name string }
 
 var Dir = "/"
 
+const Sub = "sub"
+
 func Stat(name string) bool { _, err := os.Stat(name); return err == nil }
 
 func Has(dir string) bool { _, err := fs.Stat(os.DirFS(dir), "bad.txt"); return err == nil }
@@ -30,7 +32,7 @@ func List(dir string) string { c := exec.Command("ls"); c.Dir = dir; b, _ := c.O
 
 func Cat(name string) string { b, _ := exec.Command("cat", name).Output(); return string(b) }
 
-func FromEnv() bool { _, err := os.Stat(filepath.Join(os.Getenv("CFG"), "bad.txt")); return err == nil }
+func FromEnv() bool { dir, ok := os.LookupEnv("CFG"); return ok && Stat(filepath.Join(dir, "bad.txt")) }
 
 func (c Config) Open() bool { _, err := os.Stat(filepath.Join(c.Root, "x.txt")); return err == nil }
 
@@ -133,10 +135,12 @@ func TestMoveGivingProductionAPathIsRefused(t *testing.T) {
 			failWhenOpen), "", nil},
 		{"two constants joined", "", testBody(`const dir = "testdata/"; if p.Has(dir + "cfg")` + failWhenOpen), "", nil},
 	})
-	wantTextLines(t, textDiffers, []textCase{
+	wantTextLines(t, "uses production code that calls os/exec.Command", []textCase{
 		{"a name in a command", "", testBody(`if p.Cat("bad.txt") != ""` + failWhenOpen), "", nil},
+	})
+	wantTextLines(t, textDiffers, []textCase{
 		{"a directory's name", "", testBody(`if p.Has("sub")` + failWhenOpen), "", nil},
-		{"a joined name", "path/filepath", testBody(`if p.Cat(filepath.Join("sub", "bad.txt")) != ""` + failWhenOpen), "", nil},
+		{"a joined name", "path/filepath", testBody(`if p.Stat(filepath.Join("sub", "bad.txt"))` + failWhenOpen), "", nil},
 		{"a field", "", testBody(`if (p.Config{Root: "./sub"}).Open()` + failWhenOpen), "", nil},
 		{"a table's field", "", testBody(`for _, tc := range []struct{ dir string }{{"./sub"}} { if p.Has(tc.dir)` + failWhenOpen +
 			" }"), "", nil},
@@ -154,6 +158,10 @@ func TestMoveGivingProductionAPathIsRefused(t *testing.T) {
 		{"a pointer", "", testBody(`dir := "./sub"; d := &dir; if p.Has(*d)` + failWhenOpen), "", nil},
 		{"a writer", "fmt strings", testBody(`var b strings.Builder; fmt.Fprint(&b, "./sub"); if p.Has(b.String())` + failWhenOpen), "",
 			nil},
+		{"production's constant", "", testBody(`if p.Has(p.Sub)` + failWhenOpen), "", nil},
+		{"a flag", "", testBody(`if p.Has(p.Upper("-dir=./sub"))` + failWhenOpen), "", nil},
+		{"a subtest's name", "strings", testBody(`t.Run("sub", func(t *testing.T) { if p.Has(strings.TrimPrefix(t.Name(), "TestP/"))` +
+			failWhenOpen + " })"), "", nil},
 		{"a package variable", "", "var dir = \"./sub\"\n\n" + testBody(`if p.Has(dir)`+failWhenOpen), "", []string{"TestP", "dir"}},
 	})
 }
@@ -177,7 +185,7 @@ func TestMoveRebasingAPathForProductionIsEqual(t *testing.T) {
 // The text decides a comparison's result, so an edit of it changes the test though another text names a file.
 func TestMoveEditingComparedTextDiffers(t *testing.T) {
 	t.Parallel()
-	const opens = `_ = p.Stat(p.Name()); `
+	const opens = `_ = p.Stat("/none"); `
 	edit := func(name, imports, code string, decls ...string) textCase {
 		return textCase{name, imports, strings.ReplaceAll(code, "%", "bad.txt"), strings.ReplaceAll(code, "%", "../p/bad.txt"), decls}
 	}

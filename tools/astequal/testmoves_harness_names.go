@@ -99,7 +99,11 @@ func mainReadsOf(c *typeCheckedSide, dir string, tracked map[string]bool) mainRe
 			reads.constants = append(reads.constants, constant.Name()+" = "+constant.Val().ExactString())
 		}
 	}
-	form := &pathForm{dir: dir, tracked: tracked, uses: newTextReader(c, nodes)}
+	if len(nodes) == 0 {
+		return reads
+	}
+	run := newRunReader(c)
+	form, places := &pathForm{dir: dir, tracked: tracked, uses: newTextReader(run, nodes)}, newPlaceReader(run, nodes)
 	for _, node := range nodes {
 		file := c.files[c.fset.Position(node.Pos()).Filename]
 		info := c.typeInfoOfFile(c.fset.Position(node.Pos()).Filename)
@@ -115,7 +119,7 @@ func mainReadsOf(c *typeCheckedSide, dir string, tracked map[string]bool) mainRe
 				reads.paths = append(reads.paths, path.Join(dir, pattern.path))
 			}
 		}
-		reads.uses = append(reads.uses, directoryUses(c, info, node)...)
+		reads.uses = slices.Concat(reads.uses, directoryUses(c, info, node), places.usesOf(node))
 	}
 	for _, list := range []*[]string{&reads.paths, &reads.builds, &reads.uses, &reads.constants} {
 		slices.Sort(*list)
