@@ -785,7 +785,7 @@
       "proofs": [
         {
           "path": "gate/proofs/drivers/test_testreach_planted.py",
-          "cases": 23
+          "cases": 26
         }
       ],
       "tiers": [
