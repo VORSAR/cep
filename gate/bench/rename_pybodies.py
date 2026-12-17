@@ -399,6 +399,7 @@ class _Sides:
             for side, index in enumerate(self.index)
         )
         self._runs: dict[int, dict[str, dict[str, str]]] = {}
+        self._kin: dict[int, dict[str, set[str]]] = {}
 
     def keyed(self, side: int) -> dict[str, list[_Element]]:
         """Each key's statements at a side, in source order: more than one where a name is bound more than once."""
@@ -437,6 +438,21 @@ class _Sides:
                 if not known or issubclass(found[0], unittest.TestCase):
                     return True
         return False
+
+    def kin(self, side: int) -> dict[str, set[str]]:
+        """Each class at a side -> the classes whose methods run on its instances: itself, all that derive from it,
+        since an instance of one is an instance of it, and every class one of these inherits from."""
+        if side not in self._kin:
+            found: dict[str, set[str]] = {}
+            hierarchy = self.reach[side].hierarchy
+            for element in self.everyone[side]:
+                if element.kind == "class":
+                    module, _, name = element.key.partition(":")
+                    bases = {f"{b.module}:{b.name}" for b in hierarchy.mro(rename_scopes.Binding(module, (), name))}
+                    for base in bases:
+                        found.setdefault(base, set()).update(bases)
+            self._kin[side] = found
+        return self._kin[side]
 
     def runs(self, side: int) -> dict[str, dict[str, str]]:
         """Each repository class at a side that unittest runs, or that one it runs derives from -> the tests that run
@@ -486,9 +502,28 @@ class _Users:
         self.others = [e for e in everyone if self._is_other(e)]
         self.of_others = self._reached(self.others)
         self._by_name: dict[str, dict[str, tuple[str, int]]] = {}
+        self.followed: dict[str, tuple[str, int]] = {}  # each member _follow_members finds -> its first reader
+        self._follow_members()
 
     def _reached(self, elements: list[_Element]) -> set[str]:
         return self.reach.from_keys((), [(e.module, part) for e in elements for part in e.parts()])
+
+    def _follow_members(self) -> None:
+        """A member runs without a listed test too when one of the others may read it by its name alone, or runs it as
+        the override of one it reaches, and what the member calls is theirs then. A member so found may read more of
+        them, so this goes on until it finds none. A listed test is followed as any other member: one that another
+        test runs hands it what it uses."""
+        known = {id(e) for e in self.others}
+        left = [e for e in self.sides.everyone[self.side] if e.owner and id(e) not in known]
+        while left := [e for e in left if e.key not in self.followed and self.of_others.isdisjoint(e.names)]:
+            found = {e.key: use for e in left if (use := self.unnamed_use(e)) is not None}
+            if not found:
+                return
+            self.followed |= found
+            added = [e for e in left if e.key in found]
+            self.others += added
+            self.of_others |= self._reached(added)
+            self._by_name.clear()
 
     def _is_other(self, element: _Element) -> bool:
         """Whether an element runs without a listed test: one that no listed test reaches, and a test, a class or a
@@ -530,31 +565,34 @@ class _Users:
 
     def by_name(self, element: _Element, *computed: str) -> tuple[str, int] | None:
         """The first element that may read a class's member by its name alone, or by a computed name when ANY_NAME is
-        given, with the line: a test or a helper of the class or of one that derives from it holds an instance, as does
-        one that names the class, and each hands it to what it calls."""
+        given, with the line: a test or a helper of the class, of one that derives from it, or of one these inherit
+        from holds an instance, as does one that names the class, and each hands it to what it calls."""
         if not element.owner:
             return None
         if element.owner not in self._by_name:
-            self._by_name[element.owner] = self._names_read_by_family(element.owner)
+            self._by_name[element.owner] = self._names_read_by_kin(element.owner)
         read = self._by_name[element.owner]
         names = [key.rpartition(".")[2] for key in element.names]
         return next((read[name] for name in (*names, *computed) if name in read), None)
 
-    def _names_read_by_family(self, owner: str) -> dict[str, tuple[str, int]]:
-        """Each name that the others of a class's family, those that name the class, and all they reach, may read -> its
-        first reader."""
-        hierarchy = self.reach.hierarchy
-        module, _, name = owner.partition(":")
-        cls = rename_scopes.Binding(module, (), name)
+    def unnamed_use(self, element: _Element) -> tuple[str, int] | None:
+        """The first of the others that may run or read a class's member without naming it, with the line: as the
+        override of a member it reaches, or by its name alone."""
+        for key in self.overridden(element):
+            if key in self.of_others:
+                base = _Element(key, "", "", self.reach.nodes(key)[-1], "member", (key,), key.rpartition(".")[0])
+                return self.reader(base) or (key, base.node.lineno)
+        return self.by_name(element, ANY_NAME)
 
-        def is_family(key: str) -> bool:
-            own_module, _, own_name = key.partition(":")
-            return cls in hierarchy.mro(rename_scopes.Binding(own_module, (), own_name))
+    def _names_read_by_kin(self, owner: str) -> dict[str, tuple[str, int]]:
+        """Each name that the others of a class's kin, those that name the class, and all they reach, may read -> its
+        first reader."""
+        kin = self.sides.kin(self.side).get(owner, {owner})
 
         def names_class(element: _Element) -> bool:
             return any(target == owner for p in element.parts() for target, _ in self.reach.direct(element.module, p))
 
-        holders = [e for e in self.others if is_family(e.owner or e.key) or names_class(e)]
+        holders = [e for e in self.others if (e.owner or e.key) in kin or names_class(e)]
         parts = [(e.key, part) for e in holders for part in e.parts()]
         # a reached class's members are reached too: what one of them reads is named by it, not by the class
         reached = [(key, node) for key in sorted(self._reached(holders)) for node in self.reach.nodes(key)]
@@ -722,11 +760,7 @@ class _Judge:
         key, found = _dotted(element.key), None
         if not users.of_others.isdisjoint(element.names):
             found = users.reader(element)
-        elif overridden := [name for name in users.overridden(element) if name in users.of_others]:
-            base = self.sides.reach[side].nodes(overridden[0])[-1]
-            over = _Element(overridden[0], "", "", base, "member", (overridden[0],), overridden[0].rpartition(".")[0])
-            found = users.reader(over)
-        elif (found := users.by_name(element, ANY_NAME)) is None:
+        elif (found := users.unnamed_use(element)) is None:
             return ""
         if found is None:
             return f"{element.module}: {element.label} differs"
@@ -738,6 +772,9 @@ class _Judge:
         run = self.sides.unlisted_run(side, owner if member in SET_UP else user, self.listed[side])
         path = self.sides.paths[user.partition(":")[0]]
         runs = f", which {run} runs" if run else ""
+        if (reader := self.users[side].followed.get(user)) and not run:
+            by, at = reader
+            runs = f", which {_dotted(by)} ({self.sides.paths[by.partition(':')[0]]}:{at}) may read"
         return f"is used by {_dotted(user)} ({path}:{line}){runs}; list every test it changes"
 
 
