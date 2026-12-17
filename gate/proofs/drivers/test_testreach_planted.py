@@ -79,11 +79,15 @@ class TestReachPlanted(support.DriverTest):
         self.assertNamed(IMPORT_X + in_test("self.assertIn('ROOT', vars(support_x))"), 7, self.as_value())
 
     def test_patch_object_on_a_test_module_is_red(self):
-        text = "from unittest import mock\n" + IMPORT_X + in_test("mock.patch.object(support_x, 'ROOT', '/q').start()")
+        text = (
+            "from unittest import mock\n"
+            + IMPORT_X
+            + in_test("self.enterContext(mock.patch.object(support_x, 'ROOT', '/q'))")
+        )
         self.assertNamed(text, 8, self.as_value())
 
     def test_a_patch_string_naming_a_test_module_is_red(self):
-        text = "from unittest import mock\n" + in_test(f"mock.patch('{TESTS}.support_x.ROOT', '/q').start()")
+        text = "from unittest import mock\n" + in_test(f"self.enterContext(mock.patch('{TESTS}.support_x.ROOT', '/q'))")
         self.assertNamed(text, 7, f"unittest.mock.patch {LOOKUP}")
 
     def test_sys_modules_is_red(self):
