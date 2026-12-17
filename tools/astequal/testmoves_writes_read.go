@@ -24,6 +24,7 @@ type runCode struct {
 	calls   []*ast.CallExpr
 	vars    map[string][]*ast.Ident    // a package-level variable → the names of it
 	locals  map[token.Pos][]*ast.Ident // a local or a parameter, by where it is declared → the names of it
+	params  map[token.Pos]bool         // the parameters, by where they are declared; false for a function literal's
 	results map[token.Pos]bool         // the named results, by where they are declared; true for a function literal's
 	// returns are what its return statements, its function literals' among them, and its named results give
 	returns []ast.Expr
@@ -111,6 +112,9 @@ func (r *runReader) function(file string, fn *types.Func, fd *ast.FuncDecl, info
 		r.parts[key] = func() *runCode {
 			rc := r.read(&runCode{obj: fn, info: info, body: fd.Body, isTest: isTest, returns: resultNames(fd.Type),
 				uses: r.typeKeys(fd.Type, info)})
+			for _, param := range fieldObjects(info, fd.Recv, fd.Type.Params) {
+				rc.params[param.Pos()] = true
+			}
 			for _, result := range fieldObjects(info, fd.Type.Results) {
 				rc.results[result.Pos()] = false
 			}
@@ -223,15 +227,12 @@ func (r *runReader) typesMade(key string) []string {
 // read gathers rc's facts.
 func (r *runReader) read(rc *runCode) *runCode {
 	rc.vars, rc.locals = map[string][]*ast.Ident{}, map[token.Pos][]*ast.Ident{}
-	rc.results, rc.parents = map[token.Pos]bool{}, parentsIn(rc.body)
+	rc.params, rc.results, rc.parents = map[token.Pos]bool{}, map[token.Pos]bool{}, parentsIn(rc.body)
 	sets := map[*ast.Ident]bool{}
 	ast.Inspect(rc.body, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.FuncLit:
-			for _, result := range fieldObjects(rc.info, x.Type.Results) {
-				rc.results[result.Pos()] = true
-			}
-			rc.returns = append(rc.returns, resultNames(x.Type)...)
+			rc.literal(x)
 		case *ast.ReturnStmt:
 			rc.returns = append(rc.returns, x.Results...)
 		case *ast.CallExpr:
@@ -251,6 +252,17 @@ func (r *runReader) read(rc *runCode) *runCode {
 		rc.valued = append(rc.valued, r.k.key(rc.info.Uses[id]))
 	}
 	return rc
+}
+
+// literal records the parameters and the results of a function literal of rc's.
+func (rc *runCode) literal(x *ast.FuncLit) {
+	for _, param := range fieldObjects(rc.info, x.Type.Params) {
+		rc.params[param.Pos()] = false
+	}
+	for _, result := range fieldObjects(rc.info, x.Type.Results) {
+		rc.results[result.Pos()] = true
+	}
+	rc.returns = append(rc.returns, resultNames(x.Type)...)
 }
 
 // resultNames are the names a function's type gives its results.

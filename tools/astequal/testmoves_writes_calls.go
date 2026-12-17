@@ -10,11 +10,10 @@ import (
 func (w *useWalk) called(e ast.Expr, x *ast.CallExpr) ast.Expr {
 	fn, tv := callee(w.rc.info, x), w.rc.info.Types[ast.Unparen(x.Fun)]
 	i := slices.Index(x.Args, e)
-	_, isTuple := w.rc.info.TypeOf(e).(*types.Tuple)
 	switch {
 	case i < 0:
 		return w.runs(e, x)
-	case isTuple:
+	case isTuple(w.rc.info.TypeOf(e)):
 		w.use.refuses("hands the results of " + types.ExprString(e) + " to " + types.ExprString(x.Fun))
 	case tv.IsType():
 		return x
@@ -23,20 +22,27 @@ func (w *useWalk) called(e ast.Expr, x *ast.CallExpr) ast.Expr {
 	case fn == nil:
 		w.give(e, x.Fun)
 	case w.r.inModule(fn):
-		w.pass(fn, e, i-w.receivers(x))
+		w.pass(fn, e, i-receivers(w.rc, x))
 	default:
-		return w.library(fn, e, i-w.receivers(x), x)
+		return w.library(fn, e, i-receivers(w.rc, x), x)
 	}
 	return nil
 }
 
-// receivers are the arguments of x before the parameters of what it calls: the receiver of a method named by its type.
-func (w *useWalk) receivers(x *ast.CallExpr) int {
+// receivers are the arguments of rc's call x before the parameters of what it calls: the receiver of a method named by
+// its type.
+func receivers(rc *runCode, x *ast.CallExpr) int {
 	sel, isSel := ast.Unparen(x.Fun).(*ast.SelectorExpr)
-	if isSel && w.rc.info.Selections[sel] != nil && w.rc.info.Selections[sel].Kind() == types.MethodExpr {
+	if isSel && rc.info.Selections[sel] != nil && rc.info.Selections[sel].Kind() == types.MethodExpr {
 		return 1
 	}
 	return 0
+}
+
+// isTuple reports the type of a call of several results.
+func isTuple(t types.Type) bool {
+	_, ok := t.(*types.Tuple)
+	return ok
 }
 
 // runs follows the function e, which x calls. What one of sync's Once functions made gives every caller the same
