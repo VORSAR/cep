@@ -584,7 +584,7 @@ var goneAppEdits = map[string]func(w *inPlaceRouter){
 }
 
 // acceptingRecorder is a Recorder that accepts every call; the tests read the app's recording queue, never the Recorder.
-// It holds no state and takes no lock: the allocation pins and the benchmarks measure the runtime with it, so a double
+// It holds no state and takes no lock: the benchmarks measure the runtime with it, so a double
 // that counts or logs would be measured too.
 type acceptingRecorder struct{}
 

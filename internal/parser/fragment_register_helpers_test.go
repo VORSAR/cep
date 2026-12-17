@@ -1,7 +1,7 @@
 package parser
 
 // The rule-fragment check's register: tools/allowlists/fragments.json as the check reads it, and
-// validatorEntries, the register's validator entries for the external test package.
+// validatorEntries, the register's validator entries, which fragment_validator_test.go re-runs.
 
 import (
 	"encoding/json/v2"
@@ -58,9 +58,8 @@ func readRegister(path string) ([]registerEntry, error) {
 	return out, nil
 }
 
-// validatorEntry is one validator-stage register entry as fragment_validator_test.go (package parser_test,
-// which may import the validator) re-runs it: the span, its kind from its marker in its document, the span bound,
-// and the code its reason lists (`validator: <code> <pkg>.<Test>/<case>`).
+// validatorEntry is one validator-stage register entry as fragment_validator_test.go re-runs it: the span, its kind from
+// its marker in its document, the span bound, and the code its reason lists (`validator: <code> <pkg>.<Test>/<case>`).
 type validatorEntry struct {
 	File, Span, Kind, Bound, Code string
 }
