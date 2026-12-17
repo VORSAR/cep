@@ -1352,6 +1352,126 @@ class UnlistedReaderTest(unittest.TestCase):
                 self._named(got, f"{MA}.SENT differs", f"is used by {MA}.OneTest.test_two")
 
 
+# A listed test and an unlisted one that both rest on what `want` gives, each through a member of their class.
+REST = (
+    "import unittest\n\n\ndef want():\n    return 3\n\n\n"
+    "def check(case):\n    case.assertEqual(case.expected(), 3)\n\n\n"
+    "class OneTest(unittest.TestCase):\n    def expected(self):\n        return want()\n\n"
+    "    def test_one(self):\n        self.assertTrue(self.expected())\n\n"
+    "    def test_two(self):\n        check(self)\n"
+)
+HOOK = (
+    "class Base(unittest.TestCase):\n    def expected(self):\n        return 0\n\n"
+    "    def check(self):\n        check(self)\n\n\n"
+)
+
+
+class UnchangedMemberTest(unittest.TestCase):
+    """A changed helper that a member which stays as it is calls, where an unlisted test uses that member without
+    naming it: the helper is the unlisted test's too."""
+
+    def _swap(self, *pairs: tuple[str, str]) -> str:
+        text = REST
+        for old, new in pairs:
+            self.assertIn(old, text)
+            text = text.replace(old, new)
+        return text
+
+    def _refused(self, before: str, changed: str = "want", old: str = "return 3", new: str = "return 4") -> None:
+        self.assertIn(old, before)
+        code, lines = _verdict({A: before}, {A: before.replace(old, new)}, _changed(f"py:{MA}.OneTest.test_one"))
+        self.assertEqual(code, 1, lines)
+        self.assertTrue(any(f"{MA}.{changed} differs and is used by" in line for line in lines), lines)
+
+    def test_a_member_read_by_its_name_alone_makes_its_helpers_the_readers(self) -> None:
+        member = "def expected(self):\n        return want()"
+        for name, pairs in {
+            "a helper's parameter": (),
+            "a class-level value": (
+                (member, "expected = want()"),
+                ("expected())", "expected)"),
+                ("expected(),", "expected,"),
+            ),
+            "getattr": (("check(self)", "self.assertEqual(getattr(self, 'expected')(), 3)"),),
+            "a computed name": (("check(self)", "self.assertEqual(getattr(self, 'expec' + 'ted')(), 3)"),),
+            "a local name": (("check(self)", "case = self\n        self.assertEqual(case.expected(), 3)"),),
+            "a lambda's parameter": (("check(self)", "(lambda t: t.assertEqual(t.expected(), 3))(self)"),),
+            "an override": (
+                ("class OneTest(unittest.TestCase)", HOOK + "class OneTest(Base)"),
+                ("check(self)\n", "self.check()\n"),
+            ),
+        }.items():
+            with self.subTest(name):
+                self._refused(self._swap(*pairs))
+
+    def test_what_the_member_holds_is_the_readers(self) -> None:
+        number = self._swap(("return want()", "return self.number()\n\n    def number(self):\n        return want()"))
+        self._refused(number)
+        self._refused(number.replace("return want()", "return 1"), "OneTest.number", "return 1", "return 2")
+        world = self._swap(("def want():\n    return 3", "class World:\n    size = 3"), ("want()", "World()"))
+        self._refused(world.replace("(), 3)", "().size, 3)"), "World.size", "size = 3", "size = 4")
+
+    def test_a_member_is_followed_to_the_next_one_read_by_name(self) -> None:
+        """check reads first, which hands the case to what reads second, which calls want."""
+        again = "def again(case):\n    return case.second()\n\n\nclass OneTest"
+        members = "def first(self):\n        return again(self)\n\n    def second(self):\n        return want()"
+        self._refused(
+            self._swap(
+                ("class OneTest", again),
+                ("def expected(self):\n        return want()", members),
+                ("self.expected()", "self.first() and self.second()"),
+                ("case.expected()", "case.first()"),
+            )
+        )
+
+    def test_a_listed_test_another_runs_by_name_hands_it_its_helpers(self) -> None:
+        self._refused(self._swap(("case.assertEqual(case.expected(), 3)", "case.test_one()")))
+
+    def test_a_test_a_base_holds_runs_on_the_class_that_gives_the_name(self) -> None:
+        """The inherited test reads a member its own class does not define."""
+        base = "class Base:\n    def test_two(self):\n        self.assertEqual(self.expected(), 3)\n\n\n"
+        before = self._swap(
+            ("class OneTest(unittest.TestCase)", base + "class OneTest(Base, unittest.TestCase)"),
+            ("\n    def test_two(self):\n        check(self)\n", ""),
+        )
+        self._refused(before)
+        self._refused(before, "OneTest.expected", "return want()", "return -want()")
+        verify = before.replace("class Base:\n    def test_two", "class Base:\n    def verify")
+        called = "\n    def test_two(self):\n        self.verify()\n"
+        self._refused(verify + called)
+        self._refused(
+            verify.replace("case.assertEqual(case.expected(), 3)", "case.verify()")
+            + called.replace("self.verify()", "check(self)")
+        )
+
+    def test_the_refusal_names_the_member_and_who_reads_it(self) -> None:
+        code, lines = _verdict(
+            {A: REST}, {A: REST.replace("return 3", "return 4")}, _changed(f"py:{MA}.OneTest.test_one")
+        )
+        why = (
+            f"is used by {MA}.OneTest.expected ({A}:14), which {MA}.check ({A}:9) may read; list every test it changes"
+        )
+        self.assertEqual((code, lines[0]), (1, f"renamecheck: {MA}.want differs and {why}"))
+
+    def test_a_removal_leaves_a_kept_test_its_helpers(self) -> None:
+        one = "    def test_one(self):\n        self.assertTrue(self.expected())\n\n"
+        after = _without(_without(REST, one), "def want():\n    return 3\n\n\n")
+        code, lines = _verdict({A: REST}, {A: after}, _removed(f"py:{MA}.OneTest.test_one"))
+        self.assertEqual((code, lines[0]), (1, f"renamecheck: {MA}: want differs"))
+
+    def test_a_helper_no_unlisted_test_can_reach_changes(self) -> None:
+        one, two = f"py:{MA}.OneTest.test_one", f"py:{MA}.OneTest.test_two"
+        apart = self._swap(("check(self)", "self.assertEqual(2, 2)"))
+        other = self._swap(
+            ("check(self)", "hand(self)"), ("class OneTest", "def hand(case):\n    case.size()\n\n\nclass OneTest")
+        )
+        for before, listed in ((REST, (one, two)), (apart, (one,)), (other, (one,))):
+            with self.subTest(before):
+                code, lines = _verdict({A: before}, {A: before.replace("return 3", "return 4")}, _changed(*listed))
+                self.assertEqual(code, 0, lines)
+                self.assertIn(f"renamecheck: {MA}: want changed; only listed tests reach it", lines)
+
+
 class ClassBodyTest(unittest.TestCase):
     """Each statement of a class's body is compared, whatever its kind and however often a name is bound."""
 
