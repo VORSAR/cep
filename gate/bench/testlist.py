@@ -357,8 +357,8 @@ def go_run_elements(output: str) -> tuple[list[Element], list[str]]:
 # Run in the worktree as `python3.15 -I -B -c PY_SUBTEST_PROGRAM <result-file> <dotted>...`: each module's tests run
 # with a result that records every test at its start and every subtest, a passing one included (unittest calls
 # addSubTest with outcome None), and the tests or subtests that failed; the result is a file, as for the listing. It
-# also holds every random name tempfile drew in the run: tempfile's one generator is wrapped, so a name the tests spell
-# themselves is never taken for a random one.
+# also holds every random name tempfile drew in this process: tempfile's one generator is wrapped, so a name the tests
+# spell themselves is never taken for a random one. A name a child process draws is _run_with_names' to find.
 PY_SUBTEST_PROGRAM = """\
 import json, os, sys, tempfile, unittest
 sys.path.insert(0, os.getcwd())
@@ -396,23 +396,49 @@ os.rename(sys.argv[1] + ".tmp", sys.argv[1])
 
 
 RANDOM_NAME_CHARS = 8  # the length of every name tempfile draws; it puts a prefix before it and a suffix after it
+SHORTEST_CHILD_NAME = 6  # the random part of a name mktemp makes is seldom shorter (its usual template is XXXXXX)
+_RAND_MARK = re.compile(r"<rand[0-9]+>")
 
 
 def unify_run_paths(text: str, drawn: Collection[str], worktree: str) -> str:
-    """text with what differs between two runs of the same test replaced: each random name tempfile drew in the run
-    (drawn) by <rand>, the prefix, suffix and path around it kept, and the path of the worktree the tests ran in, as
-    written or with its links resolved, by <worktree>. A name the run did not draw stays, whatever it looks like."""
+    """text with what differs between two runs of the same test replaced: each random name of the run (drawn) by
+    <rand1>, <rand2> and so on, numbered in the order they first appear in text, so two names stay apart and one that
+    comes again keeps its number, with the prefix, suffix and path around it kept; and the path of the worktree the
+    tests ran in, as written or with its links resolved, by <worktree>. A name not in drawn stays, whatever it looks
+    like."""
     for spelled in sorted({worktree, os.path.realpath(worktree)}, key=len, reverse=True):
         text = text.replace(spelled, "<worktree>")
+    lengths = sorted({len(name) for name in drawn}, reverse=True)
+    numbers: dict[str, int] = {}
     parts: list[str] = []
     start = k = 0
-    while k <= len(text) - RANDOM_NAME_CHARS:
-        if text[k : k + RANDOM_NAME_CHARS] not in drawn:
+    while k < len(text):
+        name = next((text[k : k + n] for n in lengths if text[k : k + n] in drawn), None)
+        if name is None:
             k += 1
             continue
-        parts += [text[start:k], "<rand>"]
-        start = k = k + RANDOM_NAME_CHARS
+        parts += [text[start:k], f"<rand{numbers.setdefault(name, len(numbers) + 1)}>"]
+        start = k = k + len(name)
     return "".join([*parts, text[start:]])
+
+
+def _temporary_words(text: str) -> set[str]:
+    """The words of SHORTEST_CHILD_NAME characters or more in text's paths under a directory for temporary files,
+    text's known random names and worktree being unified (unify_run_paths)."""
+    given = tempfile.gettempdir()
+    roots = {given, os.path.realpath(given), "/tmp", os.path.realpath("/tmp")}
+    below = "|".join(re.escape(root) for root in sorted(roots, key=len, reverse=True))
+    paths = re.findall(rf"(?:{below})/([^'\"\s]*)", _RAND_MARK.sub("<>", text))
+    return {w for path in paths for w in re.findall(r"\w+", path) if len(w) >= SHORTEST_CHILD_NAME}
+
+
+def _child_name(word: str, source: str) -> str:
+    """The random part of a word that only one run named: what tempfile draws after its own prefix or a prefix of
+    the module's source that ends in "_", else the whole word. So a child's name whose prefix runs on in letters, or
+    whose suffix starts in a word's character, hides that prefix or suffix."""
+    prefix, name = word[:-RANDOM_NAME_CHARS], word[-RANDOM_NAME_CHARS:]
+    known = prefix == tempfile.gettempprefix() or (prefix.endswith("_") and prefix in source)
+    return name if known else word
 
 
 def py_module_timeout_s(module: str) -> float:
@@ -426,21 +452,44 @@ def py_run_elements(
 ) -> tuple[list[Element], list[str]]:
     """The elements of a run of the Python test modules in wt, each module in a process of its own (PY_SUBTEST_PROGRAM),
     and each test or subtest that failed, errored or was skipped. A subtest path's random names and worktree are unified
-    (unify_run_paths): a test that puts a fresh tempfile path into its subTest parameters names the same subtest at both
-    sides. Each module's run is bounded by timeout_s, py_module_timeout_s of it when None; a run it kills is a Failure
-    naming the module."""
+    (unify_run_paths): a test that puts a fresh temporary path into its subTest parameters names the same subtest at
+    both sides, whichever process drew the path's name (_run_with_names). Each run of a module is bounded by timeout_s,
+    py_module_timeout_s of it when None; a run it kills is a Failure naming the module."""
     ran: list[Element] = []
     failed: list[Element] = []
     with tempfile.TemporaryDirectory(prefix="testlist-") as tmp:  # never in the worktree: git status would see it
         for k, module in enumerate(modules):
-            data = _py_module_run(wt, module, rev, os.path.join(tmp, f"ran-{k}.json"), timeout_s)
-            drawn = frozenset(data["drawn"])
-            for found, tests in ((ran, data["ran"]), (failed, data["failed"])):
+            tests_run, tests_failed, drawn = _run_with_names(
+                wt, module, rev, os.path.join(tmp, f"ran-{k}.json"), timeout_s
+            )
+            for found, tests in ((ran, tests_run), (failed, tests_failed)):
                 found += [
                     (f"py:{test}", unify_run_paths(py_sub_path(test, sub), drawn, wt) if sub else "")
                     for test, sub in tests
                 ]
     return ran, [f"{test}/{sub}" if sub else test for test, sub in failed]
+
+
+def _run_with_names(
+    wt: str, module: str, rev: str, out: str, timeout_s: float | None
+) -> tuple[list[list[str]], list[list[str]], frozenset[str]]:
+    """What ran and what failed in a run of one test module, as PY_SUBTEST_PROGRAM writes both, and the run's random
+    names. Those the test process drew it recorded. One drawn by another process (a Python child, the mktemp command)
+    is known by what it is, a name that the same code does not give again: when a subtest's temporary path holds a word
+    that the module's source does not, the module runs once more, and a word the second run does not name is random.
+    When the second run fails, or runs other tests or subtests, it explains no word; its failures are the module's."""
+    data = _py_module_run(wt, module, rev, out, timeout_s)
+    ran, failed, drawn = data["ran"], data["failed"], frozenset(data["drawn"])
+    with open(os.path.join(wt, *module.split(".")) + ".py", "rb") as f:
+        source = f.read().decode("utf-8", errors="replace")
+    words = {w for _, sub in ran if sub for w in _temporary_words(unify_run_paths(sub, drawn, wt)) if w not in source}
+    if not words or failed:
+        return ran, failed, drawn
+    again = _py_module_run(wt, module, rev, f"{out}.again", timeout_s)
+    if again["failed"] or [test for test, _ in again["ran"]] != [test for test, _ in ran]:
+        return ran, again["failed"], drawn
+    named = "\n".join(sub for _, sub in again["ran"])
+    return ran, failed, drawn | {_child_name(w, source) for w in words if w not in named}
 
 
 def _py_module_run(wt: str, module: str, rev: str, out: str, timeout_s: float | None) -> dict[str, list]:
