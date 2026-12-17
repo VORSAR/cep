@@ -40,23 +40,34 @@ ACTIONS = {
     "download": ("actions/download-artifact", "9000827ccba6bdab643e8b6fd33ac0654aef8333", "v8.0.2"),
 }
 RUN_ID = "${{ github.run_id }}-${{ github.run_attempt }}"
+HOSTED_MACOS = "macos-latest"
+# GitHub's macOS machines are short at times, and a job none takes within 15 minutes is cancelled, which is red. So a
+# macOS job runs on the project's own machine while the repository variable names its label, which it does only while
+# that machine's runners are up. The repository is public: a pull request from a fork is anyone's code, and always gets
+# GitHub's machine.
+OWN_OR_HOSTED_MACOS = (
+    "${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"
+    f" && vars.CEP_MACOS_RUNNER || '{HOSTED_MACOS}' }}}}"
+)
 # A job's runner when it is not ubuntu-latest, by (tier, job): the determinism proof's second OS at T4 (macOS) and
 # the test job at the nightly tier.
 # The gate's own test modules run in jobs of their own, which go to macOS at night as the test job does.
 RUNNER_OVERRIDES: dict[tuple[str, str], str] = {
-    ("T4", "determinism-macos"): "macos-latest",
-    ("nightly", "test"): "macos-latest",
-    ("nightly", "pytests"): "macos-latest",
-    ("nightly", "pytests-runner"): "macos-latest",
-    ("nightly", "pytests-bench"): "macos-latest",
+    ("T4", "determinism-macos"): OWN_OR_HOSTED_MACOS,
+    ("nightly", "test"): OWN_OR_HOSTED_MACOS,
+    ("nightly", "pytests"): OWN_OR_HOSTED_MACOS,
+    ("nightly", "pytests-runner"): OWN_OR_HOSTED_MACOS,
+    ("nightly", "pytests-bench"): OWN_OR_HOSTED_MACOS,
 }
 # The tool cache stays where a developer has it, outside the checkout: inside it, the project's go.mod would sit
 # above every tool and change what go does (seen on the first CI run).
 TOOLS_CACHE = "~/.cache/vorsar/cep/tools"
 
 
-def runner(tier: str, job: str) -> str:
-    return RUNNER_OVERRIDES.get((tier, job), "ubuntu-latest")
+def runner(tier: str, job: str, *, canary: bool = False) -> str:
+    """The canary runs tool versions nobody has reviewed yet, so its macOS jobs stay on GitHub's machines."""
+    chosen = RUNNER_OVERRIDES.get((tier, job), "ubuntu-latest")
+    return HOSTED_MACOS if canary and chosen == OWN_OR_HOSTED_MACOS else chosen
 
 
 def _uses(name: str, sub: str = "") -> str:
@@ -186,7 +197,7 @@ def _job(
     run_dir = f".gate/ci/{job}"
     return [
         f"  {job}:",
-        f"    runs-on: {runner(tier, job)}",
+        f"    runs-on: {runner(tier, job, canary=canary)}",
         f"    timeout-minutes: {timeout_min}",
         *([f"    needs: {CANDIDATE_JOB}"] if canary else []),
         "    steps:",

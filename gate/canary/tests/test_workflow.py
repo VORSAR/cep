@@ -29,14 +29,15 @@ class Workflow(unittest.TestCase):
         self.gate = rendered[generate.WORKFLOW]
         self.canary = rendered[CANARY]
 
-    def test_t4_jobs_equal_the_gates_on_the_same_runners(self):
+    def test_t4_jobs_equal_the_gates_on_the_same_systems_at_github(self):
         # The T4 jobs exactly as the gate runs them, plus candidate and summary.
         t4 = list(dict.fromkeys(r.job for r in registry.select(self.rows, "T4", None)))
         gate, canary = jobs_of(self.gate), jobs_of(self.canary)
         self.assertEqual(set(canary), {*t4, "candidate", "summary"})
         for job in t4:
             with self.subTest(job=job):
-                self.assertEqual(runs_on(canary[job]), runs_on(gate[job]))
+                at_github = runs_on(gate[job]).replace(generate.OWN_OR_HOSTED_MACOS, generate.HOSTED_MACOS)
+                self.assertEqual(runs_on(canary[job]), at_github)
                 self.assertIn("needs: candidate", canary[job])
 
     def test_its_own_concurrency_group_never_cancelled(self):

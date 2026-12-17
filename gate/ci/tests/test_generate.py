@@ -44,7 +44,15 @@ def jobs_of(text: str) -> dict[str, str]:
 
 def runners_of(text: str) -> dict[str, str]:
     """Each rendered job's runs-on, by job name."""
-    return dict(re.findall(r"^  ([a-z][a-z0-9-]*):\n    runs-on: (\S+)$", text, re.M))
+    return dict(re.findall(r"^  ([a-z][a-z0-9-]*):\n    runs-on: (.+)$", text, re.M))
+
+
+# A macOS job's runs-on in the gate and the nightly: the project's own machine while the variable names its label, never
+# for a pull request from a fork, and GitHub's otherwise.
+OWN_OR_HOSTED_MACOS = (
+    "${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"
+    " && vars.CEP_MACOS_RUNNER || 'macos-latest' }}"
+)
 
 
 class Render(unittest.TestCase):
@@ -215,7 +223,7 @@ class Render(unittest.TestCase):
     def test_the_macos_job_runs_on_macos_and_every_other_on_linux(self):
         # The determinism proof's second OS is macOS; the runner is keyed by (T4, job).
         runners = runners_of(generate.render([*ROWS, row("determinism-macos", "determinism-macos", ("T4",))], "T4"))
-        self.assertEqual(runners["determinism-macos"], "macos-latest")
+        self.assertEqual(runners["determinism-macos"], OWN_OR_HOSTED_MACOS)
         self.assertEqual(
             {j: r for j, r in runners.items() if j != "determinism-macos"},
             {
@@ -225,6 +233,15 @@ class Render(unittest.TestCase):
                 "strict-gate": "ubuntu-latest",
             },
         )
+
+    def test_the_canary_runs_on_githubs_machines_alone(self):
+        # It runs tool versions nobody has reviewed yet, so none of its jobs may reach the project's own machine; the
+        # gate's same job may, which is the witness that the variable is what is looked for.
+        rows = registry.load(os.path.join(generate.REPO, generate.REGISTRY))
+        self.assertIn("vars.", generate.render(rows, "T4"))
+        canary = generate.render_canary(rows)
+        self.assertNotIn("vars.", canary)
+        self.assertEqual(runners_of(canary)["determinism-macos"], "macos-latest")
 
     def test_runner_overrides_are_keyed_by_tier_and_job(self):
         # A runner belongs to a (tier, job), so job j's nightly run goes to macOS while its T4
@@ -242,7 +259,7 @@ class Render(unittest.TestCase):
         eight = ["unit", "coverage-inclusion", "differential", "semantics", "conformance", "baseline"]
         eight += ["notbuilt", "tripwire"]
         rows = registry.load(os.path.join(generate.REPO, generate.REGISTRY))
-        for tier, runs_on in (("nightly", "macos-latest"), ("T4", "ubuntu-latest")):
+        for tier, runs_on in (("nightly", OWN_OR_HOSTED_MACOS), ("T4", "ubuntu-latest")):
             with self.subTest(tier):
                 self.assertEqual([r.id for r in registry.select(rows, tier, None) if r.job == "test"], eight)
                 text = generate.render(rows, tier)
@@ -256,7 +273,7 @@ class Render(unittest.TestCase):
         # runners; each cap is the generator's rule over the row's 1,320 s: ceil((1320*1.2+60)/60)+10.
         rows = registry.load(os.path.join(generate.REPO, generate.REGISTRY))
         for job in ("pytests", "pytests-runner", "pytests-bench"):
-            for tier, runs_on in (("nightly", "macos-latest"), ("T4", "ubuntu-latest")):
+            for tier, runs_on in (("nightly", OWN_OR_HOSTED_MACOS), ("T4", "ubuntu-latest")):
                 with self.subTest(job=job, tier=tier):
                     self.assertEqual([r.id for r in registry.select(rows, tier, None) if r.job == job], [job])
                     text = generate.render(rows, tier)
@@ -271,7 +288,7 @@ class Render(unittest.TestCase):
         self.assertGreaterEqual(len(jobs), 2, jobs)
         for job in jobs:
             with self.subTest(job=job):
-                self.assertEqual(generate.runner("nightly", job), "macos-latest")
+                self.assertEqual(generate.runner("nightly", job), OWN_OR_HOSTED_MACOS)
         with mock.patch.dict(generate.RUNNER_OVERRIDES, clear=False) as overrides:
             del overrides[("nightly", jobs[-1])]
             self.assertEqual(generate.runner("nightly", jobs[-1]), "ubuntu-latest")  # the witness: the pin can fail
@@ -468,14 +485,15 @@ class Canary(unittest.TestCase):
         )
         self.assertNotIn("push:", head)
 
-    def test_its_t4_jobs_are_the_gates_on_the_same_runners_each_after_the_candidate(self):
+    def test_its_t4_jobs_are_the_gates_on_the_same_systems_at_github_each_after_the_candidate(self):
         gate = jobs_of(self.gate)
         t4 = [j for j in gate if j != "strict-gate"]
         self.assertEqual(list(self.jobs), ["candidate", *t4, "summary"])
         for job in t4:
             with self.subTest(job):
                 body = self.jobs[job]
-                self.assertIn(gate[job].split("\n")[1] + "\n", body)  # runs-on
+                runs_on = gate[job].split("\n")[1].replace(OWN_OR_HOSTED_MACOS, "macos-latest")
+                self.assertIn(runs_on + "\n", body)
                 self.assertIn(gate[job].split("\n")[2] + "\n    needs: candidate\n", body)  # timeout-minutes
                 self.assertIn(f"--tier T4 --job {job} ", body)
                 self.assertIn(f"name: records-{job}-${{{{ github.run_attempt }}}}", body)
