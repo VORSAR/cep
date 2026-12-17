@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-104#0",
+      "assertion": "gate/proofs/drivers/test_notbuilt_expired.py:85",
+      "file": "gate/runner/notbuilt.py",
+      "find": "            reached = order.reached(entry.sprint, now)\n",
+      "replace": "            reached = entry.sprint == now\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_notbuilt_expired.NotBuiltExpired.test_the_marker_at_s4_2_expires_the_same_three"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_notbuilt_expired.NotBuiltExpired.test_a_marker_past_the_listed_sprint_expires_its_files"
+      }
+    }
+  ]
+}
