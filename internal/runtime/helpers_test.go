@@ -534,7 +534,9 @@ func lcRemove(t testing.TB, ctx context.Context, r *runtime.Runtime, app runtime
 	}
 }
 
-// lcRec is a Recorder double logging each call's kind and the header's stamp.
+// lcRec is a Recorder double logging each call's kind and the header's stamp. It has no Flush, and that keeps it apart
+// from rrDouble, which logs its calls too: the runtime flushes a Recorder only when it has one, so the tests on lcRec run
+// the path without it.
 type lcRec struct {
 	mu     sync.Mutex
 	calls  []string
@@ -568,7 +570,7 @@ func (d *lcRec) BatchEnd(int, string) error                        { return d.ad
 var bdNoObj = event.Value{Kind: event.TObject, Null: true}
 
 // rrDouble is a runtime.Recorder that logs each call's kind; it fails its failAt-th call (0: never), blocks every call
-// while hold is open, and counts Flush.
+// while hold is open, and counts Flush, the method lcRec must not have.
 type rrDouble struct {
 	mu      sync.Mutex
 	calls   []string
