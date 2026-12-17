@@ -33,6 +33,8 @@ Of shared values (7):
 - `cls.n = 1` in a classmethod, which is how setUpClass sets a class up;
 - a mutable default argument that its function fills;
 - a part of a shared value taken out by a call, `DATA.get("a").append(1)`, or handed on by a second function;
+- a shared value or a class put in a list or a dict and taken out again, `kinds = [type(self)]`, `kinds[0].n = 1`, and
+  one a function gives another name before it changes it;
 - a module-level iterator that a `for` or a `list` uses up;
 - a patch that is started and never stopped;
 - the process's own state: `os.chdir`, `unittest.installHandler`.
