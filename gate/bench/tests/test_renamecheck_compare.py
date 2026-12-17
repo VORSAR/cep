@@ -218,6 +218,27 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(verdict.refused, ())
         self.assertEqual(verdict.differ, ("gate.canary.a: use differs",))
 
+    def test_a_swap_a_class_body_reads_under_its_own_name_is_compared(self) -> None:
+        """`first = first()` in a class reads the module's first, which the swap spells second."""
+        shape = PAIR_SHAPE.replace("def use", "class Kit:\n    first = {e}()\n\n\ndef use")
+        before = shape.format(a="first", b="second", c="first", d="second", e="first")
+        rmap = _map(py=(("gate.canary.a", "first", "second"), ("gate.canary.a", "second", "first")))
+        for read, differ in (("second", ()), ("first", ("gate.canary.a: Kit differs",))):
+            with self.subTest(read):
+                after = shape.format(a="second", b="first", c="second", d="first", e=read)
+                verdict = _compare({A: before}, {A: after}, rmap)
+                self.assertEqual((verdict.refused, verdict.differ), ((), differ))
+
+    def test_a_class_body_read_that_may_be_either_names_is_compared_as_both(self) -> None:
+        """A statement in a block may not have run, and the class then reads the module's name."""
+        shape = PAIR_SHAPE.replace(
+            "def use", "class Kit:\n    if {d}() > 1:\n        first = 3\n    n = first\n\n\ndef use"
+        )
+        before = shape.format(a="first", b="second", c="first", d="second")
+        after = shape.format(a="third", b="second", c="third", d="second")
+        verdict = _compare({A: before}, {A: after}, _map(py=(("gate.canary.a", "first", "third"),)))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ("gate.canary.a: Kit differs",)))
+
     def test_rename_onto_existing_name_is_refused(self) -> None:
         after = PAIR.replace("first", "second")
         verdict = _compare({A: PAIR}, {A: after}, _map(py=(("gate.canary.a", "first", "second"),)))

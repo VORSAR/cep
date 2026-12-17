@@ -41,6 +41,63 @@ def _own_bindings(body: list[ast.stmt]) -> Iterator[tuple[str, Position]]:
         stack += ast.iter_child_nodes(node)
 
 
+BLOCKS = (ast.If, ast.For, ast.While, ast.With, ast.Try, ast.TryStar, ast.Match)
+
+
+def class_reads(cls: ast.ClassDef) -> Iterator[tuple[ast.Name, bool]]:
+    """Each name a class body reads before it has bound its own, and binds as well: Python takes the module's then, past
+    every function around the class. A statement reads what it needs before it binds its names, so `ROWS = [*ROWS]`
+    reads the module's ROWS. With it whether that is certain: what a block or a walrus binds may be there or not, and
+    `ROWS += [1]` reads the module's name where it binds the class's."""
+    named = {name for name, _ in _own_bindings(cls.body)}
+    bound: set[str] = set()
+    perhaps: set[str] = set()
+    for statement in cls.body:
+        names = {name for name, _ in _own_bindings([statement])}
+        unsure = {n.target.id for n in ast.walk(statement) if isinstance(n, ast.NamedExpr)} & names
+        if isinstance(statement, BLOCKS):
+            unsure = names
+        elif isinstance(statement, ast.AnnAssign) and statement.value is None:
+            names = set()
+        for read in _class_scope_reads(statement):
+            if read.id in named - bound:
+                yield read, isinstance(read.ctx, ast.Load) and read.id not in perhaps | unsure
+        runs_here = ast.walk(statement) if isinstance(statement, (ast.Delete, *BLOCKS)) else ()
+        gone = {n.id for n in runs_here if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Del)}
+        perhaps = (perhaps - gone if isinstance(statement, ast.Delete) else perhaps | bound & gone) | unsure
+        bound = (bound - gone) | (names - unsure)
+
+
+def _class_scope_reads(statement: ast.stmt) -> Iterator[ast.Name]:
+    """The names a statement of a class body reads in the class's own scope as it runs: not what a def's, a lambda's or
+    a nested class's body reads, nor a comprehension outside its first iterable, which do not see the class, nor an
+    annotation, which is read once the class is made."""
+    stack: list[ast.AST | None] = [statement]
+    while stack:
+        node = stack.pop()
+        match node:
+            case ast.Name(ctx=ast.Load()) | ast.AugAssign(target=ast.Name()):
+                if isinstance(node, ast.Name):
+                    yield node
+                else:
+                    yield node.target
+                    stack.append(node.value)
+            case ast.FunctionDef() | ast.AsyncFunctionDef():
+                stack += [*node.decorator_list, *node.args.defaults, *node.args.kw_defaults]
+            case ast.Lambda():
+                stack += [*node.args.defaults, *node.args.kw_defaults]
+            case ast.ClassDef():
+                stack += [*node.decorator_list, *node.bases, *(keyword.value for keyword in node.keywords)]
+            case ast.ListComp() | ast.SetComp() | ast.DictComp() | ast.GeneratorExp():
+                stack.append(node.generators[0].iter)
+            case ast.AnnAssign():
+                stack += [node.target, node.value]
+            case ast.TypeAlias() | None:
+                pass
+            case _:
+                stack += ast.iter_child_nodes(node)
+
+
 def module_reads(statement: ast.stmt) -> frozenset[str]:
     """The names a top-level statement reads, or binds, in the module's own scope."""
     found: set[str] = set()
@@ -69,6 +126,7 @@ def _read(node: ast.AST, scopes: Scopes, found: set[str]) -> None:
         case ast.ClassDef():
             for part in (*node.decorator_list, *node.bases, *node.keywords, *node.type_params):
                 _read(part, scopes, found)
+            found |= {read.id for read, _ in class_reads(node)}
             # a statement of a block may not run, and a class body then reads the module's name
             direct = [s for s in node.body if isinstance(s, (ast.Assign, ast.AnnAssign, ast.Import, ast.ImportFrom))]
             bound = _first([*direct, *(s for s in node.body if isinstance(s, (*FUNCTIONS, ast.ClassDef)))])

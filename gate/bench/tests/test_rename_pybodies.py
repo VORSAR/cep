@@ -1594,6 +1594,81 @@ class UnchangedMemberTest(unittest.TestCase):
                 self.assertIn(f"renamecheck: {MA}: want changed; only listed tests reach it", lines)
 
 
+class ClassReadTest(unittest.TestCase):
+    """A class body that reads a name it binds reads the module's until it has bound its own, and what the unlisted
+    tests take from the class is then the module's."""
+
+    WANT = "def want():\n    return 3\n\n\n"
+    ROWS = "ROWS = [3]\n\n\n"
+    WORLD = "class World:\n    size = 3\n\n\n"
+
+    def _verdict(self, helper: str, member: str, listed: str, unlisted: str) -> tuple[int, list[str]]:
+        before = _head(PAIR.replace("class OneTest", helper + "class OneTest"), member)
+        before = before.replace(LISTED, f"self.assertTrue({listed})").replace(UNLISTED, unlisted)
+        return _verdict({A: before}, {A: before.replace("3", "4", 1)}, _changed(f"py:{MA}.OneTest.test_one"))
+
+    def _refused(self, helper: str, member: str, listed: str, unlisted: str) -> None:
+        code, lines = self._verdict(helper, member, listed, unlisted)
+        self.assertEqual(code, 1, lines)
+        self.assertRegex(lines[0], rf"{MA}\.(want|ROWS|World\.size) differs and is used by {MA}\.(OneTest|World)\.")
+
+    def test_a_class_that_binds_the_module_name_it_reads(self) -> None:
+        own = "    want = {}\n\n"
+        for name, case in {
+            "a static method": (self.WANT, own.format("staticmethod(want)"), "want()", "self.want()"),
+            "itself": (self.WANT, own.format("want"), "want()", "type(self).want()"),
+            "a property": (self.WANT, own.format("property(lambda self, f=want: f())"), "want()", "self.want"),
+            "a longer list": (self.ROWS, "    ROWS = [*ROWS, 5]\n\n", "ROWS", "self.ROWS[0]"),
+            "a call": (self.ROWS, "    ROWS = sorted(ROWS)\n\n", "ROWS", "self.ROWS[0]"),
+            "added to": (self.ROWS, "    ROWS += [5]\n\n", "ROWS", "self.ROWS[0]"),
+            "a class of its name": (
+                self.WORLD,
+                "    class World(World):\n        pass\n\n",
+                "World.size",
+                "self.World.size",
+            ),
+            "a generic class of its name": (
+                self.WORLD,
+                "    class World[T](World):\n        pass\n\n",
+                "World.size",
+                "self.World.size",
+            ),
+            "a default": (self.WANT, "    def want(self, n=want):\n        return n()\n\n", "want()", "self.want()"),
+            "bound below": (self.WANT, "    n = want()\n    want = None\n\n", "want()", "self.n"),
+            "declared above": (self.WANT, "    want: object\n    n = want()\n\n", "want()", "self.n"),
+            "unbound above": (self.WANT, "    want = 1\n    del want\n    n = want()\n\n", "want()", "self.n"),
+            "bound by a walrus beside it": (
+                self.WANT,
+                "    n = (want(), want := 1)\n\n",
+                "want()",
+                "self.n[0]",
+            ),
+            "a comprehension, which does not see the class": (
+                self.WANT,
+                "    want = 1\n    n = [want() for _ in (1,)]\n\n",
+                "want()",
+                "self.n[0]",
+            ),
+        }.items():
+            with self.subTest(name):
+                *shape, unlisted = case
+                self._refused(*shape, f"self.assertEqual({unlisted}, 4)")
+
+    def test_a_fixture_class_and_one_made_in_a_test(self) -> None:
+        world = "class World:\n    want = staticmethod(want)\n"
+        read = "self.assertEqual(World().want(), 4)"
+        self._refused(self.WANT + world + "\n\n", "", "want()", read)
+        local = "".join(f"        {line}\n" for line in world.splitlines()).lstrip()
+        self._refused(self.WANT, "", "want()", f"{local}\n        {read}")
+
+    def test_a_name_the_class_has_bound_is_its_own(self) -> None:
+        """Only the class's binding is read here, so the module's may change with the listed test."""
+        for member in ("    want = staticmethod(len)\n    n = want\n\n", "    def want(self):\n        return 4\n\n"):
+            with self.subTest(member):
+                code, lines = self._verdict(self.WANT, member, "want()", "self.assertTrue(type(self).want)")
+                self.assertEqual(code, 0, lines)
+
+
 class ClassBodyTest(unittest.TestCase):
     """Each statement of a class's body is compared, whatever its kind and however often a name is bound."""
 

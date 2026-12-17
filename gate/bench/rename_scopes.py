@@ -13,7 +13,7 @@ import sys
 import tempfile
 import types
 
-from gate.bench import rename_map
+from gate.bench import rename_map, rename_ownnames
 
 # The Python proof's index: every tracked module's tree and symbol table, each py[] entry resolved to its binding, and
 # each binding's symbolic key.
@@ -411,6 +411,9 @@ class _ReferenceWalk:
         self.imports: dict[tuple[int, str], list[Reference]] = {}
         self.matched: set[int] = set()
         self.holders: dict[int, dict[int, int]] = {}
+        self.early: dict[ast.Name, bool] = {}  # rename_ownnames.class_reads of every class
+        self.unseen: set[ast.Name] = set()  # what a class body's comprehensions read past the class
+        self.either: dict[ast.expr, Reference] = {}  # a read of a class's name -> the module's, which it may be too
 
     def walk(self, node: ast.AST, frames: tuple[_Frame, ...]) -> None:
         match node:
@@ -479,6 +482,9 @@ class _ReferenceWalk:
         frames = inner
         table = self._child(frames[-1].table, node.name, node.lineno, symtable.SymbolTableType.CLASS)
         frame = _Frame(table, (*frames[-1].path, node.name), table, -1)
+        self.early.update(rename_ownnames.class_reads(node))
+        for comprehension in _class_scope_comprehensions(node):
+            self.unseen.update(n for n in _inner_reads(comprehension, frozenset()) if isinstance(n, ast.Name))
         for statement in node.body:
             self.walk(statement, (*frames, frame))
 
@@ -567,28 +573,39 @@ class _ReferenceWalk:
             return Binding(base, (), name)
         return Unresolved(bound, "external", f"{base}.{name}")
 
-    def resolve(self, name: str, frames: tuple[_Frame, ...], annotation: bool) -> Reference:
-        frame = frames[-1]
+    def resolve(self, node: ast.Name, frames: tuple[_Frame, ...], annotation: bool) -> Reference:
+        frame, name = frames[-1], node.id
         symbol = _lookup(frame.table, name)
         kind = frame.table.get_type()
         if annotation or kind == symtable.SymbolTableType.TYPE_PARAMETERS:
-            return self._annotation_scope(frames, name)
+            return self._annotation_scope(frames, node)
         if symbol is None or kind == symtable.SymbolTableType.MODULE:
             return self._global(name)
         if kind == symtable.SymbolTableType.CLASS:
             if symbol.is_local():
-                return self._bound(frame, name)
+                return self._class_scope(frames, node)
         elif symbol.is_parameter() or symbol.is_local():
             return self._bound(frame, name)
         if symbol.is_free() or symbol.is_nonlocal():
             return self._enclosing(frames[:-1], name)
         return self._global(name)
 
-    def _annotation_scope(self, frames: tuple[_Frame, ...], name: str) -> Reference:
+    def _class_scope(self, frames: tuple[_Frame, ...], node: ast.Name) -> Reference:
+        """A name a class body reads that the class binds: the module's where the class has not bound it yet, past the
+        functions around it; both where it may have; and what the scopes around see where a comprehension reads it."""
+        if node in self.unseen:
+            return self._enclosing(frames[:-1], node.id)
+        if self.early.get(node):
+            return self._global(node.id)
+        if node in self.early:
+            self.either[node] = self._global(node.id)
+        return self._bound(frames[-1], node.id)
+
+    def _annotation_scope(self, frames: tuple[_Frame, ...], node: ast.Name) -> Reference:
         """A name an annotation scope reads (an annotation, a type alias's value, a type parameter's bound, constraints
         or default, a generic class's bases): its own type parameters, then the namespace of the class it is written
         in, then the enclosing functions, then the module (PEP 695)."""
-        k = len(frames)
+        k, name = len(frames), node.id
         while frames[k - 1].table.get_type() == symtable.SymbolTableType.TYPE_PARAMETERS:
             symbol = _lookup(frames[k - 1].table, name)
             if symbol is not None and symbol.is_local():
@@ -597,7 +614,7 @@ class _ReferenceWalk:
         frame = frames[k - 1]
         symbol = _lookup(frame.table, name)
         if frame.table.get_type() == symtable.SymbolTableType.CLASS and symbol is not None and symbol.is_local():
-            return self._bound(frame, name)
+            return self._class_scope(frames[:k], node)
         return self._enclosing(frames[:k], name)
 
     def _enclosing(self, frames: tuple[_Frame, ...], name: str) -> Reference:
@@ -638,15 +655,24 @@ class _ReferenceWalk:
         return Binding(self.module.module, frame.path, name, frame.holder)
 
 
-def _name_references(index: dict[str, PyModule], module: str) -> tuple[dict[ast.expr, Reference], list[ast.Attribute]]:
-    """Every ast.Name of the module resolved, and every ast.Attribute the walk saw, in walk order."""
+@dataclasses.dataclass(frozen=True)
+class _Names:
+    """One module's names resolved: every ast.Name with what it denotes, and beside it the module's name where a class
+    body reads one of its own that it may not have bound yet; and every ast.Attribute the walk saw, in walk order."""
+
+    found: dict[ast.expr, Reference]
+    either: dict[ast.expr, Reference]
+    attributes: list[ast.Attribute]
+
+
+def _name_references(index: dict[str, PyModule], module: str) -> _Names:
     walker = _ReferenceWalk(index, index[module])
     for statement in walker.module.tree.body:
         walker.walk(statement, (walker.top,))
     found: dict[ast.expr, Reference] = {}
     for node, frames, annotation in walker.names:
-        found[node] = walker.resolve(node.id, frames, annotation)
-    return found, walker.attributes
+        found[node] = walker.resolve(node, frames, annotation)
+    return _Names(found, walker.either, walker.attributes)
 
 
 # The expressions that open a scope of their own, or (a comprehension, inlined) bind names, where the walk would read
@@ -827,15 +853,20 @@ class Hierarchy:
 
     def __init__(self, index: dict[str, PyModule]) -> None:
         self.index = index
-        self._names: dict[str, dict[ast.expr, Reference]] = {}
+        self._names: dict[str, _Names] = {}
         self._mro: dict[Binding, tuple[Binding, ...]] = {}
 
+    def resolved(self, module: str) -> _Names:
+        if module not in self._names:
+            self._names[module] = _name_references(self.index, module)
+        return self._names[module]
+
     def names(self, module: str) -> dict[ast.expr, Reference]:
-        found = self._names.get(module)
-        if found is None:
-            found, _ = _name_references(self.index, module)
-            self._names[module] = found
-        return found
+        return self.resolved(module).found
+
+    def either(self, module: str) -> dict[ast.expr, Reference]:
+        """The names a class body reads that may be the module's as well as the class's, each with the module's."""
+        return self.resolved(module).either
 
     def is_class(self, reference: Reference | None) -> bool:
         if not isinstance(reference, Binding) or reference.holder >= 0 or reference.module not in self.index:
@@ -965,8 +996,7 @@ def references(
     import) or an absent attribute → absent (an object outside the repo, not a repo member); anything else
     Unresolved(attr, "attribute")."""
     hierarchy = hierarchy or Hierarchy(index)
-    found, attributes = _name_references(index, module)
-    hierarchy._names.setdefault(module, dict(found))
+    found = dict(hierarchy.names(module))
     done: set[int] = set()
 
     def attribute(node: ast.Attribute) -> Reference | None:
@@ -995,7 +1025,7 @@ def references(
             found[node] = reference
         return reference
 
-    for node in attributes:
+    for node in hierarchy.resolved(module).attributes:
         attribute(node)
     return found
 

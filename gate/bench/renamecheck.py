@@ -630,8 +630,11 @@ class _Rewrites:
     def collect(self) -> list[tuple[ast.AST, str, str]]:
         refs = rename_scopes.references(self.index, self.module, self.hierarchy)
         variables = self.comprehension_keys(refs)
+        either = self.hierarchy.either(self.module)
         for node, reference in refs.items():
             key = variables.get(node) or self.key(reference)
+            if node in either:
+                key = f"{key} or {self.key(either[node])}"
             self.found.append((node, "id" if isinstance(node, ast.Name) else "attr", key))
         for statement in self.index[self.module].tree.body:
             self.walk(statement, (), "module")
