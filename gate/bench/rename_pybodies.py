@@ -116,9 +116,12 @@ class _Reach:
 
     def handed(self, module: str, node: ast.AST) -> list[tuple[str, int]]:
         """The same, without a class that a node only reads a member of: `Case.want` gives nobody the class, while
-        `Case` alone, or an attribute the repository does not define on it (`Case.mro`), may."""
+        `Case` alone, or an attribute the repository does not define on it (`Case.mro`), may. A `del` of the name only
+        unbinds it."""
         if id(node) not in self._handed:
-            targets = self._targets(module, node)
+            targets = [
+                (n, t) for n, t in self._targets(module, node) if not isinstance(getattr(n, "ctx", None), ast.Del)
+            ]
             resolved = {id(inner) for inner, _ in targets}
             attributes = [n for n in ast.walk(node) if isinstance(n, ast.Attribute)]
             read_on = {id(attribute.value) for attribute in attributes if id(attribute) in resolved}
@@ -593,14 +596,15 @@ class _Users:
         return self.reach.from_keys((), [(e.module, part) for e in elements for part in e.parts()])
 
     def _follow_members(self) -> None:
-        """A member runs without a listed test too when one of the others may read it by its name alone, or runs it as
-        the override of one it reaches, and what the member calls is theirs then. A member so found may read more of
-        them, so this goes on until it finds none. A listed test is followed as any other member: one that another
-        test runs hands it what it uses."""
+        """A member runs without a listed test too when one of the others may read it by its name alone, on an instance
+        of its class, and what the member calls is theirs then: an override is read so by the base's helper the others
+        run on that class, and not by one they run on another. A member so found may read more of them, so this goes
+        on until it finds none. A listed test is followed as any other member: one that another test runs hands it
+        what it uses."""
         known = {id(e) for e in self.others}
         left = [e for e in self.sides.everyone[self.side] if e.owner and id(e) not in known]
         while left := [e for e in left if e.key not in self.followed and self.of_others.isdisjoint(e.names)]:
-            found = {e.key: use for e in left if (use := self.unnamed_use(e)) is not None}
+            found = {e.key: use for e in left if (use := self.by_name(e)) is not None}
             if not found:
                 return
             self.followed |= found
