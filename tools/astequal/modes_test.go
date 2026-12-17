@@ -16,7 +16,7 @@ func modeChangedRepo(t *testing.T, change func(tool string) error) (dir, before 
 	if err := change(filepath.Join(dir, "tool.sh")); err != nil {
 		t.Fatal(err)
 	}
-	before = gitIn(t, dir, "rev-parse", "HEAD")
+	before = headOf(t, dir)
 	writeFiles(t, dir, renamesRenamed("<"))
 	return dir, before
 }

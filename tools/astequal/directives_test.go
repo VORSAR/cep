@@ -28,7 +28,7 @@ func wantDirectiveMoveThroughCLI(t *testing.T, directive string, exit int, stdou
 	t.Helper()
 	declaring := "package p\n\n" + directive + "\nvar S string\n"
 	dir := gitRepo(t, src("go.mod", tinyModule, "p/a.go", declaring, "p/old.go", "package p\n\nvar O = 1\n"))
-	before := gitIn(t, dir, "rev-parse", "HEAD")
+	before := headOf(t, dir)
 	after := commitFiles(t, dir, src("p/new.go", "package p\n\nvar O = 1\n", renamesMapPath,
 		`{"schema": 1, "commit": "refactor(p): old.go -> new.go", "files": [{"from": "p/old.go", "to": "p/new.go"}]}`+"\n"),
 		"p/old.go")
@@ -117,7 +117,7 @@ func TestRenamedGenerateIdentifierThroughCLIRefused(t *testing.T) {
 		return "package p\n\n//go:generate stringer -type=Old\ntype " + name + " int\n"
 	}
 	dir := gitRepo(t, src("go.mod", tinyModule, "p/a.go", source("Old")))
-	before := gitIn(t, dir, "rev-parse", "HEAD")
+	before := headOf(t, dir)
 	after := commitFiles(t, dir, src("p/a.go", source("New"), renamesMapPath, renamesMapBody))
 	wantRenamesExit(t, dir, 2, "astequal: go[0]: a //go:embed or //go:generate line names Old\nastequal: refused\n", "",
 		renamesMapPath, before, after)
@@ -136,7 +136,7 @@ func TestRenamedUnbuiltDirectiveNamesFileThroughCLIRefused(t *testing.T) {
 		t.Helper()
 		dir := gitRepo(t, src("go.mod", tinyModule, "p/a.go", "package p\n\nvar S string\n",
 			"p/gen.go", unbuiltGenerator(directive), "p/old.go", "package p\n\nvar O = 1\n"))
-		before := gitIn(t, dir, "rev-parse", "HEAD")
+		before := headOf(t, dir)
 		after := commitFiles(t, dir, src("p/new.go", "package p\n\nvar O = 1\n", renamesMapPath,
 			`{"schema": 1, "commit": "refactor(p): old.go -> new.go", "files": [{"from": "p/old.go", "to": "p/new.go"}]}`+
 				"\n"), "p/old.go")
@@ -152,7 +152,7 @@ func TestRenamedUnbuiltDirectiveNamesIdentifierThroughCLIRefused(t *testing.T) {
 	t.Parallel()
 	dir := gitRepo(t, src("go.mod", tinyModule, "p/a.go", "package p\n\ntype Old int\n",
 		"p/gen.go", unbuiltGenerator("//go:generate stringer -type=Old")))
-	before := gitIn(t, dir, "rev-parse", "HEAD")
+	before := headOf(t, dir)
 	after := commitFiles(t, dir, src("p/a.go", "package p\n\ntype New int\n", renamesMapPath, renamesMapBody))
 	wantRenamesExit(t, dir, 2, "astequal: go[0]: a //go:embed or //go:generate line names Old\nastequal: refused\n", "",
 		renamesMapPath, before, after)

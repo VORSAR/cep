@@ -63,7 +63,7 @@ func projectGoldenRepo(t *testing.T, baseSource, baseGolden, headSource, headGol
 ) {
 	t.Helper()
 	dir = gitRepo(t, src("go.mod", tinyModule, "p/p.go", baseSource, goldenPath, baseGolden))
-	base = gitIn(t, dir, "rev-parse", "HEAD")
+	base = headOf(t, dir)
 	head = commitFiles(t, dir, src("p/p.go", headSource, goldenPath, headGolden, sidecarPath, sidecar,
 		registryPath, regenerationRegistry))
 	return dir, base, head
@@ -122,7 +122,7 @@ func TestProjectGoldenModeSkipsEntriesOutsideTheGolden(t *testing.T) {
 	// the golden's alone, Alpha renamed Gamma on both sides.
 	dir := gitRepo(t, src("go.mod", tinyModule, "p/p.go", alphaBetaSource, goldenPath, alphaBetaGolden,
 		"q/q.go", "package q\n\n// Old is q's one declaration.\nfunc Old() {}\n"))
-	base := gitIn(t, dir, "rev-parse", "HEAD")
+	base := headOf(t, dir)
 	sidecar := `{"schema": 1, "rows": [{"id": "G5-183", "entries": [` +
 		`{"lang": "go", "pkg": "example.com/m/q", "object": "Helper", "to": "Assist"}, ` +
 		`{"lang": "go", "pkg": "example.com/m/p", "object": "Alpha", "to": "Gamma"}]}]}` + "\n"

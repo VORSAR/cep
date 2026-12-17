@@ -30,7 +30,7 @@ func refusedAtStartup(side string) string {
 func kindRepo(t *testing.T, before, after []string, mapBody string) (dir, from, to string) {
 	t.Helper()
 	dir = gitRepo(t, filesOf(before))
-	from = gitIn(t, dir, "rev-parse", "HEAD")
+	from = headOf(t, dir)
 	files, deleted := filesOf(after), []string(nil)
 	for name := range filesOf(before) {
 		if _, held := files[name]; !held {

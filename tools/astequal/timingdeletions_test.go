@@ -165,7 +165,7 @@ func timingRemovalRepo(t *testing.T, after string) (int, string) {
 	dir := gitRepo(t, src("go.mod", "module github.com/vorsar/cep\n\ngo 1.27\n", "p/p.go", "package p\n",
 		"p/a_test.go", removalKeepFile,
 		"p/dup_test.go", removalDupFile, "gate/timing.json", timingList("p TestKeep", "p TestDup")))
-	before := gitIn(t, dir, "rev-parse", "HEAD")
+	before := headOf(t, dir)
 	const mapBody = `{"schema": 2, "commit": "test(p): TestDup is removed", "removed": [{` +
 		`"id": "go:github.com/vorsar/cep/p.TestDup", "what": "test", "proof": {` +
 		`"plants": ["docs/sprints/s1-1c-13-plants/TG-1.json"]}}]}` + "\n"
@@ -196,7 +196,7 @@ func TestRenameCommitChangingTheTimingListUnlistedIsRefusedAsBefore(t *testing.T
 	}
 	dir := gitRepo(t, src("go.mod", tinyModule, "p/p.go", "package p\n", "p/a_test.go", file("TestOld"),
 		"gate/timing.json", timingList("p TestOld")))
-	before := gitIn(t, dir, "rev-parse", "HEAD")
+	before := headOf(t, dir)
 	const mapBody = `{"schema": 2, "commit": "refactor(p): TestOld -> TestNew", ` +
 		`"go": [{"pkg": "example.com/m/p", "object": "TestOld", "to": "TestNew"}]}` + "\n"
 	after := commitFiles(t, dir, src("p/a_test.go", file("TestNew"), "gate/timing.json", timingList("p TestNew"),

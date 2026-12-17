@@ -191,7 +191,7 @@ func literalsOnlyRepo(t *testing.T, afterMessage, entries string) (int, string) 
 			"\")\n}\n\nfunc TestY(t *testing.T) {\n\tt.Fatal(\"second G8-41 check\")\n}\n"
 	}
 	dir := gitRepo(t, src("go.mod", tinyModule, "p/p.go", "package p\n", "p/x_test.go", file("check G8-41 failed")))
-	before := gitIn(t, dir, "rev-parse", "HEAD")
+	before := headOf(t, dir)
 	mapBody := `{"schema": 2, "commit": "test(p): failure messages without history ids", "literals": [` + entries +
 		"]}\n"
 	after := commitFiles(t, dir, src("p/x_test.go", file(afterMessage), kindMapPath, mapBody))
@@ -224,7 +224,7 @@ func dataLiteralsOnlyRepo(t *testing.T, message string) (int, string) {
 	t.Helper()
 	dir := gitRepo(t, src("go.mod", tinyModule, "p/p.go", "package p\n", "p/data.json",
 		`{"message": "check G8-41 failed"}`+"\n"))
-	before := gitIn(t, dir, "rev-parse", "HEAD")
+	before := headOf(t, dir)
 	mapBody := `{"schema": 2, "commit": "test(p): messages without history ids", "literals": [` +
 		`{"file": "p/data.json", "line": 1, "from": "G8-41", "to": "the drain"}]}` + "\n"
 	after := commitFiles(t, dir, src("p/data.json", `{"message": "`+message+`"}`+"\n", kindMapPath, mapBody))

@@ -26,7 +26,7 @@ func filesOf(pairs []string) map[string][]byte {
 func movedRepo(t *testing.T, before, after []string, mapBody string) (dir, from, to string) {
 	t.Helper()
 	dir = gitRepo(t, filesOf(before))
-	from = gitIn(t, dir, "rev-parse", "HEAD")
+	from = headOf(t, dir)
 	return dir, from, commitMove(t, dir, before, after, mapBody)
 }
 
@@ -91,7 +91,7 @@ func TestRenamesMovedFileModeChangedRefused(t *testing.T) {
 	const refused = "astequal: p/b.go: its mode changed (100644 → 100755); a rename never changes one\nastequal: refused\n"
 	before := movedFile("p/z.go", body)
 	dir := gitRepo(t, filesOf(before))
-	from := gitIn(t, dir, "rev-parse", "HEAD")
+	from := headOf(t, dir)
 	old, moved := filepath.Join(dir, "p", "z.go"), filepath.Join(dir, "p", "b.go")
 	if err := os.Rename(old, moved); err != nil {
 		t.Fatal(err)
