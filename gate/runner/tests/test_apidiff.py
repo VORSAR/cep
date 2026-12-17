@@ -129,27 +129,21 @@ class Apidiff(support.GateTest):
 
 
 class ApidiffPackageRemovalAndModuleRename(support.GateTest):
+    # Borrowed helpers only: inheriting Apidiff would run its tests again here.
+    commit = Apidiff.commit
+    stdout = Apidiff.stdout
+
     def setUp(self):
         super().setUp()
         self.toolchain.dirs = [support.tool_bin("go")]
 
-    def commit(self, message: str) -> None:
-        self.git("add", "-A")
-        self.git(*IDENTITY, "commit", "-q", "-m", message)
-
     def base(self, *, with_q: bool = False) -> None:
-        self.track("go.mod", throwaway_module())
-        self.track("go.sum", real("go.sum"))
-        # the apidiff tool lives in gate/proofs/go.mod: the row resolves it there
-        self.track("gate/proofs/go.mod", real("gate/proofs/go.mod"))
-        self.track("gate/proofs/go.sum", real("gate/proofs/go.sum"))
-        self.track("p/p.go", BASE)
-        golden = "p F func func F()\n"
+        """Apidiff's base, with the package q beside p when asked, then the branch the change goes on."""
+        Apidiff.base(self)
         if with_q:
             self.track("q/q.go", "package q\n\n// H is q's one function.\nfunc H() {}\n")
-            golden += "q H func func H()\n"
-        self.track(GOLDEN, golden)
-        self.commit("base")
+            self.track(GOLDEN, "p F func func F()\nq H func func H()\n")
+            self.commit("add q")
         self.git("checkout", "-q", "-b", "change")
         self.git("branch", "-f", "main", "HEAD")
 
@@ -164,9 +158,6 @@ class ApidiffPackageRemovalAndModuleRename(support.GateTest):
         )
         self.run_rows([row])
         return self.reason("apidiff")
-
-    def stdout(self) -> str:
-        return self.row_file("lint", "apidiff", "stdout").decode("utf-8", errors="replace")
 
     def test_removed_package_with_golden_changed_passes(self):
         # A removed package with its golden file changed is compared and passes: the removal is incompatible, and the

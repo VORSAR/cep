@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the apidiff tests on a removed package and a renamed module build on Apidiff's base, commit and output",
+  "changed": [
+    {
+      "id": "py:gate.runner.tests.test_apidiff.ApidiffPackageRemovalAndModuleRename.test_removed_package_with_golden_changed_passes",
+      "finding": "G8-40",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-128.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "gate/runner/tests/test_apidiff.py:175",
+            "reason": "a git command of the test's own set-up, which fails only when git itself does; no change of the code under test reaches it"
+          },
+          {
+            "unit": "gate/runner/tests/test_apidiff.py:176",
+            "reason": "a git command of the test's own set-up, which fails only when git itself does; no change of the code under test reaches it"
+          },
+          {
+            "unit": "gate/runner/tests/test_apidiff.py:178",
+            "reason": "a git command of the test's own set-up, which fails only when git itself does; no change of the code under test reaches it"
+          },
+          {
+            "unit": "gate/runner/tests/test_apidiff.py:179",
+            "reason": "runs the row and waits for it, which can only error or time out, never fail; the assertions on its reason below have their plants"
+          }
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_apidiff.ApidiffPackageRemovalAndModuleRename.test_removed_package_without_golden_names_the_removal",
+      "finding": "G8-40",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-128.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "gate/runner/tests/test_apidiff.py:187",
+            "reason": "a git command of the test's own set-up, which fails only when git itself does; no change of the code under test reaches it"
+          },
+          {
+            "unit": "gate/runner/tests/test_apidiff.py:188",
+            "reason": "a git command of the test's own set-up, which fails only when git itself does; no change of the code under test reaches it"
+          },
+          {
+            "unit": "gate/runner/tests/test_apidiff.py:189",
+            "reason": "a git command of the test's own set-up, which fails only when git itself does; no change of the code under test reaches it"
+          },
+          {
+            "unit": "gate/runner/tests/test_apidiff.py:190",
+            "reason": "runs the row and waits for it, which can only error or time out, never fail; the assertions on its reason below have their plants"
+          }
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_apidiff.ApidiffPackageRemovalAndModuleRename.test_renamed_module_is_compared_not_a_tool_failure",
+      "finding": "G8-40",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-128.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "gate/runner/tests/test_apidiff.py:199",
+            "reason": "a git command of the test's own set-up, which fails only when git itself does; no change of the code under test reaches it"
+          },
+          {
+            "unit": "gate/runner/tests/test_apidiff.py:201",
+            "reason": "a git command of the test's own set-up, which fails only when git itself does; no change of the code under test reaches it"
+          },
+          {
+            "unit": "gate/runner/tests/test_apidiff.py:202",
+            "reason": "runs the row and waits for it, which can only error or time out, never fail; the assertions on its reason below have their plants"
+          }
+        ]
+      }
+    }
+  ]
+}
