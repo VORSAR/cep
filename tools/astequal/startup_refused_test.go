@@ -7,10 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
-
-	"github.com/vorsar/cep/tools/archcheck/startupfx"
 )
 
 // The start-up precondition (startupRefusals) is what refuses a move whose source, destination or any other package
@@ -83,15 +80,6 @@ func unnest(t *testing.T, line string) (int, string) {
 	return i, strings.ReplaceAll(line, fmt.Sprintf("%s/c%d/", modulePath, i), modulePath+"/")
 }
 
-// judgedLibraries is a Loader the tests that judge a start-up take in turn: the library packages every module of
-// theirs links are type-checked once for all of them, and each test's own module is loaded alone.
-type judgedLibraries struct {
-	mu     sync.Mutex
-	loader *startupfx.Loader
-}
-
-var sharedLibraries = sync.OnceValue(func() *judgedLibraries { return &judgedLibraries{loader: startupfx.NewLoader()} })
-
 // startupLines are the precondition's refusals of two modules, as "<side> <file>: <what it does>".
 func startupLines(t *testing.T, before, after map[string][]byte) []string {
 	t.Helper()
@@ -102,7 +90,7 @@ func startupLines(t *testing.T, before, after map[string][]byte) []string {
 	}{{"before", before}, {"after", after}} {
 		dir := t.TempDir()
 		writeFiles(t, dir, s.files)
-		lines, err := judgeShared(s.name, dir)
+		lines, err := sideStartupRefusals(proverOf(t).judge, s.name, &side{}, dir)
 		if err != nil {
 			t.Fatalf("the %s side: %v", s.name, err)
 		}
@@ -116,14 +104,6 @@ func startupLines(t *testing.T, before, after map[string][]byte) []string {
 		refused[i] = refusalPlace.ReplaceAllString(line, "$1 $2: ")
 	}
 	return refused
-}
-
-// judgeShared judges the module at dir as the side name with the shared libraries.
-func judgeShared(name, dir string) ([]string, error) {
-	l := sharedLibraries()
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return sideStartupRefusals(l.loader, name, &side{}, dir)
 }
 
 // builderCase is a test file p/data_test.go of package p_test, holding body after imports at both sides, and the
