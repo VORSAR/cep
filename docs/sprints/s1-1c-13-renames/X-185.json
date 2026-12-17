@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the nets of the ruff pin's waiver tests and the generated-header test, moved to test_suppressions",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-21a",
+      "field": "py",
+      "from": "gate.runner.tests.test_breakit_s11c2.RuffPinReadsEveryWaiver.test_a_top_level_ignore_is_red",
+      "to": "gate.runner.tests.test_suppressions.RuffPinReadsEveryWaiver.test_a_top_level_ignore_is_red"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-21b",
+      "field": "py",
+      "from": "gate.runner.tests.test_breakit_s11c2.RuffPinReadsEveryWaiver.test_a_top_level_extend_ignore_is_red",
+      "to": "gate.runner.tests.test_suppressions.RuffPinReadsEveryWaiver.test_a_top_level_extend_ignore_is_red"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-21c",
+      "field": "py",
+      "from": "gate.runner.tests.test_breakit_s11c2.RuffPinReadsEveryWaiver.test_a_top_level_per_file_ignores_is_red",
+      "to": "gate.runner.tests.test_suppressions.RuffPinReadsEveryWaiver.test_a_top_level_per_file_ignores_is_red"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-21d",
+      "field": "py",
+      "from": "gate.runner.tests.test_breakit_s11c2.RuffPinReadsEveryWaiver.test_a_waiver_in_an_extended_file_is_red",
+      "to": "gate.runner.tests.test_suppressions.RuffPinReadsEveryWaiver.test_a_waiver_in_an_extended_file_is_red"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-38",
+      "field": "py",
+      "from": "gate.runner.tests.test_breakit_s11c2.GeneratedHeaderIsAnExemption.test_a_generated_header_is_read",
+      "to": "gate.runner.tests.test_suppressions.GeneratedHeaderIsAnExemption.test_a_generated_header_is_read"
+    }
+  ]
+}
