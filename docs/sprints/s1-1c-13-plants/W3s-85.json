@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-85#0",
+      "assertion": "gate/runner/tests/test_parts.py:246",
+      "file": "gate/runner/aging.py",
+      "find": "    if path != allowlists.DECISIONS:\n",
+      "replace": "    if path not in (allowlists.DECISIONS, \"docs/reviews/s1-1c-5-breakit-qa.md\"):\n",
+      "before": {
+        "py": "gate.runner.tests.test_parts.OnlyDecisionsMd.test_a_forward_moved_with_a_decision_outside_decisions_md_is_red"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_parts.OnlyDecisionsMd.test_a_forward_moved_with_a_decision_outside_decisions_md_is_red"
+      },
+      "successor": "gate/runner/tests/test_parts.py:246"
+    },
+    {
+      "id": "W3s-85#1",
+      "assertion": "gate/runner/tests/test_parts.py:249",
+      "file": "gate/runner/aging.py",
+      "find": "    if path != allowlists.DECISIONS:\n",
+      "replace": "    if path == allowlists.DECISIONS:\n",
+      "before": {
+        "py": "gate.runner.tests.test_parts.OnlyDecisionsMd.test_a_forward_moved_with_a_decision_in_decisions_md_is_green"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_parts.OnlyDecisionsMd.test_a_forward_moved_with_a_decision_in_decisions_md_is_green"
+      }
+    },
+    {
+      "id": "W3s-85#2",
+      "assertion": "gate/runner/tests/test_parts.py:283",
+      "file": "gate/runner/aging.py",
+      "find": "    if path != allowlists.DECISIONS:\n",
+      "replace": "    if path not in (allowlists.DECISIONS, \"docs/sprints/s1-1c-5-record.md\"):\n",
+      "before": {
+        "py": "gate.runner.tests.test_parts.Caps.test_a_cap_raised_with_a_decision_outside_decisions_md_is_red"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_parts.Caps.test_a_cap_raised_with_a_decision_outside_decisions_md_is_red"
+      }
+    },
+    {
+      "id": "W3s-85#3",
+      "assertion": "gate/runner/tests/test_parts.py:284",
+      "file": "gate/runner/aging.py",
+      "find": "    if path != allowlists.DECISIONS:\n",
+      "replace": "    if path:\n",
+      "before": {
+        "py": "gate.runner.tests.test_parts.Caps.test_a_cap_raised_with_a_decision_outside_decisions_md_is_red"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_parts.Caps.test_a_cap_raised_with_a_decision_outside_decisions_md_is_red"
+      }
+    }
+  ]
+}
