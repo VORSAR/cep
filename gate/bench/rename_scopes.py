@@ -878,6 +878,25 @@ def class_node(tree: ast.Module, path: tuple[str, ...]) -> ast.ClassDef | None:
     return found if isinstance(found, ast.ClassDef) else None
 
 
+def made_by(cls: ast.ClassDef, maker: str) -> list[ast.expr]:
+    """What a class body makes a method of by a call of classmethod, staticmethod or property (`made =
+    classmethod(made)`), which is what the decorator writes."""
+    values = [s.value for s in cls.body if isinstance(s, (ast.Assign, ast.AnnAssign)) and s.value is not None]
+    return [
+        call.args[0]
+        for value in values
+        for call in ast.walk(value)
+        if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == maker and call.args
+    ]
+
+
+def is_static(cls: ast.ClassDef, method: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Whether a method of a class is, or is made into, a static one: its first parameter is what a caller gives it."""
+    pairs = [(d, "staticmethod") for d in method.decorator_list]
+    pairs += [(given, method.name) for given in made_by(cls, "staticmethod")]
+    return any(isinstance(node, ast.Name) and node.id == name for node, name in pairs)
+
+
 class Hierarchy:
     """Every repo class's repo bases and method resolution order, each module's names resolved once. A
     class is named by its Binding (the scope that binds it and its name)."""
@@ -1023,9 +1042,8 @@ class Hierarchy:
         for statement in node.body if node is not None else []:
             if not isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)) or statement.name != method:
                 continue
-            static = any(isinstance(d, ast.Name) and d.id == "staticmethod" for d in statement.decorator_list)
             parameters = [*statement.args.posonlyargs, *statement.args.args]
-            if not static and parameters and parameters[0].arg == reference.name:
+            if not is_static(node, statement) and parameters and parameters[0].arg == reference.name:
                 return cls
         return None
 

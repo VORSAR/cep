@@ -342,9 +342,8 @@ def receiver_class(repo: RepoClasses, binding: rename_scopes.Binding) -> rename_
         return None
     for method in node.body:
         if isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)) and method.name == binding.scope[-1]:
-            static = any(isinstance(d, ast.Name) and d.id == "staticmethod" for d in method.decorator_list)
             arguments = [*method.args.posonlyargs, *method.args.args]
-            if not static and arguments and arguments[0].arg == binding.name:
+            if not rename_scopes.is_static(node, method) and arguments and arguments[0].arg == binding.name:
                 return owner
     return None
 
