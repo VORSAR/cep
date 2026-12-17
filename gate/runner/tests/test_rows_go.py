@@ -31,8 +31,8 @@ STRESS_HEADROOM_S = 120
 # 46115572270 and 46116481578. cpu's is the row's whole time, an upper bound for each of its two go invocations. A row
 # no nightly has run yet holds a local wall (its package's go test -race -count=20 on the pinned go, the slower of two
 # runs; a busy machine takes longer) until a nightly records CI's. race-astequal, which runs at T4, has no whole run on
-# CI yet: in CI's race row (run 49991950142) go's 10 minutes ended it with 1,209 of its 1,594 tests done, counting each
-# subtest and no test that holds some. In a whole local run those take 68 % of the suite's test time: 600 s / 0.68.
+# CI yet: its 242 s on a quiet local machine, held to two CPUs as CI's unit row is, are scaled to CI. One and the same
+# suite, with no race detector, took 222 s in that row (run 49991950142) and 236 s on that machine: 242 s x 222 / 236.
 # Each row's go -timeout must be at least 3 x its entry (RaceStressBudget).
 SLOWEST_CI_S = {
     "cpu": 37.7,
@@ -46,14 +46,14 @@ SLOWEST_CI_S = {
     "race-stress-event": 981.9,
     "race-stress-plan": 25.3,
     "race-stress-scenario": 19.6,
-    "race-astequal": 884.0,
+    "race-astequal": 228.0,
 }
 # The test-order row's slowest recorded CI time, in seconds (nightly run 49778374366), and two parts that run did not
-# have, each an upper bound from the go test times in CI's unit row (run 49743061031). A test's panic ended each of
-# tools/astequal's five shuffled runs early there: at most five whole runs, 5 x 86 s. And the packages of at most 60
-# tests ran in five orders, not nine: four more runs of them all, 7 s each time one after another. The row watchdog
-# (timeout_s) must be at least 3 x this.
-SLOWEST_TEST_ORDER_S = 484.9 + 5 * 86 + 4 * 7
+# have, each an upper bound. A test's panic ended each of tools/astequal's five shuffled runs early there: at most five
+# whole runs, 5 x 111 s, one being 117 s on a quiet local machine, scaled to CI as race-astequal's entry is. And the
+# packages of at most 60 tests ran in five orders, not nine: four more runs of them all, 7 s each time one after another
+# by the go test times in CI's unit row (run 49743061031). The row watchdog (timeout_s) must be at least 3 x this.
+SLOWEST_TEST_ORDER_S = 484.9 + 5 * 111 + 4 * 7
 # The pytests row's slowest recorded run in the nightly test job on macOS, in seconds (run 46124883543). It has no go
 # -timeout: its row watchdog (timeout_s) must be at least 3 x this.
 SLOWEST_MACOS_PYTESTS_S = 418.6

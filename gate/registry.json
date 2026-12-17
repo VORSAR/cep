@@ -1127,7 +1127,7 @@
         "T4"
       ],
       "blocking": true,
-      "timeout_s": 2880,
+      "timeout_s": 1080,
       "needs": [],
       "scope": [
         "prod",
@@ -1147,7 +1147,7 @@
         "-X",
         "utf8",
         "gate/runner/rows/race.py",
-        "--timeout=45m",
+        "--timeout=15m",
         "./tools/astequal"
       ]
     },
