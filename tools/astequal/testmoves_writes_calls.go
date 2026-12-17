@@ -16,23 +16,27 @@ func (w *useWalk) called(e ast.Expr, x *ast.CallExpr) ast.Expr {
 		return w.runs(e, x)
 	case isTuple:
 		w.use.refuses("hands the results of " + types.ExprString(e) + " to " + types.ExprString(x.Fun))
-		return nil
 	case tv.IsType():
 		return x
 	case tv.IsBuiltin():
 		return w.builtin(e, i, x)
 	case fn == nil:
 		w.give(e, x.Fun)
-		return nil
-	case !w.r.inModule(fn):
-		return w.library(fn, e, i, x)
+	case w.r.inModule(fn):
+		w.pass(fn, e, i-w.receivers(x))
+	default:
+		return w.library(fn, e, i-w.receivers(x), x)
 	}
-	if sel, isSel := ast.Unparen(x.Fun).(*ast.SelectorExpr); isSel && w.rc.info.Selections[sel] != nil &&
-		w.rc.info.Selections[sel].Kind() == types.MethodExpr {
-		i-- // the first argument is the receiver
-	}
-	w.pass(fn, e, i)
 	return nil
+}
+
+// receivers are the arguments of x before the parameters of what it calls: the receiver of a method named by its type.
+func (w *useWalk) receivers(x *ast.CallExpr) int {
+	sel, isSel := ast.Unparen(x.Fun).(*ast.SelectorExpr)
+	if isSel && w.rc.info.Selections[sel] != nil && w.rc.info.Selections[sel].Kind() == types.MethodExpr {
+		return 1
+	}
+	return 0
 }
 
 // runs follows the function e, which x calls. What one of sync's Once functions made gives every caller the same
