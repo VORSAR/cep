@@ -1,0 +1,13 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the net of the digest-mismatch naming test now in test_candidate",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-8",
+      "field": "py",
+      "from": "gate.canary.tests.test_f1_feeds.BuildNamesTheSeamsErrors.test_digest_mismatch_from_the_real_seam_is_named",
+      "to": "gate.canary.tests.test_candidate.BuildNamesTheSeamsErrors.test_digest_mismatch_from_the_real_seam_is_named"
+    }
+  ]
+}
