@@ -555,7 +555,7 @@
       ],
       "proofs": [
         {
-          "path": "gate/proofs/drivers/test_api_planted.py",
+          "path": "gate/proofs/drivers/test_apipartition_clockgolden_apidiff_planted.py",
           "cases": 4
         }
       ],
@@ -581,7 +581,7 @@
       ],
       "proofs": [
         {
-          "path": "gate/proofs/drivers/test_api_planted.py",
+          "path": "gate/proofs/drivers/test_apipartition_clockgolden_apidiff_planted.py",
           "cases": 4
         }
       ],
@@ -609,7 +609,7 @@
       ],
       "proofs": [
         {
-          "path": "gate/proofs/drivers/test_api_planted.py",
+          "path": "gate/proofs/drivers/test_apipartition_clockgolden_apidiff_planted.py",
           "cases": 4
         }
       ],

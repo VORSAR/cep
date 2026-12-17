@@ -45,7 +45,7 @@ PY_TIMEOUT_S = 300.0  # the Python listing: every test module imported, none run
 # its own: a base, the headroom of a slower CI runner, plus the budget of its kind (py_module_timeout_s). So a module
 # that hangs is named when its cap ends, whatever the number of modules. A gate test module runs in seconds; the
 # slowest that import testlist take 72 s (test_testlist) on a laptop. A proof driver runs whole nested gate runs:
-# test_smells_planted takes 251 s, test_api_planted 40 s on a laptop, and on CI each driver ends within its proofs
+# test_smells_planted takes 251 s, the API rows' driver 40 s on a laptop, and on CI each driver ends within its proofs
 # row's 600 s while sharing the runner with the row's other drivers. 900 s is a driver test's own ceiling
 # (gate/proofs/drivers/support.py).
 PY_RUN_BASE_S = 300.0
