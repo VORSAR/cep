@@ -9,6 +9,7 @@ import sys
 from collections.abc import Collection, Iterator
 
 from gate.runner.testreach_files import (
+    COMPREHENSIONS,
     DEFINITIONS,
     FINDERS,
     FINDERS_ALLOWED,
@@ -79,6 +80,7 @@ ASKED: dict[str, tuple[int, str, str | tuple[str, ...]]] = {
     "gate.hooks.tests.test_launcher.load": (0, "path", HOOK_FILES),
     "gate.runner.tests.test_timing._resolves": (0, "dotted", LISTED_IDS),
 }
+GUARD = "gate.bench.rename_scopes.importable_stdlib"  # lets only a standard module's name through
 TIMING_LIST = ("gate.runner.timing.load", "os.path.join(support.REPO, timing.PATH)")  # the call that reads the ids
 BY_NAME = frozenset({"delattr", "getattr", "hasattr", "setattr"})  # (object, name): the same as `<object>.<name>`
 MODULE_NAMES = frozenset({"__cached__", "__doc__", "__file__", "__name__", "__package__", "__path__"})
@@ -123,6 +125,48 @@ def _is_read(node: ast.Name | ast.Attribute) -> bool:
 def _is_spread_display(node: ast.expr) -> bool:
     """`*[a, b]` in a call or a display: its items stand where it does."""
     return isinstance(node, ast.Starred) and isinstance(node.value, (ast.List, ast.Tuple))
+
+
+def _begins(scope: Scope, node: ast.expr, name: str) -> bool:
+    """Whether an expression is a name's text, or its beginning up to a dot: `name`, `name.partition(".")[0]`, and
+    `parts[0]` or `".".join(parts[:k])` after `parts = name.split(".")`; through a local name given nothing else."""
+    match node:
+        case ast.Name(id=same) if same == name:
+            return True
+        case ast.Name():
+            values = _given_once(scope, node)
+            return bool(values) and all(_begins(scope, value, name) for value in values)
+        case ast.Subscript(value=parts, slice=ast.Constant(value=0)):
+            return _is_split(scope, parts, name)
+        case ast.Call(
+            func=ast.Attribute(value=ast.Constant(value="."), attr="join"),
+            args=[ast.Subscript(value=parts, slice=ast.Slice(lower=None, step=None))],
+        ):
+            return _is_split(scope, parts, name)
+    return False
+
+
+def _is_split(scope: Scope, node: ast.expr, name: str) -> bool:
+    """The parts of what `_begins` takes, split at its dots."""
+    match node:
+        case ast.Name():
+            values = _given_once(scope, node)
+            return bool(values) and all(_is_split(scope, value, name) for value in values)
+        case ast.Call(
+            func=ast.Attribute(value=value, attr="split" | "partition" | "rpartition"),
+            args=[ast.Constant(value="."), *_],
+        ):
+            return _begins(scope, value, name)
+    return False
+
+
+def _given_once(scope: Scope, node: ast.Name) -> list[ast.expr]:
+    """What a local name is given, when that is one value and nothing is put in it; none otherwise."""
+    known = not scope.holds.get(node.id) and node.id not in scope.parameters | scope.unknown | scope.nested
+    match scope.assigned.get(node.id, []):
+        case [(value, False)] if known:
+            return [value]
+    return []
 
 
 class Reach:
@@ -442,29 +486,33 @@ class Reach:
         return node
 
     def _is_guarded(self, call: ast.Call, argument: ast.expr) -> bool:
-        """Whether the function returns, before the call, when `importable_stdlib` refuses the name the argument is
-        made from."""
-        function = self._function_of(call)
-        if function is None:
-            return False
-        assigned = Scope(self.file, function).assigned
-        names, more = set(), {n.id for n in ast.walk(argument) if isinstance(n, ast.Name)}
-        while more - names:
-            names |= more
-            values = [value for name in names for value, _ in assigned.get(name, [])]
-            more = {n.id for value in values for n in ast.walk(value) if isinstance(n, ast.Name)}
-        for node in ast.walk(function):
-            if not isinstance(node, ast.If) or node.lineno > call.lineno or not isinstance(node.body[-1], ast.Return):
-                continue
-            tests = node.test.values if isinstance(node.test, ast.BoolOp) else [node.test]
-            either = not isinstance(node.test, ast.BoolOp) or isinstance(node.test.op, ast.Or)
-            for test in tests if either else []:
+        """Whether the function returned before the call, unless GUARD let a name through that the argument is, or is
+        the beginning of. The guard is an `if` above the call in a block that holds it, so it ran if the call runs."""
+        function, above, node = self._function_of(call), [], call
+        while function is not None and node is not function:
+            if isinstance(node, (ast.Lambda, *COMPREHENSIONS)):
+                return False  # it may run later, and binds names of its own
+            parent = self.file.parent[node]
+            blocks = [value for _, value in ast.iter_fields(parent) if isinstance(value, list) and node in value]
+            above += [s for block in blocks for s in block[: block.index(node)] if isinstance(s, ast.If)]
+            node = parent
+        scope = Scope(self.file, function)
+        for guard in above:
+            either = isinstance(guard.test, ast.BoolOp) and isinstance(guard.test.op, ast.Or)
+            for test in guard.test.values if either else [guard.test]:
                 match test:
                     case ast.UnaryOp(op=ast.Not(), operand=ast.Call(func=func, args=[ast.Name(id=name)])):
-                        if chain_of(func).rpartition(".")[2] == "importable_stdlib" and name in names:
-                            later = (n for n in ast.walk(function) if isinstance(n, ast.Name) and n.id == name)
-                            return not any(n.lineno > node.lineno and not _is_read(n) for n in later)
+                        asks = self.stands_for(func) == {GUARD} and isinstance(guard.body[-1], ast.Return)
+                        if asks and self._is_settled(function, name, guard) and _begins(scope, argument, name):
+                            return True
         return False
+
+    @staticmethod
+    def _is_settled(function: ast.AST, name: str, guard: ast.If) -> bool:
+        """Nothing binds the name from the guard on, or in a scope that may run at any time."""
+        stored = (n for n in ast.walk(function) if isinstance(n, ast.Name) and n.id == name and not _is_read(n))
+        shared = (n for n in ast.walk(function) if isinstance(n, (ast.Global, ast.Nonlocal)) and name in n.names)
+        return not any(n.lineno >= guard.lineno for n in stored) and not any(shared)
 
     def _is_listed_id(self, call: ast.Call, argument: ast.expr) -> bool:
         """Whether the argument is the id of an entry that a loop takes from the list of gate/timing.json, read there
