@@ -1,0 +1,14 @@
+{
+  "schema": 2,
+  "commit": "test(bench): the rename proof's leftover-string tests are named for the leftovers they plant: test_renamecheck_leftovers.py",
+  "files": [
+    {
+      "from": "gate/bench/tests/test_renamecheck_design.py",
+      "to": "gate/bench/tests/test_renamecheck_leftovers.py"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-13-table-architecture.md",
+    "docs/sprints/s1-1c-13-design.md"
+  ]
+}
