@@ -2,6 +2,7 @@
 module, the re-point of its borrowers, and the test move between test modules, on in-memory module sets."""
 
 import json
+import re
 import unittest
 
 from gate.bench import rename_map, renamecheck
@@ -1191,6 +1192,74 @@ class BoundOnceTest(unittest.TestCase):
                     "makes as it loads depends on the order"
                 )
                 self.assertEqual((code, lines), (2, [want, "renamecheck: refused"]))
+
+    def _swapped(self, first: str, second: str, beside: tuple[str, str] = ("", "")) -> tuple[int, list[str]]:
+        """The verdict on a move of the two statements, which the target module holds in the other order, each with the
+        name it binds; beside is a third one above both at both sides, and its name."""
+        names = [re.search(r"\w+(?= =|\(|:)", text)[0] for text in (first, second)] + [n for n in beside[1:] if n]
+        uses = MOVED.replace("(1)", f"(({', '.join(names)}))")
+        head = "import contextlib\nimport re\nimport unittest\n\n\n"
+        stays = f"{STAYS}\n    def test_t(self):\n        self.assertTrue((contextlib.suppress, re.compile))\n"
+        parts = [beside[0]] if beside[0] else []
+        was, now = ("\n\n".join([*parts, *two, uses]) for two in ((first, second), (second, first)))
+        moves = _moves(_test_move(*names, "MovedTest"))
+        return _verdict({A: f"{head}{was}\n\n{stays}"}, {A: head + stays, B: head + now}, moves)
+
+    ONE = (
+        "class OneTest(unittest.TestCase):\n    LIMIT = 1\n\n    def test_o(self):\n        self.assertTrue(check(2))\n"
+    )
+    CHECK = "def check(x):\n    return x\n"
+
+    def test_moved_names_that_no_load_reads_change_places(self) -> None:
+        """A def, a class of plain members and a literal are made alike wherever they stand, and so are two values that
+        share nothing."""
+        base = ("class Base(unittest.TestCase):\n    pass\n", "Base")
+        set_up = "class {}(unittest.TestCase):\n    @classmethod\n    def setUpClass(cls):\n        cls.n = check(1)\n"
+        for what, (first, second, *beside) in {
+            "a class and the helper below it": (self.ONE, self.CHECK),
+            "two classes": (
+                self.ONE.replace("check", "str"),
+                self.ONE.replace("OneTest", "TwoTest").replace("check", "str"),
+            ),
+            "two heirs of a third": ("class OneTest(Base):\n    pass\n", "class TwoTest(Base):\n    pass\n", base),
+            "two literals": ("LOW = 1\n", "HIGH = [2, 'a', {3: None}]\n"),
+            "a table of helpers and a class": ("ROWS = {1: check}\n", self.ONE, (self.CHECK, "check")),
+            "two values": ("LOW = re.compile('a')\n", "HIGH = re.compile('b')\n"),
+            "a context manager and a helper": (
+                "@contextlib.contextmanager\ndef held(x):\n    yield check(x)\n",
+                self.CHECK,
+            ),
+            "two classes with set-up": (
+                *(set_up.format(name) for name in ("OneTest", "TwoTest")),
+                (self.CHECK, "check"),
+            ),
+            "a name an annotation reads": ("def held(x: Kind) -> Kind:\n    return x\n", "class Kind:\n    pass\n"),
+        }.items():
+            with self.subTest(what):
+                code, lines = self._swapped(first, second, *beside)
+                self.assertEqual(code, 0, lines)
+
+    def test_moved_names_that_a_load_reads_keep_their_places(self) -> None:
+        for what, (first, second, *beside) in {
+            "a base": ("class Base(unittest.TestCase):\n    pass\n", "class OneTest(Base):\n    pass\n"),
+            "a default": ("LOW = 1\n", "def held(x=LOW):\n    return x\n"),
+            "a decorator": (self.CHECK, "@check\ndef held(x):\n    return x\n"),
+            "a decorator of a class": (self.CHECK, "@check\nclass Kind:\n    pass\n"),
+            "a value of a class": ("LOW = 1\n", "class Kind:\n    low = LOW\n"),
+            "a default in a class": ("LOW = 1\n", "class Kind:\n    def low(self, x=LOW):\n        return x\n"),
+            "a name": ("LOW = [1]\n", "HIGH = LOW\n"),
+            "a function's own read": (
+                "LOW = [1]\n",
+                "HIGH = check(1)\n",
+                ("def check(x):\n    return [x, LOW]\n", "check"),
+            ),
+            "a builtin of that name": ("HIGH = sum([1])\n", "def sum(x):\n    return x\n"),
+            "a value both take apart": ("LOW = CASES.pop()\n", "HIGH = list(CASES)\n", ("CASES = [1, 2]\n", "CASES")),
+        }.items():
+            with self.subTest(what):
+                code, lines = self._swapped(first, second, *beside)
+                self.assertEqual(code, 2, lines)
+                self.assertIn("after it; what a module makes as it loads depends on the order", lines[0])
 
     def test_another_name_bound_twice_is_no_concern_of_the_move(self) -> None:
         """Names that stay may be bound twice at both sides, and a comprehension's variable is its own."""
