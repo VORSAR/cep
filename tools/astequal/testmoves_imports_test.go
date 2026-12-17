@@ -10,8 +10,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/vorsar/cep/tools/archcheck/startupfx"
 )
 
 // The import cases move TestA, which calls a.F, from p_test to q_test; q's binary did not import package a before.
@@ -50,14 +48,14 @@ func listedMoveOutcome(t *testing.T, before, after []string) renameOutcome {
 	return o
 }
 
-// listedSide is builtSide with its tree loaded for the start-up judge (startupfx.Load), as the start-up precondition
-// loads it.
+// listedSide is builtSide with its tree loaded for the start-up judge, as the start-up precondition loads it: by the
+// prover the test holds (proverOf), so both its sides share the standard library.
 func listedSide(t *testing.T, fset *token.FileSet, pairs []string) side {
 	t.Helper()
 	s, dir := builtSide(t, fset, pairs)
 	var err error
-	if s.startup, err = startupfx.Load(dir); err != nil {
-		t.Fatalf("startupfx.Load: %v", err)
+	if s.startup, err = proverOf(t).judge.Load(dir); err != nil {
+		t.Fatalf("loading the tree for the start-up judge: %v", err)
 	}
 	return s
 }
@@ -67,7 +65,7 @@ func listedSide(t *testing.T, fset *token.FileSet, pairs []string) side {
 func builtSide(t *testing.T, fset *token.FileSet, pairs []string) (s side, dir string) {
 	t.Helper()
 	dir, files := writeModule(t, pairs)
-	s, err := newProver().listRevisionSide(dir, "the fixture", fset)
+	s, err := proverOf(t).listRevisionSide(dir, "the fixture", fset)
 	if err != nil {
 		t.Fatalf("listRevisionSide: %v", err)
 	}
@@ -313,7 +311,7 @@ func TestInitOrderIsTheOneTheTestBinaryRuns(t *testing.T) {
 	pairs := append(libModule(zSetsMode), "q/q.go", modeProd, "q/z_test.go", callsZ("q_test", "TestZ"), "q/v_test.go",
 		"package q_test\n\nimport \"example.com/m/q\"\n\nvar mode = map[string]string{\"q\": q.Mode}\n")
 	dir, _ := writeModule(t, pairs)
-	s, err := newProver().listRevisionSide(dir, "the fixture", token.NewFileSet())
+	s, err := proverOf(t).listRevisionSide(dir, "the fixture", token.NewFileSet())
 	if err != nil {
 		t.Fatalf("listRevisionSide: %v", err)
 	}

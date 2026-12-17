@@ -52,10 +52,18 @@ func renamesRepo(t *testing.T, after map[string][]byte) (dir, before, renamed st
 	return dir, before, commitFiles(t, dir, after)
 }
 
-// renamesIn runs astequal -renames args in dir through run, the dispatch line included.
+// renamesIn runs astequal -renames args in dir, the dispatch line included, by a prover no other test uses meanwhile.
 func renamesIn(dir string, args ...string) (int, string, string) {
+	p := sharedProvers().take()
+	code, stdout, stderr := renamesBy(p, dir, args...)
+	sharedProvers().give(p) // not reached when the run panics, so what it left half read serves no other test
+	return code, stdout, stderr
+}
+
+// renamesBy runs astequal -renames args in dir by p.
+func renamesBy(p *prover, dir string, args ...string) (int, string, string) {
 	var stdout, stderr bytes.Buffer
-	code := run(dir, append([]string{"-renames"}, args...), &stdout, &stderr)
+	code := p.run(dir, append([]string{"-renames"}, args...), &stdout, &stderr)
 	return code, stdout.String(), stderr.String()
 }
 
