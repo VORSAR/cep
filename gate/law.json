@@ -1387,7 +1387,7 @@
       "proofs": [
         {
           "path": "gate/proofs/drivers/test_tripwire_planted.py",
-          "cases": 3
+          "cases": 2
         }
       ],
       "tiers": [
@@ -1414,8 +1414,8 @@
       ],
       "proofs": [
         {
-          "path": "gate/proofs/drivers/test_tripwire_planted.py",
-          "cases": 3
+          "path": "gate/proofs/drivers/test_determinism_planted.py",
+          "cases": 1
         }
       ],
       "tiers": [
@@ -1475,7 +1475,7 @@
       "tiers": [
         "T4"
       ],
-      "min_wants": 20,
+      "min_wants": 19,
       "expected_scope": [
         "git",
         ":(glob)gate/proofs/drivers/test_*.py",
@@ -1511,6 +1511,7 @@
         ":(glob,exclude)gate/proofs/drivers/test_vulns_planted.py",
         ":(glob,exclude)gate/proofs/drivers/test_cpu_planted.py",
         ":(glob,exclude)gate/proofs/drivers/test_deps_planted.py",
+        ":(glob,exclude)gate/proofs/drivers/test_determinism_planted.py",
         ":(glob,exclude)gate/proofs/drivers/test_differential_swap.py",
         ":(glob,exclude)gate/proofs/drivers/test_fuzz_parser_planted.py",
         ":(glob,exclude)gate/proofs/drivers/test_parity_path.py",
@@ -1650,11 +1651,12 @@
       "tiers": [
         "T4"
       ],
-      "min_wants": 10,
+      "min_wants": 11,
       "expected_scope": [
         "git",
         ":(glob)gate/proofs/drivers/test_cpu_planted.py",
         ":(glob)gate/proofs/drivers/test_deps_planted.py",
+        ":(glob)gate/proofs/drivers/test_determinism_planted.py",
         ":(glob)gate/proofs/drivers/test_differential_swap.py",
         ":(glob)gate/proofs/drivers/test_fuzz_parser_planted.py",
         ":(glob)gate/proofs/drivers/test_parity_path.py",
