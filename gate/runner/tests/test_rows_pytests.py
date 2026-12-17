@@ -1,4 +1,4 @@
-"""The real pytests and pyfloor wrappers."""
+"""The real pytests and proofs wrappers."""
 
 import dataclasses
 import json
