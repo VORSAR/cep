@@ -94,7 +94,8 @@ func Mark(err error) {
 `
 
 // sharedImports are the packages the cases name, as code names what they hold.
-const sharedImports = "bytes. encoding/binary. errors. example.com/m/prod. fmt. log. maps. os. os/exec. slices. " +
+const sharedImports = "bytes. context. encoding/binary. encoding/json. errors. example.com/m/prod. fmt. iter. log. maps. os. " +
+	"os/exec. regexp. slices. " +
 	onceName + ". " + onceName + "/atomic. testing. time."
 
 // onceName is the name of the package that holds OnceValue, spelled in two parts: it is also a name that a planned move

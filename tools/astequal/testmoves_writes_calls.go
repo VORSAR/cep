@@ -179,7 +179,21 @@ func (w *useWalk) method(e ast.Expr, p *ast.SelectorExpr) ast.Expr {
 		w.runMethods(t)
 		return x
 	}
+	w.runOwn(fn)
 	return w.library(fn, e, -1, x)
+}
+
+// runOwn follows a value to the receiver of each of the module's methods that a call of its method fn, a library's
+// interface's, may run; to none for another method.
+func (w *useWalk) runOwn(fn *types.Func) {
+	if !isInterfaceMethod(fn) {
+		return
+	}
+	for _, m := range w.r.named[fn.Name()] {
+		if rc := w.r.codeOf(w.r.k.key(m)); rc != nil && mayImplement(m, fn) {
+			w.use.to = append(w.use.to, holder{rc: rc, at: m.Signature().Recv().Pos(), part: w.part})
+		}
+	}
 }
 
 // callOf is the call whose function p is; nil when p gives it as a value.
@@ -230,6 +244,7 @@ func (w *useWalk) libraryResult(fn *types.Func, e ast.Expr, x *ast.CallExpr) ast
 		w.storeBehind(e, x.Args[1])
 	case name == "maps.Copy":
 		w.copied(e, x)
+	case name == "(context.Context).Done": // a channel that only tells the context is over
 	case slices.Contains(copyingFuncs, name) && w.isFlat(e), slices.Contains(encodingFuncs, name):
 	case isErrorType(w.rc.info.TypeOf(x)) && path != "errors" && path != "fmt": // it tells of e in text
 	default:

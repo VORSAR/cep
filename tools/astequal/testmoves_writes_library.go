@@ -18,16 +18,19 @@ const (
 )
 
 // readingPackages are the packages whose functions write nothing of the memory they are given, but for those
-// libraryWrites lists and the methods of a pointer, which may change what it points to.
-var readingPackages = map[string]bool{"errors": true, "strings": true, "testing": true, "time": true, "unicode": true,
-	"unicode/utf8": true}
+// libraryWrites lists and the methods of a pointer, which may change what it points to: an expression's do not.
+var readingPackages = map[string]bool{"context": true, "errors": true, "regexp": true, "strings": true, "testing": true,
+	"time": true, "unicode": true, "unicode/utf8": true}
 
 // libraryWrites are the functions outside the module that write nothing of the memory they are given, or only the
 // receiver's or the named argument's.
 var libraryWrites = map[string]int{
 	"(*bytes.Buffer).Len": nothing, "(*bytes.Buffer).String": nothing, "(*bytes.Buffer).Write": onlyReceiver,
 	"(*encoding/json.Encoder).Encode": onlyReceiver, "(*go/types.Config).Check": 3,
-	"(*os/exec.Cmd).Environ": nothing,
+	"(*os/exec.Cmd).Environ":  nothing,
+	"(*regexp.Regexp).Expand": 0, "(*regexp.Regexp).ExpandString": 0, "(*regexp.Regexp).FindReaderIndex": 0,
+	"(*regexp.Regexp).FindReaderSubmatchIndex": 0, "(*regexp.Regexp).Longest": onlyReceiver,
+	"(*regexp.Regexp).MatchReader": 0, "(*regexp.Regexp).UnmarshalText": onlyReceiver, "regexp.MatchReader": 1,
 	"(*strings.Builder).Cap": nothing, "(*strings.Builder).Len": nothing, "(*strings.Builder).String": nothing,
 	"(*strings.Reader).Len": nothing, "(*strings.Reader).Size": nothing, "(*strings.Replacer).Replace": nothing,
 	"(*sync.Pool).Get": nothing, "(*sync.Pool).Put": nothing, // a pool gives what any code may reuse
@@ -74,7 +77,8 @@ func libraryWrite(fn *types.Func) int {
 	if recv != nil && types.TypeString(recv.Type(), nil) == "reflect.Value" && !writesValue(fn.Name()) {
 		return nothing
 	}
-	if readingPackages[fn.Pkg().Path()] && (recv == nil || !isPointer(recv.Type()) || isHandle(recv.Type())) {
+	path := fn.Pkg().Path()
+	if readingPackages[path] && (recv == nil || !isPointer(recv.Type()) || isHandle(recv.Type()) || path == "regexp") {
 		return nothing
 	}
 	return everything
