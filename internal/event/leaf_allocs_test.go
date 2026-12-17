@@ -9,8 +9,8 @@ import "testing"
 func TestLeafReadersAllocateTheirPinnedCounts(t *testing.T) {
 	var buf [128]byte
 	n := 0
-	d := NewDecoder(leafSchema(t))
-	payload := []byte(leafPayload)
+	d := NewDecoder(benchPayloadSchema(t))
+	payload := []byte(benchPayload)
 	dst := make([]Value, 0, 16)
 	rfc := rfc3339Inputs()
 	pins := []struct {
@@ -20,14 +20,14 @@ func TestLeafReadersAllocateTheirPinnedCounts(t *testing.T) {
 		run  func()
 	}{
 		{"compactAndValid over the six objects", 0, "a walk over raw, nothing built", func() {
-			for _, o := range leafObjects {
+			for _, o := range benchObjects {
 				if compactAndValid(o) {
 					n++
 				}
 			}
 		}},
 		{"CleanObjectLen over the six objects", 0, "a count, nothing built", func() {
-			for _, o := range leafObjects {
+			for _, o := range benchObjects {
 				n += CleanObjectLen(o)
 			}
 		}},
@@ -36,18 +36,18 @@ func TestLeafReadersAllocateTheirPinnedCounts(t *testing.T) {
 		// the stack (cleanObject's make does not escape, and raw is at most 32 bytes). The malformed \xff costs two: its U+FFFD is two bytes
 		// longer than the byte it replaces, so append grows out past len(raw) onto the heap, then the string.
 		{"cleanObject over the six objects", 7, "3 compact x 1 + 2 spaced x 1 + the malformed byte's 2", func() {
-			for _, o := range leafObjects {
+			for _, o := range benchObjects {
 				n += len(cleanObject(o))
 			}
 		}},
 		{"cleanObject over the compact object alone", 1, "the stored string, string(raw)", func() {
-			n += len(cleanObject(leafObjects[0]))
+			n += len(cleanObject(benchObjects[0]))
 		}},
 		{"cleanObject over the spaced object alone", 1, "the stored string, string(out); out on the stack", func() {
-			n += len(cleanObject(leafObjects[1]))
+			n += len(cleanObject(benchObjects[1]))
 		}},
 		{"appendUnescaped over the six inputs into one [128]byte", 0, "every result fits the reused buffer", func() {
-			for _, in := range leafEscaped {
+			for _, in := range benchEscapedBodies {
 				n += len(appendUnescaped(buf[:0], in))
 			}
 		}},
@@ -58,7 +58,7 @@ func TestLeafReadersAllocateTheirPinnedCounts(t *testing.T) {
 			}
 		}},
 		{"(*scanner).value over the three values", 0, "a check, nothing built", func() {
-			for _, in := range leafJSONValues {
+			for _, in := range benchJSONValues {
 				s := scanner{b: in}
 				if s.value() == nil {
 					n++
@@ -68,7 +68,7 @@ func TestLeafReadersAllocateTheirPinnedCounts(t *testing.T) {
 		// "alpha" is the stored string (decodeString's string(text)); the object is its stored string
 		// (cleanObject's string(raw)) and that string boxed into Value.Obj, an any (objectOf's result). The spans fit
 		// Decode's [16]span on the stack and the values fit dst.
-		{"Decode of leafPayload into make([]Value, 0, 16)", 3, `"alpha", the object's string, its box in Obj`, func() {
+		{"Decode of benchPayload into make([]Value, 0, 16)", 3, `"alpha", the object's string, its box in Obj`, func() {
 			if _, _, err := d.Decode(payload, dst); err != nil {
 				t.Fatal(err)
 			}

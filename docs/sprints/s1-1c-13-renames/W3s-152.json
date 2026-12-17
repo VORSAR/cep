@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "commit": "test(event): the decoder benchmarks' inputs are benchPayload, benchObjects, benchEscapedBodies, benchJSONValues and benchSyntaxFaults; scanSpans scans a payload for its spans",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "leafPayload",
+      "to": "benchPayload"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "leafSchema",
+      "to": "benchPayloadSchema"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "leafSpans",
+      "to": "scanSpans"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "leafObjects",
+      "to": "benchObjects"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "leafEscaped",
+      "to": "benchEscapedBodies"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "leafJSONValues",
+      "to": "benchJSONValues"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "leafSyntaxFaults",
+      "to": "benchSyntaxFaults"
+    }
+  ],
+  "literals": [
+    {
+      "file": "internal/event/decode_bench_test.go",
+      "line": 112,
+      "from": "leafEscaped[2] = %q; want the pair's two escapes as text",
+      "to": "benchEscapedBodies[2] = %q; want the pair's two escapes as text",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestTheSurrogatePairInputIsWrittenAsTwoEscapes"
+      ]
+    },
+    {
+      "file": "internal/event/leaf_allocs_test.go",
+      "line": 71,
+      "from": "Decode of leafPayload into make([]Value, 0, 16)",
+      "to": "Decode of benchPayload into make([]Value, 0, 16)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestLeafReadersAllocateTheirPinnedCounts"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-7-design-cd1.md"
+  ]
+}

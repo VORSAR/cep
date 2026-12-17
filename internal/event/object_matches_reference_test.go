@@ -67,7 +67,7 @@ func TestWalkersMatchTheReference(t *testing.T) {
 		}
 	}
 	rec(nil, 3)
-	for _, o := range append(append([][]byte{}, leafObjects...), indentedObject()) {
+	for _, o := range append(append([][]byte{}, benchObjects...), indentedObject()) {
 		cleanFormMatchesReference(t, o)
 	}
 }

@@ -61,7 +61,7 @@ func BenchmarkScannerUnicodeDenseString(b *testing.B) { benchScannerValue(b, uni
 func BenchmarkScannerManyMembers(b *testing.B) {
 	schema, payload := manyMembers(b)
 	d := NewDecoder(schema)
-	spans, _ := leafSpans(b, d, payload)
+	spans, _ := scanSpans(b, d, payload)
 	var info Decoded
 	b.ReportAllocs()
 	for b.Loop() {
