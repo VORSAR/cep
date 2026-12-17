@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-128#0",
+      "assertion": "gate/runner/tests/test_apidiff.py:182",
+      "file": "gate/runner/rows/apidiff.py",
+      "find": "                if not golden_changed:\n                    failures.append(\n",
+      "replace": "                if pkg:\n                    failures.append(\n",
+      "before": {
+        "py": "gate.runner.tests.test_apidiff.ApidiffPackageRemovalAndModuleRename.test_removed_package_with_golden_changed_passes"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_apidiff.ApidiffPackageRemovalAndModuleRename.test_removed_package_with_golden_changed_passes"
+      }
+    },
+    {
+      "id": "W3s-128#1",
+      "assertion": "gate/runner/tests/test_apidiff.py:191",
+      "file": "gate/runner/rows/apidiff.py",
+      "find": "                if not golden_changed:\n                    failures.append(\n",
+      "replace": "                if golden_changed:\n                    failures.append(\n",
+      "before": {
+        "py": "gate.runner.tests.test_apidiff.ApidiffPackageRemovalAndModuleRename.test_removed_package_without_golden_names_the_removal"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_apidiff.ApidiffPackageRemovalAndModuleRename.test_removed_package_without_golden_names_the_removal"
+      }
+    },
+    {
+      "id": "W3s-128#2",
+      "assertion": "gate/runner/tests/test_apidiff.py:192",
+      "file": "gate/runner/rows/apidiff.py",
+      "find": "the package was removed without {GOLDEN} changing",
+      "replace": "removed: the load at HEAD failed with exit 1 without {GOLDEN} changing",
+      "before": {
+        "py": "gate.runner.tests.test_apidiff.ApidiffPackageRemovalAndModuleRename.test_removed_package_without_golden_names_the_removal"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_apidiff.ApidiffPackageRemovalAndModuleRename.test_removed_package_without_golden_names_the_removal"
+      }
+    },
+    {
+      "id": "W3s-128#3",
+      "assertion": "gate/runner/tests/test_apidiff.py:193",
+      "file": "gate/runner/rows/apidiff.py",
+      "find": "the package was removed without {GOLDEN} changing",
+      "replace": "the package is gone without {GOLDEN} changing",
+      "before": {
+        "py": "gate.runner.tests.test_apidiff.ApidiffPackageRemovalAndModuleRename.test_removed_package_without_golden_names_the_removal"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_apidiff.ApidiffPackageRemovalAndModuleRename.test_removed_package_without_golden_names_the_removal"
+      }
+    },
+    {
+      "id": "W3s-128#4",
+      "assertion": "gate/runner/tests/test_apidiff.py:203",
+      "file": "gate/runner/rows/apidiff.py",
+      "find": "every public import path changed (incompatible)",
+      "replace": "every public import path changed",
+      "before": {
+        "py": "gate.runner.tests.test_apidiff.ApidiffPackageRemovalAndModuleRename.test_renamed_module_is_compared_not_a_tool_failure"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_apidiff.ApidiffPackageRemovalAndModuleRename.test_renamed_module_is_compared_not_a_tool_failure"
+      }
+    }
+  ]
+}
