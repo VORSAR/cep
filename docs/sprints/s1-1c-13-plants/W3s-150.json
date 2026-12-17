@@ -1,0 +1,323 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-150#0",
+      "assertion": "internal/validate/operands_test.go:261",
+      "file": "internal/validate/graph.go",
+      "find": "c.report(\"E-TIME-001\", s.Pos, \"no rule produces",
+      "replace": "c.report(\"E-TIME-002\", s.Pos, \"no rule produces",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides",
+        "subtest": "G1_untimed_unproduced"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides",
+        "subtest": "untimed_unproduced"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-150#1",
+      "assertion": "internal/validate/operands_test.go:261",
+      "file": "internal/validate/graph.go",
+      "find": "\tcase len(prod) == 0:\n\t\tc.report(\"E-TIME-001\"",
+      "replace": "\tcase len(prod) <= 1:\n\t\tc.report(\"E-TIME-001\"",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides",
+        "subtest": "G2_untimed_one_producer"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides",
+        "subtest": "untimed_one_producer"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-150#2",
+      "assertion": "internal/validate/operands_test.go:261",
+      "file": "internal/validate/graph.go",
+      "find": "for _, r := range prod[1:] {",
+      "replace": "for _, r := range prod[2:] {",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides",
+        "subtest": "G3_untimed_two_producers"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides",
+        "subtest": "untimed_two_producers"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-150#3",
+      "assertion": "internal/validate/operands_test.go:261",
+      "file": "internal/validate/graph.go",
+      "find": "\tif len(prod) == 0 {\n\t\treturn false\n",
+      "replace": "\tif len(prod) == 0 {\n\t\tc.report(\"E-TIME-002\", s.Time.Pos, \"%s has no producer\", s.Name)\n\t\treturn false\n",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides",
+        "subtest": "G4_timed_unproduced"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides",
+        "subtest": "timed_unproduced"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-150#4",
+      "assertion": "internal/validate/operands_test.go:261",
+      "file": "internal/validate/graph.go",
+      "find": "if read || hasAnnotation(s, \"source\") {",
+      "replace": "if hasAnnotation(s, \"source\") {",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides",
+        "subtest": "G5_timed_produced_read"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides",
+        "subtest": "timed_produced_read"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-150#5",
+      "assertion": "internal/validate/operands_test.go:261",
+      "file": "internal/validate/graph.go",
+      "find": "if read || hasAnnotation(s, \"source\") {",
+      "replace": "if read {",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides",
+        "subtest": "G6_timed_produced_unread_source"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides",
+        "subtest": "timed_produced_unread_source"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-150#6",
+      "assertion": "internal/validate/operands_test.go:261",
+      "file": "internal/validate/graph.go",
+      "find": "if read || hasAnnotation(s, \"source\") {",
+      "replace": "if read || hasAnnotation(s, \"source\") || hasAnnotation(s, \"sink\") {",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides",
+        "subtest": "G7_timed_produced_unread_sink"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides",
+        "subtest": "timed_produced_unread_sink"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-150#7",
+      "assertion": "internal/validate/operands_test.go:253",
+      "file": "internal/parser/parse.go",
+      "find": "src = strings.TrimPrefix(src, \"\\xEF\\xBB\\xBF\")",
+      "replace": "src = strings.TrimPrefix(src, \"\\xEF\\xBB\\xBF\")\n\tif strings.Contains(src, \"rule P intent 'x'\") {\n\t\treturn nil, errors.New(\"planted\")\n\t}",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-150#8",
+      "assertion": "internal/validate/operands_test.go:264",
+      "file": "internal/validate/expects.go",
+      "find": "is computed by the engine; a block cannot give it",
+      "replace": "is computed by the runtime; a block cannot give it",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-150#9",
+      "assertion": "internal/validate/operands_test.go:267",
+      "file": "internal/validate/validate.go",
+      "find": "c.report(\"E-NAME-001\", at, \"%s\", msg)",
+      "replace": "c.report(\"E-NAME-001\", at, \"%s (an aggregate name)\", msg)",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-150#10",
+      "assertion": "internal/validate/operands_test.go:275",
+      "file": "internal/parser/grammar.go",
+      "find": "Every *DurationOrParam `parser:\"'output' 'first' 'every' @@\"`",
+      "replace": "Every *DurationOrParam `parser:\"'output' 'firstx' 'every' @@\"`",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-150#11",
+      "assertion": "internal/validate/operands_test.go:278",
+      "file": "internal/validate/bounds.go",
+      "find": "if len(r.Partition.Keys) == 0 || c.skipDur[ttl] || ttl.Ms <= 0 {",
+      "replace": "if c.skipDur[ttl] || ttl.Ms <= 0 {",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-150#12",
+      "assertion": "internal/validate/operands_test.go:283",
+      "file": "internal/parser/grammar.go",
+      "find": "Emit    *EmitTok      `parser:\"    'emit' 'on' @@\"`",
+      "replace": "Emit    *EmitTok      `parser:\"    'emitx' 'on' @@\"`",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-150#13",
+      "assertion": "internal/validate/operands_test.go:287",
+      "file": "internal/validate/bounds.go",
+      "find": "t.IdleAfter < 0 || t.IdleAfter == 0 && t.IdlePos != (model.Pos{})",
+      "replace": "t.IdleAfter < 0 || t.IdlePos == (model.Pos{})",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-150#14",
+      "assertion": "internal/validate/operands_test.go:297",
+      "file": "internal/parser/grammar.go",
+      "find": "Late    *LateClause   `parser:\"    'late' 'events' @@ )?\"`",
+      "replace": "Late    *LateClause   `parser:\"    'latex' 'events' @@ )?\"`",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-150#15",
+      "assertion": "internal/validate/operands_test.go:299",
+      "file": "internal/validate/graph.go",
+      "find": "c.report(\"E-GRAPH-004\", ref.at,",
+      "replace": "c.report(\"E-GRAPH-005\", ref.at,",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-150#16",
+      "assertion": "internal/validate/operands_test.go:302",
+      "file": "internal/validate/graph.go",
+      "find": "v0.1 rules read source streams only",
+      "replace": "v0.1 rules read sources only",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-150#17",
+      "assertion": "internal/validate/operands_test.go:328",
+      "file": "internal/parser/grammar.go",
+      "find": "Intent *StrTok `parser:\"'intent' @@\"`",
+      "replace": "Intent *StrTok `parser:\"'intentx' @@\"`",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-150#18",
+      "assertion": "internal/validate/operands_test.go:330",
+      "file": "internal/validate/validate.go",
+      "find": "c.report(\"E-NAME-001\", at, \"%s\", msg)",
+      "replace": "c.report(\"E-NAME-009\", at, \"%s\", msg)",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

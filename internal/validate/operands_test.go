@@ -161,19 +161,19 @@ func TestEachConditionOperandDecides(t *testing.T) {
 			"stream B (u string optional, v string, ts timestamp)" + idleTimeClause +
 			"rule P intent 'x' partition by u of A, v of B ttl 1 hour from every a = A -> b = B" + patternTail +
 			"b.u as k insert into Out;\n", want: "E-NULL-003"},
-		// graph: G1-G7 over the time clause and the producers; a derived read.
-		{name: "G1_untimed_unproduced", rules: "stream U (k string);\n" + plainRuleIntoOut, want: "E-TIME-001"},
-		{name: "G2_untimed_one_producer", rules: plainRuleIntoOut},
-		{name: "G3_untimed_two_producers", rules: "stream D (k string, ts timestamp);\n" +
+		// graph: the time clause and the producers, in seven combinations; a derived read.
+		{name: "untimed_unproduced", rules: "stream U (k string);\n" + plainRuleIntoOut, want: "E-TIME-001"},
+		{name: "untimed_one_producer", rules: plainRuleIntoOut},
+		{name: "untimed_two_producers", rules: "stream D (k string, ts timestamp);\n" +
 			"rule A intent 'x' from S select k insert into D;\nrule B intent 'x' from R select k insert into D;\n" + plainRuleIntoOut,
 			want: "E-GRAPH-003"},
-		{name: "G4_timed_unproduced", rules: "stream Q (k string, ts timestamp)" + idleTimeClause + plainRuleIntoOut},
-		{name: "G5_timed_produced_read", rules: "stream Q (k string, ts timestamp)" + idleTimeClause +
+		{name: "timed_unproduced", rules: "stream Q (k string, ts timestamp)" + idleTimeClause + plainRuleIntoOut},
+		{name: "timed_produced_read", rules: "stream Q (k string, ts timestamp)" + idleTimeClause +
 			"rule A intent 'x' from S select k insert into Q;\nrule B intent 'x' from Q select k insert into Out;\n",
 			want: "E-GRAPH-002"},
-		{name: "G6_timed_produced_unread_source", rules: "@source(type = 'stdin') stream Q (k string, ts timestamp)" +
+		{name: "timed_produced_unread_source", rules: "@source(type = 'stdin') stream Q (k string, ts timestamp)" +
 			idleTimeClause + "rule A intent 'x' from S select k insert into Q;\n" + plainRuleIntoOut, want: "E-GRAPH-002"},
-		{name: "G7_timed_produced_unread_sink", rules: "@sink(type = 'log') stream Q (k string, ts timestamp)" +
+		{name: "timed_produced_unread_sink", rules: "@sink(type = 'log') stream Q (k string, ts timestamp)" +
 			idleTimeClause + "rule A intent 'x' from S select k insert into Q;\n" + plainRuleIntoOut, want: "E-TIME-002"},
 		{name: "unproduced_untimed_read_is_not_derived", rules: "stream U (k string);\n" +
 			"rule P intent 'x' from U select k insert into Out;\n", want: "E-TIME-001"},
