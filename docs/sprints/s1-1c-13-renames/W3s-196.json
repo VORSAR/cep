@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "commit": "test(proofs): the coverage-inclusion row's two drivers are named for the row: test_coverage_inclusion_below_floor.py and test_coverage_inclusion_no_tests.py",
+  "files": [
+    {
+      "from": "gate/proofs/drivers/test_coverage_below.py",
+      "to": "gate/proofs/drivers/test_coverage_inclusion_below_floor.py"
+    },
+    {
+      "from": "gate/proofs/drivers/test_coverage_notests.py",
+      "to": "gate/proofs/drivers/test_coverage_inclusion_no_tests.py"
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/38/expected_scope/15",
+      "from": ":(glob,exclude)gate/proofs/drivers/test_coverage_notests.py",
+      "to": ":(glob,exclude)gate/proofs/drivers/test_coverage_inclusion_no_tests.py"
+    },
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/40/expected_scope/4",
+      "from": ":(glob)gate/proofs/drivers/test_coverage_notests.py",
+      "to": ":(glob)gate/proofs/drivers/test_coverage_inclusion_no_tests.py"
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/37/expected_scope/15",
+      "from": ":(glob,exclude)gate/proofs/drivers/test_coverage_notests.py",
+      "to": ":(glob,exclude)gate/proofs/drivers/test_coverage_inclusion_no_tests.py"
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/39/expected_scope/4",
+      "from": ":(glob)gate/proofs/drivers/test_coverage_notests.py",
+      "to": ":(glob)gate/proofs/drivers/test_coverage_inclusion_no_tests.py"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1a-1-build-architecture.md",
+    "docs/reviews/s1-1a-design-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1a-gate-design.md",
+    "docs/sprints/s1-1c-7-plants/survey-index.json"
+  ]
+}
