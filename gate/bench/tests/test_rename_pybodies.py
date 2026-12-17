@@ -1494,6 +1494,10 @@ class UnlistedReaderTest(unittest.TestCase):
             "to a method": ("prod.Store().keep(self)",),
             "by a function it is given": ("run(prod.drive, self)", "def run(go, case):\n    go(case)\n\n\n"),
             "from a table of functions": ("GO['a'](self)", "GO = {'a': prod.drive}\n\n\n"),
+            "by a local function bound again": (
+                "go = print\n        go = GO['a']\n        go(self)",
+                "GO = {'a': prod.drive}\n\n\n",
+            ),
             "by a function given back": ("made()(self)", "def made():\n    return prod.drive\n\n\n"),
             "under a name of the module": ("go(self)", "go = prod.drive\n\n\n"),
             "as a member": ("self.go()", "", "\n    go = prod.drive\n"),
