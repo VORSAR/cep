@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the deps register's sprint and ref tests read the fixtures' ref from support_deps",
+  "moves": [
+    {
+      "from": "gate.runner.tests.test_deps_lane_d",
+      "to": "gate.runner.tests.support_deps",
+      "decls": [
+        "REF"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ]
+}
