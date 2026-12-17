@@ -1,0 +1,26 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the test of a found cell with a longer part number is named for what it asserts",
+  "py": [
+    {
+      "module": "gate.runner.tests.test_known_issues_pin",
+      "object": "Pin.test_s1_1c_10_does_not_match_s1_1c_1",
+      "to": "test_a_found_cell_with_a_longer_part_number_than_first_seen_is_red"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 26,
+      "index": 0,
+      "text": "\"test_s1_1c_10_does_not_match_s1_1c_1\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-plan-check-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-7-design-w0.md",
+    "docs/sprints/s1-1c-7-plan-check.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}
