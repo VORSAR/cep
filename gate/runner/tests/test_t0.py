@@ -43,6 +43,15 @@ class StagedScope(support.GateTest):
         self.run_rows([self.row("a", "status", 1, expected_scope=("git", "one.txt"))], tier="T0")
         self.assertEqual(self.reason("a"), "exit 1")
 
+    def test_the_floor_judges_the_scope_and_not_the_staged_files(self):
+        # *.txt lists both files and one is staged: a floor of two holds at the commit hook, and a floor of three, a
+        # scope that lost a file, is red there as it is at every other tier.
+        rows = [self.row("a", expected_scope=("git", "*.txt"), min_wants=2)]
+        rows.append(self.row("b", expected_scope=("git", "*.txt"), min_wants=3))
+        result = self.run_rows(rows, tier="T0")
+        self.assertEqual((self.reason("a"), self.reason("b")), ("covered 1", "scope lists 2 < min_wants 3"))
+        self.assertEqual(result.exit_code, 1, result.summary)
+
 
 class Unborn(support.GateTest):
     def test_before_the_first_commit_every_staged_path_counts(self):

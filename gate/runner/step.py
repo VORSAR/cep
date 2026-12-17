@@ -38,6 +38,7 @@ class Outcome:
     scope_sha256: str = ""
     first_failure: str = ""
     skipped: int = -1  # T0 only: the tracked count of a scope with nothing staged; -1 when not skipped
+    tracked: int = -1  # T0 only: the tracked count of a scope cut to its staged files; -1 when not cut
 
 
 def first_failure(stdout: bytes) -> str:
@@ -101,4 +102,5 @@ def execute(row: Row, group: Group, ctx: Context) -> Outcome:
         expected=expansion.count,
         scope_sha256=digest,
         first_failure=first_failure(printed),
+        tracked=expansion.tracked,
     )

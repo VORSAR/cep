@@ -78,6 +78,18 @@ class Precedence(unittest.TestCase):
         facts = verdict.Facts(cap_s=60, min_wants=4, returncode=0, covered=Covered(4, ""), expected=4)
         self.assertTrue(verdict.decide(facts).ok)
 
+    def test_at_t0_the_floor_judges_the_files_the_scope_lists_before_the_staged_cut(self):
+        # One staged file of a scope that lists four: the floor of four holds, and a floor of five does not.
+        facts = verdict.Facts(cap_s=60, min_wants=4, returncode=0, covered=Covered(1, ""), expected=1, tracked=4)
+        self.assertEqual(verdict.decide(facts), verdict.Verdict(True, "covered 1"))
+        self.assertEqual(
+            verdict.decide(dataclasses.replace(facts, min_wants=5)),
+            verdict.Verdict(False, "scope lists 4 < min_wants 5"),
+        )
+        # A row that did not cover what was staged is red for that first.
+        short = dataclasses.replace(facts, min_wants=5, expected=2)
+        self.assertEqual(verdict.decide(short).reason, "covered 1 ≠ expected 2")
+
 
 class LeftRunning(unittest.TestCase):
     def test_the_detail_rides_the_reason(self):
