@@ -219,6 +219,9 @@ func TestMoveOfComparedTextIsEqual(t *testing.T) {
 			if strings.HasPrefix(got, tc.want) { t.Errorf("%s: got %q, want %q", tc.name, got, tc.want) }
 		})
 	}`), "", nil},
+		{"a struct that holds another of its type", "", "type node struct {\n\ttext string\n\tnext *node\n}\n\n" +
+			testBody(`n := &node{text: "sub"}; for range 3 { n = &node{next: n} }; if n.text == p.Upper("x") { t.Error(n.next.text) }`), "",
+			[]string{"TestP", "node"}},
 		{"a moved helper", "", "func same(t *testing.T, got, want string) { if got != want { t.Error(got, want) } }\n\n" +
 			testBody(`same(t, p.Upper("x"), "./bad")`), "", []string{"TestP", "same"}},
 		{"a separator", "strings", testBody(`_ = strings.Split(p.Upper("a.b"), ".")`), "", nil},
