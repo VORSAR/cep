@@ -121,3 +121,55 @@ func TestMoveGivingPackageTestingNoPathIsEqual(t *testing.T) {
 			"", nil},
 	})
 }
+
+// Each production function looks in the directory it is given, or for the name, in its own way.
+func TestMoveGivingProductionAPathIsRefused(t *testing.T) {
+	t.Parallel()
+	wantTextLines(t, ofTestdata, []textCase{
+		{"a file system", "", testBody(`if p.Has("testdata/cfg")` + failWhenOpen), "", nil},
+		{"a command's directory", "", testBody(`if p.List("testdata/cfg") != ""` + failWhenOpen), "", nil},
+		{"a command's argument", "", testBody(`if p.Cat("./testdata/cfg/bad.txt") != ""` + failWhenOpen), "", nil},
+		{"a variable", "", testBody(`old := p.Dir; defer func() { p.Dir = old }(); p.Dir = "testdata/cfg"; if p.HasSet()` +
+			failWhenOpen), "", nil},
+		{"two constants joined", "", testBody(`const dir = "testdata/"; if p.Has(dir + "cfg")` + failWhenOpen), "", nil},
+	})
+	wantTextLines(t, textDiffers, []textCase{
+		{"a name in a command", "", testBody(`if p.Cat("bad.txt") != ""` + failWhenOpen), "", nil},
+		{"a directory's name", "", testBody(`if p.Has("sub")` + failWhenOpen), "", nil},
+		{"a joined name", "path/filepath", testBody(`if p.Cat(filepath.Join("sub", "bad.txt")) != ""` + failWhenOpen), "", nil},
+		{"a field", "", testBody(`if (p.Config{Root: "./sub"}).Open()` + failWhenOpen), "", nil},
+		{"a table's field", "", testBody(`for _, tc := range []struct{ dir string }{{"./sub"}} { if p.Has(tc.dir)` + failWhenOpen +
+			" }"), "", nil},
+		{"a moved helper", "", "func has(dir string) bool { return p.Has(dir) }\n\n" + testBody(`if has("./sub")`+failWhenOpen), "",
+			[]string{"TestP", "has"}},
+		{"a helper's result", "", "func dir() string { return \"./sub\" }\n\n" + testBody(`if p.Has(dir())`+failWhenOpen), "",
+			[]string{"TestP", "dir"}},
+		{"a named result", "", "func dir() (d string) { d = \"./sub\"; return }\n\n" + testBody(`if p.Has(dir())`+failWhenOpen), "",
+			[]string{"TestP", "dir"}},
+		{"a method production may call", "", "type root struct{}\n\nfunc (root) Dir() string { return \"./sub\" }\n\n" +
+			testBody(`var r interface{ Dir() string } = root{}; if p.Has(r.Dir())`+failWhenOpen), "", []string{"TestP", "root", "root.Dir"}},
+		{"a map's key", "", testBody(`dirs := map[string]bool{}; dirs["./sub"] = true; for dir := range dirs { if p.Has(dir)` +
+			failWhenOpen + " }"), "", nil},
+		{"a closure", "", testBody(`has := func(dir string) bool { return p.Has(dir) }; if has("./sub")` + failWhenOpen), "", nil},
+		{"a pointer", "", testBody(`dir := "./sub"; d := &dir; if p.Has(*d)` + failWhenOpen), "", nil},
+		{"a writer", "fmt strings", testBody(`var b strings.Builder; fmt.Fprint(&b, "./sub"); if p.Has(b.String())` + failWhenOpen), "",
+			nil},
+		{"a package variable", "", "var dir = \"./sub\"\n\n" + testBody(`if p.Has(dir)`+failWhenOpen), "", []string{"TestP", "dir"}},
+	})
+}
+
+// The path is edited to name the same file from q.
+func TestMoveRebasingAPathForProductionIsEqual(t *testing.T) {
+	t.Parallel()
+	wantTextLines(t, "", []textCase{
+		{"a path for production", "", testBody(`if !p.Stat("bad.txt") { t.Fatal("none") }`),
+			testBody(`if !p.Stat("../p/bad.txt") { t.Fatal("none") }`), nil},
+		{"a directory for production", "", testBody(`if !p.Has("sub") { t.Fatal("none") }`),
+			testBody(`if !p.Has("../p/sub") { t.Fatal("none") }`), nil},
+		{"paths in a table", "", testBody(`for _, tc := range []struct{ file string; opens bool }{{"bad.txt", true}} {
+		if p.Stat(tc.file) != tc.opens { t.Errorf("%s", tc.file) }
+	}`), testBody(`for _, tc := range []struct{ file string; opens bool }{{"../p/bad.txt", true}} {
+		if p.Stat(tc.file) != tc.opens { t.Errorf("%s", tc.file) }
+	}`), nil},
+	})
+}

@@ -52,11 +52,12 @@ func productionOpens(r *runReader, fn *types.Func) bool {
 	return false
 }
 
-// opensFile reports whether the code itself calls a function that opens a path, or passes one on.
+// opensFile reports whether the code itself calls a function that opens a path or runs a command, which may open what
+// it is given, or passes one on.
 func (rc *runCode) opensFile() bool {
 	return slices.ContainsFunc(rc.calls, func(x *ast.CallExpr) bool {
 		fn := callee(rc.info, x)
-		return len(openedBy(rc.info, x)) > 0 || fn != nil && isFileLibrary(fn)
+		return len(openedBy(rc.info, x)) > 0 || fn != nil && (isFileLibrary(fn) || fn.Pkg() != nil && readsDirectory(fn))
 	}) || passesOpener(rc.info, rc.body)
 }
 
