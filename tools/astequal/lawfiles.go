@@ -114,8 +114,9 @@ func (f *ruleJFile) projectPathForms(v any) any {
 
 // applyEdit applies edits[i] to the projection: its pointer names a string value of the before
 // side, from occurs there once (on its line when given), the after side changed that value, the
-// path forms alone do not make the change, and the edited value passes the token rule. It returns
-// the refusal, or "" when the edit is applied.
+// path forms alone do not make the change, and the edited value passes the token rule or follows a
+// test the map takes elsewhere (followsItsTest). It returns the refusal, or "" when the edit is
+// applied.
 func (f *ruleJFile) applyEdit(i int, edit lawEdit) string {
 	if edit.isInt {
 		return f.applyIntegerEdit(i, edit)
@@ -146,11 +147,21 @@ func (f *ruleJFile) applyEdit(i int, edit lawEdit) string {
 		return notFound
 	}
 	edited := replaceAt(current, start, edit.from, edit.to)
-	if reason, ok := applyTokenRule(current, edited, renamePairs(f.m)); !ok {
-		return fmt.Sprintf(`edits[%d]: "%s" → "%s" is not a rename under this map (%s)`, i, edit.from, edit.to, reason)
+	if refusal := f.tokenRefusal(i, edit, current, edited); refusal != "" {
+		return refusal
 	}
 	f.projected = setLawValue(f.projected, steps, edited)
 	return ""
+}
+
+// tokenRefusal refuses edits[i], which makes edited of the value current, when the token rule does not pass it and it
+// does not follow a test either.
+func (f *ruleJFile) tokenRefusal(i int, edit lawEdit, current, edited string) string {
+	reason, ok := applyTokenRule(current, edited, renamePairs(f.m))
+	if ok || followsItsTest(f.m, f.before, edit) {
+		return ""
+	}
+	return fmt.Sprintf(`edits[%d]: "%s" → "%s" is not a rename under this map (%s)`, i, edit.from, edit.to, reason)
 }
 
 // locateInLawValue returns the start of from's first occurrence in value (counting only those
