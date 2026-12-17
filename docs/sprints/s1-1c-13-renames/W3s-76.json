@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the vulns row's hostile-copy and decompression-bomb tests join the vulns row's tests",
+  "moves": [
+    {
+      "from": "gate.runner.tests.test_breakit2_s11c4",
+      "to": "gate.runner.tests.test_vulns_row",
+      "decls": [
+        "ENTRIES",
+        "bomb",
+        "EntriesReadUnderADecompressionBomb"
+      ],
+      "qualifiers": {},
+      "copies": []
+    },
+    {
+      "from": "gate.runner.tests.test_breakit_s11c4",
+      "to": "gate.runner.tests.test_vulns_row",
+      "decls": [
+        "VulnsRowOnHostileCopies"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/24/min_wants",
+      "from": 92,
+      "to": 90
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/23/min_wants",
+      "from": 92,
+      "to": 90
+    }
+  ]
+}

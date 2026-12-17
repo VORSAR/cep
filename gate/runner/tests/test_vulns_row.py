@@ -11,6 +11,7 @@ import hashlib
 import io
 import json
 import os
+import tracemalloc
 import unittest
 import zipfile
 import zlib
@@ -415,3 +416,126 @@ class TotalCap(support.GateTest):
         self.check(copy)
         vulns.entries_of(copy)
         self.assertEqual(sorted(copy.cache), sorted(vulndb.INDEX))
+
+
+ENTRIES = 24  # 24 members of about MEMBER_CAP each: 96 MiB decompressed from a zip of a few hundred KiB
+
+
+def bomb() -> bytes:
+    """A zip in the database's layout whose every listed entry decompresses to just under MEMBER_CAP (whitespace
+    around a well-formed entry), so no single member is refused."""
+    ids = [f"GO-2099-{n:04d}" for n in range(ENTRIES)]
+    body = io.BytesIO()
+    with zipfile.ZipFile(body, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        z.writestr(vulndb.DB_JSON, json.dumps({"modified": "2026-11-12T00:00:00Z"}))
+        z.writestr(vulndb.MODULES_JSON, json.dumps([{"path": "example.com/x", "vulns": [{"id": i} for i in ids]}]))
+        z.writestr(vulndb.VULNS_JSON, json.dumps([{"id": i, "modified": "2026-11-12T00:00:00Z"} for i in ids]))
+        for i in ids:
+            entry = json.dumps({"id": i, "modified": "2026-11-12T00:00:00Z", "affected": []})
+            z.writestr(f"ID/{i}.json", entry + " " * (vulndb.MEMBER_CAP - len(entry) - 1))
+    return body.getvalue()
+
+
+class EntriesReadUnderADecompressionBomb(unittest.TestCase):
+    def test_entries_of_never_holds_every_member_in_memory_at_once(self):
+        # vulns.entries_of reads members one at a time: a zip of members each at vulndb.MEMBER_CAP never sits in
+        # memory at once. MEMBER_CAP bounds one member and FETCH_CAP the compressed zip, but nothing bounds their sum:
+        # deflate packs 4 MiB of whitespace into about 4 KiB, so a 64 MiB zip can list some 16,000 such entries, tens
+        # of GiB if held at once, and the row would die by the kernel's OOM kill with no named line. Here 24 entries:
+        # the peak stays under four members, far below their sum (about 96 MiB).
+        data = bomb()
+        self.assertLess(len(data), 1 << 20)
+        copy = vulns.VulndbCopy("/nonexistent", zip=zipfile.ZipFile(io.BytesIO(data)))
+        tracemalloc.start()
+        try:
+            entries, complete = vulns.entries_of(copy)
+            _, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        self.assertEqual((len(entries), complete), (ENTRIES, True))
+        self.assertLess(
+            peak,
+            4 * vulndb.MEMBER_CAP,
+            f"{peak >> 20} MiB held at once for {ENTRIES} members of 4 MiB from a {len(data) >> 10} KiB zip",
+        )
+
+
+class VulnsRowOnHostileCopies(support.GateTest):
+    scan = Scan.scan  # the row with gomods.load faked (support_vulns' Scan), without re-running its cases
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.copy = os.path.join(self.root, "vulndb")
+        os.makedirs(os.path.join(self.repo, "tools", "allowlists"))
+        os.mkdir(self.copy)
+        with open(os.path.join(self.repo, "tools", "deps-allowlist.json"), "w", encoding="utf-8") as f:
+            f.write(listing(entry("example.com/dep")))
+        with open(os.path.join(self.repo, vulns.WAIVERS), "w", encoding="utf-8") as f:
+            json.dump({"schema": 1, "note": "the vulns row's exemptions", "rule": "vulns", "entries": []}, f)
+
+    def install(self, body: bytes, fetched: str | None = None) -> None:
+        """`body` as the copy, with a stamp that matches it (as make vulndb would write after its validation)."""
+        with open(os.path.join(self.copy, "vulndb.zip"), "wb") as f:
+            f.write(body)
+        with open(os.path.join(self.copy, "stamp.json"), "w", encoding="utf-8") as f:
+            json.dump(
+                {
+                    "fetched": fetched or stamp_time(NOW - timedelta(days=1)),
+                    "sha256": hashlib.sha256(body).hexdigest(),
+                    "url": vulndb.CANONICAL_URL,
+                },
+                f,
+            )
+
+    def test_a_member_whose_crc_fails_is_a_named_fault_not_a_crash(self):
+        # A member whose CRC fails is a named fault, never a crash. Its bytes fail the zip's CRC (a bit flipped in
+        # transit, or on disk before the stamp was written; make vulndb's validation reads only index/db.json), and
+        # zipfile.BadZipFile out of check_db, open_copy or scan would end the row with a traceback instead of one
+        # line per fault.
+        dep = gomods.Module("example.com/dep", "v1.0.0", "", "", "", True)
+        members = db_members(osv("GO-2099-0200", "example.com/dep", "1.0.1"))
+        body = bytearray(zip_of(members, zipfile.ZIP_STORED))
+        at = body.rfind(b'"GO-2099-0200", "modified"')  # inside ID/GO-2099-0200.json, the last member stored
+        self.assertGreater(at, 0)
+        body[at + 1] = ord("X")
+        self.assertTrue(zipfile.is_zipfile(io.BytesIO(bytes(body))))  # still a zip; make vulndb accepts it
+        self.install(bytes(body))
+        try:
+            faults, _ = self.scan(loaded(dep))
+        except zipfile.BadZipFile as e:  # the crash
+            self.fail(f"scan raised {type(e).__name__}: {e}")
+        self.assertTrue(faults, "a corrupt member must be a named fault")
+
+    def test_a_replacement_that_is_also_in_the_build_list_is_still_scanned(self):
+        # A replaced module also in the build list is still scanned: `example.com/a => example.com/z v1.0.0` beside
+        # example.com/z v1.5.0 in the same build list (go accepts it: checkMultiplePaths keys by path AND version,
+        # cmd/go/internal/modload/load.go:2036) holds two versions of example.com/z. A scan keyed by path alone would
+        # keep one, and z v1.0.0, which is built and vulnerable (fixed in 1.5.0), would never be matched.
+        a = gomods.Module("example.com/a", "v1.0.0", "", "example.com/z", "v1.0.0", True)
+        z = gomods.Module("example.com/z", "v1.5.0", "", "", "", True)
+        self.install(zip_of(db_members(osv("GO-2099-0201", "example.com/z", "1.5.0"))))
+        faults, _ = self.scan(loaded(a, z))
+        self.assertIn("vulns: GO-2099-0201 example.com/z v1.0.0: fixed in 1.5.0", faults)
+
+    def test_a_withdrawn_that_is_not_a_time_is_a_fault_not_a_skip(self):
+        # A withdrawn value that is not a time is a fault, not a skip: `"withdrawn": true` (or "no", or 1) on an
+        # entry that affects a built module must not drop it silently. OSV's withdrawn is an RFC 3339 time; x/vuln
+        # decodes it into a *time.Time and refuses anything else. An entry the row cannot judge is a named fault,
+        # never a skip.
+        dep = gomods.Module("example.com/dep", "v1.0.0", "", "", "", True)
+        self.install(zip_of(db_members(osv("GO-2099-0202", "example.com/dep", "1.0.1", withdrawn=True))))
+        faults, _ = self.scan(loaded(dep))
+        self.assertTrue(
+            any("GO-2099-0202" in f for f in faults), f"the malformed entry vanished without a word: {faults}"
+        )
+
+    def test_the_copy_age_counts_utc_calendar_days_for_a_stamp_with_an_offset(self):
+        # The copy's age counts UTC calendar days for a stamp with an offset. Fetched 2026-11-06T01:00:00+05:00 is
+        # 2026-11-05T20:00Z, 8 UTC calendar days before NOW (2026-11-13), more than COPY_MAX_DAYS; the stamp's own
+        # date, 2026-11-06, would give 7 days and a green row. The stamp's grammar accepts any offset (_RFC3339), so
+        # the age is judged after astimezone(UTC).
+        dep = gomods.Module("example.com/dep", "v1.0.0", "", "", "", True)
+        body = zip_of(db_members(osv("GO-2099-0203", "example.com/other", "1.0.1"), modified="2026-11-04T00:00:00Z"))
+        self.install(body, "2026-11-06T01:00:00+05:00")
+        faults, _ = self.scan(loaded(dep))
+        self.assertIn("vulns: the copy was fetched 8 days ago (2026-11-05), more than 7: run make vulndb", faults)
