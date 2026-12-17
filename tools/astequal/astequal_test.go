@@ -430,6 +430,29 @@ func TestGOOSSuffixRenameUnequal(t *testing.T) {
 		"astequal: p: package differs\n", "", "HEAD")
 }
 
+// Go reads the platforms in a file's name up to its first dot, and none in the name of a file it leaves out.
+func TestPlatformIsReadAsGoReadsIt(t *testing.T) {
+	t.Parallel()
+	body := pkgHead + "func H() int { return 1 }\n"
+	wantUnequal(t, src("p/h.go", body), src("p/h_darwin.x.go", body),
+		"p [goos=darwin]: func H", "p: func H", "p: package")
+	wantUnequal(t, src("p/h_test.go", body), src("p/h_linux_arm64.x_test.go", body),
+		"p [test goos=linux goarch=arm64]: func H", "p [test]: func H", "p: package")
+	wantUnequal(t, src("p/h.go", body), src("p/h_darwin_test.x.go", body),
+		"p [goos=darwin]: func H", "p: func H", "p: package")
+	wantEqual(t, src("p/h.go", body), src("p/h.x_linux.go", body))
+	wantEqual(t, src("p/h_linux.x.go", body), src("p/h_linux.go", body))
+	wantEqual(t, src("p/h_test.go", body), src("p/h_linux_test_test.go", body))
+	wantEqual(t, src("p/_h.go", body), src("p/_h_linux.go", body))
+	dir := gitRepo(t, src("p/h.go", body))
+	if err := os.Rename(filepath.Join(dir, "p", "h.go"), filepath.Join(dir, "p", "h_darwin.x.go")); err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, dir, "add", "-A")
+	wantExit(t, dir, 1, "astequal: p [goos=darwin]: func H differs\nastequal: p: func H differs\n"+
+		"astequal: p: package differs\n", "", "HEAD")
+}
+
 func TestTwoRevisionForm(t *testing.T) {
 	t.Parallel()
 	dir := gitRepo(t, src("p/a.go", pkgHead+"func f() int { return 1 }\n\nfunc g() {}\n"))

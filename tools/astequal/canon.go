@@ -91,12 +91,10 @@ func fileContext(name, pkg, build string) string {
 	if pkg != path.Base(dir) {
 		parts = append(parts, "package "+pkg)
 	}
-	stem := strings.TrimSuffix(base, ".go")
-	if s, ok := strings.CutSuffix(stem, "_test"); ok {
-		stem = s
+	if strings.HasSuffix(base, "_test.go") {
 		parts = append(parts, "test")
 	}
-	parts = append(parts, platform(stem)...)
+	parts = append(parts, platform(base)...)
 	if strings.HasPrefix(base, "_") || strings.HasPrefix(base, ".") {
 		parts = append(parts, "ignored")
 	}
@@ -109,36 +107,19 @@ func fileContext(name, pkg, build string) string {
 	return dir + " [" + strings.Join(parts, " ") + "]"
 }
 
-// platform returns a file stem's goos= and goarch= parts: *_GOOS, *_GOARCH and *_GOOS_GOARCH, as go/build matches
-// them (the first element of the stem never counts, so linux.go is an ordinary file).
-func platform(stem string) []string {
-	l := strings.Split(stem, "_")
-	n := len(l)
-	switch {
-	case n >= 3 && knownOS[l[n-2]] && knownArch[l[n-1]]:
-		return []string{"goos=" + l[n-2], "goarch=" + l[n-1]}
-	case n >= 2 && knownOS[l[n-1]]:
-		return []string{"goos=" + l[n-1]}
-	case n >= 2 && knownArch[l[n-1]]:
-		return []string{"goarch=" + l[n-1]}
+// platform returns the goos= and goarch= parts of a file's name, the platforms go reads in it (platformsOf). A GOOS
+// comes first, as it does in the name.
+func platform(name string) []string {
+	var parts []string
+	for _, tag := range platformsOf(name) {
+		if isGOOS(tag) {
+			parts = slices.Insert(parts, 0, "goos="+tag)
+		} else {
+			parts = append(parts, "goarch="+tag)
+		}
 	}
-	return nil
+	return parts
 }
-
-// knownOS and knownArch are go/build's lists of GOOS and GOARCH values a file name suffix can name.
-var (
-	knownOS = map[string]bool{
-		"aix": true, "android": true, "darwin": true, "dragonfly": true, "freebsd": true, "hurd": true,
-		"illumos": true, "ios": true, "js": true, "linux": true, "nacl": true, "netbsd": true, "openbsd": true,
-		"plan9": true, "solaris": true, "wasip1": true, "windows": true, "zos": true,
-	}
-	knownArch = map[string]bool{
-		"386": true, "amd64": true, "amd64p32": true, "arm": true, "armbe": true, "arm64": true, "arm64be": true,
-		"loong64": true, "mips": true, "mipsle": true, "mips64": true, "mips64le": true, "mips64p32": true,
-		"mips64p32le": true, "ppc": true, "ppc64": true, "ppc64le": true, "riscv": true, "riscv64": true,
-		"s390": true, "s390x": true, "sparc": true, "sparc64": true, "wasm": true,
-	}
-)
 
 // addFile keys every top-level declaration of one file: it parses the file, then keys its tree.
 func (side *sideState) addFile(name string, body []byte) error {
