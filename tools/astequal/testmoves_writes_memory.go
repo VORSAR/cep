@@ -8,76 +8,7 @@ import (
 	"strings"
 )
 
-// The memory rules of a test's run are the start-up judge's (startupfx): a local whose every assignment is memory the
-// function made itself may be written behind, as no other code holds that memory; any other reference may name a
-// package-level variable's.
-
-// memoryStore is a value put in a target: an assignment's or a declaration's, a part of value for a range (part), or
-// what a copy or a send puts in what the target refers to (into).
-type memoryStore struct {
-	target, value ast.Expr
-	part, into    bool
-}
-
-// storesOf are the stores the node n makes: each target with its value, or every target with the one value of several
-// results.
-func storesOf(info *types.Info, n ast.Node) []memoryStore {
-	switch x := n.(type) {
-	case *ast.AssignStmt:
-		return pairStores(x.Lhs, x.Rhs)
-	case *ast.ValueSpec:
-		var targets []ast.Expr
-		for _, name := range x.Names {
-			targets = append(targets, name)
-		}
-		return pairStores(targets, x.Values)
-	case *ast.RangeStmt:
-		var stores []memoryStore
-		for _, t := range []ast.Expr{x.Key, x.Value} {
-			if t != nil {
-				stores = append(stores, memoryStore{target: t, value: x.X, part: true})
-			}
-		}
-		return stores
-	case *ast.SendStmt:
-		return []memoryStore{{target: x.Chan, value: x.Value, into: true}}
-	case *ast.CallExpr:
-		if isBuiltinCall(info, x, "copy") {
-			return []memoryStore{{target: x.Args[0], value: x.Args[1], into: true}}
-		}
-		return handedOn(info, x)
-	}
-	return nil
-}
-
-// pairStores pairs each target with its value, or every target with the one value of several results.
-func pairStores(targets, values []ast.Expr) []memoryStore {
-	var stores []memoryStore
-	for i, t := range targets {
-		if len(values) > 0 {
-			stores = append(stores, memoryStore{target: t, value: values[min(i, len(values)-1)]})
-		}
-	}
-	return stores
-}
-
-// assignedTargets are the targets a statement assigns: an = or op= assignment's left side, ++ and --, a range with =;
-// none for := or another node.
-func assignedTargets(n ast.Node) []ast.Expr {
-	switch x := n.(type) {
-	case *ast.AssignStmt:
-		if x.Tok != token.DEFINE {
-			return x.Lhs
-		}
-	case *ast.IncDecStmt:
-		return []ast.Expr{x.X}
-	case *ast.RangeStmt:
-		if x.Tok == token.ASSIGN {
-			return slices.DeleteFunc([]ast.Expr{x.Key, x.Value}, func(e ast.Expr) bool { return e == nil })
-		}
-	}
-	return nil
-}
+// What a value of a type may refer to, and what a place starts from.
 
 // rootIdent is the variable a place, or a part of a value, starts from (x in x.f[i], *x, &x and pkg.x); nil when it
 // starts from a call or another expression.
@@ -168,100 +99,6 @@ func passesPointer(sel *types.Selection) bool {
 	return false
 }
 
-// ownLocals are the locals of a function whose every assignment is memory the function made (isOwn) and whose address
-// nothing takes, so no other code can have put another reference in them. given are the parameters.
-func ownLocals(info *types.Info, body ast.Node, stores []memoryStore, given []types.Object) map[types.Object]bool {
-	own := map[types.Object]bool{}
-	ast.Inspect(body, func(n ast.Node) bool {
-		if id, ok := n.(*ast.Ident); ok && isLocalVar(info.Defs[id]) {
-			own[info.Defs[id]] = true
-		}
-		return true
-	})
-	for _, obj := range append(addressed(info, body), given...) {
-		delete(own, obj)
-	}
-	for n := len(own) + 1; len(own) < n; {
-		n = len(own)
-		for _, s := range stores {
-			if id, ok := ast.Unparen(s.target).(*ast.Ident); ok && !s.into && (s.part || !isOwn(info, s.value, own)) {
-				delete(own, info.ObjectOf(id))
-			}
-		}
-	}
-	return own
-}
-
-// addressed are the locals whose address the body takes, with & or by calling a method of their pointer.
-func addressed(info *types.Info, body ast.Node) []types.Object {
-	var objs []types.Object
-	ast.Inspect(body, func(n ast.Node) bool {
-		var operand ast.Expr
-		switch x := n.(type) {
-		case *ast.UnaryExpr:
-			if x.Op == token.AND {
-				operand = x.X
-			}
-		case *ast.SelectorExpr:
-			if sel := info.Selections[x]; sel != nil && sel.Kind() == types.MethodVal && !isPointer(sel.Recv()) {
-				operand = x.X
-			}
-		}
-		if operand != nil {
-			if id := rootIdent(info, operand); id != nil && reference(info, operand) == nil {
-				objs = append(objs, info.ObjectOf(id))
-			}
-		}
-		return true
-	})
-	return objs
-}
-
-// isOwn reports a value whose own memory the function made: nil, a composite literal or its address, make, new, a
-// string's bytes, an append to or a slice of such a value, or a local of own.
-func isOwn(info *types.Info, e ast.Expr, own map[types.Object]bool) bool {
-	switch x := ast.Unparen(e).(type) {
-	case *ast.Ident:
-		_, isNil := info.Uses[x].(*types.Nil)
-		return isNil || own[info.ObjectOf(x)]
-	case *ast.CompositeLit:
-		return true
-	case *ast.UnaryExpr:
-		_, isLit := ast.Unparen(x.X).(*ast.CompositeLit)
-		return x.Op == token.AND && isLit
-	case *ast.SliceExpr:
-		return isOwn(info, x.X, own)
-	case *ast.CallExpr:
-		return isOwnResult(info, x, own)
-	}
-	return false
-}
-
-// isOwnResult is isOwn of a call: make, new, a conversion of, or an append to, such a value.
-func isOwnResult(info *types.Info, x *ast.CallExpr, own map[types.Object]bool) bool {
-	switch {
-	case info.Types[ast.Unparen(x.Fun)].IsType():
-		return !holdsReferences(info.TypeOf(x.Args[0])) || isOwn(info, x.Args[0], own)
-	case appends(info, x):
-		return isOwn(info, x.Args[0], own)
-	}
-	return isBuiltinCall(info, x, "make", "new")
-}
-
-// appends reports a call whose result is its first argument's memory, or new memory, with more elements: append, or one
-// of fmt's and strconv's Append functions.
-func appends(info *types.Info, x *ast.CallExpr) bool {
-	fn := callee(info, x)
-	return isBuiltinCall(info, x, "append") || fn != nil && fn.Pkg() != nil && strings.HasPrefix(fn.Name(), "Append") &&
-		(fn.Pkg().Path() == "fmt" || fn.Pkg().Path() == "strconv")
-}
-
-// isBuiltinCall reports a call of one of the named built-in functions.
-func isBuiltinCall(info *types.Info, x *ast.CallExpr, names ...string) bool {
-	id, ok := ast.Unparen(x.Fun).(*ast.Ident)
-	return ok && info.Types[id].IsBuiltin() && slices.Contains(names, id.Name)
-}
-
 // isLocalVar reports a variable declared in a function: not package-level and not a field.
 func isLocalVar(obj types.Object) bool {
 	v, ok := obj.(*types.Var)
@@ -292,4 +129,179 @@ func holdsReferences(t types.Type) bool {
 		return false
 	}
 	return true
+}
+
+// holdsMemory reports a type whose values may hold a variable's memory: not the handles every test passes on. An error
+// may hold some, which only code that asserts its type reaches (mentioned).
+func holdsMemory(t types.Type) bool { return holdsReferences(t) && !isHandle(t) }
+
+// isHandle reports a type of a package tests hand on to every helper beside any variable, or a pointer to one, or one
+// of those that name a time, a place, a type or the files built in: no code outside its package writes what it holds.
+func isHandle(t types.Type) bool {
+	if p, ok := types.Unalias(t).(*types.Pointer); ok {
+		t = p.Elem()
+	}
+	named, ok := types.Unalias(t).(*types.Named)
+	if !ok || named.Obj().Pkg() == nil {
+		return false
+	}
+	switch path := named.Obj().Pkg().Path(); path {
+	case "context", "regexp", "testing":
+		return true
+	case "embed", "reflect", "time":
+		return slices.Contains([]string{"FS", "Location", "Time", "Type"}, named.Obj().Name())
+	default:
+		return strings.HasPrefix(path, "github.com/alecthomas/participle/")
+	}
+}
+
+// elementTypes are the types of what a value of t refers to: a pointer's, a slice's, an array's and a channel's
+// element, a map's key and element.
+func elementTypes(t types.Type) []types.Type {
+	switch u := t.Underlying().(type) {
+	case *types.Map:
+		return []types.Type{u.Key(), u.Elem()}
+	case interface{ Elem() types.Type }:
+		return []types.Type{u.Elem()}
+	}
+	return nil
+}
+
+// isErrorType reports the type error.
+func isErrorType(t types.Type) bool { return types.Identical(t, types.Universe.Lookup("error").Type()) }
+
+// callee is the function or method a call names; nil for a call of a value or a conversion.
+func callee(info *types.Info, x *ast.CallExpr) *types.Func {
+	return calledFunc(info, &ast.CallExpr{Fun: calledExpr(ast.Unparen(x.Fun))})
+}
+
+// paramOf is fn's parameter that receives the argument i, or for -1 its receiver; nil for none.
+func paramOf(fn *types.Func, i int) *types.Var {
+	params := fn.Signature().Params()
+	if i < 0 || params.Len() == 0 {
+		return fn.Signature().Recv()
+	}
+	return params.At(min(i, params.Len()-1))
+}
+
+// inModule reports an object a module file declares.
+func (r *runReader) inModule(obj types.Object) bool {
+	return r.c.files[r.c.fset.Position(obj.Pos()).Filename] != nil
+}
+
+// mayImplement reports a method m that a call of the interface method fn may run: its type has every method of fn's
+// interface, by name, as the copies of a package its test variants make share no type.
+func mayImplement(m, fn *types.Func) bool {
+	recv := m.Signature().Recv()
+	if recv == nil || m.Name() != fn.Name() {
+		return false
+	}
+	t := recv.Type()
+	if p, ok := t.Underlying().(*types.Pointer); ok {
+		t = p.Elem()
+	}
+	has := methodNames(t)
+	for want := range methodNames(fn.Signature().Recv().Type()) {
+		if !has[want] {
+			return false
+		}
+	}
+	return true
+}
+
+// methodNames are the names of the methods of t, or of a pointer to it when it is no interface.
+func methodNames(t types.Type) map[string]bool {
+	if !types.IsInterface(t) {
+		t = types.NewPointer(t)
+	}
+	names := map[string]bool{}
+	for sel := range types.NewMethodSet(t).Methods() {
+		names[sel.Obj().Name()] = true
+	}
+	return names
+}
+
+// isFixedVar reports a variable of an interface type whose value no code can change behind it: what errors.New makes,
+// or fmt.Errorf of such errors and of values that hold no reference, or a copy of a value that holds none.
+func (r *runReader) isFixedVar(v string) bool {
+	fixed, judged := r.fixed[v]
+	if t := r.varTypes[v]; !judged && t != nil {
+		value, declared := r.values[v]
+		fixed = types.IsInterface(t) && declared && r.isFixedValue(value)
+		r.fixed[v] = fixed
+	}
+	return fixed
+}
+
+// isFixedValue is isFixedVar of an expression.
+func (r *runReader) isFixedValue(v typedValue) bool {
+	e := ast.Unparen(v.expr)
+	if t := v.info.TypeOf(e); !holdsMemory(t) && !isHandle(t) {
+		return true
+	}
+	if call, isCall := e.(*ast.CallExpr); isCall {
+		fn := callee(v.info, call)
+		return fn != nil && (fn.FullName() == "errors.New" || fn.FullName() == "fmt.Errorf") &&
+			!slices.ContainsFunc(call.Args, func(arg ast.Expr) bool { return !r.isFixedValue(typedValue{v.info, arg}) })
+	}
+	id := rootIdent(v.info, e)
+	return id != nil && id.End() == e.End() && isPackageVar(v.info.ObjectOf(id)) &&
+		r.isFixedVar(varName(v.info.ObjectOf(id)))
+}
+
+// isOnce reports a package-level variable whose value sync.OnceFunc, OnceValue or OnceValues makes.
+func (r *runReader) isOnce(obj types.Object) bool {
+	if !isPackageVar(obj) {
+		return false
+	}
+	value := r.values[varName(obj)]
+	call, isCall := ast.Unparen(value.expr).(*ast.CallExpr)
+	if !isCall {
+		return false
+	}
+	fn := callee(value.info, call)
+	return fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == "sync" && strings.HasPrefix(fn.Name(), "Once")
+}
+
+// assignedTargets are the targets a statement assigns: an = or op= assignment's left side, ++ and --, a range with =;
+// none for := or another node.
+func assignedTargets(n ast.Node) []ast.Expr {
+	switch x := n.(type) {
+	case *ast.AssignStmt:
+		if x.Tok != token.DEFINE {
+			return x.Lhs
+		}
+	case *ast.IncDecStmt:
+		return []ast.Expr{x.X}
+	case *ast.RangeStmt:
+		if x.Tok == token.ASSIGN {
+			return slices.DeleteFunc([]ast.Expr{x.Key, x.Value}, func(e ast.Expr) bool { return e == nil })
+		}
+	}
+	return nil
+}
+
+// addressed are the locals whose address the body takes, with & or by calling a method of their pointer.
+func addressed(info *types.Info, body ast.Node) []types.Object {
+	var objs []types.Object
+	ast.Inspect(body, func(n ast.Node) bool {
+		var operand ast.Expr
+		switch x := n.(type) {
+		case *ast.UnaryExpr:
+			if x.Op == token.AND {
+				operand = x.X
+			}
+		case *ast.SelectorExpr:
+			if sel := info.Selections[x]; sel != nil && sel.Kind() == types.MethodVal && !isPointer(sel.Recv()) {
+				operand = x.X
+			}
+		}
+		if operand != nil {
+			if id := rootIdent(info, operand); id != nil && reference(info, operand) == nil {
+				objs = append(objs, info.ObjectOf(id))
+			}
+		}
+		return true
+	})
+	return objs
 }
