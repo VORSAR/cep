@@ -99,6 +99,12 @@ func holdsText(t types.Type) bool {
 	return !isBasic || b.Info()&types.IsString != 0
 }
 
+// isListOfTexts reports a list whose elements may hold text each, as no list of bytes does.
+func isListOfTexts(t types.Type) bool {
+	list, isList := t.Underlying().(interface{ Elem() types.Type })
+	return isList && holdsText(list.Elem())
+}
+
 // namedVar is the variable or field e names; nil for another expression.
 func namedVar(info *types.Info, e ast.Expr) types.Object {
 	if id := typeIdent(e); id != nil {

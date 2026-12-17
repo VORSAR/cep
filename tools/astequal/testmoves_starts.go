@@ -154,7 +154,7 @@ func partSources(s textSource) (next []textSource, known bool) {
 	case *ast.IndexExpr:
 		return elementOf(s, x), true
 	case *ast.SliceExpr:
-		return s.as(x.X), x.Low == nil || !isTextType(s.code.info.TypeOf(x.X)) || isZero(s.code.info, x.Low)
+		return s.as(x.X), x.Low == nil || isZero(s.code.info, x.Low) || isListOfTexts(s.code.info.TypeOf(x.X))
 	case *ast.StarExpr:
 		return s.as(x.X), true
 	case *ast.TypeAssertExpr:
