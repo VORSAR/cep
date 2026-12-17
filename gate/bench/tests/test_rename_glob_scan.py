@@ -5,7 +5,7 @@ expected values written by hand from the rule."""
 
 import unittest
 
-from gate.bench.tests import support_rename_scan as test_rename_scan
+from gate.bench.tests import support_rename_scan as scan_harness
 
 SOURCES = {"gate/zz/zz_out.py": "def go():\n    pass\n"}
 MOVED = [{"from": "gate/zz/zz_out.py", "to": "gate/zz/zz_handoff.py"}]
@@ -15,7 +15,7 @@ YAML = "conf/x.yml"
 def refused(after: str, before: str | None = None, **lists: object) -> list[str]:
     """The scan's refusals for one YAML file holding after (its before side before, else the same text)."""
     before_texts = None if before is None else {YAML: before}
-    return test_rename_scan.scan(SOURCES, {YAML: after}, before_texts, files=MOVED, **lists)[0]
+    return scan_harness.scan(SOURCES, {YAML: after}, before_texts, files=MOVED, **lists)[0]
 
 
 class MovedFilePatternAndFragment(unittest.TestCase):
@@ -31,7 +31,7 @@ class MovedFilePatternAndFragment(unittest.TestCase):
                 self.assertEqual(refused(text), [want])
 
     def test_pattern_left_in_json_value_is_refused(self) -> None:
-        got = test_rename_scan.scan(SOURCES, {"conf/x.json": '{"glob": "*_out.py"}\n'}, files=MOVED)[0]
+        got = scan_harness.scan(SOURCES, {"conf/x.json": '{"glob": "*_out.py"}\n'}, files=MOVED)[0]
         self.assertEqual(got, ['leftover conf/x.json:1: "*_out.py" (pattern)'])
 
     def test_pattern_the_before_side_holds_entering_is_refused(self) -> None:
