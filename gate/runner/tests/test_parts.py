@@ -220,9 +220,9 @@ class Moves(FixtureBound):
 HEADING = "Owner decisions, 2026-12-01 — a later forward for S1.1c-5-1"
 SECTION = f"# T\n\n## {HEADING}\n\nS1.1c-5-1 moves to S1.1c-7.\n"
 RECORD = f"docs/sprints/s1-1c-5-record.md#{anchors.slug(HEADING)}"
-REVIEW = f"docs/reviews/s1-1c-5-breakit-qa.md#{anchors.slug(HEADING)}"
+REVIEW_REPORT = f"docs/reviews/s1-1c-5-breakit-qa.md#{anchors.slug(HEADING)}"
 IN_DECISIONS = f"docs/sprints/decisions.md#{anchors.slug(HEADING)}"
-TRACKED = {path.split("#")[0]: SECTION for path in (RECORD, REVIEW, IN_DECISIONS)}
+TRACKED = {path.split("#")[0]: SECTION for path in (RECORD, REVIEW_REPORT, IN_DECISIONS)}
 
 
 def real_decided(id: str, decision: str) -> bool:
@@ -241,7 +241,7 @@ class OnlyDecisionsMd(FixtureBound):
             f"aging: smells.json: {TARGET}: forward moved S1.1c-6 → S1.1c-7 (issue S1.1c-5-1 → S1.1c-5-1) without a"
             " decision that names S1.1c-5-1 (decision 1: only the owner moves a forward)"
         )
-        for ref in (RECORD, REVIEW):
+        for ref in (RECORD, REVIEW_REPORT):
             with self.subTest(ref=ref):
                 self.assertEqual(self.move(ref), [want])
 
