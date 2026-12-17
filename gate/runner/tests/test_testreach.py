@@ -1192,14 +1192,14 @@ class SharedValues(Rule):
                         "(lambda cls: setattr(cls, 'n', 1))(type(self))",
                         "(cls := K).n = 1",
                         "self.k = type(self)\n        self.k.n = 1",
+                        "cls = [type(self)][0]\n        cls.n = 1",
+                        "cls = (lambda: type(self))()\n        cls.n = 1",
                     ),
                     "ROWS": ("cls = ROWS\n        cls.append(1)", "self = ROWS\n        self.append(1)"),
                     # what it was given is not followed, so it may be the class
                     "cls": (
-                        "cls = [type(self)][0]\n        cls.n = 1",
                         "with mock.Mock(return_value=type(self)) as cls:\n            cls.n = 1",
                         "match type(self):\n            case cls:\n                cls.n = 1",
-                        "cls = (lambda: type(self))()\n        cls.n = 1",
                     ),
                     "type(me)": ("me = self\n        type(me).n = 1",),
                     "me.__class__": ("me = self\n        setattr(me.__class__, 'n', 1)",),
@@ -1259,6 +1259,223 @@ class SharedValues(Rule):
             }
         )
 
+    def test_a_class_value_changed_through_an_instance_is_refused(self):
+        """What the class holds every instance reads, so what one test puts in it the next one finds."""
+        case = (
+            "class K(unittest.TestCase):\n    rows = []\n    table = {{'a': [1]}}\n    n = 0\n    words = ()\n\n"
+            "    def test(self):\n        {}\n"
+        )
+        setup = "class K(unittest.TestCase):\n    rows = []\n\n    def setUp(self):\n        {}\n\n"
+        append = "    def test(self):\n        self.rows.append(1)\n"
+        by_class = "class K(unittest.TestCase):\n    @classmethod\n    def {}(cls):\n        {}\n\n"
+        self.assertEach(
+            {
+                body: (case.format(body), 8 + body.count("\n"), shared(name))
+                for name, bodies in {
+                    "K.rows": (
+                        "self.rows.append(1)",
+                        "self.rows += [1]",
+                        "self.rows[0] = 1",
+                        "me = self\n        me.rows.append(1)",
+                        "self.addCleanup(self.rows.clear)",
+                        "(lambda: self.rows.append(1))()",
+                        "K().rows.append(1)",
+                        "k = K()\n        k.rows.append(1)",
+                    ),
+                    "K.table": ("self.table['a'].append(1)", "self.table.get('a').append(1)"),
+                }.items()
+                for body in bodies
+            }
+            | {
+                "renewed only sometimes": (
+                    case.format("if self.n:\n            self.rows = []\n        self.rows.append(1)"),
+                    10,
+                    shared("K.rows"),
+                ),
+                "given itself": (setup.format("self.rows = self.rows or []") + append, 8, shared("K.rows")),
+                "set up for the class": (by_class.format("setUpClass", "cls.rows = []") + append, 7, shared("K.rows")),
+                "a property's": (
+                    "ROWS = []\nclass K:\n    @property\n    def rows(self):\n        return ROWS\n\n" + append,
+                    8,
+                    shared("ROWS"),
+                ),
+                "an heir's, by a base": (
+                    "class Base:\n    def fill(self):\n        self.rows.append(1)\nclass K(Base):\n    rows = []\n",
+                    3,
+                    shared("K.rows"),
+                ),
+                "set by a class method a test may call": (by_class.format("count", "cls.n = 1"), 4, shared("K")),
+            }
+        )
+        self.assertAllowed(
+            {
+                "a number": case.format("self.n += 1"),
+                "a tuple": case.format("self.words += (1,)"),
+                "the method's own": case.format("self.rows = []\n        self.rows.append(1)"),
+                "the set-up's": setup.format("self.rows = list(self.rows)") + append,
+                "a fake's inside a test": method(
+                    "class Fake:\n    rows = []\n    def add(self):\n        self.rows.append(1)\nFake().add()"
+                ),
+                "a dataclass's field": (
+                    "import dataclasses\n@dataclasses.dataclass\nclass K:\n"
+                    "    rows: list = dataclasses.field(default_factory=list)\n" + method("K().rows.append(1)")
+                ),
+                "what a helper of setUpClass sets": by_class.format("setUpClass", "cls.build()")
+                + "    @classmethod\n    def build(cls):\n        cls.n = 1\n",
+            }
+        )
+
+    def test_a_default_its_function_fills_is_refused(self):
+        """It is made once, with the function, and every call that gives none has the same one."""
+        self.assertEach(
+            {
+                "a list": ("def f(x, rows=[]):\n    rows.append(x)\n", 2, shared("rows")),
+                "a keyword's": ("def f(x, *, rows={}):\n    rows[x] = 1\n", 2, shared("rows")),
+                "made by a call": (
+                    "import collections\ndef f(x, rows=collections.deque()):\n    rows.append(x)\n",
+                    3,
+                    shared("rows"),
+                ),
+                "a method's": ("class K:\n    def f(self, rows=[]):\n        rows.append(1)\n", 3, shared("rows")),
+                "handed out": ("def f(rows=[]):\n    return rows\n" + method("f().append(1)"), 4, shared("rows")),
+                "of the same name": ("ROWS = []\ndef f(ROWS=ROWS):\n    ROWS.append(1)\n", 3, shared("ROWS")),
+            }
+        )
+        self.assertAllowed(
+            {
+                "none": "def f(x, rows=None):\n    rows = rows or []\n    rows.append(x)\n",
+                "a function's in a test": method("def f(x, rows=[]):\n    rows.append(x)\nf(1)"),
+            }
+        )
+
+    def test_a_part_of_a_shared_value_is_shared_however_it_is_taken(self):
+        head = "import copy\nimport itertools\nROWS = [[1]]\nDATA = {'a': []}\n"
+        taken = {
+            "DATA": (
+                "DATA.get('a')",
+                "list(DATA.values())[0]",
+                "dict(DATA)['a']",
+                "DATA.copy()['a']",
+                "next(v for v in DATA.values())",
+            ),
+            "ROWS": (
+                "next(iter(ROWS))",
+                "list(ROWS)[0]",
+                "sorted(ROWS)[0]",
+                "max(ROWS)",
+                "copy.copy(ROWS)[0]",
+                "ROWS[:][0]",
+                "[*ROWS][0]",
+                "(ROWS + [])[0]",
+                "[row for row in ROWS][0]",
+                "{'a': ROWS}['a']",
+                "list(zip(ROWS, ROWS))[0][0]",
+                "list(itertools.chain(ROWS))[0]",
+                "[ROWS, 1][0]",
+                "(lambda: ROWS)()",
+            ),
+        }
+        self.assertEach(
+            {
+                part: (head + method(f"{part}.append(1)"), 6, shared(name))
+                for name, parts in taken.items()
+                for part in parts
+            }
+            | {
+                "put in a list first": (
+                    head + method("rows = []\nrows.append(ROWS)\nrows[0].append(1)"),
+                    8,
+                    shared("ROWS"),
+                ),
+                "a class from a list": (
+                    "class K:\n    n = 0\n\n    def f(self):\n        kinds = [type(self)]\n        kinds[0].n = 1\n",
+                    6,
+                    shared("K"),
+                ),
+                "by list.append": (head + method("list.append(ROWS, 1)"), 6, shared("ROWS")),
+                "by getattr": (head + method("getattr(ROWS, 'append')(1)"), 6, shared("ROWS")),
+            }
+        )
+        self.assertAllowed(
+            {
+                made: head + method(f"rows = {made}\nrows.append(1)")
+                for made in (
+                    "list(ROWS)",
+                    "ROWS.copy()",
+                    "ROWS + []",
+                    "ROWS[:]",
+                    "[*ROWS]",
+                    "copy.deepcopy(ROWS)",
+                    "[ROWS]",
+                )
+            }
+            | {"text in a tuple": "WORDS = ('a', 'b')\n" + method("word = WORDS[0]\nword += 'c'")}
+        )
+
+    def test_a_shared_value_is_followed_through_what_functions_do_with_it(self):
+        head = "import functools\nROWS = [[1]]\n"
+        keep = head + "class Keep:\n    def __init__(self, rows):\n        self.rows = rows\n"
+        self.assertEach(
+            {
+                "another name": (
+                    head + "def f(rows):\n    r = rows\n    r.append(1)\n" + method("f(ROWS)"),
+                    7,
+                    shared("ROWS"),
+                ),
+                "its items": (
+                    head + "def f(rows):\n    for r in rows:\n        r[0] = 1\n" + method("f(ROWS)"),
+                    7,
+                    shared("ROWS"),
+                ),
+                "a part given back": (
+                    head + "def f(rows):\n    return rows[0]\n" + method("f(ROWS).append(1)"),
+                    6,
+                    shared("ROWS"),
+                ),
+                "yielded": (
+                    head + "def f():\n    yield from ROWS\n" + method("for r in f():\n    r.append(1)"),
+                    7,
+                    shared("ROWS"),
+                ),
+                "kept by an object": (keep + method("Keep(ROWS).rows.append(1)"), 7, shared("ROWS")),
+                "filled as an object is made": (
+                    head
+                    + "class Fill:\n    def __init__(self, rows):\n        rows.append(1)\n"
+                    + method("Fill(ROWS)"),
+                    7,
+                    shared("ROWS"),
+                ),
+                "an object's method": (
+                    head
+                    + "class Fill:\n    def go(self, rows):\n        rows.append(1)\n"
+                    + method("f = Fill()\nf.go(ROWS)"),
+                    8,
+                    shared("ROWS"),
+                ),
+                "a function given on": (
+                    head + "def f(rows):\n    rows.append(1)\n" + method("functools.partial(f, ROWS)()"),
+                    6,
+                    shared("ROWS"),
+                ),
+                "an attribute set on a class": (
+                    "class K:\n    pass\ndef f(kind):\n    kind.n = 1\n" + method("f(K)"),
+                    6,
+                    shared("K"),
+                ),
+            }
+        )
+        self.assertAllowed(
+            {
+                "a list of the test's own": head
+                + "def f(rows):\n    for r in rows:\n        r.append(1)\n"
+                + method("f([[1]])\nf([list(r) for r in ROWS])"),
+                "a copy made by hand": head
+                + "def f(v):\n    if isinstance(v, dict):\n        return {k: f(i) for k, i in v.items()}\n"
+                + "    if isinstance(v, list):\n        return [f(i) for i in v]\n    return v\n"
+                + method("f(ROWS)[0].append(1)"),
+            }
+        )
+
     def test_a_chain_of_names_given_twice_is_followed_once(self):
         """Each name of the chain is given the one before it twice: a walk that forgets a name it has followed takes
         twice as long for each line, and the cap ends it with its traceback."""
@@ -1270,6 +1487,13 @@ class SharedValues(Rule):
                     lines = [f"a0 = {first}", *(f"a{n + 1} = {form.format(n)}" for n in range(80)), "a80.append(1)"]
                     found = self.found({T: HEAD + "ROWS = [1]\n" + method("\n".join(lines))})
                     self.assertEqual(found, want)
+
+    def test_functions_that_give_back_the_next_ones_value_twice_are_followed_once(self):
+        faulthandler.dump_traceback_later(60, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        chain = "".join(f"def f{n}():\n    return f{n + 1}() or f{n + 1}()\n" for n in range(40))
+        text = "ROWS = [1]\n" + chain + "def f40():\n    return ROWS\n" + method("f0().append(1)")
+        self.assertEqual(self.found({T: HEAD + text}), [f"{T}:87: {shared('ROWS')}"])
 
     def test_a_name_given_back_to_itself_is_still_followed(self):
         for body in ("b = ROWS\na = b\nb = a\n{}.append(1)", "a = ROWS\nb = a\na = b or a\n{}.append(1)"):

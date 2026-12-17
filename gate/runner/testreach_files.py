@@ -40,6 +40,9 @@ MUTATORS = words(
     "extendleft insert intersection_update pop popitem popleft remove reverse rotate setdefault sort "
     "symmetric_difference_update update"
 )
+TAKERS = words(
+    "__delitem__ clear difference_update discard intersection_update pop popitem popleft remove reverse rotate sort"
+)
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 DEFINITIONS = (*FUNCTIONS, ast.ClassDef)
 COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
@@ -176,6 +179,14 @@ def root_of(node: ast.expr) -> ast.Name | None:
     while isinstance(node, (ast.Attribute, ast.Subscript)):
         node = node.value
     return node if isinstance(node, ast.Name) else None
+
+
+def put_in(method: str, call: ast.Call) -> list[ast.expr]:
+    """What a call of a method of MUTATORS puts in its object: neither a key or a place, nor what it takes out."""
+    if method in TAKERS:
+        return []
+    values = [*call.args, *(k.value for k in call.keywords)]
+    return values[1:] if method in ("__setitem__", "insert", "setdefault") else values
 
 
 class File:
@@ -366,14 +377,15 @@ class Scope:
         if function is None:
             return
         self.parameters = {a.arg for a in ast.walk(function.args) if isinstance(a, ast.arg)}
-        for node in (n for s in function.body for n in ast.walk(s)):
+        body = function.body if isinstance(function.body, list) else [function.body]  # a lambda's is one expression
+        for node in (n for s in body for n in ast.walk(s)):
             self._bind(node)
 
     def _bind(self, node: ast.AST) -> None:
         match node:
             case ast.Call(func=ast.Attribute(value=value, attr=attr)) if attr in MUTATORS:
                 if (root := root_of(value)) is not None:
-                    self.holds[root.id] += [*node.args, *(k.value for k in node.keywords)]
+                    self.holds[root.id] += put_in(attr, node)
             case ast.AugAssign(target=target, value=value):
                 if (root := root_of(target)) is not None:
                     self.holds[root.id].append(value)
