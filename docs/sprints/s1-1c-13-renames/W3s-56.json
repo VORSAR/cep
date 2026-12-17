@@ -1,0 +1,29 @@
+{
+  "schema": 2,
+  "commit": "test(gate/canary/tests): the Python floor's no-newer-line test joins test_candidate",
+  "moves": [
+    {
+      "from": "gate.canary.tests.test_f1_candidate",
+      "to": "gate.canary.tests.test_candidate",
+      "decls": [
+        "FloorHasNoNewerLine"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/23/min_wants",
+      "from": 39,
+      "to": 38
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/22/min_wants",
+      "from": 39,
+      "to": 38
+    }
+  ]
+}
