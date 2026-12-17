@@ -1416,6 +1416,15 @@ class UnlistedReaderTest(unittest.TestCase):
                 code, lines = self._pair(before, before.replace(LISTED, "self.assertTrue(2)"))
                 self.assertEqual(code, 0, lines)
 
+    def test_a_class_a_module_only_borrows_from_and_unbinds_is_handed_to_nobody(self) -> None:
+        scan = PAIR + "\n    def scan(self):\n        return 2\n"
+        other = f"import unittest\n\nfrom {MA} import OneTest\n\n\nclass OtherTest(unittest.TestCase):\n"
+        other += "    scan = OneTest.scan\n\n    def test_o(self):\n        self.assertEqual(self.scan(), 2)\n"
+        other += "\n\ndel OneTest\n"
+        after = scan.replace(LISTED, "self.assertTrue(2)")
+        code, lines = _verdict({A: scan, B: other}, {A: after, B: other}, _changed(f"py:{MA}.OneTest.test_one"))
+        self.assertEqual(code, 0, lines)
+
     def test_product_code_that_computes_names_runs_no_test_it_is_not_given(self) -> None:
         """A product function may look names up on its own objects; given the test itself it may find any test of it."""
         product = {"gate/zz/prod.py": "def read(item, name):\n    return getattr(item, name + '_x', vars(item))\n"}
@@ -1490,8 +1499,8 @@ class UnchangedMemberTest(unittest.TestCase):
             "a local name": (("check(self)", "case = self\n        self.assertEqual(case.expected(), 3)"),),
             "a lambda's parameter": (("check(self)", "(lambda t: t.assertEqual(t.expected(), 3))(self)"),),
             "an override": (
-                ("class OneTest(unittest.TestCase)", HOOK + "class OneTest(Base)"),
                 ("check(self)\n", "self.check()\n"),
+                ("class OneTest(unittest.TestCase)", HOOK + "class OneTest(Base)"),
             ),
         }.items():
             with self.subTest(name):
@@ -1558,11 +1567,27 @@ class UnchangedMemberTest(unittest.TestCase):
         other = self._swap(
             ("check(self)", "hand(self)"), ("class OneTest", "def hand(case):\n    case.size()\n\n\nclass OneTest")
         )
+        # every test of the class is listed, and another class's test runs the base's own set-up and hook
+        own = "    def setUp(self):\n        super().setUp()\n        self.n = want()\n\n    def expected(self):"
+        hooked = REST.replace("class OneTest(unittest.TestCase)", HOOK + "class OneTest(Base)")
+        hooked = hooked.replace("    def expected(self):\n        return want()", own + "\n        return want()")
+        hooked += "\n\nclass OtherTest(Base):\n    def setUp(self):\n        super().setUp()\n\n"
+        hooked += "    def test_o(self):\n        self.check()\n"
+        hooked = hooked.replace(
+            "class Base(unittest.TestCase):\n",
+            "class Base(unittest.TestCase):\n    def setUp(self):\n        self.m = 1\n\n",
+        )
         # a helper of the base that only another class's test calls spells the member's name, on an object of its own
         spelled = HOOK.replace("expected(self):\n        return 0", "fill(self):\n        return {'expected': 1}")
         another = "\n\nclass OtherTest(Base):\n    def test_o(self):\n        self.assertTrue(self.fill())\n"
         based = REST.replace("class OneTest(unittest.TestCase)", spelled + "class OneTest(Base)") + another
-        for before, listed in ((REST, (one, two)), (apart, (one,)), (other, (one,)), (based, (one, two))):
+        for before, listed in (
+            (REST, (one, two)),
+            (apart, (one,)),
+            (other, (one,)),
+            (based, (one, two)),
+            (hooked, (one, two)),
+        ):
             with self.subTest(before):
                 code, lines = _verdict({A: before}, {A: before.replace("return 3", "return 4")}, _changed(*listed))
                 self.assertEqual(code, 0, lines)
