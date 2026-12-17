@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(astequal): the whole compare's tests of linked methods and embedded fields are link_members_test.go, for the link.go that judges them",
+  "reshapes": [
+    {
+      "dir": "tools/astequal",
+      "from": [
+        "design_link_test.go"
+      ],
+      "to": [
+        "link_members_test.go"
+      ]
+    }
+  ]
+}
