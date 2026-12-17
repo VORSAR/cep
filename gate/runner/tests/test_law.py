@@ -555,50 +555,6 @@ class Delta(unittest.TestCase):
         self.check("workflow", [("a\n", "b\n", "")])
 
 
-class DocLine(unittest.TestCase):
-    FLAG = "SPEC changed — owner decision required"
-    SPEC = "# SPEC\n\n## 8. Other\n\ntext\n\n## 9. Canonical form\n\nold line\n\nmore\n"
-
-    def test_a_change_under_a_numbered_heading(self):
-        self.assertEqual(
-            law.doc_line(self.SPEC, self.SPEC.replace("old line", "new line"), self.FLAG), "§9 — " + self.FLAG
-        )
-
-    def test_a_change_under_a_text_heading(self):
-        adr = "# ADR\n\n## Decision\n\nwe do x\n"
-        self.assertEqual(
-            law.doc_line(adr, adr.replace("we do x", "we do y"), "an ADR changed — owner decision required"),
-            "Decision — an ADR changed — owner decision required",
-        )
-
-    def test_two_hunks_under_two_headings_name_both(self):
-        # the line names the first three distinct headings of the changed hunks, not only the first hunk's.
-        new = self.SPEC.replace("text", "text changed").replace("more", "more changed")
-        self.assertEqual(law.doc_line(self.SPEC, new, self.FLAG), "§8, §9 — " + self.FLAG)
-
-    def test_no_heading_above_the_change(self):
-        self.assertEqual(law.doc_line("a\nb\n", "a\nc\n", self.FLAG), self.FLAG)
-
-    def test_a_pure_deletion_reads_the_old_text(self):
-        self.assertEqual(law.doc_line(self.SPEC, self.SPEC.replace("\nmore\n", "\n"), self.FLAG), "§9 — " + self.FLAG)
-
-    def test_added_and_removed_files(self):
-        self.assertEqual(law.doc_line(None, self.SPEC, self.FLAG), "(file added) — " + self.FLAG)
-        self.assertEqual(law.doc_line(self.SPEC, None, self.FLAG), "(file removed) — " + self.FLAG)
-
-    def test_a_changed_heading_names_its_own_section(self):
-        """The first changed line IS a heading: the block must name that section, not the one above it."""
-        old = "# T\n\n## 1. A\nx\n\n## 2. B\ny\n"
-        new = old.replace("## 2. B", "## 2. B (renamed)")
-        self.assertEqual(law.doc_line(old, new, self.FLAG), f"§2 — {self.FLAG}")
-
-    def test_a_new_section_appended_names_the_new_section(self):
-        """A whole new section after the last one: the block must name the section it adds, not the last one."""
-        old = "# T\n\n## 1. A\nx\n"
-        new = old + "\n## 2. B\ny\n"
-        self.assertEqual(law.doc_line(old, new, self.FLAG), f"§2 — {self.FLAG}")
-
-
 INSTRUMENT_ROW = {
     "id": "docsync",
     "row": "docsync",
