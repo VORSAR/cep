@@ -1,7 +1,8 @@
 """What test code may find when it looks a member up without naming its class: a name it spells (`case.expected()`,
-`getattr(case, "expected")`), or any name at all, when it makes the name as it runs (`getattr(case, name)`), takes the
-class of an object, or hands the object to product code. Only an object that may be a test leads to a test: a module, an
-instance of a fixture class and what product code gives are none, whatever their names are."""
+`getattr(case, "expected")`, `"{0.expected}".format(case)`), or any name at all, when it makes the name as it runs
+(`getattr(case, name)`), takes the class of an object, or hands the object to product code. A text that nothing looks up
+names nothing. Only an object that may be a test leads to a test: a module, an instance of a fixture class and what
+product code gives are none, whatever their names are."""
 
 import ast
 import dataclasses
@@ -17,7 +18,9 @@ type Function = ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
 # product class a test derives from; one that other product code makes, which holds a test's instance only when a test
 # hands it over; and one that a standard base of a test's class calls, which is no test's.
 ANY_NAME, ANY_IN_PRODUCT, ANY_HELPER = "", "*", "+"
-_WORD = re.compile(r"\w+")
+# A field of a format that reads an attribute, `{0.want}` or `{case.rows[0].want!r:>9}`, and each name in it.
+_FIELD = re.compile(r"\{\w*((?:\.\w+|\[[^\]]*\])+)[!:}]")
+_ATTRIBUTE = re.compile(r"\.(\w+)")
 
 # What gives the class of an object, or every name it has, and what a case of unittest runs: whoever reads one may run
 # any test of the class.
@@ -256,11 +259,11 @@ class Looks:
         self, key: str, node: ast.AST, holding: Collection[Function], held: Collection[str] = ()
     ) -> dict[str, Read]:
         """Each name a node of the object at key may read on an object whose class the proof does not follow, with its
-        first read: an attribute's, a class pattern's, one that a string spells (`getattr(self, "verify")`,
-        `"{0.want}".format(self)`), and ANY_NAME for a name that is made as it runs and for a read of every name an
-        object has (ANY_IN_PRODUCT in product code). In test code an object's class as a value is one too: called with
-        a test's name, `type(self)(name)`, it makes the case that runs that test. holding are the functions whose first
-        parameter is the class, held the names that may hold a test here."""
+        first read: an attribute's, a class pattern's, one that a text spells where it is looked up (`getattr(self,
+        "verify")`, `"{0.want}".format(self)`), and ANY_NAME for a name that is made as it runs and for a read of every
+        name an object has (ANY_IN_PRODUCT in product code). In test code an object's class as a value is one too:
+        called with a test's name, `type(self)(name)`, it makes the case that runs that test. holding are the functions
+        whose first parameter is the class, held the names that may hold a test here."""
         module = key.partition(":")[0]
         is_test = rename_reach.is_judged(module)
         looked_at = _looked_at(node) if is_test else set()
@@ -283,12 +286,15 @@ class Looks:
                 case ast.MatchClass(kwd_attrs=attributes):
                     names = attributes
                 case ast.Constant(value=str() as text):
-                    names = _WORD.findall(text) if "{" in text else [text] if text.isidentifier() else []
+                    names = [name for field in _FIELD.findall(text) for name in _ATTRIBUTE.findall(field)]
                 case ast.Call(func=ast.Name(id="vars" | "dir"), args=arguments):
                     names = [any_name] if not arguments or is_open(arguments[0]) else []
-                case ast.Call(func=ast.Name(id="getattr" | "hasattr" | "setattr"), args=[value, name, *_]):
-                    is_spelled = isinstance(name, ast.Constant) and name.value not in hands_out
-                    names = [any_name] if not is_spelled and is_open(value) else []
+                case ast.Call(func=ast.Name(id="getattr" | "hasattr" | "setattr" | "delattr"), args=arguments):
+                    spelled = any_name
+                    if len(arguments) > 1 and isinstance(arguments[1], ast.Constant):
+                        spelled = str(arguments[1].value)
+                    is_test_read = len(arguments) < 2 or is_open(arguments[0])  # fewer where a star fills them
+                    names = [any_name if spelled in hands_out else spelled] if is_test_read else []
                 case ast.Call(func=ast.Name(id="type"), args=[value]) if is_test and id(inner) not in looked_at:
                     names, does = [any_name] if is_open(value) else [], TAKES
                 case ast.Name(id=name, ctx=ast.Load()) if is_test and id(inner) not in looked_at:

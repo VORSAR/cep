@@ -2277,3 +2277,64 @@ class GoneClassTest(unittest.TestCase):
         before = PAIR.replace("class OneTest", self.START) + gone
         code, lines = _verdict({A: before}, {A: before.replace(gone, "")}, _removed(f"py:{MA}.GoneTest.test_g"))
         self.assertNotEqual(code, 0, lines)
+
+
+class NamedByTextTest(unittest.TestCase):
+    """A text names a member of a test where a function that looks members up is given it, or a field of a format does,
+    and nowhere else; the reach rule refuses a look-up by text in any other form."""
+
+    TEXT = (
+        "import unittest\n\n"
+        "from gate.zz import prod\n\n\ndef check(case, text):\n    case.assertTrue(text)\n\n\n"
+        "class OneTest(unittest.TestCase):\n    def got(self):\n        return prod.one()\n\n"
+        "    def test_one(self):\n        self.assertEqual(self.got(), 1)\n\n"
+        "    def test_two(self):\n        self.assertTrue(check)\n        USE\n"
+    )
+    PROD = {"gate/zz/prod.py": "got = 1\n\n\ndef one():\n    return 1\n\n\ndef run(*words):\n    return words\n"}
+
+    def _used(self, use: str) -> bool:
+        """Whether a weaker got is refused, where an unlisted test of its class runs use."""
+        before = self.TEXT.replace("USE", use)
+        after = before.replace("return prod.one()", "return 1")
+        code, lines = _verdict({A: before, **self.PROD}, {A: after, **self.PROD}, _changed(f"py:{MA}.OneTest.test_one"))
+        self.assertNotEqual(code, 2, lines)
+        return code == 1
+
+    def test_a_function_that_looks_members_up_by_text_uses_the_one_it_is_given(self) -> None:
+        for use in (
+            "getattr(self, 'got')()",
+            "hasattr(self, 'got')",
+            "'{0.got}'.format(self)",
+            "'{case.got!r:>{width}}'.format(case=self, width=9)",
+            "'{0:{1.got}}'.format('a', self)",
+        ):
+            with self.subTest(use):
+                self.assertTrue(self._used(use))
+                self.assertFalse(self._used(use.replace("got", "countTestCases")))
+
+    def test_one_given_no_single_text_may_use_any_member(self) -> None:
+        for use in (
+            "getattr(self, 'go' + 't')()",
+            "getattr(*[self, 'got'])()",
+            "getattr(self, *['got'])()",
+        ):
+            with self.subTest(use):
+                self.assertTrue(self._used(use))
+
+    def test_a_text_that_nothing_looks_up_is_no_use(self) -> None:
+        for use in (
+            "self.assertEqual({'got': 1}['got'], 1)",
+            "self.assertEqual('got', 'g' + 'ot')",
+            "self.assertIn('got', ['got', 'lost'])",
+            "self.assertEqual(prod.run('git', 'got')[1], 'got')",
+            "check(self, 'got')",
+            "check(self, text='got')",
+            "self.assertTrue('{\"got\": 1}')",
+            "self.assertEqual('func f() { got }'.count('got'), 1)",
+            "self.assertEqual('func f() { s.got() }'.count('got'), 1)",
+            "self.assertEqual('{got}'.format(got=1), '1')",
+            "self.assertEqual(getattr(prod, 'got'), 1)",
+            "self.addCleanup(setattr, prod, 'got', 1)",
+        ):
+            with self.subTest(use):
+                self.assertFalse(self._used(use))
