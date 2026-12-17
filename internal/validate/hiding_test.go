@@ -86,8 +86,8 @@ func TestOneFindingHidesAnother(t *testing.T) {
 			}
 		})
 	}
-	// H17: a model built in Go may leave a window on a plain body; nothing reads it (its emit, its sort attribute, its
-	// kind against a sink, its aggregation).
+	// A model built in Go may leave a window on a plain body; nothing reads it (its emit, its sort attribute, its kind
+	// against a sink, its aggregation).
 	goBuilt := []struct {
 		name string
 		w    model.Window
