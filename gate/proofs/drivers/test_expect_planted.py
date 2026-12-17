@@ -44,7 +44,7 @@ T2_1002 = "{tenantId: 't2', appId: 'rogue', ts: timestamp '2026-01-01T10:02:00Z'
 INDENT_07_36 = " " * 30  # 07's line 36, the second then-record of block 5
 
 
-class ExpectPlanted(support.DriverTest):
+class ConformancePlanted(support.DriverTest):
     def setUp(self):
         super().setUp()
         self.world.copy_gate()
