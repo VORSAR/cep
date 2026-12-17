@@ -98,12 +98,12 @@ func TestNewReaderRefusesAnAppItCannotRead(t *testing.T) {
 	}
 }
 
-// cnEndless yields 'a' forever until it has yielded limit bytes, then fails with errEndlessReaderDone.
-type cnEndless struct{ n, limit int }
+// endlessReader yields 'a' forever until it has yielded limit bytes, then fails with errEndlessReaderDone.
+type endlessReader struct{ n, limit int }
 
 var errEndlessReaderDone = errors.New("the endless reader ran out")
 
-func (r *cnEndless) Read(p []byte) (int, error) {
+func (r *endlessReader) Read(p []byte) (int, error) {
 	if r.n >= r.limit {
 		return 0, errEndlessReaderDone
 	}
@@ -119,7 +119,7 @@ func (r *cnEndless) Read(p []byte) (int, error) {
 // (rawLine's maxLine+2 check): a LoadError at line 1, never the reader's own error, which comes only after twice maxLine.
 func TestReaderStopsAnEndlessLine(t *testing.T) {
 	t.Parallel()
-	rd, err := NewReader(&cnEndless{limit: 2 * maxLine}, readerTestApp(t))
+	rd, err := NewReader(&endlessReader{limit: 2 * maxLine}, readerTestApp(t))
 	if err != nil {
 		t.Fatalf("NewReader: %v", err)
 	}
@@ -130,12 +130,12 @@ func TestReaderStopsAnEndlessLine(t *testing.T) {
 	}
 }
 
-// cnFailing yields its text, then fails with errTestRead.
-type cnFailing struct{ text string }
+// failingReader yields its text, then fails with errTestRead.
+type failingReader struct{ text string }
 
 var errTestRead = errors.New("the test reader's failure")
 
-func (r *cnFailing) Read(p []byte) (int, error) {
+func (r *failingReader) Read(p []byte) (int, error) {
 	if r.text == "" {
 		return 0, errTestRead
 	}
@@ -151,7 +151,7 @@ func TestReaderReturnsAReadError(t *testing.T) {
 	t.Parallel()
 	line := `{"table":"T","op":"put","row":{"k":"a","v":1}}` + "\n"
 	for _, text := range []string{line + `{"tab`, line} {
-		rd, err := NewReader(&cnFailing{text: text}, readerTestApp(t))
+		rd, err := NewReader(&failingReader{text: text}, readerTestApp(t))
 		if err != nil {
 			t.Fatalf("NewReader: %v", err)
 		}
