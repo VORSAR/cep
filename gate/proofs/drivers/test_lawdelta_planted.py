@@ -5,7 +5,7 @@ says `not run`.
 
 The world holds the gate and every tracked file under every path gate/law.json lists, so the row's liveness check
 reads the real manifest against a real tree. Branches are named explicitly: `main` before the first commit, the
-change on `change` after it, so the merge base is the copied tree (test_api_planted's shape).
+change on `change` after it, so the merge base is the copied tree (the apidiff proofs' shape).
 """
 
 import json

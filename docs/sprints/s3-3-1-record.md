@@ -78,7 +78,7 @@ Exit (G5)    ☑ one PR (#23, 45 commits), merged by the owner ☐ main CI green
 
 ## For the owner (the owner's check)
 
-*The exits' proofs* (all in T4's rows): exit 3 — `TestCloseStopsAppsInReverseDeployOrder` (two deploys of example 09, each sink sees only its own app's output; `Close` ends them in reverse deploy order) and the runtime's reverse-order test; exit 4 — `TestTwoInPredicatesAgreeUnderUpserts`; exit 5 — [`gate/proofs/drivers/test_api_planted.py`](../../gate/proofs/drivers/test_api_planted.py) (an unlisted export turns `apipartition` red; a planted signature change is reported by `apidiff`).
+*The exits' proofs* (all in T4's rows): exit 3 — `TestCloseStopsAppsInReverseDeployOrder` (two deploys of example 09, each sink sees only its own app's output; `Close` ends them in reverse deploy order) and the runtime's reverse-order test; exit 4 — `TestTwoInPredicatesAgreeUnderUpserts`; exit 5 — [`gate/proofs/drivers/test_apipartition_clockgolden_apidiff_planted.py`](../../gate/proofs/drivers/test_apipartition_clockgolden_apidiff_planted.py) (an unlisted export turns `apipartition` red; a planted signature change is reported by `apidiff`).
 
 *By running* (the card's 20-line program): [`example_test.go`](../../example_test.go)'s `Example_embed` is that program — `cep.New`, `Deploy` of example 09 with an in-memory sink, `Start`, two `SendRow`s, `Stop`, printing the one alert's canonical line; `go test -run Example_embed -v .` checks its printed output against the file. To embed it yourself, copy its body into a `main` package in a scratch module that requires `github.com/vorsar/cep`.
 
