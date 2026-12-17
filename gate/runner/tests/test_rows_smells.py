@@ -18,7 +18,18 @@ import os
 import unittest
 
 from gate.runner import golangci
-from gate.runner.tests.support_smells import ENABLED, GOCYCLO, PANIC, REPO, World, clean, issue, package, report, temp
+from gate.runner.tests.support_smells import (
+    ENABLED,
+    GOCYCLO,
+    PANIC,
+    REPO,
+    World,
+    golangci_run,
+    issue,
+    package,
+    report,
+    size_exclusion,
+)
 
 
 class Exit(World):
@@ -57,15 +68,15 @@ class Exit(World):
 
 class Health(World):
     def test_report_error_is_red(self):
-        self.lint["linux"] = clean(error='setup revive: cannot configure rule: "argument-limit"')
+        self.lint["linux"] = golangci_run(error='setup revive: cannot configure rule: "argument-limit"')
         self.assert_fault('golangci-lint (linux): setup revive: cannot configure rule: "argument-limit"')
 
     def test_a_warning_is_red(self):
-        self.lint["darwin"] = clean(warnings=["Failed to get line 3 for file x.go"])
+        self.lint["darwin"] = golangci_run(warnings=["Failed to get line 3 for file x.go"])
         self.assert_fault("golangci-lint (darwin) warns: Failed to get line 3 for file x.go")
 
     def assert_ran_short(self, enabled: list[str]) -> None:
-        self.lint["linux"] = clean(enabled=enabled)
+        self.lint["linux"] = golangci_run(enabled=enabled)
         _, lines, _ = self.run_row()
         ran = [f for f in self.faults(lines) if f.startswith("golangci-lint (linux) ran ")]
         self.assertEqual(len(ran), 1, lines)
@@ -78,11 +89,11 @@ class Health(World):
         self.assert_ran_short(list(golangci.LINTERS))
 
     def test_a_typecheck_issue_in_an_excluded_package_is_red(self):
-        self.smells = [temp("internal/p gocyclo")]
-        self.lint["linux"] = clean(issue("internal/p/p.go", 3, "gocyclo", GOCYCLO))
-        self.lint["darwin"] = clean(issue("internal/p/p.go", 3, "gocyclo", GOCYCLO))
+        self.smells = [size_exclusion("internal/p gocyclo")]
+        self.lint["linux"] = golangci_run(issue("internal/p/p.go", 3, "gocyclo", GOCYCLO))
+        self.lint["darwin"] = golangci_run(issue("internal/p/p.go", 3, "gocyclo", GOCYCLO))
         self.assert_green()  # witness: the exclusion drops its gocyclo finding
-        self.lint["linux"] = clean(issue("internal/p/p.go", 4, "typecheck", "undefined: x", column=5))
+        self.lint["linux"] = golangci_run(issue("internal/p/p.go", 4, "typecheck", "undefined: x", column=5))
         self.assert_fault("internal/p/p.go:4:5: typecheck: undefined: x")
 
 
@@ -149,7 +160,7 @@ class Staged(World):
 
     def test_t0_gives_t1s_verdict_on_the_staged_packages(self):
         found = issue("internal/p/p.go", 3, "forbidigo", PANIC)
-        self.lint = {"linux": clean(found), "darwin": clean(found)}
+        self.lint = {"linux": golangci_run(found), "darwin": golangci_run(found)}
         _, t1, _ = self.run_row(tier="T1")
         _, t0, _ = self.run_row(tier="T0", files=["internal/p/p.go"])
         self.assertIn(f"internal/p/p.go:3:2: forbidigo: {PANIC}", self.faults(t1))

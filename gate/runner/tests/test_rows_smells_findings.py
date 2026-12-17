@@ -7,18 +7,18 @@ The row's world, its fake tools and the report builders are test_rows_smells.py'
 import os
 import unittest
 
-from gate.runner.tests.support_smells import FMTPRINT, MODULE, PANIC, World, clean, issue, package
+from gate.runner.tests.support_smells import FMTPRINT, MODULE, PANIC, World, golangci_run, issue, package
 
 
 class Merge(World):
     def test_a_finding_on_both_goos_counts_once(self):
         found = issue("internal/p/p.go", 3, "forbidigo", PANIC)
-        self.lint = {"linux": clean(found), "darwin": clean(found)}
+        self.lint = {"linux": golangci_run(found), "darwin": golangci_run(found)}
         _, lines, _ = self.run_row()
         self.assertEqual(self.faults(lines).count(f"internal/p/p.go:3:2: forbidigo: {PANIC}"), 1, lines)
 
     def test_a_linux_only_finding_is_kept(self):
-        self.lint["linux"] = clean(issue("internal/p/p.go", 3, "forbidigo", PANIC))
+        self.lint["linux"] = golangci_run(issue("internal/p/p.go", 3, "forbidigo", PANIC))
         self.assert_fault(f"internal/p/p.go:3:2: forbidigo: {PANIC}")
 
 
@@ -27,7 +27,7 @@ class Drops(World):
         self.packages = {goos: [*pkgs, pkg] for goos, pkgs in self.packages.items()}
         self.tracked = sorted([*self.tracked, file])
         found = issue(file, 3, "forbidigo", FMTPRINT)
-        self.lint = {"linux": clean(found), "darwin": clean(found)}
+        self.lint = {"linux": golangci_run(found), "darwin": golangci_run(found)}
 
     def test_fmtprint_in_a_main_tool_is_dropped(self):
         self.with_package(package("tools/t", "main.go", name="main"), "tools/t/main.go")
@@ -49,7 +49,7 @@ class Drops(World):
 
     def test_a_generated_json_target_is_dropped(self):
         found = issue("internal/p/p.go", 3, "lll", "The line is 130 characters long, which exceeds the maximum")
-        self.lint = {"linux": clean(found), "darwin": clean(found)}
+        self.lint = {"linux": golangci_run(found), "darwin": golangci_run(found)}
         self.assert_fault("internal/p/p.go:3:2: lll: The line is 130 characters long, which exceeds the maximum")
         self.generated = [
             {
@@ -64,7 +64,7 @@ class Drops(World):
 
     def test_an_issue_at_a_file_no_package_claims_is_red(self):
         found = issue("tools/t/main.go", 3, "forbidigo", FMTPRINT)
-        self.lint = {"linux": clean(found), "darwin": clean()}
+        self.lint = {"linux": golangci_run(found), "darwin": golangci_run()}
         self.assert_fault(
             "tools/t/main.go:3: forbidigo: reported at a file no package claims under linux (a //line directive?): "
             + FMTPRINT
@@ -110,16 +110,16 @@ class WrongLineExemptions(World):
 
     def test_an_issue_silenced_from_the_line_above_is_red(self):
         path = os.path.join(self.repo, "internal", "p", "p.go")
-        self.lint["linux"] = clean() | {"stderr": ignored(path, 9, 2, "forbidigo", 9, 9, False)}
+        self.lint["linux"] = golangci_run() | {"stderr": ignored(path, 9, 2, "forbidigo", 9, 9, False)}
         self.assert_green()  # witness: an issue silenced by the //nolint on its own line is green
-        self.lint["linux"] = clean() | {"stderr": ignored(path, 5, 2, "forbidigo", 4, 5, True)}
+        self.lint["linux"] = golangci_run() | {"stderr": ignored(path, 5, 2, "forbidigo", 4, 5, True)}
         self.assert_fault(
             "internal/p/p.go:5:2: forbidigo: silenced by the //nolint on line 4; a //nolint waives only its own line"
         )
 
     def test_a_silenced_nolintlint_report_is_not_judged(self):
         path = os.path.join(self.repo, "internal", "p", "p.go")
-        self.lint["linux"] = clean() | {"stderr": ignored(path, 4, 8, "nolintlint", 3, 3, False)}
+        self.lint["linux"] = golangci_run() | {"stderr": ignored(path, 4, 8, "nolintlint", 3, 3, False)}
         self.assert_green()
 
     # The check fails closed.
@@ -127,9 +127,9 @@ class WrongLineExemptions(World):
     def test_a_wrong_line_revive_waiver_is_red(self):
         path = os.path.join(self.repo, "internal", "p", "p.go")
         rng = "0x53efba923460"
-        self.lint["linux"] = clean() | {"stderr": ignored(path, 6, 1, "revive", 6, 6, False, rng)}
+        self.lint["linux"] = golangci_run() | {"stderr": ignored(path, 6, 1, "revive", 6, 6, False, rng)}
         self.assert_green()  # witness: the revive form read, on its own line
-        self.lint["linux"] = clean() | {"stderr": ignored(path, 6, 1, "revive", 5, 6, True, rng)}
+        self.lint["linux"] = golangci_run() | {"stderr": ignored(path, 6, 1, "revive", 5, 6, True, rng)}
         self.assert_fault(
             "internal/p/p.go:6:1: revive: silenced by the //nolint on line 5; a //nolint waives only its own line"
         )
@@ -137,10 +137,10 @@ class WrongLineExemptions(World):
     def test_an_unparseable_silenced_line_is_a_fault(self):
         path = os.path.join(self.repo, "internal", "p", "p.go")
         good = ignored(path, 9, 2, "forbidigo", 9, 9, False)
-        self.lint["linux"] = clean() | {"stderr": "level=info msg=start\n" + good}
+        self.lint["linux"] = golangci_run() | {"stderr": "level=info msg=start\n" + good}
         self.assert_green()  # witness: a readable marker line among others
         bad = good.replace(f"{path}:9:2 <nil> 0 ", f"{path}:9:2 [0 0] 0 ")
-        self.lint["linux"] = clean() | {"stderr": "level=info msg=start\n" + bad}
+        self.lint["linux"] = golangci_run() | {"stderr": "level=info msg=start\n" + bad}
         self.assert_fault(
             "unreadable nolint_filter line 2 of smells-linux.stderr: the pinned golangci-lint's debug format changed?"
         )
@@ -158,16 +158,16 @@ class WrongLineExemptions(World):
             "package p\n" + "\n" * 6 + "// F is planted.\n//nolint:revive // planted\nfunc F(a, b, c, d, e, f int) {}\n"
         )
         path = self.write_go("internal/p/p.go", source)
-        self.lint["linux"] = clean() | {"stderr": ignored(path, 10, 1, "revive", 8, 10, True, "0x53efba923460")}
+        self.lint["linux"] = golangci_run() | {"stderr": ignored(path, 10, 1, "revive", 8, 10, True, "0x53efba923460")}
         self.assert_fault(
             "internal/p/p.go:10:1: revive: silenced by the //nolint on line 9; a //nolint waives only its own line"
         )
 
     def test_a_tree_with_a_nolint_and_no_marker_line_is_red(self):
         path = self.write_go("internal/p/p.go", 'package p\n\nfunc F() { panic("x") } //nolint:forbidigo // planted\n')
-        self.lint["linux"] = clean() | {"stderr": ignored(path, 3, 12, "forbidigo", 3, 3, False)}
+        self.lint["linux"] = golangci_run() | {"stderr": ignored(path, 3, 12, "forbidigo", 3, 3, False)}
         self.assert_green()  # witness: the directive's marker line is there
-        self.lint["linux"] = clean()
+        self.lint["linux"] = golangci_run()
         self.assert_fault(
             "1 in-code //nolint directives and no nolint_filter line from golangci-lint under linux or darwin:"
             " the pinned golangci-lint's debug key changed?"
@@ -184,7 +184,7 @@ class WrongLineExemptionsUnderASpace(World):
     def test_a_wrong_line_waiver_under_a_root_with_a_space_is_red(self):
         self.assertIn(" ", self.repo)
         path = os.path.join(self.repo, "internal", "p", "p.go")
-        self.lint["linux"] = clean() | {"stderr": ignored(path, 5, 2, "forbidigo", 4, 5, True)}
+        self.lint["linux"] = golangci_run() | {"stderr": ignored(path, 5, 2, "forbidigo", 4, 5, True)}
         self.assert_fault(
             "internal/p/p.go:5:2: forbidigo: silenced by the //nolint on line 4; a //nolint waives only its own line"
         )

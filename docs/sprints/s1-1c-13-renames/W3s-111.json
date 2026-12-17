@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the smells row's fixtures are named for what they build: size_exclusion the allowlist entry, golangci_run one run of the linter",
+  "py": [
+    {
+      "module": "gate.runner.tests.support_smells",
+      "object": "temp",
+      "to": "size_exclusion"
+    },
+    {
+      "module": "gate.runner.tests.support_smells",
+      "object": "clean",
+      "to": "golangci_run"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/runner/tests/support_smells.py",
+      "line": 93,
+      "index": 0,
+      "text": "\"tools/allowlists/smells.json: internal/p gocyclo waives nothing: the package is clean for gocyclo; remove it\""
+    }
+  ]
+}
