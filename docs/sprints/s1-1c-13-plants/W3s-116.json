@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-116#0",
+      "assertion": "gate/toolchain/tests/test_vulndb_fetch_refusals.py:85",
+      "file": "gate/toolchain/vulndb_fetch.py",
+      "find": "        raise FetchError(error) from e\n",
+      "replace": "        return f\"vulndb: {error}\"\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_vulndb_fetch_refusals.StampWriteFailure.test_a_stamp_write_that_fails_leaves_the_earlier_zip_and_stamp_as_they_were"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_vulndb_fetch_refusals.StampWriteFailure.test_a_stamp_write_that_fails_leaves_the_earlier_zip_and_stamp_as_they_were"
+      }
+    },
+    {
+      "id": "W3s-116#1",
+      "assertion": "gate/toolchain/tests/test_vulndb_fetch_refusals.py:87",
+      "file": "gate/toolchain/vulndb_fetch.py",
+      "find": "                os.replace(kept, zip_path)\n                kept = None\n",
+      "replace": "                kept = None\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_vulndb_fetch_refusals.StampWriteFailure.test_a_stamp_write_that_fails_leaves_the_earlier_zip_and_stamp_as_they_were"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_vulndb_fetch_refusals.StampWriteFailure.test_a_stamp_write_that_fails_leaves_the_earlier_zip_and_stamp_as_they_were"
+      }
+    },
+    {
+      "id": "W3s-116#2",
+      "assertion": "gate/toolchain/tests/test_vulndb_fetch_refusals.py:88",
+      "file": "gate/toolchain/vulndb_fetch.py",
+      "find": "        _write_json(root, ERROR, {\"at\": _utc(now()), \"error\": error})\n",
+      "replace": "        _utc(now())\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_vulndb_fetch_refusals.StampWriteFailure.test_a_stamp_write_that_fails_leaves_the_earlier_zip_and_stamp_as_they_were"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_vulndb_fetch_refusals.StampWriteFailure.test_a_stamp_write_that_fails_leaves_the_earlier_zip_and_stamp_as_they_were"
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(gate/toolchain/tests): the failed stamp write's world is a vulndb- temporary directory, named for what it holds",
+  "changed": [
+    {
+      "id": "py:gate.toolchain.tests.test_vulndb_fetch_refusals.StampWriteFailure.test_a_stamp_write_that_fails_leaves_the_earlier_zip_and_stamp_as_they_were",
+      "finding": "G3-84",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-116.json"
+        ]
+      }
+    }
+  ]
+}
