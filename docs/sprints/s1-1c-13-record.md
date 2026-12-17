@@ -145,7 +145,7 @@ A changed check needs a plant that turns it red. The owner approved these lines 
 
 ## Findings
 
-The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-plan-check); the design note's and the table's in their reviews in [docs/reviews](../reviews/). Below, each later blind review. A sha is on `main` unless its section says otherwise; a fix on an open pull request is named by the pull request and, in quotes, by its commit's subject or a part of it. "Proposed" is the draft's word where no disposition is recorded yet. The reviews of #90, #93, #94, #99, #100 and of the late Go fixes are in [docs/reviews](../reviews/) (`s1-1c-13-pr…-qa.md`, `s1-1c-13-late-go-fixes-qa.md`). OPEN: the reports behind the PR1B, RULES, RR, RR2, QA92, R, ARCH-G, QA-G, ARCH-L, QA-L, ARCH-P and QA-P rows are not in the repository; bring them in or say that they stay out.
+The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-plan-check); the design note's and the table's in their reviews in [docs/reviews](../reviews/). Below, each later blind review. A sha is on `main` unless its section says otherwise; a fix on an open pull request is named by the pull request and, in quotes, by its commit's subject or a part of it. "Proposed" is the draft's word where no disposition is recorded yet. The reviews of #90, #93, #94, #99, #100 and of the late Go fixes are in [docs/reviews](../reviews/) (`s1-1c-13-pr…-qa.md`, `s1-1c-13-late-go-fixes-qa.md`). The earlier reports, behind the PR1B, RULES, RR, RR2, QA92, R, ARCH-G, QA-G, ARCH-L, QA-L, ARCH-P and QA-P rows, are there too, each linked above its table.
 
 **The tools of PR 1** ([QA](../reviews/s1-1c-13-pr1-qa.md), 2026-12-06), fixed inside #82; the shas are on `s1-1c-13/w1-history`, since #82 was squashed by tool area:
 
@@ -153,9 +153,9 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 |---|---|---|
 | QA-1 and -2, -3, -4, -5, -6, -11 | blocker | fixed, 565e7fba, dbfa3dec, 55892db6, 5c5eeb97, 24f87201, 3ce9c855 |
 | QA-7, QA-9 | should-fix, later | fixed, 55426a0c, b5752361 |
-| QA-8, QA-10 | should-fix, later | OPEN: no disposition recorded; waits for one |
+| QA-8, QA-10 | should-fix, later | OPEN: no disposition recorded; waits for the owner's word |
 
-**The Go proof** (tools/astequal, tools/archcheck/startupfx):
+**The Go proof** (tools/astequal, tools/archcheck/startupfx; [PR1B](../reviews/s1-1c-13-pr1b-qa.md), [RULES](../reviews/s1-1c-13-start-up-rules-qa.md), [RR](../reviews/s1-1c-13-start-up-rules-recheck-qa.md), [RR2](../reviews/s1-1c-13-start-up-rules-recheck-2-qa.md)):
 
 | Finding | Severity | End |
 |---|---|---|
@@ -229,7 +229,7 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | QC-10 | should-fix | fixed in #100: "a move is refused when the moved test, or a test beside it, sets the environment, the working directory or the standard logger for the whole process" |
 | QC-11 | later | fixed in #100: "the test-order row names the test that writes a file outside its package's directory, one git ignores too" |
 
-**The Python proof and `testlist`** (gate/bench, gate/runner's reach rule):
+**The Python proof and `testlist`** (gate/bench, gate/runner's reach rule; [PR1B](../reviews/s1-1c-13-pr1b-qa.md), [QA92](../reviews/s1-1c-13-pr92-qa.md)):
 
 | Finding | Severity | End |
 |---|---|---|
@@ -238,7 +238,8 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | QA92-1 to -4 | blocker | fixed, 2d29d1e9, fbde2bc3, c18083af, 9b2d784b |
 | QA92-5, -8 | should-fix | fixed, 0399f6e6, c18083af |
 | QA92-6 | later | fixed, 56abd026 |
-| QA92-7, -9, -10, -11 | later | OPEN: no disposition recorded; waits for one. QA92-7's function went with #99, which searches no strings |
+| QA92-7 | later | fixed, 094676e5 "the move proof stops guessing from strings, and asks of every import whether it brings a test": the search it found fault with is gone; a `sys.modules` reached by another name is refused since da9a46b9 and 3e3444b4, as QA93-1 |
+| QA92-9, -10, -11 | later | OPEN: no disposition recorded; waits for the owner's word |
 
 **#93** ([QA](../reviews/s1-1c-13-pr93-qa.md)); every fix but QA93-14's is in #99:
 
@@ -253,7 +254,7 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | QA93-7 | question | answered (owner, 2026-12-15): computed names are banned, as QA93-1 |
 | QA93-8 | should-fix | fixed, 094676e5 "the move proof stops guessing from strings, and asks of every import whether it brings a test" |
 | QA93-9 | should-fix | fixed, 094676e5, as QA93-8, and 9c484cd8 "the move proof sees a reader outside the rule's scope, and a class with tests a split imports" |
-| QA93-10 | later | OPEN: proposed forwarded, S1.1c-15; waits for the owner's word |
+| QA93-10 | later | in part: the patched functions and the constants bound again are refused since da9a46b9 and 3e3444b4, as QA93-1. OPEN: a `str` subclass given to `os.path.basename`; proposed forwarded, S1.1c-15; waits for the owner's word |
 | QA93-11 | later | OPEN: proposed forwarded, S1.1c-15; waits for the owner's word |
 | QA93-12 | later | fixed, 130d922b "the reach rule refuses a string that goes through a test module to what it imported" and 0083063f "the reach rule refuses a program in a string that imports a support module too" (owner, 2026-12-15 and 2026-12-16) |
 | QA93-13 | later | OPEN: proposed forwarded, S1.1c-15; waits for the owner's word |
@@ -270,10 +271,10 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | QA99-5 | blocker | fixed, 59d53677 "a class that may hold a test is neither re-pointed nor copied into a support module" |
 | QA99-6 | blocker | fixed, 3e317620 "a move whose objects read a name their module deletes, binds again or imports below them is refused" |
 | QA99-7 | should-fix | fixed, 81f04b4b "a past finding of the reach rule is accepted in its own function, as often as it stood there" |
-| QA99-8 | should-fix | fixed, 7f4edbc0 "the testreach row refuses a test module run by a child process, and a class set through its instance". OPEN: the other forms are listed as not seen in `gate/runner/testreach.py`'s docstring; no answer says that this is enough |
+| QA99-8 | should-fix | fixed, 7f4edbc0 "the testreach row refuses a test module run by a child process, and a class set through its instance". OPEN: the other forms are listed as not seen in `gate/runner/testreach.py`'s docstring; no answer says that this is enough; waits for the owner's word |
 | QA99-9 | should-fix | fixed, 4a25cb15 "an allowed lookup is waived only for what its reason names" |
 | QA99-10 | later | fixed, f5d5f68f "the testreach row ends on names given each other over and over" |
-| QA99-11 | later | in part: fixed, 6ccc71e4 "a removal takes a class whole with its last test". OPEN: the split whose import leaves with its base, and the library calls refused at module level; no disposition recorded |
+| QA99-11 | later | in part: fixed, 6ccc71e4 "a removal takes a class whole with its last test". OPEN: the split whose import leaves with its base, and the library calls refused at module level; no disposition recorded; waits for the owner's word |
 | QA99-12 | later | fixed, 05e81e27 "a Python file whose bytes are not UTF-8, or that names another encoding, is refused" |
 
 **#99, the check of those fixes** ([QA](../reviews/s1-1c-13-pr99-recheck-qa.md)):
@@ -291,7 +292,7 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | QB99-9 | later | OPEN: no disposition recorded; waits for the owner's word |
 | QB99-10 | later | OPEN: no disposition recorded; waits for the owner's word |
 
-**The gate's processes** (#94, [QA](../reviews/s1-1c-13-pr94-qa.md); R1 to R6 are from the same reviewer's check of #96):
+**The gate's processes** (#94, [QA](../reviews/s1-1c-13-pr94-qa.md); R1 to R6 are from the same reviewer's [check of #96](../reviews/s1-1c-13-pr96-qa.md)):
 
 | Finding | Severity | End |
 |---|---|---|
@@ -305,7 +306,7 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | R1 to R5 | later | forwarded, below; OPEN: their sprint |
 | R6 | should-fix | forwarded, below; OPEN: its sprint |
 
-**The Go tests** (#98, #85 to #87):
+**The Go tests** (#98, #85 to #87; the lanes: [ARCH-G](../reviews/s1-1c-13-go-lanes-architecture.md), [QA-G](../reviews/s1-1c-13-go-lanes-qa.md); the late commits: [ARCH-L](../reviews/s1-1c-13-late-go-architecture.md), [QA-L](../reviews/s1-1c-13-late-go-qa.md)):
 
 | Finding | Severity | End |
 |---|---|---|
@@ -328,7 +329,7 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | ARCH-L-7, -8 | later | fixed, beacc42e; 16f53afc and 2e10f74e |
 | QA-L-1, -2 | should-fix | fixed, a4109933; 3c2aaa83 and 245aca36 |
 | QA-L-3 | should-fix | fixed in #102, as QAL2-2 |
-| QA-L-4 | later | OPEN: no disposition recorded; waits for one |
+| QA-L-4 | later | OPEN: the owner had every QA-L finding fixed ([2026-12-13](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), "The late Go reviews", 1) and no commit fixes this one; waits for a fix or the owner's word |
 | QA-L-5 | later | rejected: both checks stand before the first changed statement, so no plant is owed |
 | QA-L-6, -7, -8 | later | fixed, 16f53afc; beacc42e; the maps as merged prove |
 
@@ -348,7 +349,7 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | QAL2-10 | later | OPEN: proposed rejected (a form only; the proof accepts both); waits for the owner's word |
 | QAL2-11 | later | fixed: the branches merged in #85 to #87 and #98 without the two conflicts |
 
-**The Python tests** (#88, #102, #105, #107):
+**The Python tests** (#88, #102, #105, #107; [ARCH-P](../reviews/s1-1c-13-python-lanes-architecture.md), [QA-P](../reviews/s1-1c-13-python-lanes-qa.md)):
 
 | Finding | Severity | End |
 |---|---|---|
@@ -358,7 +359,9 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | ARCH-P-5 | blocker for exit | fixed: in #102 the proofs row's, the drivers' world's, the canary's archive-pins and the smells' go-files tests live with what they test; in #105 "the stop module's tests live with gate/term.py" and "the tests of gate/wait.py, gate/run.py and gate/bootstrap.py live beside the stop module's" |
 | ARCH-P-6 | should-fix | fixed in #102: no test module carries a history name (line 2 above) |
 | ARCH-P-7 | should-fix | fixed in #102: "two removed-constant checks fail with messages that say what they assert, without a design section" |
-| ARCH-P-8 to -14 | later | OPEN: no disposition recorded; waits for one |
+| ARCH-P-8, -9, -11, -13, -14 | later | OPEN: no disposition recorded; waits for the owner's word |
+| ARCH-P-10 | later | in part: fixed in #102 (for one, "the pytests rows' second planted driver is named for what it is, SECOND_DRIVER") and #107 ("the FIFO tests' hashing thread is hash-call", "the failed stamp write's world is a vulndb- temporary directory"). OPEN: `T09`, `INDENT_07_36` and `LAST_LINE_09`; waits for the owner's word |
+| ARCH-P-12 | later | in part: `PythonRowsTest` in #102 ("the pytests rows' world, its passing module and its wrapper command are named for what they hold"). OPEN: bench's `Base`, and `Scan` beside `VulnsScan`; waits for the owner's word |
 | QA-P-1 | should-fix | fixed, 06e9ce18 "the gorun tests check a process is gone through support.alive": its plant file now has both plants (`test_gorun.py:84` and `:258`) |
 | QA-P-2, -3, -4, -6 | later | recorded: plants keyed, broad or on a neighbour, accepted as such. OPEN: the plants keyed on the thread count wait to be shown to the owner |
 | QA-P-5 | later | rejected: the owner approved the class of exception (2026-12-04) |
