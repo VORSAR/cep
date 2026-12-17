@@ -125,14 +125,15 @@ func targetNames(targets []ast.Expr) []*ast.Ident {
 // variable judges a call through the variable v: one declared with a function literal and never rebound runs that
 // literal; any other may run a function the judge cannot name.
 func (w *walker) variable(v *types.Var, c *ast.CallExpr) string {
-	lit, ok := ast.Unparen(w.p.initial[v]).(*ast.FuncLit)
+	src := w.p.varSource(v)
+	lit, ok := ast.Unparen(src.value).(*ast.FuncLit)
 	if !ok || !isPackageLevel(v) || w.p.isRebound(v) {
 		return "calls the function value " + varName(v, c.Fun)
 	}
 	if r := w.exprs(c.Args...); r != "" {
 		return r
 	}
-	if r := w.followed(code{k: w.p.initPkg[v], node: lit, typ: lit.Type, body: lit.Body}); r != "" {
+	if r := w.followed(code{k: src.k, node: lit, typ: lit.Type, body: lit.Body}); r != "" {
 		return "calls " + varKey(v) + ": " + r
 	}
 	return ""

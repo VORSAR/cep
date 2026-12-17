@@ -85,7 +85,7 @@ func TestStartupWorkCgoIsWork(t *testing.T) {
 	}
 }
 
-// Trees one Loader loads share each library package whose source and imports are the same, and judge as they would
+// Trees one Loader loads share each package of the standard library whose imports are the same, and judge as they would
 // alone; a package of the module is never shared.
 func TestLoaderSharesTheLibrariesOfItsTrees(t *testing.T) {
 	t.Parallel()

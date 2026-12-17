@@ -28,6 +28,7 @@ type listEntry struct {
 	// the files the build leaves out, those importing "C" among them since cgo is off
 	IgnoredGoFiles []string
 	ImportMap      map[string]string
+	Standard       bool
 	Module         *struct{ Main bool }
 	Error          *struct{ Err string }
 }
@@ -62,27 +63,48 @@ type pkg struct {
 // fileAt is the syntax of k's file at the absolute path abs.
 func (k *pkg) fileAt(abs string) *ast.File { return k.files[slices.Index(k.names, abs)] }
 
-// Loader loads trees one after another and keeps the library packages they link: two sides of a commit link the same
-// ones, and they are most of what loading a tree costs. The zero value is not ready; one Loader is for one goroutine.
+// Loader loads trees one after another and keeps the standard library's packages they link: every tree links the same
+// ones, and they are most of what loading a tree costs. It keeps nothing else of a tree: another library may be a
+// directory of the tree itself, which the next tree in its place holds other files in. The zero value is not ready; one
+// Loader, with the trees it loaded, is for one goroutine at a time.
 type Loader struct {
-	fset      *token.FileSet
-	libraries map[string]*pkg               // by library
-	decls     map[*types.Func]*ast.FuncDecl // every declared function and method
-	owner     map[*ast.FuncDecl]*pkg        // the package declaring each of decls
-	initial   map[*types.Var]ast.Expr       // the single initialiser of each package-level variable that has one
-	initPkg   map[*types.Var]*pkg           // the package declaring each of initial
+	fset     *token.FileSet
+	standard map[string]*pkg // by standardKey
+	declared declarations    // the packages of standard
 }
 
 // NewLoader is a Loader that has loaded nothing.
 func NewLoader() *Loader {
-	return &Loader{fset: token.NewFileSet(), libraries: map[string]*pkg{}, decls: map[*types.Func]*ast.FuncDecl{},
-		owner: map[*ast.FuncDecl]*pkg{}, initial: map[*types.Var]ast.Expr{}, initPkg: map[*types.Var]*pkg{}}
+	return &Loader{fset: token.NewFileSet(), standard: map[string]*pkg{}, declared: newDeclarations()}
+}
+
+// declarations lead from what code names to the source that declares it, in the packages added to them.
+type declarations struct {
+	funcs map[*types.Func]funcSource // every function and method
+	vars  map[*types.Var]varSource   // each package-level variable that has a single initialiser
+}
+
+// funcSource is a function's or method's declaration and the package holding it.
+type funcSource struct {
+	k    *pkg
+	decl *ast.FuncDecl
+}
+
+// varSource is a package-level variable's initialiser and the package declaring the variable.
+type varSource struct {
+	k     *pkg
+	value ast.Expr
+}
+
+func newDeclarations() declarations {
+	return declarations{funcs: map[*types.Func]funcSource{}, vars: map[*types.Var]varSource{}}
 }
 
 // program is every package one module's packages and tests link, each type-checked from source in one universe, so
 // a call is followed into any of them, the standard library's included.
 type program struct {
 	*Loader
+	own     declarations        // the program's packages that its Loader does not keep
 	byPath  map[string]*pkg     // by go list's import path, test variants' suffixes kept
 	byFile  map[string][]*pkg   // the module's package and test variants holding each absolute file
 	broken  map[string]string   // why a package did not load, by import path and by each absolute file
@@ -102,7 +124,7 @@ type program struct {
 // from its Go files alone.
 func listCommand(dir string) *exec.Cmd {
 	cmd := exec.Command("go", "list", "-e", "-deps", "-test",
-		"-json=ImportPath,Name,Dir,GoFiles,IgnoredGoFiles,ImportMap,Module,Error", "./...")
+		"-json=ImportPath,Name,Dir,GoFiles,IgnoredGoFiles,ImportMap,Standard,Module,Error", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(cmd.Environ(), "PWD="+dir,
 		"GOTOOLCHAIN=local", "GOENV=off", "GOFLAGS=", "GOWORK=off", "CGO_ENABLED=0")
@@ -141,9 +163,9 @@ func (l *Loader) loadModule(dir string) (*program, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := &program{Loader: l, byPath: map[string]*pkg{}, byFile: map[string][]*pkg{}, memo: map[ast.Node]string{},
-		onStack: map[ast.Node]int{},
-		main:    map[string]string{}, other: elsewhere{map[[2]string]bool{}, map[string]bool{}},
+	p := &program{Loader: l, own: newDeclarations(), byPath: map[string]*pkg{}, byFile: map[string][]*pkg{},
+		memo: map[ast.Node]string{}, onStack: map[ast.Node]int{},
+		main: map[string]string{}, other: elsewhere{map[[2]string]bool{}, map[string]bool{}},
 		untyped: map[string]bool{}, broken: map[string]string{}}
 	for _, e := range entries {
 		if e.Name == "main" && strings.HasSuffix(e.ImportPath, ".test") {
@@ -156,19 +178,21 @@ func (l *Loader) loadModule(dir string) (*program, error) {
 	return p, nil
 }
 
-// add loads one entry: a library the Loader holds already as it is, any other package from its source.
+// add loads one entry: a standard package the Loader holds already as it is, any other package from its source.
 func (p *program) add(e listEntry) error {
-	k := p.libraries[e.library()]
+	k := p.standard[e.standardKey()]
 	if k == nil || !p.linksAs(k, e) {
 		var err error
 		if k, err = p.check(e); err != nil {
 			return err
 		}
-		p.index(k)
+		p.declare(k)
 	}
 	p.byPath[e.ImportPath] = k
+	if e.Standard {
+		p.standard[e.standardKey()] = k
+	}
 	if !e.isMain() {
-		p.libraries[e.library()] = k
 		return nil
 	}
 	p.main[e.path()] = e.Dir
@@ -178,15 +202,16 @@ func (p *program) add(e listEntry) error {
 	return nil
 }
 
-// library identifies a package outside the module by its source: "" for one of the module's, which is never shared.
-func (e listEntry) library() string {
-	if e.isMain() {
+// standardKey identifies a package of the standard library by its source, which no tree changes: "" for any other
+// package, which no two trees share.
+func (e listEntry) standardKey() string {
+	if !e.Standard {
 		return ""
 	}
 	return strings.Join(append([]string{e.ImportPath, e.Dir}, e.GoFiles...), "\x00")
 }
 
-// linksAs reports whether e's imports lead, in this program, to the packages the loaded library k was checked with.
+// linksAs reports whether e's imports lead, in this program, to the packages the kept package k was checked with.
 func (p *program) linksAs(k *pkg, e listEntry) bool {
 	for path, imported := range k.imports {
 		if p.byPath[cmp.Or(e.ImportMap[path], path)] != imported {
@@ -249,7 +274,7 @@ func (p *program) withBodies(k *pkg) *pkg {
 		return k
 	}
 	k.info = info
-	p.index(k)
+	p.declare(k)
 	return k
 }
 
@@ -266,19 +291,42 @@ func (p *program) markBroken(e listEntry, err error) {
 	}
 }
 
-// index records k's function declarations and package-level initialisers.
-func (l *Loader) index(k *pkg) {
+// declare records what k declares: for every tree of the Loader when k is one of the standard packages it keeps, else
+// for the program alone.
+func (p *program) declare(k *pkg) {
+	in := p.own
+	if k.entry.Standard {
+		in = p.declared
+	}
 	for _, f := range k.files {
 		for _, d := range f.Decls {
-			l.indexDecl(k, d)
+			in.add(k, d)
 		}
 	}
 }
 
-func (l *Loader) indexDecl(k *pkg, d ast.Decl) {
+// funcSource is where the program or a standard package it links declares fn; its decl is nil when neither does.
+func (p *program) funcSource(fn *types.Func) funcSource {
+	if src, ok := p.own.funcs[fn]; ok {
+		return src
+	}
+	return p.declared.funcs[fn]
+}
+
+// varSource is where the program or a standard package it links gives the package-level variable v its value; its value
+// is nil when neither does with a single initialiser.
+func (p *program) varSource(v *types.Var) varSource {
+	if src, ok := p.own.vars[v]; ok {
+		return src
+	}
+	return p.declared.vars[v]
+}
+
+// add records what the declaration d of package k declares.
+func (in declarations) add(k *pkg, d ast.Decl) {
 	if fd, ok := d.(*ast.FuncDecl); ok {
 		if fn, ok := k.info.Defs[fd.Name].(*types.Func); ok {
-			l.decls[fn], l.owner[fd] = fd, k
+			in.funcs[fn] = funcSource{k, fd}
 		}
 		return
 	}
@@ -293,7 +341,7 @@ func (l *Loader) indexDecl(k *pkg, d ast.Decl) {
 		}
 		for i, n := range vs.Names {
 			if v, ok := k.info.Defs[n].(*types.Var); ok {
-				l.initial[v], l.initPkg[v] = vs.Values[i], k
+				in.vars[v] = varSource{k, vs.Values[i]}
 			}
 		}
 	}
@@ -322,5 +370,5 @@ func importerFor(p *program, k *pkg) types.Importer {
 
 // objectIn is the object fun names in the package declaring the package-level variable v.
 func (p *program) objectIn(v *types.Var, fun ast.Expr) types.Object {
-	return p.walker(p.withBodies(p.initPkg[v]), nil).callee(fun)
+	return p.walker(p.withBodies(p.varSource(v).k), nil).callee(fun)
 }
