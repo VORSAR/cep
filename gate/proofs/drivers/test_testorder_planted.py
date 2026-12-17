@@ -98,13 +98,10 @@ class TestOrderPlanted(support.DriverTest):
 
         self.assertSuitePassed(run, 2)
         out = run.row_stdout(ROW, ROW)
-        seeds = [
-            s for s in range(1, 6) if f"failed: {MODULE}/{PLANTED}: fails shuffled with seed {s}: TestAFirst" in out
-        ]
+        fails = f"{MODULE}/{PLANTED}: fails shuffled with seed"
+        seeds = [s for s in sorted(testorder.SEEDS) if f"failed: {fails} {s}: TestAFirst" in out]
         self.assertTrue(seeds, out)
-        self.assertRed(
-            run, ROW, ROW, f"exit 1: {MODULE}/{PLANTED}: fails shuffled with seed {seeds[0]}: TestAFirst: exit 1"
-        )
+        self.assertRed(run, ROW, ROW, f"exit 1: {fails} {seeds[0]}: TestAFirst: exit 1")
         self.assertNotIn("runs alone", out)  # alone, every one of its tests passes
 
     def test_the_row_catches_a_test_that_skips_itself_when_it_runs_alone(self):

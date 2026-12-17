@@ -1,6 +1,6 @@
-"""The test-order row: every Go test alone, and every package in five shuffled orders, so a test that passes only
-because of the tests that run before it is red here and not when a later change moves it (gate/runner/testorder.py
-says what runs and what counts as a finding).
+"""The test-order row: every Go test alone, and every package in the shuffled orders of fixed seeds, so a test that
+passes only because of the tests that run before it is red here and not when a later change moves it
+(gate/runner/testorder.py says what runs and what counts as a finding).
 
 It takes no argument: it runs every package of both Go modules. GATE_COVERED counts the root module's packages whose
 every run took place, one with no test files included as in the unit row, so it equals the row's `go ./...`
@@ -61,7 +61,7 @@ def main(argv: list[str]) -> int:
     seeds = " ".join(map(str, testorder.SEEDS))
     print(
         f"{report.alone} tests ran alone; {len(packages)} packages in {len(MODULES)} modules, those with tests "
-        f"shuffled with seeds {seeds}"
+        f"shuffled with seeds {seeds}, one of more than {testorder.SMALL} tests with the first {testorder.LARGE_SEEDS}"
     )
     rows.covered(sum(p.module == ROOT and p.path in report.complete for p in packages))
     return rows.finish(failures)

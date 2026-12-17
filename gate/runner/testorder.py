@@ -4,8 +4,8 @@ gate/bench/testlist.py's.
 A test that needs an earlier test (a package variable it wrote, an environment variable it set, a library it
 started) passes in its package's usual order and changes its result when it, or the other one, moves. So each
 package's test binary is built once, as `go test` builds it, and every Test, Example and Fuzz function it lists runs in
-a process of its own, where no other test ran first; then the whole package runs once for each seed of SEEDS, in the
-order `-test.shuffle=<seed>` gives. The seeds are fixed, so a red run repeats. (go shuffles the Test functions; the
+a process of its own, where no other test ran first; then the whole package runs once for each seed of seeds_for, in
+the order `-test.shuffle=<seed>` gives. The seeds are fixed, so a red run repeats. (go shuffles the Test functions; the
 fuzz targets' seeds and the examples run after them in their own order.)
 
 Benchmarks are left out: `go test` runs none unless it is asked to, so no result of the suite is theirs, and one run
@@ -74,13 +74,24 @@ from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, S
 from gate import term
 from gate.runner import git, jsonstream, proc
 
-SEEDS = (1, 2, 3, 4, 5)
+# The seeds of -test.shuffle. Between them they run every two tests of a package in both orders, whatever its number of
+# tests up to SMALL. A larger package runs in the first LARGE_SEEDS of them alone, as the longest suite takes minutes
+# for each: about one pair in sixteen then keeps one order throughout.
+SEEDS = (5, 11546, 19163, 18962, 26585, 536, 17554, 11544, 533)
+SMALL = 60
+LARGE_SEEDS = 5
 BUILD_TIMEOUT_S = 900  # one package's test binary, its dependencies not yet compiled
 LIST_TIMEOUT_S = 120
 QUIT_GRACE_S = 5  # for a stopped Go binary to print its goroutines
 STOP_GRACE_S = 2  # when this process is stopped: inside the gate runner's own 5 s grace
 TAIL_LINES = 30  # shown of each of a failed run's two outputs
 NAMES_SHOWN = 5  # of the files or subtests a finding names
+
+
+def seeds_for(tests: int) -> tuple[int, ...]:
+    """The seeds of a package with that many Test functions, the ones go shuffles."""
+    return SEEDS if tests <= SMALL else SEEDS[:LARGE_SEEDS]
+
 
 _LISTED = re.compile(r"(Test|Example|Fuzz|Benchmark)\w*")
 # A test in a test file's source; an example is left out, as go lists none that has no output to compare.
@@ -542,6 +553,9 @@ class _Check:
             return
         self.names = [line for line in lines if not line.startswith("Benchmark")]
 
+    def seeds(self) -> tuple[int, ...]:
+        return seeds_for(sum(name.startswith("Test") for name in self.names))
+
     def _run(self, runs: Runs, flag: str) -> Ended | None:
         """One run of the binary as `go test -json` makes it; None once a run of this package hung."""
         if self.hung.is_set():
@@ -710,7 +724,7 @@ def check(
         runs.map(lambda c: c.build(runs, root), checks)
         runs.map(lambda item: item[0].run_alone(runs, item[1]), [(c, name) for c in checks for name in c.names])
         testing = [c for c in checks if c.broken is None]  # one that lists no test too: a run shows the one it hides
-        runs.map(lambda item: item[0].run_shuffled(runs, item[1]), [(c, seed) for c in testing for seed in SEEDS])
+        runs.map(lambda item: item[0].run_shuffled(runs, item[1]), [(c, seed) for c in testing for seed in c.seeds()])
         runs.map(lambda c: c.settle(runs, tree), testing, at_once=1)
     findings = left_out + [f for c in checks for f in c.findings()]
     if outside is not None:

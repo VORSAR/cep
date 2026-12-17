@@ -1245,7 +1245,7 @@ func Test{name}(t *testing.T) {{
 }}
 """
 LEANS_ALONE = r"testlist: github\.com/vorsar/cep/a: Test{} fails when it runs alone: exit 1{}, at the {} revision {}"
-MORE = r" \(and [1-5] more above\)"  # the seeds whose order runs TestAaa after the test that needs it
+MORE = r" \(and [1-9] more above\)"  # the seeds whose order runs TestAaa after the test that needs it
 SUBTEST_PY = """import unittest
 
 
@@ -1365,7 +1365,7 @@ class MappedAdapter(unittest.TestCase):
         self.assertNotIn("runs alone", out)
         self.assertRegex(
             out.splitlines()[-1],
-            rf"^testlist: {CEP}/a: fails shuffled with seed [1-5]: TestNew: exit 1.*, at the after revision HEAD$",
+            rf"^testlist: {CEP}/a: fails shuffled with seed \d+: TestNew: exit 1.*, at the after revision HEAD$",
         )
 
     def test_adapter_files_that_one_test_leaves_for_another_are_refused(self) -> None:
