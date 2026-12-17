@@ -9,9 +9,9 @@ import (
 	"testing"
 )
 
-// TestFragmentValidatorCasesReadEachOccurrence: two validator entries for one span take its two occurrences, each
+// TestValidatorEntriesReadEachOccurrence: two validator entries for one span take its two occurrences, each
 // with the kind its own marker names, as the checker takes one register entry per occurrence.
-func TestFragmentValidatorCasesReadEachOccurrence(t *testing.T) {
+func TestValidatorEntriesReadEachOccurrence(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	doc := "First `k of S, j of S`<!--cep-invalid:keylist-->; then `k of S, j of S`<!--cep-invalid:partkeys-->.\n"
@@ -25,7 +25,7 @@ func TestFragmentValidatorCasesReadEachOccurrence(t *testing.T) {
 	if err := os.WriteFile(regFile, []byte(reg), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cases, err := FragmentValidatorCases(root, regFile)
+	cases, err := validatorEntries(root, regFile)
 	if err != nil {
 		t.Fatal(err)
 	}

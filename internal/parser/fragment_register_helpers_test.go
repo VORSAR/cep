@@ -1,7 +1,7 @@
 package parser
 
 // The rule-fragment check's register: tools/allowlists/fragments.json as the check reads it, and
-// FragmentValidatorCases, the register's validator entries for the external test package.
+// validatorEntries, the register's validator entries for the external test package.
 
 import (
 	"encoding/json/v2"
@@ -58,21 +58,21 @@ func readRegister(path string) ([]registerEntry, error) {
 	return out, nil
 }
 
-// FragmentValidatorCase is one validator-stage register entry as fragment_validator_test.go (package parser_test,
+// validatorEntry is one validator-stage register entry as fragment_validator_test.go (package parser_test,
 // which may import the validator) re-runs it: the span, its kind from its marker in its document, the span bound,
 // and the code its reason lists (`validator: <code> <pkg>.<Test>/<case>`).
-type FragmentValidatorCase struct {
+type validatorEntry struct {
 	File, Span, Kind, Bound, Code string
 }
 
-// FragmentValidatorCases reads the register at registerFile and gives its validator entries; root is the
+// validatorEntries reads the register at registerFile and gives its validator entries; root is the
 // repository root the entries' files are read from. A missing register is an error naming it.
-func FragmentValidatorCases(root, registerFile string) ([]FragmentValidatorCase, error) {
+func validatorEntries(root, registerFile string) ([]validatorEntry, error) {
 	entries, err := readRegister(registerFile)
 	if err != nil {
 		return nil, err
 	}
-	var out []FragmentValidatorCase
+	var out []validatorEntry
 	taken := map[invalidExample]int{} // the occurrences earlier entries for the same span took
 	for _, e := range entries {
 		if e.Stage != stageValidator {
@@ -101,7 +101,7 @@ func FragmentValidatorCases(root, registerFile string) ([]FragmentValidatorCase,
 		if err != nil {
 			return nil, fmt.Errorf("%s: %s: %w", e.File, e.Span, err)
 		}
-		out = append(out, FragmentValidatorCase{File: e.File, Span: e.Span, Kind: kind, Bound: bound, Code: fields[0]})
+		out = append(out, validatorEntry{File: e.File, Span: e.Span, Kind: kind, Bound: bound, Code: fields[0]})
 	}
 	return out, nil
 }

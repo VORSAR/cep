@@ -1,0 +1,32 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the register's validator-stage entries are read by validatorEntries, each a validatorEntry, unexported",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "FragmentValidatorCases",
+      "to": "validatorEntries",
+      "unexport": true
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "FragmentValidatorCase",
+      "to": "validatorEntry",
+      "unexport": true
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestFragmentValidatorCasesReadEachOccurrence",
+      "to": "TestValidatorEntriesReadEachOccurrence"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-13-design-qa.md",
+    "docs/reviews/s1-1c-13-plan-check-architecture.md",
+    "docs/reviews/s1-1c-13-plan-check-qa.md",
+    "docs/reviews/s1-1c-3-breakit-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-13-design.md",
+    "docs/sprints/s1-1c-13-plan-check.md"
+  ]
+}

@@ -34,7 +34,7 @@ func partitionProgram(span string) string {
 
 func TestTheRegistersValidatorEntriesFailAtTheValidator(t *testing.T) {
 	t.Parallel()
-	cases, err := FragmentValidatorCases("../..", "../../tools/allowlists/fragments.json")
+	cases, err := validatorEntries("../..", "../../tools/allowlists/fragments.json")
 	if err != nil {
 		t.Fatalf("the register tools/allowlists/fragments.json: %v", err)
 	}
@@ -45,7 +45,7 @@ func TestTheRegistersValidatorEntriesFailAtTheValidator(t *testing.T) {
 }
 
 // runValidatorCases wraps, parses and validates each case, wanting its listed code.
-func runValidatorCases(t *testing.T, cases []FragmentValidatorCase) {
+func runValidatorCases(t *testing.T, cases []validatorEntry) {
 	t.Helper()
 	for _, c := range cases {
 		t.Run(c.File+": "+c.Span, func(t *testing.T) {
