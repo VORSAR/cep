@@ -198,5 +198,21 @@ class DocsyncRowProcess(unittest.TestCase):
         self.assertEqual(code, 1, out)
 
 
+class DocsyncDataFileLines(unittest.TestCase):
+    """docsync (a) reads a tree line naming a data file as listing no package, so a Go package in that file's
+    directory that no line lists is still missing."""
+
+    def test_a_data_file_line_lists_no_package(self):
+        tree = [
+            "tools/deps-allowlist.json                 the dependency register",
+            "api/exports.golden                        the hand-written public-export law file",
+            "tools/importcheck/rules.json              the layer law",
+        ]
+        self.assertEqual(
+            docsync.missing(["api", "tools", "tools/importcheck"], docsync.listed(tree)),
+            ["api", "tools", "tools/importcheck"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

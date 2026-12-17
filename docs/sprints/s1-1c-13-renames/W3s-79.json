@@ -1,0 +1,90 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the waiver, teeth, docsync, known-issue and shim tests of test_breakit_s11c2 join the modules of what they test",
+  "moves": [
+    {
+      "from": "gate.runner.tests.test_breakit_s11c2",
+      "to": "gate.runner.tests.test_suppressions",
+      "decls": [
+        "LAYOUT_REASON",
+        "HONOURED_BY_RUFF",
+        "REGIONS_HONOURED_BY_RUFF",
+        "FmtSkipWhitespace",
+        "_pinned_ruff_toml",
+        "SELECT",
+        "TOP",
+        "EXTEND",
+        "RuffPinReadsEveryWaiver",
+        "GeneratedHeaderIsAnExemption",
+        "NOSEC",
+        "NOSEC_FAULT",
+        "NosecIsAWaiver"
+      ],
+      "qualifiers": {},
+      "copies": []
+    },
+    {
+      "from": "gate.runner.tests.test_breakit_s11c2",
+      "to": "gate.runner.tests.test_teeth",
+      "decls": [
+        "DRIVER",
+        "RED_ASSERTION_LINE",
+        "HOLLOWED",
+        "TeethSeesAHollowedCase",
+        "RUNS_LESS",
+        "TeethCountsWhatRuns",
+        "TEETH",
+        "teeth_fixture",
+        "PinTiesAProofToItsRow"
+      ],
+      "qualifiers": {},
+      "copies": []
+    },
+    {
+      "from": "gate.runner.tests.test_breakit_s11c2",
+      "to": "gate.runner.tests.test_docsync",
+      "decls": [
+        "DocsyncDataFileLines"
+      ],
+      "qualifiers": {},
+      "copies": []
+    },
+    {
+      "from": "gate.runner.tests.test_breakit_s11c2",
+      "to": "gate.runner.tests.test_known_issues_pin",
+      "decls": [
+        "ISSUE",
+        "ONE",
+        "TWICE",
+        "ISSUE_ORDER",
+        "KnownIssueListedTwice"
+      ],
+      "qualifiers": {},
+      "copies": []
+    },
+    {
+      "from": "gate.runner.tests.test_breakit_s11c2",
+      "to": "gate.runner.tests.test_pyshim",
+      "decls": [
+        "FORGE",
+        "ShimRunnerPatchForge"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/24/min_wants",
+      "from": 90,
+      "to": 89
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/23/min_wants",
+      "from": 90,
+      "to": 89
+    }
+  ]
+}
