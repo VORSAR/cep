@@ -1,8 +1,9 @@
-"""The LAW Δ kinds `allowlist` and `known-issues`: one sub-line per changed entry.
+"""The LAW Δ kinds `allowlist` and `known-issues`: one sub-line per changed entry; and the kind `gomod`: one line
+naming the changed requirement, tool, replacement or version.
 
-`law.delta` returns a list for these two kinds; `law.block` renders the file's line, then the sub-lines indented by
+`law.delta` returns a list for the first two kinds; `law.block` renders the file's line, then the sub-lines indented by
 two spaces, at most 6, then `  (and <k> more)`. The rendering is asserted through the real lawdelta row in
-test_lawdelta_exemptions.py; here the sub-lines themselves.
+test_lawdelta_exemptions.py; here the sub-lines themselves. The gomod tests assert `+require` without `// indirect`.
 """
 
 import json
@@ -164,6 +165,59 @@ class KnownIssues(unittest.TestCase):
 
     def test_the_other_kinds_keep_their_one_liner(self):
         self.assertIsInstance(law.delta("marker", "S1.1c-1\n", "S1.1c-2\n"), str)
+
+
+class GoMod(unittest.TestCase):
+    BASE = (
+        "module example.com/m\n\ngo 1.27.0\n\ntoolchain go1.27.3\n\n"
+        "require example.com/single v1.0.0\n\n"
+        "require (\n\texample.com/a v1.0.0\n\texample.com/b v1.2.0 // indirect\n)\n\n"
+        "tool example.com/t/cmd\n"
+    )
+
+    def d(self, new: str) -> str:
+        return law.delta("gomod", self.BASE, new)
+
+    def test_gomod_is_a_kind(self):
+        self.assertIn("gomod", law.KINDS)
+
+    def test_unchanged(self):
+        self.assertEqual(self.d(self.BASE), "")
+
+    def test_a_single_require_bumped(self):
+        self.assertEqual(
+            self.d(self.BASE.replace("single v1.0.0", "single v1.1.0")), "example.com/single v1.0.0 → v1.1.0"
+        )
+
+    def test_a_block_require_bumped(self):
+        self.assertEqual(self.d(self.BASE.replace("a v1.0.0", "a v2.0.0")), "example.com/a v1.0.0 → v2.0.0")
+
+    def test_an_indirect_require_bumped(self):
+        self.assertEqual(self.d(self.BASE.replace("b v1.2.0", "b v1.3.0")), "example.com/b v1.2.0 → v1.3.0")
+
+    def test_a_require_added_in_the_block(self):
+        new = self.BASE.replace(
+            "\texample.com/a v1.0.0\n", "\texample.com/a v1.0.0\n\texample.com/c v0.1.0 // indirect\n"
+        )
+        self.assertEqual(self.d(new), "+require example.com/c v0.1.0")
+
+    def test_a_require_removed(self):
+        self.assertEqual(
+            self.d(self.BASE.replace("require example.com/single v1.0.0\n\n", "")), "−require example.com/single"
+        )
+
+    def test_a_replace_added(self):
+        self.assertEqual(self.d(self.BASE + "\nreplace example.com/a => ../a\n"), "+replace example.com/a => ../a")
+
+    def test_a_tool_added(self):
+        new = self.BASE + "tool golang.org/x/vuln/cmd/govulncheck\n"
+        self.assertEqual(self.d(new), "+tool golang.org/x/vuln/cmd/govulncheck")
+
+    def test_the_toolchain_line(self):
+        self.assertEqual(self.d(self.BASE.replace("go1.27.3", "go1.27.4")), "toolchain go1.27.3 → go1.27.4")
+
+    def test_the_go_line(self):
+        self.assertEqual(self.d(self.BASE.replace("go 1.27.0", "go 1.27.1")), "go 1.27.0 → 1.27.1")
 
 
 if __name__ == "__main__":
