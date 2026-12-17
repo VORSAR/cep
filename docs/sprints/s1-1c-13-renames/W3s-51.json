@@ -1,0 +1,33 @@
+{
+  "schema": 2,
+  "commit": "test(gate/toolchain/tests): the tree-child failure and reaped-group tests join test_tree_digest",
+  "moves": [
+    {
+      "from": "gate.toolchain.tests.test_breakit_s11c3",
+      "to": "gate.toolchain.tests.test_tree_digest",
+      "decls": [
+        "TOOL_DIGEST",
+        "a_tool",
+        "refusing_spawn",
+        "TreeChildFailureIsNotADamagedTool",
+        "FinishedTreeHashLeavesNoLiveGroup"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/23/min_wants",
+      "from": 43,
+      "to": 42
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/22/min_wants",
+      "from": 43,
+      "to": 42
+    }
+  ]
+}
