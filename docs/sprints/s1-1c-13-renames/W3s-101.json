@@ -1,0 +1,21 @@
+{
+  "schema": 2,
+  "commit": "test(bench): the glob tests name the two support modules they read scan_harness and editscope_harness",
+  "py": [
+    {
+      "module": "gate.bench.tests.test_rename_glob_cover",
+      "object": "test_rename_editscope",
+      "to": "editscope_harness"
+    },
+    {
+      "module": "gate.bench.tests.test_rename_glob_cover",
+      "object": "test_rename_scan",
+      "to": "scan_harness"
+    },
+    {
+      "module": "gate.bench.tests.test_rename_glob_scan",
+      "object": "test_rename_scan",
+      "to": "scan_harness"
+    }
+  ]
+}
