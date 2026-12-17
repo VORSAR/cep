@@ -631,6 +631,27 @@ class Subtests(unittest.TestCase):
         before = [(f"{GT}.TestX", "a"), (f"{GT}.TestX", "a/bc"), (f"{GT}.TestX", "b")]
         self.assertEqual(_subtests([m], before, before), ([], []))
 
+    def test_go_subtest_takes_the_literal_that_spans_the_most_levels_in_either_order(self) -> None:
+        before = [(f"{GT}.TestX", "a"), (f"{GT}.TestX", "a/b"), (f"{GT}.TestX", "a/c"), (f"{GT}.TestX", "a/b#01")]
+        after = [(f"{GT}.TestX", "x"), (f"{GT}.TestX", "y"), (f"{GT}.TestX", "x/c"), (f"{GT}.TestX", "y#01")]
+        short, long = _literal([f"{GT}.TestX"], '"a"', '"x"'), _literal([f"{GT}.TestX"], '"a/b"', '"y"')
+        for name, literals in (("the short one first", [short, long]), ("the long one first", [long, short])):
+            with self.subTest(name):
+                self.assertEqual(_subtests([_map(literals=literals)], before, after), ([], []))
+
+    def test_python_subtest_takes_each_literal_once_in_either_order(self) -> None:
+        py = "py:gate.x.tests.test_x.X.test_a"
+
+        def literal(old: str, new: str) -> dict[str, object]:
+            return {"file": "gate/x/tests/test_x.py", "from": f"'{old}'", "to": f"'{new}'", "test": [py]}
+
+        before = [(py, "[one]"), (py, "[two]"), (py, "(case='one')"), (py, "(case='two')")]
+        after = [(py, "[two]"), (py, "[three]"), (py, "(case='two')"), (py, "(case='three')")]
+        first, second = literal("one", "two"), literal("two", "three")
+        for name, literals in (("one first", [first, second]), ("two first", [second, first])):
+            with self.subTest(name):
+                self.assertEqual(_subtests([_map(literals=literals)], before, after), ([], []))
+
     def test_python_subtest_literal_maps_its_message_and_parameter(self) -> None:
         py = "py:gate.x.tests.test_x.X.test_a"
         m = _map(literals=[{"file": "gate/x/tests/test_x.py", "from": "'old'", "to": "'new'", "test": [py]}])

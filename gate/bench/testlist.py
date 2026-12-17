@@ -527,27 +527,32 @@ def _renamed_params(sub: str, idmap: IdMap) -> str:
     return sub[:start] + source.decode("utf-8")[1:]
 
 
+def _relabelled(sub: str, pairs: Sequence[tuple[str, str]]) -> str:
+    """A Python subtest path with each [msg] and k=<repr> naming a pair's from taking its to, in one pass: a text one
+    pair gives is never another's from."""
+    spelled = {form(old): form(new) for old, new in reversed(pairs) for form in ("[{}]".format, "={!r}".format)}
+    longest_first = sorted(spelled, key=len, reverse=True)
+    return re.sub("|".join(map(re.escape, longest_first)), lambda m: spelled[m[0]], sub) if spelled else sub
+
+
 def _mapped_sub(test: str, mapped: str, sub: str, idmap: IdMap) -> str:
     """A subtest path with the test's subtest literals (K3s pairs) applied: a run of Go levels equal to go test's
     spelling of a pair's from (a from holding "/" spans as many levels as go test splits it into), any #NN on its
-    last level kept, takes its to's; a Python [msg] or k=<repr> naming a from takes its to. A Python path's
-    parameters naming a renamed or moved test first take its new name (_renamed_params)."""
+    last level kept, takes its to's; of two pairs that match, the one spanning more levels, whatever the order the
+    map lists them in. A Python [msg] or k=<repr> naming a from takes its to (_relabelled), once its parameters
+    naming a renamed or moved test have taken its new name (_renamed_params)."""
     pairs = idmap.literals.get(test) or idmap.literals.get(mapped) or ()
     if not sub:
         return sub
     if test.startswith("py:"):
-        sub = _renamed_params(sub, idmap)
-        for old, new in pairs:
-            sub = sub.replace(f"[{old}]", f"[{new}]").replace(f"={old!r}", f"={new!r}")
-        return sub
-    if not pairs:
-        return sub
+        return _relabelled(_renamed_params(sub, idmap), pairs)
+    spans = [(mutate.go_rewrite(old).split("/"), new) for old, new in pairs]
+    spans.sort(key=lambda pair: len(pair[0]), reverse=True)
     levels = sub.split("/")
     out: list[str] = []
     i = 0
     while i < len(levels):
-        for old, new in pairs:
-            span = mutate.go_rewrite(old).split("/")
+        for span, new in spans:
             last = i + len(span) - 1
             if last >= len(levels) or levels[i:last] != span[:-1]:
                 continue
