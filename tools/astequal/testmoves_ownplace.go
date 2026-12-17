@@ -19,12 +19,13 @@ import (
 // with the indexes of the arguments that name one; none for all of them. go/parser.ParseFile opens none when it is
 // given the source.
 var openedArgs = map[string][]int{
-	"os.Chmod": {0}, "os.Chtimes": {0}, "os.CopyFS": {0}, "os.Create": {0}, "os.CreateTemp": {0}, "os.Link": {0, 1},
-	"os.Lstat": {0}, "os.Mkdir": {0}, "os.MkdirAll": {0}, "os.MkdirTemp": {0}, "os.Open": {0}, "os.OpenFile": {0},
-	"os.OpenInRoot": {0}, "os.OpenRoot": {0}, "os.ReadDir": {0}, "os.ReadFile": {0}, "os.Readlink": {0},
-	"os.Remove": {0}, "os.RemoveAll": {0}, "os.Rename": {0, 1}, "os.Stat": {0}, "os.Symlink": {1}, "os.Truncate": {0},
-	"os.WriteFile":      {0},
-	"io/ioutil.ReadDir": {0}, "io/ioutil.ReadFile": {0}, "io/ioutil.WriteFile": {0},
+	"os.Chmod": {0}, "os.Chown": {0}, "os.Chtimes": {0}, "os.CopyFS": {0}, "os.Create": {0}, "os.CreateTemp": {0},
+	"os.Lchown": {0}, "os.Link": {0, 1}, "os.Lstat": {0}, "os.Mkdir": {0}, "os.MkdirAll": {0}, "os.MkdirTemp": {0},
+	"os.Open": {0}, "os.OpenFile": {0}, "os.OpenInRoot": {0}, "os.OpenRoot": {0}, "os.ReadDir": {0}, "os.ReadFile": {0},
+	"os.Readlink": {0}, "os.Remove": {0}, "os.RemoveAll": {0}, "os.Rename": {0, 1}, "os.Stat": {0}, "os.Symlink": {1},
+	"os.Truncate": {0}, "os.WriteFile": {0},
+	"io/ioutil.ReadDir": {0}, "io/ioutil.ReadFile": {0}, "io/ioutil.TempDir": {0}, "io/ioutil.TempFile": {0},
+	"io/ioutil.WriteFile": {0}, lookPath: {0},
 	"path/filepath.EvalSymlinks": {0}, "path/filepath.Glob": {0}, "path/filepath.Walk": {0},
 	"path/filepath.WalkDir": {0}, "go/parser.ParseDir": {1}, "go/parser.ParseFile": {1}, "go/build.ImportDir": {0},
 	"text/template.ParseFiles": nil, "text/template.ParseGlob": nil, "(*text/template.Template).ParseFiles": nil,
@@ -33,6 +34,10 @@ var openedArgs = map[string][]int{
 	"archive/zip.OpenReader": {0}, "crypto/tls.LoadX509KeyPair": {0, 1}, "net/http.ServeFile": {2}, "plugin.Open": {0},
 	"(*testing.common).Chdir": {0}, "(testing.TB).Chdir": {0},
 }
+
+// lookPath finds a program: it opens its argument as a path when that holds a separator, and looks for any other name
+// in the directories of the variable PATH.
+const lookPath = "os/exec.LookPath"
 
 // openedPath is what is known of a path the code opens: its value when the code gives it one.
 type openedPath struct {
@@ -49,7 +54,8 @@ func opened(info *types.Info, node ast.Node) map[ast.Expr]openedPath {
 			for _, arg := range openedBy(info, call) {
 				if text, isConst := constantText(info, arg); !isConst || text != "" {
 					value, known := textOf(info, node, arg)
-					paths[arg] = openedPath{value, known}
+					isName := calledFunc(info, call).FullName() == lookPath && !strings.Contains(value, "/")
+					paths[arg] = openedPath{value, known && !isName}
 				}
 			}
 		}
