@@ -3,6 +3,7 @@
 import os
 import shutil
 
+from gate.runner import registry
 from gate.runner.tests import support
 from gate.runner.tests.support_rows import PASSING_MODULE, PythonRowsTest, files_wrapper
 
@@ -62,8 +63,9 @@ class Pyfloor(PythonRowsTest):
         self.assertFalse(os.path.exists(ran), "a module ran although the listing was refused")
 
     def test_the_real_guard_module_passes_under_the_floor(self):
-        # One of the floor modules pyfloor's expected_scope lists, run for real from the real repository through the
-        # wrapper.
-        scope = ("git", "gate/runner/tests/test_run_guard.py")
+        # One of the floor modules the pyfloor row lists, at the path the row gives it, run for real from the real
+        # repository through the wrapper.
+        real = next(r for r in registry.load(os.path.join(support.GATE, "registry.json")) if r.id == "pyfloor")
+        scope = ("git", next(p for p in real.expected_scope if p.endswith("/test_run_guard.py")))
         self.run_rows([self.row("pyfloor", command=files_wrapper("pyfloor"), expected_scope=scope)], repo=support.REPO)
         self.assertEqual(self.reason("pyfloor"), "covered 1")
