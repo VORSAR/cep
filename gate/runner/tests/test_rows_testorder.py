@@ -121,7 +121,9 @@ class TestOrder(GoRows):
         self.assertEqual(self.reason("test-order", "test-order"), "covered 2")
         # a and control: two tests, a fuzz target and an example each, and no benchmark; b has no test.
         self.assertIn(
-            "8 tests ran alone; 3 packages in 2 modules, those with tests shuffled with seeds 1 2 3 4 5", self.out()
+            "8 tests ran alone; 3 packages in 2 modules, those with tests shuffled with seeds 5 11546 19163 18962 "
+            "26585 536 17554 11544 533, one of more than 60 tests with the first 5\n",
+            self.out(),
         )
 
     def test_a_test_that_needs_an_earlier_tests_write_to_a_package_variable_is_red(self):
@@ -141,10 +143,10 @@ class TestOrder(GoRows):
 
     def test_a_test_that_fails_when_another_ran_before_it_is_red_naming_the_seed(self):
         self.package("a", AFTER)
-        self.assertRegex(self.order(), r"^exit 1: ex\.com/m/a: fails shuffled with seed [1-5]: TestAFirst: exit 1$")
+        self.assertRegex(self.order(), r"^exit 1: ex\.com/m/a: fails shuffled with seed \d+: TestAFirst: exit 1$")
         self.assertNotIn("alone: ", self.out())
         line = next(x for x in self.out().splitlines() if x.startswith("ex.com/m/a: fails shuffled"))
-        seed = line.partition("seed ")[2][0]
+        seed = line.partition("seed ")[2].partition(":")[0]
         self.assertFinding(line, f"CGO_ENABLED=0 go test -count=1 -v -shuffle={seed} ./a", "another test ran first")
 
     def test_a_test_that_skips_itself_when_alone_is_red_and_said_to_run_in_the_suite(self):

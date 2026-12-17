@@ -2,7 +2,11 @@
 hang, a TestMain that runs nothing, an exit inside a test), and what is left running after each. The order plants
 themselves go through the row (test_rows_testorder)."""
 
+import itertools
+import json
 import os
+import re
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -86,7 +90,7 @@ class Order(OrderTest):
             ["ex.com/m/a: TestOk did not run to its end alone, though its binary exited 0"]
             + [
                 f"ex.com/m/a: never ran TestOk to its end shuffled with seed {seed}, though its binary exited 0"
-                for seed in testorder.SEEDS
+                for seed in sorted(testorder.SEEDS)
             ],
         )
 
@@ -325,6 +329,96 @@ class Listing(OrderTest):
             ["ex.com/m/a: this build leaves out a/_c_test.go, a/b_test.go: no test in them runs"],
         )
         self.assertEqual((report.alone, report.complete), (1, frozenset()))
+
+
+class Seeds(OrderTest):
+    """The seeds run every two tests of a package of up to SMALL tests in both orders. The orders come from go's own
+    generator, as testing shuffles; the package below shows that they are the ones a test binary runs in."""
+
+    PROGRAM = """package main
+
+import (
+	"encoding/json"
+	"math/rand"
+	"os"
+)
+
+func main() {
+	var asked [][2]int64
+	if err := json.NewDecoder(os.Stdin).Decode(&asked); err != nil {
+		panic(err)
+	}
+	orders := [][]int{}
+	for _, a := range asked {
+		order := make([]int, a[0])
+		for i := range order {
+			order[i] = i
+		}
+		r := rand.New(rand.NewSource(a[1]))
+		r.Shuffle(len(order), func(i, j int) { order[i], order[j] = order[j], order[i] })
+		orders = append(orders, order)
+	}
+	if err := json.NewEncoder(os.Stdout).Encode(orders); err != nil {
+		panic(err)
+	}
+}
+"""
+
+    def orders(self, asked):
+        """go's order of n tests under a seed, for each (n, seed)."""
+        program, given = self.write("main.go", self.PROGRAM), self.write("asked.json", json.dumps(asked))
+        with open(given, "rb") as f:
+            done = subprocess.run(
+                ["go", "run", program], cwd=self.repo, env=support.go_env(), stdin=f, capture_output=True, check=True
+            )
+        return dict(zip(asked, json.loads(done.stdout), strict=True))
+
+    def test_every_pair_of_tests_of_a_small_package_runs_in_both_orders(self):
+        sizes = range(2, testorder.SMALL + 1)
+        orders = self.orders([(n, seed) for n in sizes for seed in testorder.seeds_for(n)])
+        missed = []
+        for n in sizes:
+            first = {
+                pair for seed in testorder.seeds_for(n) for pair in itertools.combinations(orders[n, seed], 2)
+            }  # (i, j): i ran before j
+            missed += [(n, i, j) for i in range(n) for j in range(n) if i != j and (i, j) not in first]
+        self.assertEqual((len(missed), missed[:3]), (0, []))
+
+    def seeds_run(self, tests):
+        """The seeds that a package with that many tests runs in, where SMALL is 3."""
+        seen = os.path.join(self.root, "seen")
+        os.mkdir(seen)
+        main = (  # leaves the name of each seed's run
+            "func TestMain(m *testing.M) {\n\tfor _, a := range os.Args {\n"
+            '\t\tif strings.HasPrefix(a, "-test.shuffle=") {\n'
+            f'\t\t\t_ = os.WriteFile("{seen}/"+a[14:], nil, 0o600)\n\t\t}}\n'
+            "\t}\n\tos.Exit(m.Run())\n}\n\n"
+        )
+        # go shuffles neither of these.
+        others = "func FuzzF(f *testing.F) { f.Fuzz(func(t *testing.T, s string) {}) }\n\n"
+        others += "func Example() {\n\t// Output:\n}\n"
+        with mock.patch.object(testorder, "SMALL", 3):
+            report = self.check(main + "".join(test_func(f"TestN{i}", "") for i in range(tests)) + others)
+        self.assertEqual((self.whats(report), report.alone), ([], tests + 2))
+        return sorted(map(int, os.listdir(seen)))
+
+    def test_a_package_of_up_to_the_small_number_of_tests_runs_in_every_seed(self):
+        self.assertEqual(self.seeds_run(3), sorted(testorder.SEEDS))
+
+    def test_a_larger_package_runs_in_the_first_five_seeds_alone(self):
+        self.assertEqual(testorder.SMALL, 60)
+        self.assertEqual(self.seeds_run(4), sorted(testorder.SEEDS[:5]))
+
+    def test_the_orders_are_the_ones_a_test_binary_runs_in(self):
+        names = [f"TestN{i}" for i in range(12)]
+        self.write("go.mod", MOD)
+        self.write("a/a_test.go", TESTS + "".join(test_func(name, "") for name in names))
+        seed = testorder.SEEDS[0]
+        argv = ["go", "test", "-v", f"-shuffle={seed}", "./a"]
+        code, out, err = support.run_tool(argv, self.repo, support.go_env())
+        self.assertEqual(code, 0, err)
+        ran = re.findall(r"^=== RUN   (\w+)$", out.decode(), re.M)
+        self.assertEqual(ran, [names[i] for i in self.orders([(12, seed)])[12, seed]])
 
 
 class Judging(unittest.TestCase):
