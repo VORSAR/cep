@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-103#0",
+      "assertion": "gate/proofs/drivers/test_differential_swap.py:84",
+      "file": "gate/runner/rows/differential.py",
+      "find": "differs: lark {a} / engine {b}",
+      "replace": "differs: lark {a} | engine {b}",
+      "before": {
+        "py": "gate.proofs.drivers.test_differential_swap.DifferentialSwap.test_a_grouped_key_shaped_as_a_single_key_is_red"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_differential_swap.DifferentialSwap.test_a_grouped_key_shaped_as_a_single_key_is_red"
+      }
+    }
+  ]
+}

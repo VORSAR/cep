@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the differential driver's first grouped-key file is ADMIN_LOGINS_FILE, the stream its rule reads",
+  "changed": [
+    {
+      "id": "py:gate.proofs.drivers.test_differential_swap.DifferentialSwap.test_a_grouped_key_shaped_as_a_single_key_is_red",
+      "finding": "W3s-103",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-103.json"
+        ]
+      }
+    }
+  ]
+}
