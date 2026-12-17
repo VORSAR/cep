@@ -1657,6 +1657,59 @@ class AskedFor(Rule):
             (guarded.format(guard, ""), guarded.format(f"not dotted or {guard}", "")),
         )
 
+    def test_a_guard_counts_only_where_it_ran_before_the_import_and_for_the_whole_name(self):
+        """What stands between a computed name and the import is one `if` that returns: in a block the import is in, or
+        one around it, above it, and asking of the name whose beginning is imported."""
+        head = "from gate.bench import rename_scopes\n\n\n"
+        call, ok = "rename_scopes.import_isolated({})", "rename_scopes.importable_stdlib"
+        guard = f"if not {ok}(name):\n    return None\n"
+
+        def function(body: str, given: str = "name") -> str:
+            return head + "def find(name, other=''):\n    " + body.format(call.format(given)).replace("\n", "\n    ")
+
+        def after(given: str, more: str = "") -> str:
+            return function(guard + more + "return {}\n", given)
+
+        under = guard.replace("\n", "\n    ").rstrip(" ")
+        self.assertAsked(
+            "gate/x/find.py",
+            "gate.bench.rename_scopes.import_isolated",
+            "standard-library names only",
+            {
+                function(f"if other:\n    {under}return {{}}\n"): "name",
+                function(f"for _ in ():\n    {under}return {{}}\n"): "name",
+                function(f"while other:\n    {under}return {{}}\n"): "name",
+                function(f"def ask():\n    {under}return {{}}\n"): "name",
+                function(f"try:\n    {under}except ValueError:\n    pass\nreturn {{}}\n"): "name",
+                function(f"if other:\n    {under}else:\n    return {{}}\n"): "name",
+                function("found = {}\n" + guard + "return found\n"): "name",
+                function(guard + "return lambda name: {}\n"): "name",
+                function(guard + "return [{} for name in other]\n"): "name",
+                function(guard + "def put():\n    nonlocal name\n    name = other\nput()\nreturn {}\n"): "name",
+                function("importable_stdlib = len\n" + guard.replace(ok, "importable_stdlib") + "return {}\n"): "name",
+                after("other + name"): "other + name",
+                after("f'gate.x.tests.{name}'"): "f'gate.x.tests.{name}'",
+                after("name + '.tests'"): "name + '.tests'",
+                after("name.replace('os', other)"): "name.replace('os', other)",
+                after("name.split('.')[1]"): "name.split('.')[1]",
+                after("name.partition('s')[2]"): "name.partition('s')[2]",
+                after("parts[0]", "parts = name.split('.')\nparts.insert(0, other)\n"): "parts[0]",
+                after("parts[0]", "parts = name.split('.')\nparts[0] = other\n"): "parts[0]",
+                after("'.'.join(parts[1:])", "parts = name.split('.')\n"): "'.'.join(parts[1:])",
+                after("other.join(parts[:2])", "parts = name.split('.')\n"): "other.join(parts[:2])",
+            },
+            (
+                after("name"),
+                after("name.partition('.')[0]"),
+                after("name.rpartition('.')[0]"),
+                after("name.split('.', 1)[0]"),
+                after("'.'.join(parts[:2])", "parts = name.split('.')\n"),
+                after("top", "top = name.split('.')[0]\n"),
+                function(guard + "try:\n    with other:\n        return {}\nexcept ImportError:\n    return None\n"),
+                function(f"for name in other:\n    {under}    return {{}}\n"),
+            ),
+        )
+
 
 class VisibleReads(Rule):
     """visible_reads names every read of a test module's name; what it cannot name, `findings` refuses."""
