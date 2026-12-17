@@ -87,6 +87,7 @@ type moveProof struct {
 	m             *renameMap
 	pairs         []movedPair
 	kappa         closureMap
+	byName        bool // a string of the moved code may name a file (opensByName)
 }
 
 // proveTestMoves is K5's proof as far as it is built: both resolutions, the closure map, what the moved code reaches,
@@ -108,10 +109,11 @@ func proveTestMoves(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 		mp.kappa[mp.kb.key(p.before)] = mp.ka.key(p.after)
 	}
 	movedNodes, copied := declNodes(bc, mp.pairs), copiedFroms(m)
+	mp.byName = opensByName(bc, movedNodes)
 	for _, p := range mp.pairs {
 		refused = append(refused, reachRefusals(bc, mp.kb, p, movedNodes)...)
 		refused = append(refused, embedRefusal(bc, p))
-		refused = append(refused, directoryRefusals(bc, p, before.tracked)...)
+		refused = append(refused, directoryRefusals(bc, p, before.tracked, mp.byName)...)
 		if !p.copied {
 			refused = append(refused, landingRefusal(bc, p))
 		} else {
@@ -316,12 +318,11 @@ func (mp *moveProof) pairwiseDiffer() []string {
 	defer restoreSpellings(rb)
 	defer restoreSpellings(ra)
 	remapKeys(rb, mp.kappa.apply)
-	byName := opensByName(bc, declNodes(bc, mp.pairs))
 	var differ []string
 	for _, p := range mp.pairs {
 		bNode, aNode := declNodeOf(bc, p.before), declNodeOf(ac, p.after)
-		bForm := &pathForm{dir: mustTestObject(p.path).dir, tracked: mp.before.tracked, byName: byName}
-		aForm := &pathForm{dir: mustTestObject(p.afterPath).dir, tracked: mp.after.tracked, byName: byName}
+		bForm := &pathForm{dir: mustTestObject(p.path).dir, tracked: mp.before.tracked, byName: mp.byName}
+		aForm := &pathForm{dir: mustTestObject(p.afterPath).dir, tracked: mp.after.tracked, byName: mp.byName}
 		bText, aText := unqualifiedText(bc, bNode, bForm), unqualifiedText(ac, aNode, aForm)
 		if bText != aText {
 			differ = append(differ, fmt.Sprintf("%s differs from %s moved", p.afterPath, p.path))

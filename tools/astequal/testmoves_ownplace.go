@@ -33,9 +33,13 @@ var openedArgs = map[string][]int{
 	"archive/zip.OpenReader": {0}, "crypto/tls.LoadX509KeyPair": {0, 1}, "net/http.ServeFile": {2}, "plugin.Open": {0},
 }
 
-// openedPaths are the expressions of a declaration that name a path the code opens relative to its working directory,
-// each with the path when the code gives it one value.
-type openedPaths map[ast.Expr]openedPath
+// openedPaths are what a declaration does with text: opened are the expressions that name a path the code opens
+// relative to its working directory, each with the path when the code gives it one value, and text the constants the
+// code only compares or prints (onlyText).
+type openedPaths struct {
+	opened map[ast.Expr]openedPath
+	text   map[ast.Expr]bool
+}
 
 type openedPath struct {
 	value string
@@ -45,13 +49,21 @@ type openedPath struct {
 // opened are the paths node opens: the arguments of openedArgs. An empty constant names none: no
 // file has that name, and what makes a temporary file takes it for the system's directory.
 func opened(info *types.Info, node ast.Node) openedPaths {
-	paths := openedPaths{}
+	paths := openedPaths{opened: map[ast.Expr]openedPath{}, text: map[ast.Expr]bool{}}
 	ast.Inspect(node, func(n ast.Node) bool {
+		for _, e := range onlyText(info, n) {
+			ast.Inspect(e, func(n ast.Node) bool {
+				if part, ok := n.(ast.Expr); ok {
+					paths.text[part] = true
+				}
+				return true
+			})
+		}
 		if call, ok := n.(*ast.CallExpr); ok {
 			for _, arg := range openedBy(info, call) {
 				if text, isConst := constantText(info, arg); !isConst || text != "" {
 					value, known := textOf(info, node, arg)
-					paths[arg] = openedPath{value, known}
+					paths.opened[arg] = openedPath{value, known}
 				}
 			}
 		}
@@ -87,23 +99,6 @@ func opensPath(fn *types.Func) bool {
 // isParsedText reports a call of go/parser.ParseFile that is given the source: its file name names no file.
 func isParsedText(info *types.Info, fn *types.Func, call *ast.CallExpr) bool {
 	return fn.Name() == "ParseFile" && len(call.Args) > 2 && !info.Types[call.Args[2]].IsNil()
-}
-
-// opensByName reports whether a declaration of nodes opens a path that is no constant there (a variable, a table's
-// entry, a part of a longer path), or passes a function that opens one on: any string of the code may then name it.
-func opensByName(c *typeCheckedSide, nodes []ast.Node) bool {
-	return slices.ContainsFunc(nodes, func(node ast.Node) bool {
-		info := c.typeInfoOfFile(c.fset.Position(node.Pos()).Filename)
-		for path := range opened(info, node) {
-			if _, isConst := constantText(info, path); !isConst {
-				return true
-			}
-		}
-		return slices.ContainsFunc(uncalled(info, node), func(id *ast.Ident) bool {
-			fn, _ := info.Uses[id].(*types.Func)
-			return opensPath(fn)
-		})
-	})
 }
 
 // uncalled are the identifiers of node that name a function other than to call it.
