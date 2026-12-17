@@ -155,8 +155,8 @@ class GroundTest(unittest.TestCase):
         self.assertRefused(got, f"before: {FOUND}; {RELIES}", f"after: {FOUND}; {RELIES}")
 
     def test_a_map_naming_a_module_outside_the_scope_is_refused(self) -> None:
-        where = "docs.language.checks.test_semantics"
-        text = {"docs/language/checks/test_semantics.py": HEAD + ONE}
+        where = "docs.x.checks.test_a"
+        text = {"docs/x/checks/test_a.py": HEAD + ONE}
         want = f"{where} is no test code the testreach rule judges; {RELIES}"
         self.assertRefused(
             _verdict(text, {B: HEAD + ONE}, _map(moves=[{"from": where, "to": MB, "decls": ["OneTest"]}])),

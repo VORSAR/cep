@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-100#0",
+      "assertion": "gate/bench/tests/test_renamecheck_reach.py:161",
+      "file": "gate/bench/rename_reach.py",
+      "find": "return testreach.is_test_code(module.replace(\".\", \"/\") + \".py\")",
+      "replace": "return testreach.is_test_code(\"gate/\" + module.replace(\".\", \"/\") + \".py\")",
+      "before": {
+        "py": "gate.bench.tests.test_renamecheck_reach.GroundTest.test_a_map_naming_a_module_outside_the_scope_is_refused"
+      },
+      "after": {
+        "py": "gate.bench.tests.test_renamecheck_reach.GroundTest.test_a_map_naming_a_module_outside_the_scope_is_refused"
+      }
+    },
+    {
+      "id": "W3s-100#1",
+      "assertion": "gate/bench/tests/test_renamecheck_reach.py:165",
+      "file": "gate/bench/rename_reach.py",
+      "find": "(\"removed\", rmap.removed)",
+      "replace": "(\"removed\", ())",
+      "before": {
+        "py": "gate.bench.tests.test_renamecheck_reach.GroundTest.test_a_map_naming_a_module_outside_the_scope_is_refused"
+      },
+      "after": {
+        "py": "gate.bench.tests.test_renamecheck_reach.GroundTest.test_a_map_naming_a_module_outside_the_scope_is_refused"
+      }
+    },
+    {
+      "id": "W3s-100#2",
+      "assertion": "gate/bench/tests/test_renamecheck_reach.py:169",
+      "file": "gate/bench/rename_reach.py",
+      "find": "(\"changed\", rmap.changed)",
+      "replace": "(\"changed\", ())",
+      "before": {
+        "py": "gate.bench.tests.test_renamecheck_reach.GroundTest.test_a_map_naming_a_module_outside_the_scope_is_refused"
+      },
+      "after": {
+        "py": "gate.bench.tests.test_renamecheck_reach.GroundTest.test_a_map_naming_a_module_outside_the_scope_is_refused"
+      }
+    }
+  ]
+}

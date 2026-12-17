@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(bench): the proof's test of a module outside the reach rule names an invented docs module, not the semantics checks' own",
+  "changed": [
+    {
+      "id": "py:gate.bench.tests.test_renamecheck_reach.GroundTest.test_a_map_naming_a_module_outside_the_scope_is_refused",
+      "finding": "W3s-100",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-100.json"
+        ]
+      }
+    }
+  ]
+}
