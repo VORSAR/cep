@@ -655,12 +655,13 @@ def _prefixes(stem: str) -> list[tuple[str, str]]:
 
 def name_faults(tracked: Sequence[str], topics: Collection[str], registry_rows: Collection[str]) -> list[str]:
     """Check 8's naming rule, the loose reading: a test file's name starts with a module of its package (Go: a file of
-    its directory), a listed topic or, for a proof driver, a registry row id (its dashes dropped or made underscores);
-    any words after it are free (a driver's leading words, joined, spell the row id with its dashes dropped:
-    racestress_root for race-stress-root). Go also allows helpers, helpers_internal, main, doc and example; a Python
-    `test_<sub>_…` with <sub> a sub-package needs a module of it next; support modules beside a test count as modules,
-    and a support_<name>.py is named as a test is, for the module or topic whose tests it serves, or for a module of a
-    sub-package without naming the sub-package. Files under a testdata directory are data."""
+    its directory), the name of the directory holding the code it tests (pattern_test.go in internal/pattern, with no
+    pattern.go beside it), a listed topic or, for a proof driver, a registry row id (its dashes dropped or made
+    underscores); any words after it are free (a driver's leading words, joined, spell the row id with its dashes
+    dropped: racestress_root for race-stress-root). Go also allows helpers, helpers_internal, main, doc and example; a
+    Python `test_<sub>_…` with <sub> a sub-package needs a module of it next; support modules beside a test count as
+    modules, and a support_<name>.py is named as a test is, for the module or topic whose tests it serves, or for a
+    module of a sub-package without naming the sub-package. Files under a testdata directory are data."""
     files = sorted(p for p in tracked if "testdata" not in p.split("/"))
     in_dir: dict[str, set[str]] = {}
     subdirs: dict[str, set[str]] = {}
@@ -677,7 +678,7 @@ def name_faults(tracked: Sequence[str], topics: Collection[str], registry_rows: 
         if base.endswith("_test.go"):
             stem = base.removesuffix("_test.go")
             files_here = {b.removesuffix(".go") for b in in_dir[directory] if b.endswith(".go")}
-            files_here = {b for b in files_here if not b.endswith("_test")}
+            files_here = {b for b in files_here if not b.endswith("_test")} | _own_name(directory)
             if stem not in GO_FIXED_NAMES and not any(p in files_here or p in topics for p, _ in _prefixes(stem)):
                 faults.append(f"name {path}: {stem} names no file of its directory and no listed topic")
         elif base.startswith(("test_", "support_")) and base.endswith(".py"):
@@ -709,6 +710,12 @@ def idle_topics(tracked: Sequence[str], topics: Collection[str]) -> list[str]:
     return [f"topic {t}: no tracked test file is named for it" for t in sorted(topics) if t not in named]
 
 
+def _own_name(directory: str) -> set[str]:
+    """The directory's own name, its path's last element, which a test of its code may carry as it carries a file's;
+    none for the root, which has no name a test file could start with."""
+    return {directory.rpartition("/")[2]} - {""}
+
+
 def _modules(directory: str, in_dir: Mapping[str, set[str]]) -> set[str]:
     return {b.removesuffix(".py") for b in in_dir.get(directory, ()) if b.endswith(".py") and b != "__init__.py"}
 
@@ -722,6 +729,7 @@ def _python_named(
     topics: Collection[str],
 ) -> bool:
     modules = _modules(pkg, in_dir) | {m for m in _modules(directory, in_dir) if m.startswith("support")}
+    modules |= _own_name(pkg)
     subs = subdirs.get(pkg, set()) - {"tests"}
     for name, rest in _prefixes(stem):
         if name in modules or name in topics:
