@@ -965,6 +965,45 @@ class Names(unittest.TestCase):
     def test_file_named_for_a_listed_topic_passes(self):
         self.assertEqual(self.faults("internal/runtime/lifecycle_stop_order_test.go"), [])
 
+    def test_go_file_named_for_its_own_directory_passes(self):
+        package = ("internal/pattern/nfa.go", "internal/pattern/state.go")
+        for path in ("internal/pattern/pattern_test.go", "internal/pattern/pattern_sequence_test.go"):
+            with self.subTest(path=path):
+                self.assertEqual(self.faults(*package, path), [])
+        for path, stem in (
+            ("internal/pattern/patterns_test.go", "patterns"),
+            ("internal/runtime/pattern_test.go", "pattern"),  # another directory's name
+            ("internal/pattern/deep/pattern_test.go", "pattern"),  # the parent directory's name
+            ("pattern_test.go", "pattern"),  # the root has no name of its own
+            ("_pattern_test.go", "_pattern"),  # nor an empty one that a leading underscore would spell
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    self.faults(*package, path),
+                    [f"name {path}: {stem} names no file of its directory and no listed topic"],
+                )
+
+    def test_python_file_named_for_the_directory_of_the_code_it_tests_passes(self):
+        package = ("gate/x/rules.py", "docs/checks/grammar.py")
+        for path in (
+            "gate/x/tests/test_x.py",
+            "gate/x/tests/test_x_any_free_words.py",
+            "gate/x/tests/support_x.py",
+            "docs/checks/test_checks.py",  # no tests directory: the test's own directory holds the code
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.faults(*package, path), [])
+        for path, stem, pkg in (
+            ("gate/x/tests/test_tests.py", "tests", "gate/x"),  # the directory of the tests, not of the code
+            ("gate/bench/tests/test_x.py", "x", "gate/bench"),  # another directory's name
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    self.faults(*package, path), [f"name {path}: {stem} names no module of {pkg} and no listed topic"]
+                )
+        path = "gate/proofs/drivers/test_drivers.py"  # a driver is named for the row it proves, never its directory
+        self.assertEqual(self.faults(path), [f"name {path}: drivers names no registry row and no listed topic"])
+
     def test_helpers_test_go_passes(self):
         self.assertIn("internal/runtime/helpers_test.go", TREE)  # the witness: judged in the tree above
         self.assertEqual(self.faults(), [])
@@ -1046,7 +1085,6 @@ class Names(unittest.TestCase):
     def test_the_topics_file_parses(self):
         with open(os.path.join(REPO, testledger.TOPICS), encoding="utf-8") as f:
             topics = testledger.parse_topics(f.read())
-        self.assertEqual(len(topics), 137)
         self.assertIn("lifecycle", topics)
         with self.assertRaises(Unreadable):
             testledger.parse_topics('{"schema": 1, "topics": [{"word": "x"}]}')

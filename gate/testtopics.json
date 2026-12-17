@@ -8,7 +8,6 @@
     {"word": "apps", "why": "one app runs its whole lifecycle while another drains on a held sink (no production file: a scenario package)"},
     {"word": "archive_pins", "why": "install.archive_pins gives the canary the archive and tree hashes the installer publishes"},
     {"word": "arithmetic", "why": "64-bit arithmetic against math/big"},
-    {"word": "astequal", "why": "the whole tool: two versions of a package compared, its exit codes and its two-revision form"},
     {"word": "bareduration", "why": "bare-duration detection"},
     {"word": "baseline", "why": "the conformance/baseline document check"},
     {"word": "batch", "why": "EndBatch counted, recorded and refused after Stop: input.go's EndBatch, stats.go's counts, the recording"},
