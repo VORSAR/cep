@@ -849,20 +849,41 @@ class Initialisers(Rule):
         calls = {
             "ast.literal_eval": "ast.literal_eval('1')",
             "ast.parse": "ast.parse('1')",
+            "base64.b64decode": "base64.b64decode('YQ==')",
+            "base64.b64encode": "base64.b64encode(b'a').decode()",
             "calendar.timegm": "calendar.timegm((2026, 1, 1, 0, 0, 0))",
             "contextlib.contextmanager": "contextlib.contextmanager(len)",
             "copy.copy": "copy.copy([1])",
             "copy.deepcopy": "copy.deepcopy([1])",
+            "decimal.Decimal": "decimal.Decimal('1.5')",
+            "enum.auto": "enum.auto()",
             "functools.cache": "functools.cache(len)",
             "functools.lru_cache": "functools.lru_cache(len)",
             "functools.partial": "functools.partial(len)",
+            "hashlib.md5": "hashlib.md5(b'a').hexdigest()",
+            "hashlib.sha1": "hashlib.sha1(b'a').hexdigest()",
             "hashlib.sha256": "hashlib.sha256(b'').hexdigest()",
+            "hashlib.sha384": "hashlib.sha384(b'a').digest()",
+            "hashlib.sha512": "hashlib.sha512(b'a').hexdigest()",
+            "html.escape": "html.escape('<')",
+            "html.unescape": "html.unescape('&lt;')",
             "io.BytesIO": "io.BytesIO(b'')",
             "io.StringIO": "io.StringIO('')",
             "json.dumps": "json.dumps({})",
             "json.loads": "json.loads('{}')",
+            "operator.itemgetter": "sorted([(1, 2)], key=operator.itemgetter(1))",
             "os.environ.get": "os.environ.get('X')",
             "pathlib.Path": "pathlib.Path('x').resolve()",
+            "pathlib.PurePath": "pathlib.PurePath('x') / 'y'",
+            "pathlib.PurePosixPath": "pathlib.PurePosixPath('x').as_posix()",
+            "shlex.join": "shlex.join(['a b'])",
+            "shlex.quote": "shlex.quote('a b')",
+            "shlex.split": "shlex.split('a \"b c\"')",
+            "string.Template": "string.Template('$a')",
+            "struct.Struct": "struct.Struct('>I').size",
+            "struct.calcsize": "struct.calcsize('>I')",
+            "struct.pack": "struct.pack('>I', 1)",
+            "struct.unpack": "struct.unpack('>I', b'abcd')",
             "tomllib.load": "tomllib.load(open('x', 'rb'))",
             "tomllib.loads": "tomllib.loads('')",
             "types.SimpleNamespace": "types.SimpleNamespace(a=1)",
@@ -876,15 +897,22 @@ class Initialisers(Rule):
             "unittest.skip": "unittest.skip('x')",
             "unittest.skipIf": "unittest.skipIf(True, 'x')",
             "unittest.skipUnless": "unittest.skipUnless(True, 'x')",
+            "uuid.UUID": "uuid.UUID(int=1)",
             "zlib.compress": "zlib.compress(b'')",
+            "zlib.crc32": "zlib.crc32(b'a')",
+            "zlib.decompress": "zlib.decompress(b'')",
+            "binascii": "binascii.unhexlify('00')",
             "collections": "collections.Counter('ab')",
             "dataclasses": "dataclasses.field(default=1)",
             "datetime": "datetime.datetime.fromisoformat('2026-01-01')",
+            "fractions": "fractions.Fraction(1, 3)",
+            "ipaddress": "ipaddress.ip_address('127.0.0.1')",
             "itertools": "itertools.chain([1], [2])",
             "math": "math.sqrt(4)",
             "os.path": "os.path.join('a', 'b')",
             "re": "re.compile('a')",
             "textwrap": "textwrap.dedent(' a')",
+            "urllib.parse": "urllib.parse.urlencode({'a': 1})",
         }
         self.assertEqual(
             sorted(calls), sorted(testreach_loading.PURE | testreach_loading.PURE_MODULES), "one case for each entry"
@@ -892,6 +920,34 @@ class Initialisers(Rule):
         head = "".join(f"import {name.rpartition('.')[0] or name}\n" for name in sorted(calls) if "mock" not in name)
         head = head.replace("import os.environ\n", "import os\n") + "from gate.x import prod\n"
         self.assertAllowed({name: head + f"X = {call}\n" for name, call in calls.items()})
+
+    def test_a_standard_call_that_does_more_than_compute_is_refused(self):
+        """It changes what it is given or what the process holds, or its value is the machine's or the moment's; or the
+        value changes as it is read, so the tests that draw from it share it."""
+        calls = (
+            "base64.encode(open('a', 'rb'), self)",
+            "decimal.getcontext()",
+            "decimal.setcontext(X)",
+            "hashlib.file_digest(open('a', 'rb'), 'md5')",
+            "os.cpu_count()",
+            "os.listdir('.')",
+            "platform.system()",
+            "random.Random(1)",
+            "random.random()",
+            "shlex.shlex('a')",
+            "shutil.which('go')",
+            "struct.Struct('>I').pack_into(X, 0, 1)",
+            "struct.pack_into('>I', X, 0, 1)",
+            "time.time()",
+            "uuid.uuid4()",
+            "zlib.compressobj()",
+        )
+        for call in calls:
+            name = call.partition("(")[0]
+            why = "struct.Struct('>I').pack_into()" if call.startswith("struct.Struct") else name
+            with self.subTest(call):
+                text = f"import {name.partition('.')[0]}\nX = {call}\n"
+                self.assertEach({call: (text, 2, effect("X", why))})
 
     def test_a_value_made_in_place_is_allowed(self):
         self.assertAllowed(
