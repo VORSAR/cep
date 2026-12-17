@@ -49,15 +49,21 @@ A file is the other way one test leans on another, so nothing one run writes is 
   when each run ends, so a file is seen even when a later run takes it away. A run that ends beside others cannot say
   which of them made a change, so none is blamed yet: the runs that were going are candidates, and once every run of
   every package has ended each candidate runs again by itself, the directory read before and after it. With nothing
-  else running, a change is that run's own, and it is named. A change no candidate makes again is a finding on the
-  package when it still stands at the end (a test makes it only once, or another program did); one that is gone was a
-  running test's own file, which it took away.
+  else running, a change is that run's own, and it is named. Where several runs make one change, the one that started
+  first is named: it was still going, or had just ended, when the change was first seen, however the runs overlapped.
+  A change no candidate makes again is a finding on the package when it still stands at the end (a test makes it only
+  once, or another program did); one that is gone was a running test's own file, which it took away.
 A package's directory is everything beneath it but the directories of the other packages under test; what lies outside
-them all is read once before and once after. A file that git tracks differs when its bytes or its mode do, any other
-file when it was written at all: a run of `go test` before this one may have left the same bytes. A file git ignores is
+them all is read once before and once after. A file that git tracks, and that held git's bytes before the first run,
+differs when its bytes or its mode do, any other file when it was written at all: a run of `go test` before this one,
+or beside it, may have left the same bytes. For the same reason a file git does not track "was written", whether or not
+it stood there before. Nothing is put back before a run is made again: until a run makes a file again, nothing says
+that a run made it and not a person or another program, whose file it would be a loss to remove. A file git ignores is
 named when a run is seen writing it and is no finding otherwise, since other programs keep theirs beside the code; a
 directory git ignores that stood there before the first run is not read. Not seen: a file under a fixed path outside
-the tree, such as /tmp or the home directory, and an ignored file that a test makes only when it is not there.
+the tree, such as /tmp or the home directory; a file or an empty directory that stood there before the first run and
+that a test makes only when it is not there; a file that was gone before the first run and that a test removes; and an
+ignored file that a test makes only when it is not there, wherever it came from.
 """
 
 import collections
@@ -450,6 +456,7 @@ class _Tree:
         self.test_files = sorted(p for p in there if os.path.lexists(os.path.join(root, p)))  # not those git ignores
         ignored = self._git("ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
         self.unread = frozenset({".git", *(p.rstrip("/") for p in ignored if p.endswith("/"))})
+        self.edited = frozenset(self._git("diff", "--name-only", "--relative", "-z"))  # tracked, and not as git has it
 
     def ignored(self, paths: Collection[str]) -> set[str]:
         """Those of the paths that git ignores."""
@@ -475,7 +482,7 @@ class _Directory:
         self._rel = rel
         self._apart = frozenset(apart) | tree.unread
         self._first = self.read()
-        self._digests = {p: self._digest(p) for p in self._first if p in tree.tracked}
+        self._digests = {p: self._digest(p) for p in self._first if p in tree.tracked and p not in tree.edited}
 
     def read(self) -> dict[str, _Entry]:
         """Each file and directory by its path from the tree's root."""
@@ -513,8 +520,8 @@ class _Directory:
             return b""  # gone, or not a file that can be read: it differs from what stood there
 
     def changes(self, now: Mapping[str, _Entry]) -> dict[str, str]:
-        """How each path of now differs from the first reading: appeared, changed or is gone. A directory is listed
-        only when no change beneath it is."""
+        """How each path of now differs from the first reading, in words that are the same when an earlier run had made
+        the change already. A directory is listed only when no change beneath it is."""
         found: dict[str, str] = {}
         if now == self._first:
             return found
@@ -522,11 +529,13 @@ class _Directory:
             before, after = self._first.get(path), now.get(path)
             if before == after or any(p.startswith(f"{path}/") for p in found):
                 continue
-            if before is None:
-                found[path] = "appeared"
-            elif after is None:
+            if after is None:
                 found[path] = "is gone"
-            elif before[0] != after[0] or self._digests.get(path) != self._digest(path):
+            elif stat.S_ISDIR(after[0]):
+                found[path] = "appeared" if before is None else "changed"
+            elif path not in self._tree.tracked:
+                found[path] = "was written"
+            elif before is None or before[0] != after[0] or self._digests.get(path) != self._digest(path):
                 found[path] = "changed"
         return found
 
@@ -550,9 +559,10 @@ class _Check:
         self.shuffled: dict[int, Ended] = {}
         self._lock = threading.Lock()
         self._going: set[str] = set()  # the flag of each run that has not been read after
-        self._seen: dict[str, list[str]] = {}  # each changed path: the runs going when it was first seen
+        self._seen: dict[str, list[str]] = {}  # each changed path: the runs going when it was first seen, as started
         self._again: dict[str, Ended] = {}  # the runs made again by themselves
         self._changes: dict[str, dict[str, str]] = {}  # what each of those changes in the directory
+        self._maker: dict[str, str] = {}  # each changed path: the first run that makes the change again
         self._subtests: dict[str, str] = {}  # by test: how its subtests alone differ from a seed's
         self._left: dict[str, str] = {}  # the changes that stand at the end and that no run makes again
 
@@ -588,6 +598,10 @@ class _Check:
     def seeds(self) -> tuple[int, ...]:
         return seeds_for(sum(name.startswith("Test") for name in self.names))
 
+    def _flags(self) -> list[str]:
+        """The flag of each run, in the order they start."""
+        return [*map(_alone, self.names), *(f"{_SHUFFLE}{seed}" for seed in self.seeds())]
+
     def _run(self, runs: Runs, flag: str) -> Ended | None:
         """One run of the binary as `go test -json` makes it; None once a run of this package hung."""
         if self.hung.is_set():
@@ -609,7 +623,8 @@ class _Check:
         finally:
             with self._lock:
                 for path in self.directory.changes(self.directory.read()):
-                    self._seen.setdefault(path, [flag, *sorted(self._going - {flag})])
+                    if path not in self._seen:
+                        self._seen[path] = [f for f in self._flags() if f in self._going]
                 self._going.remove(flag)
 
     def run_alone(self, runs: Runs, name: str) -> None:
@@ -643,6 +658,7 @@ class _Check:
             for flag in flags:
                 self._run_again(runs, flag)
                 if path in self._changes.get(flag, {}):
+                    self._maker[path] = flag
                     left.pop(path, None)
                     break
         ignored = tree.ignored(left)
@@ -701,11 +717,14 @@ class _Check:
         return {seed: names for seed, names in ran.items() if names}
 
     def _left_behind(self) -> list[Finding]:
-        """A finding for each run that changes the package's directory, and one for the changes no run makes again."""
+        """A finding for each run that changes the package's directory, and one for the changes no run makes again. A
+        run that makes again only what is put down to an earlier one has none: whether it ran again at all depends on
+        which runs were going."""
         path = self.package.path
         found = []
-        for flag, changes in self._changes.items():
-            if changes:
+        for flag in self._flags():
+            changes = self._changes.get(flag, {})
+            if any(self._maker.get(changed, flag) == flag for changed in changes):
                 what = f"{path}: {_label(flag)} changes its package's directory: {_changed(changes)}"
                 found.append(Finding(path, what, self._repeat_of(flag), ()))
         if self._left and not self.hung.is_set():  # a run stopped from outside never cleans up after itself

@@ -119,7 +119,7 @@ class TestOrderPlanted(support.DriverTest):
             run,
             ROW,
             ROW,
-            f"exit 1: {package}: TestAWrites changes its package's directory: {PLANTED}/left.txt appeared",
+            f"exit 1: {package}: TestAWrites changes its package's directory: {PLANTED}/left.txt was written",
         )
 
     def test_the_row_catches_a_test_that_runs_fewer_subtests_when_it_runs_alone(self):
