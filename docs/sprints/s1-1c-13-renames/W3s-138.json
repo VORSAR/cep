@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "commit": "test(playback): every live run of a log reads one clock of the log's stamps and one feeding loop; the two multi-part key runners, which differed only in the clock, are runLive",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestLiveEqualsReplay",
+      "finding": "G8-139",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-138.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestLiveEqualsReplayCatchesAShardDependentBody",
+      "finding": "G8-139",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-138.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestCorpusHighWaterMarksStayUnderTheirCeilings",
+      "finding": "G8-139",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-138.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestMultiPartKeysLiveEqualsReplay",
+      "finding": "G8-140",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-138.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "internal/playback/multipart_keys_test.go:330",
+            "reason": "comparableRuleStats reads the replay's rules, which the comparison with the live run has just read, so a missing row fails there first"
+          },
+          {
+            "unit": "internal/playback/multipart_keys_test.go:335",
+            "reason": "streamStatsOf reads the replay's streams, which the comparison with the live run has just read, so a missing row fails there first"
+          }
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestMultiPartKeysWorkedExamples",
+      "finding": "G8-140",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-138.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "internal/playback/multipart_keys_test.go:98",
+            "reason": "no log of this test holds a tick, so the live run ticks nothing"
+          }
+        ]
+      }
+    }
+  ]
+}

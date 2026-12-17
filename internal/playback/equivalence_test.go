@@ -178,36 +178,17 @@ func (r *eqResult) add(e event.Event) {
 	r.out[eqKey(e)] = append(r.out[eqKey(e)], eqRender(e))
 }
 
-// eqLive runs recs through runtime.Start with n shards. Config.Now pops the header's start, then each event's
-// arrival: the router reads it once at Start and once per event, so any other read fails the test.
+// eqLive runs recs through runtime.Start with n shards. Config.Now hands out the recording's stamps, and a read of it
+// more or less than once at Start and once per event is an error. Its sinks keep each output by stream and key, in the
+// form eqSync and eqDriver give, and it returns its errors, so eqCompare names the seed: startLive does neither.
 func eqLive(t testing.TB, p *plan.App, recs []playback.Record, n int) (*eqResult, error) {
 	t.Helper()
 	res := &eqResult{out: map[string][]string{}}
 	var mu sync.Mutex
-	stamps := []int64{}
-	for _, rec := range recs {
-		switch rec.Kind {
-		case playback.RecHeader:
-			stamps = append(stamps, rec.Time)
-		case playback.RecEvent:
-			stamps = append(stamps, rec.Arrival)
-		}
-	}
-	extra := 0
-	now := func() int64 {
-		mu.Lock()
-		defer mu.Unlock()
-		if len(stamps) == 0 {
-			extra++
-			return ldT0
-		}
-		v := stamps[0]
-		stamps = stamps[1:]
-		return v
-	}
 	sink := func(e event.Event) error { mu.Lock(); res.add(e); mu.Unlock(); return nil }
 	sinks := []runtime.SinkBinding{{Stream: eqOK, Sink: sink}, {Stream: eqOG, Sink: sink}, {Stream: eqOD, Sink: sink}}
-	r, err := runtime.Start(runtime.Config{Shards: n, Now: now, TickEvery: 0}, []runtime.App{runtime.FromPlan(p, freshTables(t, p), sinks)})
+	clk := newStampQueueClock(recs)
+	r, err := runtime.Start(runtime.Config{Shards: n, Now: clk.now, TickEvery: 0}, []runtime.App{runtime.FromPlan(p, freshTables(t, p), sinks)})
 	if err != nil {
 		return nil, err
 	}
@@ -218,37 +199,18 @@ func eqLive(t testing.TB, p *plan.App, recs []playback.Record, n int) (*eqResult
 			t.Errorf("Close: %v", err)
 		}
 	}()
-	for _, rec := range recs {
-		switch rec.Kind {
-		case playback.RecEvent:
-			err = r.Send(ctx, 0, rec.Event)
-		case playback.RecTable:
-			op := runtime.TablePut
-			if rec.Op == playback.OpDelete {
-				op = runtime.TableDelete
-			}
-			err = r.TableWrite(ctx, 0, rec.Table, op, [][]event.Value{rec.Row})
-		case playback.RecTick:
-			err = r.Tick(ctx, rec.Time)
-		case playback.RecStop:
-			_, err = r.Drain(ctx, 0)
-		}
-		if err != nil {
-			return nil, fmt.Errorf("line %d: %w (state: the live runtime accepting the record)", rec.Line, err)
-		}
+	if _, err := feedRecords(ctx, r, recs); err != nil {
+		return nil, err
 	}
 	st, err := r.Stats(ctx)
 	if err != nil {
 		return nil, err
 	}
+	if err := clk.misread(); err != nil {
+		return nil, err
+	}
 	mu.Lock()
 	defer mu.Unlock()
-	if extra > 0 {
-		return nil, fmt.Errorf("Config.Now read %d times beyond once at Start and once per event", extra)
-	}
-	if len(stamps) != 0 {
-		return nil, fmt.Errorf("Config.Now read %d times short of once at Start and once per event", len(stamps))
-	}
 	res.streamLate, res.rules = lateRow(st.Streams[0]), st.Rules[0]
 	return res, nil
 }

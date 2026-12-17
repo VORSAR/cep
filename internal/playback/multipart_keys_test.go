@@ -82,22 +82,12 @@ func multipartEventLine(stream, attrs string, arrival int64) string {
 	return fmt.Sprintf(`{"stream":%q,"attrs":{%s}}`, stream, attrs)
 }
 
-// runRecordsLive runs a log's records live on shards shards through Send: Config.Now hands out T0, then 1 s per read
-// (every event is inside its stream's 1 min bound, so none is stream-late live).
-func runRecordsLive(t *testing.T, p *plan.App, log string, shards int) *runOutputs {
+// runLive runs a log's records live on shards shards, Config.Now being now.
+func runLive(t *testing.T, p *plan.App, recs []playback.Record, shards int, now func() int64) *runOutputs {
 	t.Helper()
-	live := startLive(t, p, shards, newSteppingClock(ldT0, ldSec).now, nil)
-	for _, rec := range readAllRecords(t, playbackAppOf(p), log) {
-		switch rec.Kind {
-		case playback.RecEvent:
-			if err := live.r.Send(live.ctx, 0, rec.Event); err != nil {
-				t.Fatalf("line %d: Send: %v", rec.Line, err)
-			}
-		case playback.RecTick:
-			if err := live.r.Tick(live.ctx, rec.Time); err != nil {
-				t.Fatalf("line %d: Tick: %v", rec.Line, err)
-			}
-		}
+	live := startLive(t, p, shards, now, nil)
+	if _, err := feedRecords(live.ctx, live.r, recs); err != nil {
+		t.Fatal(err)
 	}
 	return live.finish()
 }
@@ -218,8 +208,11 @@ func TestMultiPartKeysWorkedExamples(t *testing.T) {
 	p := buildProgram(t, "multipart.cep", multipartKeysProgram)
 	for _, c := range keyCases() {
 		checkKeyCase(t, p, c, replayWithOutputs(t, p, c.log), "replay")
+		recs := readAllRecords(t, playbackAppOf(p), c.log)
 		for _, n := range []int{1, 2, 4, 7} {
-			checkKeyCase(t, p, c, runRecordsLive(t, p, c.log, n), fmt.Sprintf("live, %d shards", n))
+			// 1 s per read: every event is inside its stream's 1 min bound, so none is stream-late live
+			live := runLive(t, p, recs, n, newSteppingClock(ldT0, ldSec).now)
+			checkKeyCase(t, p, c, live, fmt.Sprintf("live, %d shards", n))
 		}
 	}
 }
@@ -248,53 +241,6 @@ func generateKeysRecording(seed uint64) string {
 	return ldLog(append(lines, `{"stop":true}`)...)
 }
 
-// runRecordingLive runs a recording live as eqLive does: Config.Now pops the header's start, then each event's
-// arrival; ticks and the stop go through Tick and Drain.
-func runRecordingLive(t *testing.T, p *plan.App, log string, shards int) *runOutputs {
-	t.Helper()
-	recs := readAllRecords(t, playbackAppOf(p), log)
-	var stamps []int64
-	for _, rec := range recs {
-		switch rec.Kind {
-		case playback.RecHeader:
-			stamps = append(stamps, rec.Time)
-		case playback.RecEvent:
-			stamps = append(stamps, rec.Arrival)
-		}
-	}
-	clk := &arrivalQueueClock{stamps: stamps}
-	live := startLive(t, p, shards, clk.now, nil)
-	for _, rec := range recs {
-		var err error
-		switch rec.Kind {
-		case playback.RecEvent:
-			err = live.r.Send(live.ctx, 0, rec.Event)
-		case playback.RecTick:
-			err = live.r.Tick(live.ctx, rec.Time)
-		}
-		if err != nil {
-			t.Fatalf("line %d: %v", rec.Line, err)
-		}
-	}
-	return live.finish()
-}
-
-// arrivalQueueClock is a Config.Now handing out a recording's stamps in order (then the last one again).
-type arrivalQueueClock struct {
-	steppingClock
-	stamps []int64
-}
-
-func (c *arrivalQueueClock) now() int64 {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if len(c.stamps) == 0 {
-		return c.next
-	}
-	c.next, c.stamps = c.stamps[0], c.stamps[1:]
-	return c.next
-}
-
 // TestMultiPartKeysLiveEqualsReplay: two- and three-part keys, 50 seeds × 1, 2, 4, 7 shards: the same recording live and replayed gives identical per-key output on
 // every rule and equal KeyErrors, Suppressed, ConstructLate, Purged and Errored, and equal stream-late counts. Over
 // all seeds the recordings must exercise a null part, a suppression and a stream-late event.
@@ -305,8 +251,13 @@ func TestMultiPartKeysLiveEqualsReplay(t *testing.T) {
 	for seed := range uint64(50) {
 		log := generateKeysRecording(seed)
 		replay := replayWithOutputs(t, p, log)
+		recs := readAllRecords(t, playbackAppOf(p), log)
 		for _, n := range []int{1, 2, 4, 7} {
-			live := runRecordingLive(t, p, log, n)
+			clk := newStampQueueClock(recs)
+			live := runLive(t, p, recs, n, clk.now)
+			if err := clk.misread(); err != nil {
+				t.Fatalf("seed %d, %d shards: %v", seed, n, err)
+			}
 			for stream, arity := range map[string]int{"OGrant": 2, "OAttempt": 3, "OScore": 2} {
 				s := streamIndex(t, p, stream)
 				a, b := &runOutputs{outs: map[int][]string{s: live.outs[s]}}, &runOutputs{outs: map[int][]string{s: replay.outs[s]}}
