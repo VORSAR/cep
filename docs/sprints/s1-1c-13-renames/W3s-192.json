@@ -1,0 +1,13 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the tripwire driver holds the tripwire row's proofs alone; the determinism row's, now in test_determinism_planted.py, goes from it",
+  "removed": [
+    {
+      "id": "py:gate.proofs.drivers.test_tripwire_planted.DeterminismPlanted.test_a_map_order_nondeterminism_is_red_against_the_golden",
+      "what": "test",
+      "proof": {
+        "covered": "unchanged"
+      }
+    }
+  ]
+}
