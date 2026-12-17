@@ -841,7 +841,7 @@ class Enabled(unittest.TestCase):
         with open(os.path.join(support.REPO, ".golangci.toml"), encoding="utf-8") as f:
             enabled = golangci.enabled(golangci.load(f.read()))
         self.assertEqual(enabled, frozenset(golangci.LINTERS))
-        self.assertFalse(hasattr(suppressions, "ENABLED"), "ENABLED is removed as a constant (design §4.2)")
+        self.assertFalse(hasattr(suppressions, "ENABLED"), "ENABLED is removed as a constant")
 
 
 LAYOUT_REASON = "the table reads better laid out by hand"
