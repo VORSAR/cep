@@ -454,8 +454,9 @@ func addAndActivate(t *testing.T, ctx context.Context, r *Runtime, app App) AppI
 	return id
 }
 
-// isParkedInSelect says goroutine gid is parked in a select with (*Runtime).fn on its stack and none of the frames not.
-func isParkedInSelect(gid, fn string, not ...string) bool {
+// isParkedInSelect says goroutine gid is parked in a select with (*Runtime).fn on its stack and none of the frames in
+// excluded.
+func isParkedInSelect(gid, fn string, excluded ...string) bool {
 	for _, s := range rsStacks() {
 		if !strings.HasPrefix(s, "goroutine "+gid+" [select") {
 			continue
@@ -463,7 +464,7 @@ func isParkedInSelect(gid, fn string, not ...string) bool {
 		if !strings.Contains(s, "internal/runtime.(*Runtime)."+fn+"(") {
 			return false
 		}
-		for _, n := range not {
+		for _, n := range excluded {
 			if strings.Contains(s, n) {
 				return false
 			}

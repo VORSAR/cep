@@ -1,0 +1,138 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the frames isParkedInSelect's goroutine must not be under are its parameter excluded",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "isParkedInSelect#not",
+      "to": "excluded"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "index": 0,
+      "context": "%q: the event could not fit one recordin"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "index": 1,
+      "context": "%q: the event could not fit one recordin"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "index": 2,
+      "context": " is null, and it is not optional\", app, "
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "index": 3,
+      "context": " is null, and it is not optional (break-"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "index": 4,
+      "context": "%s: the float %v is not finite\", ri, nam"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "index": 5,
+      "context": "%s: the float %v is not finite (S3.1-2's"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "index": 6,
+      "context": "rrorf(\"row %d could not fit one recordin"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "index": 7,
+      "context": "rrorf(\"row %d could not fit one recordin"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "index": 8,
+      "context": "eError(\"input %d is not a source stream\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "index": 9,
+      "context": "runtime: the app is not activated\")\n \tEr"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "drain-p7-inactive",
+      "field": "guards",
+      "index": 0,
+      "context": ": the drain flag is not cleared at the l"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "recheck-P1",
+      "field": "guards",
+      "index": 0,
+      "context": " (a.started) again, not Activate's (a.op"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "recheck-P4",
+      "field": "guards",
+      "index": 0,
+      "context": "cord wait queues is not counted (wait's "
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "recheck-P5",
+      "field": "guards",
+      "index": 0,
+      "context": "n fails at its cap, not at the package t"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "recheck-P6",
+      "field": "guards",
+      "index": 0,
+      "context": "eadline when it was not"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "PR3A-2-P1",
+      "field": "guards",
+      "index": 0,
+      "context": "he remove step does not release the tabl"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "rwait-d",
+      "field": "guards",
+      "index": 0,
+      "context": "ll queue is 200 ms, not the owner's 100 "
+    },
+    {
+      "file": "gate/proofs/drivers/test_racestress_planted.py",
+      "line": 30,
+      "index": 0,
+      "text": "\"the row's --repeat=20 did not reach go test's -count\""
+    }
+  ]
+}
