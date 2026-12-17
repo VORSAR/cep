@@ -37,7 +37,7 @@ var exportListings atomic.Int32
 // command, and the files it names are read-only, so every side of every test reads the one map.
 var fixtureExports = sync.OnceValues(listFixtureExports)
 
-// listFixtureExports runs go list -export -deps -json over fixtureImports under the Go environment goListEntries
+// listFixtureExports runs go list -export -deps -json over fixtureImports under the Go environment goListings
 // sets, so the files are the ones the adapter's importer reads for the same packages. A failure is "go list
 // -export: <its first stderr line>".
 func listFixtureExports() (map[string]string, error) {

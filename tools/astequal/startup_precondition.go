@@ -35,7 +35,7 @@ func (p *prover) startupRefusals(before, after *side, beforeTree, afterTree stri
 // sideStartupRefusals loads the packages of the tree at dir into s, the side name, and refuses each start-up effect it
 // holds: "<side>: <file>:<line>: <what it does>; the proof assumes …".
 func sideStartupRefusals(loader *startupfx.Loader, name string, s *side, dir string) ([]string, error) {
-	tree, err := loader.Load(dir)
+	tree, err := loader.LoadListed(dir, s.listing)
 	if err != nil {
 		return nil, err
 	}

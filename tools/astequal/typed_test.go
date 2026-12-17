@@ -39,7 +39,7 @@ func worktreeCount(t *testing.T, dir string) int {
 func TestLoadRevisionSideUnitsAsGoListNamesThem(t *testing.T) {
 	t.Parallel()
 	dir := gitRepo(t, tinyModuleFiles())
-	rev := gitIn(t, dir, "rev-parse", "HEAD")
+	rev := headOf(t, dir)
 	fset := token.NewFileSet()
 	s, _, cleanup, err := newProver().loadRevisionSide(dir, rev, fset)
 	if err != nil {
@@ -115,7 +115,7 @@ func TestLoadRevisionSideWorkTree(t *testing.T) {
 func TestLoadRevisionSideRemovesItsWorktree(t *testing.T) {
 	t.Parallel()
 	dir := gitRepo(t, src("go.mod", tinyModule, "p/a.go", "package p\n\nfunc A() int { return 1 }\n"))
-	good := gitIn(t, dir, "rev-parse", "HEAD")
+	good := headOf(t, dir)
 	broken := commitFiles(t, dir, src("p/a.go", "package p\nfunc {"))
 	_, _, cleanup, err := newProver().loadRevisionSide(dir, good, token.NewFileSet())
 	if err != nil {
@@ -141,7 +141,7 @@ func TestLoadRevisionSideRemovesItsWorktree(t *testing.T) {
 func TestLoadRevisionSideGoListFailure(t *testing.T) {
 	t.Parallel()
 	dir := gitRepo(t, src("go.mod", tinyModule, "p/a.go", "package p\nfunc {"))
-	rev := gitIn(t, dir, "rev-parse", "HEAD")
+	rev := headOf(t, dir)
 	_, _, _, err := newProver().loadRevisionSide(dir, rev, token.NewFileSet())
 	if err == nil {
 		t.Fatal("want a go list error, got none")
@@ -159,7 +159,7 @@ func TestLoadRevisionSideGoListFailure(t *testing.T) {
 func TestChangedPathsBetweenRevisionsAndWorkTree(t *testing.T) {
 	t.Parallel()
 	dir := gitRepo(t, src(".gitignore", "*.log\n", "p/a.go", pkgHead, "p/b.go", pkgHead))
-	first := gitIn(t, dir, "rev-parse", "HEAD")
+	first := headOf(t, dir)
 	second := commitFiles(t, dir, src("p/c.go", pkgHead), "p/a.go")
 	got, err := changedPaths(dir, first, second)
 	if err != nil {
@@ -189,7 +189,7 @@ func moduleExports(t *testing.T, dir, rev string) map[string]string {
 		t.Fatal(err)
 	}
 	defer cleanup()
-	entries, err := goListEntries(tree, rev)
+	entries, err := goListings(tree)[0].entries(rev)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func moduleExports(t *testing.T, dir, rev string) map[string]string {
 func TestSuccessiveRunsShareWhatTheyCompile(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
 	dir := gitRepo(t, tinyModuleFiles())
-	rev := gitIn(t, dir, "rev-parse", "HEAD")
+	rev := headOf(t, dir)
 	first, second := moduleExports(t, dir, rev), moduleExports(t, dir, rev)
 	if len(first) == 0 || !maps.Equal(first, second) {
 		t.Errorf("the archives of a second run\n %v\nwant the first's\n %v", second, first)
@@ -264,7 +264,7 @@ func TestGoListStampsNoPackageWithTheCommit(t *testing.T) {
 	t.Parallel()
 	dir := gitRepo(t, src("go.mod", tinyModule, "p/p.go", "package p\n", "p/p_test.go", emptyTest("p", "TestA")))
 	archive := func() string {
-		entries, err := goListEntries(dir, "the fixture")
+		entries, err := goListings(dir)[0].entries("the fixture")
 		if err != nil {
 			t.Fatal(err)
 		}

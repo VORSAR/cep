@@ -113,13 +113,19 @@ func revisionTree(repo, rev string) (string, func(), error) {
 	return tree, cleanup, nil
 }
 
-// listRevisionSide runs go list -export -deps -test -json ./... in tree and builds the side from its entries.
+// listRevisionSide lists the packages of tree (goListings) and builds the side from them.
 func (p *prover) listRevisionSide(tree, revName string, fset *token.FileSet) (side, error) {
-	entries, err := goListEntries(tree, revName)
+	return p.listedRevisionSide(goListings(tree)[0], revName, fset)
+}
+
+// listedRevisionSide builds the side from what go list printed in its tree.
+func (p *prover) listedRevisionSide(l *goListing, revName string, fset *token.FileSet) (side, error) {
+	entries, err := l.entries(revName)
 	if err != nil {
 		return side{}, err
 	}
-	s := side{files: map[string][]byte{}, module: mainModulePath(entries)}
+	tree := l.tree
+	s := side{files: map[string][]byte{}, module: mainModulePath(entries), listing: l.stdout.Bytes()}
 	exports := map[string]string{}
 	listed := &listedImporter{imports: map[string][]string{},
 		ignored:   map[string][]string{},
@@ -334,21 +340,32 @@ func eachLine(tree string, each func(line []byte), name string, args ...string) 
 	return nil
 }
 
-// runTool runs the command name, go or one of its tools, in tree under the gate's Go environment (gate/runner/env.py's
-// PINNED) over the process's, its standard output going to stdout; PWD makes go list's Dir name tree. Its error is the
-// command's first stderr line.
+// runTool runs the command name, go or one of its tools, in tree (toolCommand), its standard output going to stdout.
+// Its error is the command's first stderr line.
 func runTool(tree string, stdout io.Writer, name string, args ...string) error {
+	cmd := toolCommand(tree, name, args...)
+	var stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = stdout, &stderr
+	return toolError(cmd.Run(), &stderr)
+}
+
+// toolCommand is a command to run in tree under the gate's Go environment (gate/runner/env.py's PINNED) over the
+// process's; PWD makes go list's Dir name tree.
+func toolCommand(tree, name string, args ...string) *exec.Cmd {
 	cmd := exec.Command(name, args...)
 	cmd.Dir = tree
 	cmd.Env = append(cmd.Environ(), "PWD="+tree,
 		"GOTOOLCHAIN=local", "GOENV=off", "GOFLAGS=", "GOWORK=off", "CGO_ENABLED=0")
-	var stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = stdout, &stderr
-	if err := cmd.Run(); err != nil {
-		first, _, _ := strings.Cut(strings.TrimSpace(stderr.String()), "\n")
-		return errors.New(cmp.Or(first, err.Error()))
+	return cmd
+}
+
+// toolError is a command's failure as its first stderr line, or as err says when it printed none; nil for a nil err.
+func toolError(err error, stderr *bytes.Buffer) error {
+	if err == nil {
+		return nil
 	}
-	return nil
+	first, _, _ := strings.Cut(strings.TrimSpace(stderr.String()), "\n")
+	return errors.New(cmp.Or(first, err.Error()))
 }
 
 // lineWriter calls each for every line written to it, its line ending dropped.
@@ -375,16 +392,41 @@ func (w *lineWriter) end() {
 	}
 }
 
-// goListEntries runs go list -export -deps -test -json ./... in tree and decodes its stream of entries. A failure is
-// "go list at <rev>: <its first stderr line>". Without -buildvcs=false the go command asks git for the tree's commit
-// and stamps each test binary's main package with it, so every commit would have all of them compiled again.
-func goListEntries(tree, revName string) ([]goListPackage, error) {
-	stdout, err := goOutput(tree, "list", "-buildvcs=false", "-export", "-deps", "-test", "-json", "./...")
-	if err != nil {
-		return nil, fmt.Errorf("go list at %s: %w", revName, err)
+// goListing is a go list -export -deps -test -json ./... run in tree: what it printed, and how it failed.
+type goListing struct {
+	tree           string
+	cmd            *exec.Cmd
+	stdout, stderr bytes.Buffer
+	err            error
+}
+
+// goListings lists the packages of each of trees, all at once: each go list is one process, which waits for most of its
+// time. All have ended when it returns. Without -buildvcs=false the go command asks git for the tree's commit and
+// stamps each test binary's main package with it, so every commit would have all of them compiled again.
+func goListings(trees ...string) []*goListing {
+	listings := make([]*goListing, 0, len(trees))
+	for _, tree := range trees {
+		l := &goListing{tree: tree}
+		l.cmd = toolCommand(tree, "go", "list", "-buildvcs=false", "-export", "-deps", "-test", "-json", "./...")
+		l.cmd.Stdout, l.cmd.Stderr = &l.stdout, &l.stderr
+		l.err = l.cmd.Start()
+		listings = append(listings, l)
+	}
+	for _, l := range listings {
+		if l.err == nil {
+			l.err = toolError(l.cmd.Wait(), &l.stderr)
+		}
+	}
+	return listings
+}
+
+// entries decodes the packages listed. A failure is "go list at <rev>: <its first stderr line>".
+func (l *goListing) entries(revName string) ([]goListPackage, error) {
+	if l.err != nil {
+		return nil, fmt.Errorf("go list at %s: %w", revName, l.err)
 	}
 	var entries []goListPackage
-	dec := jsontext.NewDecoder(bytes.NewReader(stdout))
+	dec := jsontext.NewDecoder(bytes.NewReader(l.stdout.Bytes()))
 	for {
 		var e goListPackage
 		if err := json.UnmarshalDecode(dec, &e); err != nil {

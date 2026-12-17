@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -68,24 +69,25 @@ func (p *prover) renamesVerdict(dir, mapPath, before, after string) (renameOutco
 	return p.compareRevisionSides(dir, before, after, m, changed)
 }
 
-// compareRevisionSides loads both sides with one file set, each with the changed paths, its tracked paths and the bytes
-// of its tracked files, and compares them under the map; when the compare finds no difference, the leftover scan at the
-// after side; when nothing is refused, rule G's check 1 and rule R run in the after side's tree, kept until they have
-// run. The nothing-compared refusal names the two revisions. A commit that changes a Go file is compared only when
-// neither tree has a start-up effect (startupRefusals).
+// compareRevisionSides loads both sides with one file set, their packages listed at the same time, each with the
+// changed paths, its tracked paths and the bytes of its tracked files, and compares them under the map; when the
+// compare finds no difference, the leftover scan at the after side; when nothing is refused, rule G's check 1 and rule
+// R run in the after side's tree, kept until they have run. The nothing-compared refusal names the two revisions. A
+// commit that changes a Go file is compared only when neither tree has a start-up effect (startupRefusals).
 func (p *prover) compareRevisionSides(dir, before, after string, m *renameMap, changed []string) (
 	renameOutcome, error) {
+	beforeTree, afterTree, cleanup, err := revisionTrees(dir, before, after)
+	if err != nil {
+		return renameOutcome{}, err
+	}
+	defer cleanup()
 	fset := token.NewFileSet()
-	b, beforeTree, cleanupBefore, err := p.loadChangedSide(dir, before, changed, fset)
-	if err != nil {
+	listings := goListings(beforeTree, afterTree)
+	b, errBefore := p.loadChangedSide(dir, before, listings[0], changed, fset)
+	a, errAfter := p.loadChangedSide(dir, after, listings[1], changed, fset)
+	if err := cmp.Or(errBefore, errAfter); err != nil {
 		return renameOutcome{}, err
 	}
-	defer cleanupBefore()
-	a, afterTree, cleanupAfter, err := p.loadChangedSide(dir, after, changed, fset)
-	if err != nil {
-		return renameOutcome{}, err
-	}
-	defer cleanupAfter()
 	if refused, err := p.startupRefusals(&b, &a, beforeTree, afterTree); err != nil || len(refused) > 0 {
 		return renameOutcome{refused: refused, kind: m.kind()}, err
 	}
@@ -109,20 +111,36 @@ func (p *prover) compareRevisionSides(dir, before, after string, m *renameMap, c
 	return o, err
 }
 
-// loadChangedSide is loadRevisionSide with the changed paths, the tracked paths and the bytes of the tracked files
-// (loadTrackedFiles).
-func (p *prover) loadChangedSide(dir, rev string, changed []string, fset *token.FileSet) (
-	side, string, func(), error) {
-	s, tree, cleanup, err := p.loadRevisionSide(dir, rev, fset)
+// revisionTrees is revisionTree for both sides, the before side's made first: each side's tree then lies where it lay
+// in the run before (worktreeDir). The returned cleanup removes both.
+func revisionTrees(repo, before, after string) (beforeTree, afterTree string, cleanup func(), err error) {
+	beforeTree, cleanupBefore, err := revisionTree(repo, before)
 	if err != nil {
-		return side{}, "", nil, err
+		return "", "", nil, err
+	}
+	afterTree, cleanupAfter, err := revisionTree(repo, after)
+	if err != nil {
+		cleanupBefore()
+		return "", "", nil, err
+	}
+	return beforeTree, afterTree, func() {
+		cleanupAfter()
+		cleanupBefore()
+	}, nil
+}
+
+// loadChangedSide is listedRevisionSide for the listing of the tree that holds rev's files, with the changed paths, the
+// tracked paths and the bytes of the tracked files (loadTrackedFiles).
+func (p *prover) loadChangedSide(dir, rev string, l *goListing, changed []string, fset *token.FileSet) (side, error) {
+	s, err := p.listedRevisionSide(l, revisionName(rev), fset)
+	if err != nil {
+		return side{}, err
 	}
 	s.changed = changed
-	if err := loadTrackedFiles(dir, tree, rev, &s); err != nil {
-		cleanup()
-		return side{}, "", nil, err
+	if err := loadTrackedFiles(dir, l.tree, rev, &s); err != nil {
+		return side{}, err
 	}
-	return s, tree, cleanup, nil
+	return s, nil
 }
 
 // nameRevisions rewrites the nothing-compared refusal among refused to name the two revisions, and a move target's to
