@@ -1295,6 +1295,14 @@ class NoTestLeavesTest(unittest.TestCase):
                 with self.subTest(what=what, step=step):
                     self.assertEqual((code, want in lines), (2, True), lines)
 
+    def test_a_constant_whose_function_gives_a_test_class_against_its_declaration_is_refused(self) -> None:
+        want = f"renamecheck: moves[0]: {MA}:MovedTest may hold a test, which unittest does not load from {MS}"
+        for step, got in zip(
+            ("copy", "re-point"), self._judged_call("def made(x) -> str:\n    return BTest\n"), strict=True
+        ):
+            with self.subTest(step=step):
+                self.assertEqual(got, (2, [want, "renamecheck: refused"]))
+
     def test_a_constant_of_a_function_its_module_binds_twice_is_refused(self) -> None:
         """The reach rule does not follow such a call, so the ground refuses it before the constant is judged."""
         declared = f"def made(x) -> str:{self.RETURN}"

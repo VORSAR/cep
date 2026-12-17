@@ -178,8 +178,8 @@ class Brings:
 
     def is_declared_value(self, module: str, statement: ast.stmt) -> bool:
         """Whether a statement gives one name the result of a call of one plain def of the repository that declares a
-        str, bytes, int, float, bool or None. The declaration is trusted and not checked: a def that returns a class
-        all the same is not found out."""
+        str, bytes, int, float, bool or None. The declaration is trusted for what the def's text does not show, and not
+        where the call reaches a class that holds a test: it may be what the def gives all the same."""
         match statement:
             case ast.Assign(targets=[ast.Name()], value=ast.Call(func=func)):
                 pass
@@ -208,9 +208,30 @@ class Brings:
             return False
         match made.returns:
             case ast.Constant(value=None):
-                return True
-            case ast.Name(id=name):
-                return name in DECLARED and name not in bound
+                return not self._reaches_a_test(module, statement)
+            case ast.Name(id=name) if name in DECLARED and name not in bound:
+                return not self._reaches_a_test(module, statement)
+        return False
+
+    def _reaches_a_test(self, module: str, statement: ast.stmt) -> bool:
+        """Whether a statement names a class that may hold a test, or what it names does: a function's body, a value
+        or a class of any module, each read whole."""
+        pending: list[tuple[str, ast.stmt]] = [(module, statement)]
+        seen: set[tuple[str, str]] = set()
+        while pending:
+            reader, node = pending.pop()
+            references = rename_scopes.references(self.index, reader, self.hierarchy)
+            for inner in (n for n in ast.walk(node) if isinstance(n, (ast.Name, ast.Attribute))):
+                for one in self.hierarchy.denoted(reader, inner, references.get(inner)):
+                    if not isinstance(one, rename_scopes.Binding) or one.holder >= 0 or one.module not in self.index:
+                        continue
+                    if self.hierarchy.is_class(one) and not self._is_testless(one):
+                        return True
+                    key = (one.module, (*one.scope, one.name)[0])
+                    if key not in seen:
+                        seen.add(key)
+                        body = self.index[one.module].tree.body
+                        pending += [(one.module, s) for s in body if key[1] in module_bindings(ast.Module([s], []))]
         return False
 
     def name_brings_no_test(self, source: str, name: str) -> bool:

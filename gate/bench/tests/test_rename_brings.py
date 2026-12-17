@@ -99,10 +99,10 @@ class NamesTest(unittest.TestCase):
 
 
 class DeclaredValueTest(unittest.TestCase):
-    """A constant's whole value is a call of one plain def that declares a plain value; nothing in the def's body, which
-    gives a class here, is read."""
+    """A constant's whole value is a call of one plain def that declares a plain value, which the def's body does not
+    show, and nothing the call reaches names a class that holds a test."""
 
-    MADE = "def made(x) -> str:\n    return OtherTest\n"
+    MADE = "def made(x) -> str:\n    return x.isoformat()\n"
     CALL = f"from {MO} import made\n\nX = made(1)\n"
 
     def declared(self, made: str, text: str = CALL) -> bool:
@@ -128,15 +128,15 @@ class DeclaredValueTest(unittest.TestCase):
             f"@alive\n{self.MADE}",
             f"async {self.MADE}",
             self.MADE.replace("return", "yield"),
-            self.MADE.replace("return OtherTest", "return (yield)"),
+            self.MADE.replace("return x", "return (yield)"),
             self.MADE.replace("made(x)", "made[str](x)"),
-            f"{self.MADE}\n\ndef made(x):\n    return OtherTest\n",
+            f"{self.MADE}\n\ndef made(x):\n    return 1\n",
             f"{self.MADE}\n\nmade = alive\n",
             f"{self.MADE}\n\ndel made\n",
             f"{self.MADE}\n\ndef other():\n    global made\n    made = alive\n",
             f"from os import *\n\n\n{self.MADE}",
             f"if alive:\n    {self.MADE.replace(chr(10), chr(10) + '    ')}",
-            f"str = OtherTest\n\n\n{self.MADE}",
+            f"str = alive\n\n\n{self.MADE}",
             f"from os import sep as str\n\n\n{self.MADE}",
             f"{self.MADE}\n\nclass str:\n    pass\n",
             "class made:\n    def __init__(self, x) -> None:\n        pass\n",
@@ -144,6 +144,28 @@ class DeclaredValueTest(unittest.TestCase):
         ):
             with self.subTest(made):
                 self.assertFalse(self.declared(made))
+
+    def test_a_declaration_is_not_trusted_where_the_call_reaches_a_class_with_a_test(self) -> None:
+        """Whatever the def does with such a class, it may give it; a class that holds no test it may."""
+        local = "class Local(unittest.TestCase):\n        def test_m(self):\n            pass\n\n    return Local"
+        forms = {
+            "it gives the class": ("return @", ""),
+            "one of two returns gives it": ("if x:\n        return 'a'\n    return @", ""),
+            "a local name holds it": ("kind = @\n    return kind", ""),
+            "a helper gives it": ("return kinds()[0]", "def kinds():\n    return [@]\n"),
+            "a constant holds it": ("return KINDS[x]", "KINDS = {1: @}\n"),
+            "a fixture class holds it": ("return Box.kind", "class Box:\n    kind = @\n"),
+            "a lambda gives it": ("return (lambda: @)()", ""),
+        }
+        for what, (body, beside) in forms.items():
+            made = self.MADE.replace("return x.isoformat()", body) + (f"\n\n{beside}" if beside else "")
+            with self.subTest(what):
+                self.assertFalse(self.declared(made.replace("@", "OtherTest")))
+                self.assertTrue(self.declared(made.replace("@", "Other")))
+        self.assertFalse(self.declared(self.MADE.replace("return x.isoformat()", local)))
+        text = self.CALL.replace("import made", "import Other, OtherTest, made")
+        self.assertFalse(self.declared(self.MADE, text.replace("made(1)", "made(OtherTest)")))
+        self.assertTrue(self.declared(self.MADE, text.replace("made(1)", "made(Other)")))
 
     def test_any_other_statement_is_not(self) -> None:
         for text in (
