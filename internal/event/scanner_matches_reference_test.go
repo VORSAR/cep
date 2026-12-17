@@ -53,7 +53,7 @@ func sameFault(t *testing.T, what string, in []byte, got, want error) {
 
 // TestScannerMatchesTheReference holds the scanner to a verbatim copy of the code before the name reader and the
 // register-loop str (scanner_reference_test.go) on 1,000,000 seeded random inputs of up to 19 alphabet pieces, every
-// input of up to three pieces, the scanner's benchmark values and faults, the leaf payload, the indented object,
+// input of up to three pieces, the scanner's benchmark values and faults, the benchmark payload, the indented object,
 // the escape-dense and \u-dense strings and the many-member payload, the last also through its own schema.
 func TestScannerMatchesTheReference(t *testing.T) {
 	t.Parallel()
@@ -83,8 +83,8 @@ func TestScannerMatchesTheReference(t *testing.T) {
 	}
 	rec(nil, 3)
 	many, payload := manyMembers(t)
-	shapes := [][]byte{[]byte(leafPayload), indentedObject(), escapeDenseString(), unicodeDenseString(), payload}
-	for _, in := range append(append(append([][]byte{}, leafJSONValues...), leafSyntaxFaults...), shapes...) {
+	shapes := [][]byte{[]byte(benchPayload), indentedObject(), escapeDenseString(), unicodeDenseString(), payload}
+	for _, in := range append(append(append([][]byte{}, benchJSONValues...), benchSyntaxFaults...), shapes...) {
 		scannerMatchesOne(t, d, in)
 	}
 	scannerMatchesOne(t, NewDecoder(many), payload)

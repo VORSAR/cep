@@ -8,12 +8,12 @@ import (
 // gives it, makes one pass over a fixed list per iteration, and keeps its name, so a split commit's measure is
 // comparable with the original's. BenchmarkParseRFC3339 lives in rfc3339_operands_test.go.
 
-// BenchmarkDecoderValue: (*Decoder).value over leafPayload's precomputed spans, every attribute: the eight keys,
+// BenchmarkDecoderValue: (*Decoder).value over benchPayload's precomputed spans, every attribute: the eight keys,
 // the absent optional and the reserved slot, 10 accepts.
 func BenchmarkDecoderValue(b *testing.B) {
-	d := NewDecoder(leafSchema(b))
-	payload := []byte(leafPayload)
-	spans, closing := leafSpans(b, d, payload)
+	d := NewDecoder(benchPayloadSchema(b))
+	payload := []byte(benchPayload)
+	spans, closing := scanSpans(b, d, payload)
 	for i := range spans {
 		if _, err := d.value(payload, i, spans[i], closing); err != nil {
 			b.Fatalf("attribute %d: %v", i, err)
@@ -41,7 +41,7 @@ func BenchmarkDecoderValueFaults(b *testing.B) {
 	}
 	d := NewDecoder(s)
 	payload := []byte(`{"s":1,"i":"x","d":2.5,"f":true,"b":0,"ts":"yesterday","o":5,"rn":null,"t":null}`)
-	spans, closing := leafSpans(b, d, payload)
+	spans, closing := scanSpans(b, d, payload)
 	for i := range spans {
 		if _, err := d.value(payload, i, spans[i], closing); err == nil {
 			b.Fatalf("attribute %d accepted; want a fault", i)
@@ -55,34 +55,34 @@ func BenchmarkDecoderValueFaults(b *testing.B) {
 	}
 }
 
-// BenchmarkCleanObject: cleanObject over leafObjects.
+// BenchmarkCleanObject: cleanObject over benchObjects.
 func BenchmarkCleanObject(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
-		for _, o := range leafObjects {
+		for _, o := range benchObjects {
 			_ = cleanObject(o)
 		}
 	}
 }
 
-// BenchmarkCleanObjectLen: CleanObjectLen over leafObjects.
+// BenchmarkCleanObjectLen: CleanObjectLen over benchObjects.
 func BenchmarkCleanObjectLen(b *testing.B) {
 	n := 0
 	b.ReportAllocs()
 	for b.Loop() {
-		for _, o := range leafObjects {
+		for _, o := range benchObjects {
 			n += CleanObjectLen(o)
 		}
 	}
 	_ = n
 }
 
-// BenchmarkCompactAndValid: compactAndValid over leafObjects.
+// BenchmarkCompactAndValid: compactAndValid over benchObjects.
 func BenchmarkCompactAndValid(b *testing.B) {
 	n := 0
 	b.ReportAllocs()
 	for b.Loop() {
-		for _, o := range leafObjects {
+		for _, o := range benchObjects {
 			if compactAndValid(o) {
 				n++
 			}
@@ -91,43 +91,44 @@ func BenchmarkCompactAndValid(b *testing.B) {
 	_ = n
 }
 
-// BenchmarkAppendUnescaped: appendUnescaped over leafEscaped, each into one reused [128]byte.
+// BenchmarkAppendUnescaped: appendUnescaped over benchEscapedBodies, each into one reused [128]byte.
 func BenchmarkAppendUnescaped(b *testing.B) {
 	var buf [128]byte
 	n := 0
 	b.ReportAllocs()
 	for b.Loop() {
-		for _, in := range leafEscaped {
+		for _, in := range benchEscapedBodies {
 			n += len(appendUnescaped(buf[:0], in))
 		}
 	}
 	_ = n
 }
 
-// TestTheSurrogatePairInputIsWrittenAsTwoEscapes: leafEscaped[2] is the pair's two backslash-u escapes as text (12
-// bytes), so BenchmarkAppendUnescaped and the appendUnescaped pin reach the pair's branch; it decodes to U+1F600.
+// TestTheSurrogatePairInputIsWrittenAsTwoEscapes: benchEscapedBodies[2] is the pair's two backslash-u escapes as
+// text (12 bytes), so BenchmarkAppendUnescaped and the appendUnescaped pin reach the pair's branch; it decodes to
+// U+1F600.
 func TestTheSurrogatePairInputIsWrittenAsTwoEscapes(t *testing.T) {
 	t.Parallel()
-	if in := string(leafEscaped[2]); in != `\ud83d\ude00` {
-		t.Fatalf("leafEscaped[2] = %q; want the pair's two escapes as text", in)
+	if in := string(benchEscapedBodies[2]); in != `\ud83d\ude00` {
+		t.Fatalf("benchEscapedBodies[2] = %q; want the pair's two escapes as text", in)
 	}
-	if got := string(appendUnescaped(nil, leafEscaped[2])); got != string(rune(0x1F600)) {
-		t.Fatalf("appendUnescaped(%q) = %q; want U+1F600", leafEscaped[2], got)
+	if got := string(appendUnescaped(nil, benchEscapedBodies[2])); got != string(rune(0x1F600)) {
+		t.Fatalf("appendUnescaped(%q) = %q; want U+1F600", benchEscapedBodies[2], got)
 	}
 }
 
-// BenchmarkScannerValue: (*scanner).value over each leafJSONValues input, one sub-benchmark named by the input.
+// BenchmarkScannerValue: (*scanner).value over each benchJSONValues input, one sub-benchmark named by the input.
 func BenchmarkScannerValue(b *testing.B) {
-	for _, in := range leafJSONValues {
+	for _, in := range benchJSONValues {
 		b.Run(string(in), func(b *testing.B) { benchScannerValue(b, in) })
 	}
 }
 
-// BenchmarkScannerDocument: (*scanner).document over leafPayload, recording each member into spans built once.
+// BenchmarkScannerDocument: (*scanner).document over benchPayload, recording each member into spans built once.
 func BenchmarkScannerDocument(b *testing.B) {
-	d := NewDecoder(leafSchema(b))
-	payload := []byte(leafPayload)
-	spans, _ := leafSpans(b, d, payload)
+	d := NewDecoder(benchPayloadSchema(b))
+	payload := []byte(benchPayload)
+	spans, _ := scanSpans(b, d, payload)
 	var info Decoded
 	b.ReportAllocs()
 	for b.Loop() {
@@ -137,8 +138,8 @@ func BenchmarkScannerDocument(b *testing.B) {
 	}
 }
 
-// BenchmarkScannerFaults: (*scanner).document over leafSyntaxFaults, the schema of TestScannerReportsEachSyntaxFaultAtItsOffset,
-// each refused.
+// BenchmarkScannerFaults: (*scanner).document over benchSyntaxFaults, the schema of
+// TestScannerReportsEachSyntaxFaultAtItsOffset, each refused.
 func BenchmarkScannerFaults(b *testing.B) {
 	s, err := NewSchema("S", []Attr{{Name: "a", Type: TInt, Optional: true}, {Name: "o", Type: TObject, Optional: true}},
 		ArrivalTime)
@@ -148,14 +149,14 @@ func BenchmarkScannerFaults(b *testing.B) {
 	d := NewDecoder(s)
 	spans := make([]span, s.NumAttrs())
 	var info Decoded
-	for _, in := range leafSyntaxFaults {
+	for _, in := range benchSyntaxFaults {
 		if sc := (scanner{b: in}); func() error { _, err := sc.document(d, spans, &info); return err }() == nil {
 			b.Fatalf("%q accepted; want a syntax fault", in)
 		}
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		for _, in := range leafSyntaxFaults {
+		for _, in := range benchSyntaxFaults {
 			sc := scanner{b: in}
 			_, _ = sc.document(d, spans, &info)
 		}
