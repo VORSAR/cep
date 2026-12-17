@@ -3,10 +3,10 @@ passes only because of the tests that run before it is red here and not when a l
 (gate/runner/testorder.py says what runs and what counts as a finding).
 
 It takes no argument: it runs every package of both Go modules. GATE_COVERED counts the root module's packages whose
-every run took place, one with no test files included as in the unit row, so it equals the row's `go ./...`
-expected_scope and its min_wants is a floor of packages. No go scope of the root can list the packages of gate/proofs,
-so the row holds that module itself: go lists at least one package there, and a package that could not be run to the
-end is a failure. How many tests ran alone is printed on a line of its own.
+every test was found and every run took place, one with no test files included as in the unit row, so it equals the
+row's `go ./...` expected_scope and its min_wants is a floor of packages. No go scope of the root can list the
+packages of gate/proofs, so the row holds that module itself: go lists at least one package there, and a package that
+could not be run to the end is a failure. How many tests ran alone is printed on a line of its own.
 
 Each failure line names the package and the test or the seed. Above those lines stands, for each, the command that
 repeats it and the end of its output.
