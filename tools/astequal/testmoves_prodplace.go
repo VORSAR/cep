@@ -14,7 +14,7 @@ import (
 // no text of the moved code's own, when that code asks for its working directory, runs a command in it, or opens a
 // relative name: one it spells itself, or one that starts with a parameter or a field the moved code leaves empty.
 
-// placeReader reads the production code some moved declarations use, and how it starts the paths it opens.
+// placeReader reads the production code some moved declarations use, and how it and they start the paths they open.
 type placeReader struct {
 	run     *runReader
 	seen    map[string]bool          // the production declarations reached, by key
@@ -57,14 +57,10 @@ func newPlaceReader(run *runReader, nodes []ast.Node) *placeReader {
 	}
 	r.indexGives()
 	for _, rc := range r.code {
-		if !rc.moved {
-			r.read(rc)
-		}
+		r.read(rc)
 	}
 	for _, o := range r.byValue {
-		if !o.code.moved {
-			r.open(o.code, o.expr, false)
-		}
+		r.open(o.code, o.expr, false)
 	}
 	return r
 }
@@ -181,9 +177,11 @@ func (r *placeReader) say(rc reachedCode, how string, n ast.Node) {
 	r.uses[rc.by]["uses production code that "+how+" ("+positionOf(r.run.c, n.Pos())+")"] = true
 }
 
-// read records how the production code asks for its directory, and judges the paths the code opens.
+// read records how production code asks for its directory, and judges the paths the code opens.
 func (r *placeReader) read(rc reachedCode) {
-	r.readDirectory(rc)
+	if !rc.moved {
+		r.readDirectory(rc)
+	}
 	ast.Inspect(rc.body, func(n ast.Node) bool {
 		targets, values := pairedTargets(n)
 		for i, target := range targets {
