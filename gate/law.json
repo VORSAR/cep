@@ -1252,7 +1252,6 @@
         "./tools/apipartition",
         "./tools/archcheck",
         "./tools/archcheck/startupfx",
-        "./tools/astequal",
         "./tools/shape"
       ]
     },
@@ -1272,7 +1271,7 @@
       "proofs": [
         {
           "path": "gate/proofs/drivers/test_race_split.py",
-          "cases": 4
+          "cases": 5
         }
       ],
       "tiers": [
@@ -1282,6 +1281,34 @@
       "expected_scope": [
         "go",
         "./internal/event"
+      ]
+    },
+    {
+      "id": "race-astequal",
+      "row": "race-astequal",
+      "lands_in": "S1.1c-13",
+      "code": [
+        "gate/runner/jsonstream.py",
+        "gate/runner/registry.py",
+        "gate/runner/rows/__init__.py",
+        "gate/runner/rows/race.py",
+        "gate/runner/rows/unit.py",
+        "gate/runner/workers.py",
+        "gate/term.py"
+      ],
+      "proofs": [
+        {
+          "path": "gate/proofs/drivers/test_race_split.py",
+          "cases": 5
+        }
+      ],
+      "tiers": [
+        "T4"
+      ],
+      "min_wants": 0,
+      "expected_scope": [
+        "go",
+        "./tools/astequal"
       ]
     },
     {

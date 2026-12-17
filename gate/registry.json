@@ -1055,7 +1055,6 @@
         "./tools/apipartition",
         "./tools/archcheck",
         "./tools/archcheck/startupfx",
-        "./tools/astequal",
         "./tools/shape"
       ],
       "min_wants": 0,
@@ -1088,7 +1087,6 @@
         "./tools/apipartition",
         "./tools/archcheck",
         "./tools/archcheck/startupfx",
-        "./tools/astequal",
         "./tools/shape"
       ]
     },
@@ -1120,6 +1118,37 @@
         "utf8",
         "gate/runner/rows/race.py",
         "./internal/event"
+      ]
+    },
+    {
+      "id": "race-astequal",
+      "job": "race-astequal",
+      "tiers": [
+        "T4"
+      ],
+      "blocking": true,
+      "timeout_s": 2880,
+      "needs": [],
+      "scope": [
+        "prod",
+        "test"
+      ],
+      "expected_scope": [
+        "go",
+        "./tools/astequal"
+      ],
+      "min_wants": 0,
+      "lands_in": "S1.1c-13",
+      "exclusive": false,
+      "command": [
+        "python3.15",
+        "-I",
+        "-B",
+        "-X",
+        "utf8",
+        "gate/runner/rows/race.py",
+        "--timeout=45m",
+        "./tools/astequal"
       ]
     },
     {

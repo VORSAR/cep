@@ -1,16 +1,17 @@
-"""The proof that the tree's packages, raced by two rows, are each raced by exactly one of them.
+"""The proof that the tree's packages, raced by several rows, are each raced by exactly one of them.
 
-The `race-event` row races ./internal/event and the `race` row the other packages, each in a job of its own. A go
-pattern cannot exclude a package, so the `race` row names its packages one by one, and each row checks, before go
-test starts, that every package of the tree is in exactly one race row's packages. The world holds the gate and
-copies of the proofs module's packages under the names a test gives them; its registry is the world's tracked
-gate/registry.json, which the runner is given and the rows read, so a plant here is a package or an edit of that
-file. Four runs: a data race planted in internal/event is red in `race-event`, naming its test; a package that
-neither row names is red in both, naming it; a package that both rows name is red in both, naming the two rows; and
-the two rows over two clean packages pass.
+The `race-event` row races ./internal/event, `race-astequal` ./tools/astequal and the `race` row the other packages,
+each in a job of its own. A go pattern cannot exclude a package, so the `race` row names its packages one by one, and
+each row checks, before go test starts, that every package of the tree is in exactly one race row's packages. The
+world holds the gate and copies of the proofs module's packages under the names a test gives them; its registry is the
+world's tracked gate/registry.json, which the runner is given and the rows read, so a plant here is a package or an
+edit of that file. Five runs: a data race planted in internal/event is red in `race-event`, naming its test; one
+planted in tools/astequal is red in `race-astequal`, the real row with its own go timeout; and with `race-event` and
+`race` side by side, a package that neither names is red in both, naming it, a package that both name is red in both,
+naming the two rows, and two clean packages pass.
 
-Only the first and the last run reach go test, over one package and over two: the other two runs fail before it
-starts. The first run's registry holds the `race-event` row alone, over a tree of its one package, so the run
+Only the two planted races and the clean run reach go test, over one package each and over two: the other two runs
+fail before it starts. A planted race's registry holds its row alone, over a tree of its one package, so the run
 builds one race-instrumented test and no more.
 """
 
@@ -21,6 +22,7 @@ from gate.proofs.drivers import support
 
 RACE = "race"
 EVENT = "race-event"
+ASTEQUAL = "race-astequal"
 REGISTRY = "gate/registry.json"
 WRAPPER = "gate/runner/rows/race.py"
 MODULE = "github.com/vorsar/cep/gate/proofs"
@@ -48,11 +50,11 @@ class RaceSplit(support.DriverTest):
         self.world.copy_gate()
         self.world.copy_proofs_module()
 
-    def package(self, name: str, source: str = "control") -> None:
-        """The proofs module's `source` package, copied to internal/<name>."""
+    def package(self, name: str, source: str = "control", under: str = "internal") -> None:
+        """The proofs module's `source` package, copied to <under>/<name>."""
         prefix = f"gate/proofs/internal/{source}/"
         for rel in self.world.tracked(prefix):
-            self.world.copy(rel, f"internal/{name}/{rel.removeprefix(prefix)}")
+            self.world.copy(rel, f"{under}/{name}/{rel.removeprefix(prefix)}")
 
     def run_rows(self, *rows: dict) -> support.Run:
         """A T4 run of `rows` as the world's own tracked registry, the file the wrapper reads the race rows from."""
@@ -74,6 +76,14 @@ class RaceSplit(support.DriverTest):
         self.assertParityPassed(run, EVENT)
         self.assertEqual(self.failed_lines(run, EVENT)[:1], [f"failed: {RACY_TEST}"])
         self.assertRed(run, EVENT, EVENT, f"exit 1: {RACY_TEST}")
+
+    def test_a_planted_race_in_astequal_is_red_in_its_own_row(self):
+        self.package("astequal", "racy", "tools")
+        run = self.run_rows(support.registry_row(ASTEQUAL))
+        self.assertParityPassed(run, ASTEQUAL)
+        racy = f"{MODULE}/tools/astequal: TestCount"
+        self.assertEqual(self.failed_lines(run, ASTEQUAL)[:1], [f"failed: {racy}"])
+        self.assertRed(run, ASTEQUAL, ASTEQUAL, f"exit 1: {racy}")
 
     def test_a_package_in_no_race_row_is_red_in_both_rows_naming_it(self):
         self.package("event")

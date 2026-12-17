@@ -30,7 +30,9 @@ STRESS_HEADROOM_S = 120
 # The slowest recorded CI time of each nightly go row, in seconds, from the nightly runs 46112427392, 46114653311,
 # 46115572270 and 46116481578. cpu's is the row's whole time, an upper bound for each of its two go invocations. A row
 # no nightly has run yet holds a local wall (its package's go test -race -count=20 on the pinned go, the slower of two
-# runs; a busy machine takes longer) until a nightly records CI's.
+# runs; a busy machine takes longer) until a nightly records CI's. race-astequal, which runs at T4, has no whole run on
+# CI yet: in CI's race row (run 49991950142) go's 10 minutes ended it with 1,209 of its 1,594 tests done, counting each
+# subtest and no test that holds some. In a whole local run those take 68 % of the suite's test time: 600 s / 0.68.
 # Each row's go -timeout must be at least 3 x its entry (RaceStressBudget).
 SLOWEST_CI_S = {
     "cpu": 37.7,
@@ -44,6 +46,7 @@ SLOWEST_CI_S = {
     "race-stress-event": 981.9,
     "race-stress-plan": 25.3,
     "race-stress-scenario": 19.6,
+    "race-astequal": 884.0,
 }
 # The test-order row's slowest recorded CI time, in seconds (nightly run 49778374366), and two parts that run did not
 # have, each an upper bound from the go test times in CI's unit row (run 49743061031). A test's panic ended each of
@@ -205,11 +208,11 @@ class UnitWrapper(Unit):
 
 
 class RaceStressBudget(unittest.TestCase):
-    """The real nightly race-stress and cpu rows, read through the gate's registry loader: each row's timeout_s must
-    hold go test's timeout, cmd/go's kill margin after it and the build-and-report headroom, and stay within the
-    registry's hour, one pin per row. go's -timeout bounds one test binary, so each race-stress row names exactly one
-    package, and the cpu row's two invocations each get their own. Each row's go timeout is also at least 3 x its
-    slowest recorded CI run (SLOWEST_CI_S)."""
+    """The real nightly race-stress and cpu rows, and race-astequal, which runs at T4, read through the gate's registry
+    loader: each row's timeout_s must hold go test's timeout, cmd/go's kill margin after it and the build-and-report
+    headroom, and stay within the registry's hour, one pin per row. go's -timeout bounds one test binary, so each of
+    these race rows names exactly one package, and the cpu row's two invocations each get their own. Each row's go
+    timeout is also at least 3 x its slowest recorded CI run (SLOWEST_CI_S)."""
 
     def real_row(self, row_id):
         rows = {r.id: r for r in registry.load(os.path.join(support.GATE, "registry.json"))}
@@ -232,13 +235,18 @@ class RaceStressBudget(unittest.TestCase):
         """A race-stress row: race.py, --repeat, one package (its expected scope too), and its go timeout — its own
         --timeout, or the stress timeout without one — with both margins inside its timeout_s."""
         self.assertIn("gate/runner/rows/race.py", row.command)
+        self.assertTrue(any(a.startswith("--repeat=") for a in row.command), row.command)
+        self.assertOnePackageFits(row, package, own_timeout=own_timeout)
+
+    def assertOnePackageFits(self, row, package, *, own_timeout):
+        """One package, in the row's command and its expected scope, and the row's go timeout with both margins inside
+        its timeout_s."""
         after = row.command[row.command.index("gate/runner/rows/race.py") + 1 :]
         self.assertEqual(
             [a for a in after if not a.startswith("-")],
             [package],
             f"{row.id}: exactly one package, as go's -timeout bounds one test binary",
         )
-        self.assertTrue(any(a.startswith("--repeat=") for a in row.command), row.command)
         self.assertEqual(
             ([a for a in row.command if not a.startswith("-")][-1:], tuple(row.expected_scope)),
             ([package], ("go", package)),
@@ -278,6 +286,13 @@ class RaceStressBudget(unittest.TestCase):
 
     def test_race_stress_scenario_repeats_and_its_own_go_timeout_with_margins_fits_its_timeout_s(self):
         self.assertStressFits("race-stress-scenario", "./conformance/scenario")
+
+    def test_race_astequals_own_go_timeout_with_margins_fits_its_timeout_s(self):
+        # At T4 and once, yet with a timeout of its own: one run of this package outlasts go's default.
+        row = self.real_row("race-astequal")
+        self.assertIn("gate/runner/rows/race.py", row.command)
+        self.assertEqual([a for a in row.command if a.startswith("--repeat=")], [])
+        self.assertOnePackageFits(row, "./tools/astequal", own_timeout=True)
 
     def test_the_cpu_rows_two_go_timeouts_with_margins_fit_its_timeout_s(self):
         """go's -timeout bounds each test binary, not the invocation, so this sum does not bound the cpu row's wall
@@ -389,11 +404,12 @@ def plain_race_rows(rows):
 
 
 class PlainRaceRowsPin(unittest.TestCase):
-    """The real registry's race rows without --repeat are `race` and `race-event`, both blocking and at one set of
-    tiers that holds T4: every package is raced for the strict gate's verdict. A --repeat on each of them would
-    leave no row that checks the packages, so the two ids are pinned."""
+    """The real registry's race rows without --repeat are `race`, `race-event` and `race-astequal`, all blocking and
+    at one set of tiers that holds T4: every package is raced for the strict gate's verdict. A --repeat on each of
+    them would leave no row that checks the packages, so their ids are pinned."""
 
     WHAT = "the race wrapper without --repeat"
+    IDS = ("race", "race-event", "race-astequal")
 
     def setUp(self):
         self.rows = registry.load(os.path.join(support.GATE, "registry.json"))
@@ -404,16 +420,16 @@ class PlainRaceRowsPin(unittest.TestCase):
     def replaced(self, row_ids, **fields):
         return [dataclasses.replace(r, **fields) if r.id in row_ids else r for r in self.rows]
 
-    def test_the_plain_race_rows_are_these_two_share_their_tiers_block_and_run_at_t4(self):
-        self.assertEqual([r.id for r in plain_race_rows(self.rows)], ["race", "race-event"])
+    def test_the_plain_race_rows_are_these_share_their_tiers_block_and_run_at_t4(self):
+        self.assertEqual([r.id for r in plain_race_rows(self.rows)], [*self.IDS])
         self.assertEqual(self.faults(self.rows), [])
 
     def test_a_row_dropped_to_the_nightly_tier_is_named(self):
         rows = self.replaced(("race-event",), tiers=("nightly",))
         self.assertEqual(self.faults(rows), ["race-event: tiers nightly, but race runs at T4"])
 
-    def test_both_rows_at_the_nightly_tier_alone_are_named(self):
-        rows = self.replaced(("race", "race-event"), tiers=("nightly",))
+    def test_every_row_at_the_nightly_tier_alone_is_named(self):
+        rows = self.replaced(self.IDS, tiers=("nightly",))
         self.assertEqual(self.faults(rows), ["race: tiers nightly, none of them T4"])
 
     def test_a_row_made_non_blocking_is_named(self):
@@ -439,7 +455,7 @@ class PlainRaceRowsPin(unittest.TestCase):
 
     def test_the_wrapper_selects_the_same_rows(self):
         # plain_race_rows repeats the wrapper's rule: the pin holds the wrapper only while the two select alike.
-        self.assertEqual(self.wrapper_ids(), ["race", "race-event"])
+        self.assertEqual(self.wrapper_ids(), [*self.IDS])
 
     def test_the_wrapper_with_another_repeat_flag_selects_the_repeating_rows_too(self):
         # The witness that the wrapper's own rule decides the test above: with a flag no row uses in the place of
@@ -448,7 +464,7 @@ class PlainRaceRowsPin(unittest.TestCase):
         self.assertTrue(repeating, "the witness: a race row with --repeat= for the wrapper to let in")
         unused = "--a-flag-no-row-uses="
         self.assertEqual([r.id for r in self.rows if any(a.startswith(unused) for a in r.command)], [])
-        every = ["race", "race-event", "race-stress", "race-stress-inmemory", "race-stress-partition"]
+        every = [*self.IDS, "race-stress", "race-stress-inmemory", "race-stress-partition"]
         every += ["race-stress-root", "race-stress-conformance", "race-stress-validate", "race-stress-event"]
         every += ["race-stress-plan", "race-stress-playback", "race-stress-scenario"]
         with mock.patch.object(race_row, "REPEAT", unused):
