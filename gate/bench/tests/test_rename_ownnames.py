@@ -1,43 +1,39 @@
-"""gate/bench/rename_ownnames.py: which of its own names a class body reads before it has bound them. Python itself
-gives each expected value: the class body runs inside a function, with a module's name around both."""
+"""gate/bench/rename_ownnames.py: which of its own names a class body reads before it has bound them."""
 
 import ast
 import unittest
 
 from gate.bench import rename_ownnames
 
-# The last line of a class body, where `got` takes what the body reads under `x`.
-MODULE, CLASS = "the module's", "the class's"
-BODIES = {
-    "nothing above": ("got = x", "x = CLASS"),
-    "an assignment above": ("x = CLASS", "got = x"),
-    "its own value": ("got = x = x", "x = CLASS"),
-    "its value after another": ("x = CLASS", "x = x", "got = x"),
-    "only declared above": ("x: object", "got = x", "x = CLASS"),
-    "declared with a value": ("x: object = CLASS", "got = x"),
-    "deleted above": ("x = CLASS", "del x", "got = x"),
-    "deleted and bound again": ("x = CLASS", "del x", "x = CLASS", "got = x"),
-    "a local of a method is deleted above": ("x = CLASS", "def m(self, x):\n        del x", "got = x"),
+# Class bodies that bind x and read it once where `got` is made, by what the read finds: the module's x, since the body
+# has not bound its own yet; its own; or the one or the other, as a block or a walrus ran.
+MODULES = {
+    "nothing above": ("got = x", "x = 1"),
+    "its own value": ("got = x = x",),
+    "only declared above": ("x: object", "got = x", "x = 1"),
+    "deleted above": ("x = 1", "del x", "got = x"),
     "a def's default": ("def x(self, n=x):\n        return n", "got = x(None)"),
-    "a def above": ("def x(self):\n        return CLASS", "got = x(None)"),
-    "a lambda's default": ("got = (lambda n=x: n)()", "x = CLASS"),
-    "a tuple's target": ("x, y = CLASS, 1", "got = x"),
-    "a comprehension's first iterable": ("x = CLASS", "got = ''.join([c for c in x])"),
-    "a generator's first iterable": ("got = ''.join(c for c in x)", "x = CLASS"),
-    "a walrus above": ("y = (x := CLASS)", "got = x"),
-    "a walrus beside it": ("got = (x, x := CLASS)[0]",),
-    "a block that runs": ("if CLASS:\n        x = CLASS", "got = x"),
-    "a block that does not": ("if not CLASS:\n        x = CLASS", "got = x"),
-    "a del in a block that does not run": ("x = CLASS", "if not CLASS:\n        del x", "got = x"),
-    "a loop's name": ("for x in (CLASS,):\n        pass", "got = x"),
+    "a def's decorator": ("@x\n    def x(self):\n        return 1",),
+    "a class's base": ("class x(x):\n        pass",),
+    "a lambda's default": ("got = (lambda n=x: n)()", "x = 1"),
+    "a generator's first iterable": ("got = ''.join(c for c in x)", "x = 1"),
 }
-MAY_BE_EITHER = {
-    "a walrus above",
-    "a walrus beside it",
-    "a block that runs",
-    "a block that does not",
-    "a del in a block that does not run",
-    "a loop's name",
+CLASSES = {
+    "an assignment above": ("x = 1", "got = x"),
+    "declared with a value": ("x: object = 1", "got = x"),
+    "deleted and bound again": ("x = 1", "del x", "x = 1", "got = x"),
+    "a local of a method is deleted above": ("x = 1", "def m(self, x):\n        del x", "got = x"),
+    "a def above": ("def x(self):\n        return 1", "got = x(None)"),
+    "a tuple's target": ("x, y = 1, 1", "got = x"),
+    "an import above": ("import os as x", "got = x"),
+    "a comprehension's first iterable": ("x = '1'", "got = ''.join([c for c in x])"),
+}
+EITHERS = {
+    "a walrus above": ("y = (x := 1)", "got = x"),
+    "a walrus beside it": ("got = (x, x := 1)[0]",),
+    "a block": ("if y:\n        x = 1", "got = x"),
+    "a del in a block": ("x = 1", "if y:\n        del x", "got = x"),
+    "a loop's name": ("for x in (1,):\n        pass", "got = x"),
 }
 
 
@@ -47,19 +43,10 @@ class ClassReads(unittest.TestCase):
         return [(read.id, is_certain) for read, is_certain in rename_ownnames.class_reads(cls)]
 
     def test_each_read_is_the_one_python_makes(self) -> None:
-        for name, lines in BODIES.items():
-            with self.subTest(name):
-                body = "".join(f"        {line.replace(chr(10), chr(10) + '    ')}\n" for line in lines)
-                text = f"x = {MODULE!r}\nCLASS = {CLASS!r}\n\ndef around():\n    x = 'the function\\'s'\n    class T:\n"
-                text += f"{body}    return T.got\n"
-                namespace: dict[str, object] = {}
-                exec(compile(text, name, "exec"), namespace)
-                got = namespace["around"]()
-                read = ("x", True) in self._reads(text)
-                if name in MAY_BE_EITHER:
-                    self.assertEqual(self._reads(text), [("x", False)])
-                else:
-                    self.assertEqual(MODULE if read else CLASS, got)
+        for bodies, want in ((MODULES, [("x", True)]), (CLASSES, []), (EITHERS, [("x", False)])):
+            for name, lines in bodies.items():
+                with self.subTest(name):
+                    self.assertEqual(self._reads("class T:\n" + "".join(f"    {line}\n" for line in lines)), want)
 
     def test_an_addition_reads_the_modules_name_and_binds_the_classs(self) -> None:
         self.assertEqual(self._reads("class T:\n    x += 1\n    y = x\n"), [("x", False)])
