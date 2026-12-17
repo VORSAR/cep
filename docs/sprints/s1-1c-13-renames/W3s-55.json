@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "commit": "test(gate/canary/tests): the sort's reason and Go-candidate tests join test_sort, the failure-block and job-row tests test_commands",
+  "moves": [
+    {
+      "from": "gate.canary.tests.test_fix_s11c4",
+      "to": "gate.canary.tests.test_sort",
+      "decls": [
+        "MANIFEST_PIN",
+        "MANIFEST_FILE",
+        "LINES_FILE",
+        "MANIFEST_TEXT",
+        "STALE",
+        "red",
+        "RedByReason",
+        "GoOnlyCandidate"
+      ],
+      "qualifiers": {},
+      "copies": []
+    },
+    {
+      "from": "gate.canary.tests.test_fix_s11c4",
+      "to": "gate.canary.tests.test_commands",
+      "decls": [
+        "MSG_BLOCK",
+        "MSG_PARAMS_BLOCK",
+        "SHAPE_ID",
+        "counted",
+        "FailureBlocks",
+        "JobRows"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/23/min_wants",
+      "from": 40,
+      "to": 39
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/22/min_wants",
+      "from": 40,
+      "to": 39
+    }
+  ]
+}
