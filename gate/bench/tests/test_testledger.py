@@ -1006,11 +1006,35 @@ class Names(unittest.TestCase):
             [f"name {path}: shim_forged_pass names no registry row and no listed topic"],
         )
 
-    def test_support_module_named_for_no_topic_is_named(self):
+    def test_support_module_named_for_a_module_or_a_sub_package_passes(self):
+        self.assertIn("gate/bench/mutate.py", TREE)
+        for path in (
+            "gate/bench/tests/support_mutate.py",
+            "gate/bench/tests/support_mutate_any_free_words.py",
+            "gate/runner/tests/support_rows.py",
+            "gate/runner/tests/support_rows_pytests.py",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.faults(path), [])
+
+    def test_only_a_support_module_may_leave_out_the_sub_package_of_its_module(self):
+        self.assertIn("gate/runner/rows/pytests.py", TREE)
+        self.assertEqual(self.faults("gate/runner/tests/support_pytests.py"), [])
         self.assertEqual(
-            self.faults("gate/bench/tests/support_nosuch.py"),
-            ["name gate/bench/tests/support_nosuch.py: nosuch is no listed topic"],
+            self.faults(path := "gate/runner/tests/test_pytests.py"),
+            [f"name {path}: pytests names no module of gate/runner and no listed topic"],
         )
+
+    def test_support_module_named_for_no_module_or_topic_is_named(self):
+        for path, stem, pkg in (
+            ("gate/bench/tests/support_nosuch.py", "nosuch", "gate/bench"),
+            ("gate/runner/tests/support_mutate.py", "mutate", "gate/runner"),  # a module of another package
+            ("gate/runner/tests/support_rows_nosuch.py", "rows_nosuch", "gate/runner"),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    self.faults(path), [f"name {path}: {stem} names no module of {pkg} and no listed topic"]
+                )
 
     def test_the_topics_file_parses(self):
         with open(os.path.join(REPO, testledger.TOPICS), encoding="utf-8") as f:
