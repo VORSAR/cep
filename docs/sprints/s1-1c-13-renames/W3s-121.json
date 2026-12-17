@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the doc line's tests at a section's boundary join DocLine, and read its flag",
+  "changed": [
+    {
+      "id": "py:gate.runner.tests.test_law.DocLineAtSectionBoundaries.test_a_changed_heading_names_its_own_section",
+      "finding": "G8-39",
+      "into": [
+        "py:gate.runner.tests.test_law.DocLine.test_a_changed_heading_names_its_own_section"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-121.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_law.DocLine.test_a_changed_heading_names_its_own_section",
+      "finding": "G8-39",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-121.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_law.DocLineAtSectionBoundaries.test_a_new_section_appended_names_the_new_section",
+      "finding": "G8-39",
+      "into": [
+        "py:gate.runner.tests.test_law.DocLine.test_a_new_section_appended_names_the_new_section"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-121.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_law.DocLine.test_a_new_section_appended_names_the_new_section",
+      "finding": "G8-39",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-121.json"
+        ]
+      }
+    }
+  ]
+}
