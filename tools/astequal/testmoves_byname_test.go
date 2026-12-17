@@ -70,7 +70,8 @@ func TestMoveOfAPathOpenedByNameIsReadAsAPath(t *testing.T) {
 	}
 }
 
-// What production code may open by its name is a path in the moved code.
+// Text of a path's shape that production code is given is a path, or unsure when that code is not known to open a file:
+// unchanged, it differs either way.
 func TestMoveHandingProductionAPathIsReadAsAPath(t *testing.T) {
 	t.Parallel()
 	const prod = "package p\n\nimport \"os\"\n\ntype Loader interface{ Load(string) string }\n\ntype disk struct{}\n\n" +
@@ -84,7 +85,8 @@ func TestMoveHandingProductionAPathIsReadAsAPath(t *testing.T) {
 		{"testdata", "_ = p.Show(p.New(), \"testdata/a.cep\")", "moves[0]: decls[0]: p/p_test.TestP reads p/testdata/a.cep"},
 		{"a variable's function", "_, _ = p.Read(\"./a.cep\")", "q/q_test.TestP differs from p/p_test.TestP moved"},
 		{"a field", "p.Config{Path: \"./a.cep\"}.Run()", "q/q_test.TestP differs from p/p_test.TestP moved"},
-		{"text", "_ = p.Upper(\"./a.cep\")", ""},
+		{"text it opens nothing with", "_ = p.Upper(\"./a.cep\")", "q/q_test.TestP differs from p/p_test.TestP moved"},
+		{"text of no path", "_ = p.Upper(\"a/b\")", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

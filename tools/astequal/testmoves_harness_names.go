@@ -99,7 +99,7 @@ func mainReadsOf(c *typeCheckedSide, dir string, tracked map[string]bool) mainRe
 			reads.constants = append(reads.constants, constant.Name()+" = "+constant.Val().ExactString())
 		}
 	}
-	form := &pathForm{dir: dir, tracked: tracked, byName: opensByName(c, nodes)}
+	form := &pathForm{dir: dir, tracked: tracked, uses: newTextReader(c, nodes)}
 	for _, node := range nodes {
 		file := c.files[c.fset.Position(node.Pos()).Filename]
 		info := c.typeInfoOfFile(c.fset.Position(node.Pos()).Filename)
