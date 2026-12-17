@@ -1,0 +1,110 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the hostile copies' tests are HostileCopyRow, in _Row's world; the second copy of its set-up goes",
+  "changed": [
+    {
+      "id": "py:gate.runner.tests.test_vulns_row.VulnsRowOnHostileCopies.test_a_member_whose_crc_fails_is_a_named_fault_not_a_crash",
+      "finding": "G8-44",
+      "into": [
+        "py:gate.runner.tests.test_vulns_row.HostileCopyRow.test_a_member_whose_crc_fails_is_a_named_fault_not_a_crash"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-117.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "gate/runner/tests/test_vulns_row.py:499",
+            "reason": "checks the corrupted zip the test itself makes; only test code builds it, so no change of the code under test reaches it"
+          },
+          {
+            "unit": "gate/runner/tests/test_vulns_row.py:501",
+            "reason": "checks the corrupted zip the test itself makes; only test code builds it, so no change of the code under test reaches it"
+          }
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_vulns_row.HostileCopyRow.test_a_member_whose_crc_fails_is_a_named_fault_not_a_crash",
+      "finding": "G8-44",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-117.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "gate/runner/tests/test_vulns_row.py:499",
+            "reason": "checks the corrupted zip the test itself makes; only test code builds it, so no change of the code under test reaches it"
+          },
+          {
+            "unit": "gate/runner/tests/test_vulns_row.py:501",
+            "reason": "checks the corrupted zip the test itself makes; only test code builds it, so no change of the code under test reaches it"
+          }
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_vulns_row.VulnsRowOnHostileCopies.test_a_replacement_that_is_also_in_the_build_list_is_still_scanned",
+      "finding": "G8-44",
+      "into": [
+        "py:gate.runner.tests.test_vulns_row.HostileCopyRow.test_a_replacement_that_is_also_in_the_build_list_is_still_scanned"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-117.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_vulns_row.HostileCopyRow.test_a_replacement_that_is_also_in_the_build_list_is_still_scanned",
+      "finding": "G8-44",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-117.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_vulns_row.VulnsRowOnHostileCopies.test_a_withdrawn_that_is_not_a_time_is_a_fault_not_a_skip",
+      "finding": "G8-44",
+      "into": [
+        "py:gate.runner.tests.test_vulns_row.HostileCopyRow.test_a_withdrawn_that_is_not_a_time_is_a_fault_not_a_skip"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-117.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_vulns_row.HostileCopyRow.test_a_withdrawn_that_is_not_a_time_is_a_fault_not_a_skip",
+      "finding": "G8-44",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-117.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_vulns_row.VulnsRowOnHostileCopies.test_the_copy_age_counts_utc_calendar_days_for_a_stamp_with_an_offset",
+      "finding": "G8-44",
+      "into": [
+        "py:gate.runner.tests.test_vulns_row.HostileCopyRow.test_the_copy_age_counts_utc_calendar_days_for_a_stamp_with_an_offset"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-117.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_vulns_row.HostileCopyRow.test_the_copy_age_counts_utc_calendar_days_for_a_stamp_with_an_offset",
+      "finding": "G8-44",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-117.json"
+        ]
+      }
+    }
+  ]
+}

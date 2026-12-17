@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-117#0",
+      "assertion": "gate/runner/tests/test_vulns_row.py:506",
+      "file": "gate/runner/vulndb.py",
+      "find": "_UNREADABLE = (zipfile.BadZipFile, zlib.error,",
+      "replace": "_UNREADABLE = (zlib.error,",
+      "before": {
+        "py": "gate.runner.tests.test_vulns_row.VulnsRowOnHostileCopies.test_a_member_whose_crc_fails_is_a_named_fault_not_a_crash"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_vulns_row.HostileCopyRow.test_a_member_whose_crc_fails_is_a_named_fault_not_a_crash"
+      }
+    },
+    {
+      "id": "W3s-117#1",
+      "assertion": "gate/runner/tests/test_vulns_row.py:518",
+      "file": "gate/runner/rows/vulns.py",
+      "find": "            modules.setdefault(m.path, set()).add(m.version)\n",
+      "replace": "            modules[m.path] = {m.version}\n",
+      "before": {
+        "py": "gate.runner.tests.test_vulns_row.VulnsRowOnHostileCopies.test_a_replacement_that_is_also_in_the_build_list_is_still_scanned"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_vulns_row.HostileCopyRow.test_a_replacement_that_is_also_in_the_build_list_is_still_scanned"
+      }
+    },
+    {
+      "id": "W3s-117#2",
+      "assertion": "gate/runner/tests/test_vulns_row.py:528",
+      "file": "gate/runner/vulndb.py",
+      "find": "        if withdrawn is not None and _time(withdrawn) is not None:\n",
+      "replace": "        if withdrawn is not None:\n",
+      "before": {
+        "py": "gate.runner.tests.test_vulns_row.VulnsRowOnHostileCopies.test_a_withdrawn_that_is_not_a_time_is_a_fault_not_a_skip"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_vulns_row.HostileCopyRow.test_a_withdrawn_that_is_not_a_time_is_a_fault_not_a_skip"
+      }
+    },
+    {
+      "id": "W3s-117#3",
+      "assertion": "gate/runner/tests/test_vulns_row.py:541",
+      "file": "gate/runner/vulndb.py",
+      "find": "    return moment.astimezone(UTC).date()\n",
+      "replace": "    return moment.date()\n",
+      "before": {
+        "py": "gate.runner.tests.test_vulns_row.VulnsRowOnHostileCopies.test_the_copy_age_counts_utc_calendar_days_for_a_stamp_with_an_offset"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_vulns_row.HostileCopyRow.test_the_copy_age_counts_utc_calendar_days_for_a_stamp_with_an_offset"
+      }
+    },
+    {
+      "id": "W3s-117#4",
+      "assertion": "gate/runner/tests/test_vulns_row.py:507",
+      "file": "gate/runner/vulndb.py",
+      "find": "                out.faults.append(f\"vulns: member {name} cannot be read: {e.why}\")\n",
+      "replace": "                out.skipped.add(name)\n",
+      "before": {
+        "py": "gate.runner.tests.test_vulns_row.VulnsRowOnHostileCopies.test_a_member_whose_crc_fails_is_a_named_fault_not_a_crash"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_vulns_row.HostileCopyRow.test_a_member_whose_crc_fails_is_a_named_fault_not_a_crash"
+      }
+    }
+  ]
+}
