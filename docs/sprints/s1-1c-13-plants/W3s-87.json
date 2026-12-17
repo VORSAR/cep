@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-87#0",
+      "assertion": "gate/runner/tests/test_suppressions.py:917",
+      "successor": "gate/runner/tests/test_suppressions.py:908",
+      "file": "gate/runner/rows/suppressions.py",
+      "find": "    for file, code in sorted(waived - listed):\n",
+      "replace": "    for file, code in sorted(waived - listed - waived):\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.RuffPinReadsEveryWaiver.test_a_per_file_ignore_without_an_entry_is_red"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.RuffPinReadsEveryWaiver.test_a_per_file_ignore_without_an_entry_is_red"
+      }
+    },
+    {
+      "id": "W3s-87#1",
+      "assertion": "gate/runner/tests/test_suppressions.py:923",
+      "successor": "gate/runner/tests/test_suppressions.py:914",
+      "file": "gate/runner/rows/suppressions.py",
+      "find": "        if top.get(key):  # an empty one waives nothing, as for lint.ignore\n",
+      "replace": "        if top.get(key) and key != \"ignore\":  # an empty one waives nothing, as for lint.ignore\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.RuffPinReadsEveryWaiver.test_a_top_level_ignore_is_red"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.RuffPinReadsEveryWaiver.test_a_top_level_ignore_is_red"
+      }
+    },
+    {
+      "id": "W3s-87#2",
+      "assertion": "gate/runner/tests/test_suppressions.py:926",
+      "successor": "gate/runner/tests/test_suppressions.py:917",
+      "file": "gate/runner/rows/suppressions.py",
+      "find": "        if top.get(key):  # an empty one waives nothing, as for lint.ignore\n",
+      "replace": "        if top.get(key) and key != \"extend-ignore\":  # an empty one waives nothing, as for lint.ignore\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.RuffPinReadsEveryWaiver.test_a_top_level_extend_ignore_is_red"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.RuffPinReadsEveryWaiver.test_a_top_level_extend_ignore_is_red"
+      }
+    },
+    {
+      "id": "W3s-87#3",
+      "assertion": "gate/runner/tests/test_suppressions.py:930",
+      "successor": "gate/runner/tests/test_suppressions.py:923",
+      "file": "gate/runner/rows/suppressions.py",
+      "find": "        if top.get(key):  # an empty one waives nothing, as for lint.ignore\n",
+      "replace": "        if top.get(key) and key != \"per-file-ignores\":  # an empty one waives nothing, as for lint.ignore\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.RuffPinReadsEveryWaiver.test_a_top_level_per_file_ignores_is_red"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.RuffPinReadsEveryWaiver.test_a_top_level_per_file_ignores_is_red"
+      }
+    },
+    {
+      "id": "W3s-87#4",
+      "assertion": "gate/runner/tests/test_suppressions.py:935",
+      "successor": "gate/runner/tests/test_suppressions.py:929",
+      "file": "gate/runner/rows/suppressions.py",
+      "find": "    if \"extend\" in top:\n",
+      "replace": "    if \"extended\" in top:\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.RuffPinReadsEveryWaiver.test_a_waiver_in_an_extended_file_is_red"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.RuffPinReadsEveryWaiver.test_a_waiver_in_an_extended_file_is_red"
+      }
+    }
+  ]
+}
