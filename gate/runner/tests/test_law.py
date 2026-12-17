@@ -630,6 +630,9 @@ def manifest(*instruments: dict) -> str:
 
 
 class Instruments(unittest.TestCase):
+    """The manifest's `instruments` key, in its two shapes (a row's and a Go test's), and its LAW Δ lines. An
+    `instrument <id>: <field> <old> → <new>` line is asserted for a scalar field only."""
+
     def test_both_shapes_load(self):
         m = law.load_manifest(manifest(INSTRUMENT_ROW, INSTRUMENT_GO))
         row, go = m.instruments

@@ -495,6 +495,9 @@ def entry_json(**over: str) -> dict:
 
 
 class RegisterSprintAndRef(unittest.TestCase):
+    """Every register entry carries `sprint` and `ref`, checked by `allowlists.sprint_fault` and `allowlists.ref_fault`
+    in the injected context, each fault `deps: <module>: <why>`; a graph node that neither build list selects is red."""
+
     def test_a_good_entry_passes(self):
         self.assertEqual(
             register_faults(
