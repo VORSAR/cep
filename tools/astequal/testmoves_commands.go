@@ -2,6 +2,7 @@ package main
 
 import (
 	"go/ast"
+	"go/token"
 	"go/types"
 	"path"
 	"slices"
@@ -251,8 +252,9 @@ func givesDirectory(info *types.Info, node ast.Node, call *ast.CallExpr) bool {
 	return realDirectories[[2]string{fn.Pkg().Path(), fn.Name()}] || joins && isRealDirectory(info, node, call.Args[0])
 }
 
-// givenValues are the values the declaration node gives the local obj; all is false when it may hold another: it is a
-// parameter, starts empty, takes a part of a value or one of several results, or its address is taken.
+// givenValues are the values the declaration node gives the local obj, "" for one declared with none, as text's is; all
+// is false when it may hold another: it is a parameter, takes a part of a value or one of several results, or its
+// address is taken.
 func givenValues(info *types.Info, node ast.Node, obj types.Object) (values []ast.Expr, all bool) {
 	if !isLocalVar(obj) || slices.Contains(addressed(info, node), obj) {
 		return nil, false
@@ -262,6 +264,10 @@ func givenValues(info *types.Info, node ast.Node, obj types.Object) (values []as
 		if id, ok := n.(*ast.Ident); ok && info.Defs[id] == obj {
 			stores++
 		}
+		if spec, ok := n.(*ast.ValueSpec); ok && len(spec.Values) == 0 && specDeclares(info, spec, obj) {
+			empty := &ast.BasicLit{ValuePos: spec.End(), Kind: token.STRING, Value: `""`}
+			values, paired = append(values, empty), paired+1
+		}
 		stores += len(named(allTargets(n), info.Uses, obj))
 		targets, given := pairedTargets(n)
 		for _, i := range append(named(targets, info.Uses, obj), named(targets, info.Defs, obj)...) {
@@ -270,6 +276,11 @@ func givenValues(info *types.Info, node ast.Node, obj types.Object) (values []as
 		return true
 	})
 	return values, paired > 0 && paired == stores
+}
+
+// specDeclares reports whether the variable declaration spec declares obj.
+func specDeclares(info *types.Info, spec *ast.ValueSpec, obj types.Object) bool {
+	return slices.ContainsFunc(spec.Names, func(id *ast.Ident) bool { return info.Defs[id] == obj })
 }
 
 // allTargets are the places the node n stores to, whatever it stores: an assignment's and a range's.

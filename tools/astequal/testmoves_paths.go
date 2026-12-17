@@ -106,20 +106,19 @@ func directoryRefusals(c *typeCheckedSide, p movedPair, tracked map[string]bool)
 	return slices.Compact(append(refused, nameRefusals(c, p, node, info)...))
 }
 
-// pathOf is the repo path of the node n when it is a path-shaped string literal, or a constant the code opens (one of
-// paths); ok is false for a nil form.
-func (f *pathForm) pathOf(info *types.Info, n ast.Node, paths []ast.Expr) (string, bool) {
+// pathOf is the repo path of the node n when it is a path-shaped string literal, or text the code opens whose value is
+// known (one of paths); ok is false for a nil form.
+func (f *pathForm) pathOf(info *types.Info, n ast.Node, paths openedPaths) (string, bool) {
 	e, ok := n.(ast.Expr)
 	if f == nil || !ok {
 		return "", false
 	}
-	read := slices.Contains(paths, e)
+	open, read := paths[e]
 	if lit, isLit := e.(*ast.BasicLit); isLit {
 		return f.literal(lit, read)
 	}
-	value, isConst := constantText(info, e)
-	if !read || !isConst {
+	if !open.known {
 		return "", false
 	}
-	return f.path(value, true)
+	return f.path(open.value, true)
 }

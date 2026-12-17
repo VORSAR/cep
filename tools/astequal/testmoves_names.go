@@ -21,8 +21,11 @@ var namingObjects = map[[2]string]bool{
 	{"os", "Args"}: true, {"os", "Executable"}: true,
 	{"runtime", "FuncForPC"}: true, {"runtime", "CallersFrames"}: true, {"runtime", "Stack"}: true,
 	{"runtime/debug", "Stack"}: true, {"runtime/debug", "PrintStack"}: true, {"runtime/debug", "ReadBuildInfo"}: true,
-	{"runtime/pprof", "Lookup"}: true,                          // a profile's text names functions, as a stack does
-	{"flag", "CommandLine"}:     true, {"flag", "Usage"}: true, // the command line's flag set is named os.Args[0]
+	{"runtime/pprof", "Lookup"}:   true, // a profile's text names functions, as a stack does
+	{"runtime/pprof", "Profiles"}: true, {"runtime/pprof", ".WriteTo"}: true, {"runtime/pprof", "StartCPUProfile"}: true,
+	{"runtime/pprof", "WriteHeapProfile"}: true,
+	{"runtime/trace", "Start"}:            true, {"runtime/trace", "NewFlightRecorder"}: true,
+	{"flag", "CommandLine"}: true, {"flag", "Usage"}: true, // the command line's flag set is named os.Args[0]
 	{"log", "Lshortfile"}: true, {"log", "Llongfile"}: true, {"log/slog", ".AddSource"}: true,
 	{"testing", "Coverage"}: true, {"testing", ".ArtifactDir"}: true,
 }

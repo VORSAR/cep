@@ -17,7 +17,7 @@ import (
 //   - comments and go/ast's deprecated object links are left out (isUncompared), but for the //go: lines, which follow
 //     the tree (besideText);
 //   - a selector on an imported package name prints as its object alone, since a qualifier comes or goes with a move;
-//   - a path-shaped string literal prints as the path form reads it (when form is set), and any other constant the code
+//   - a string literal that is a path prints as the path form reads it (when form is set), and any other text the code
 //     opens after its path.
 //
 // A spec is printed under its declaration's keyword, which is no part of it, and a constant with its value. An
@@ -49,7 +49,7 @@ type syntaxPrinter struct {
 	b     strings.Builder
 	info  *types.Info
 	form  *pathForm
-	paths []ast.Expr // the constants the code opens
+	paths openedPaths // what the code opens
 }
 
 // text is the printed node.
