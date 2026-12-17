@@ -102,7 +102,7 @@ class Pin(unittest.TestCase):
         self.entry("QB10")["first_seen"] = "S1.1c-1"
         self.assertNames("QB10")
 
-    def test_s1_1c_10_does_not_match_s1_1c_1(self):
+    def test_a_found_cell_with_a_longer_part_number_than_first_seen_is_red(self):
         self.table = self.table.replace("| BA9 | S1.1c-1's review |", "| BA9 | S1.1c-10 review |")
         self.assertNames("BA9")
 
