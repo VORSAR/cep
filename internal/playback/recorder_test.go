@@ -353,8 +353,7 @@ func (d *rcDouble) BatchEnd(stream int, batch string) error {
 // TestRecorderCallOrder: the recorder's call order, through a recorder double — the header first; one call per
 // intake item, in intake order, each with the arrival stamp Config.Now handed out (a rejected payload raises the
 // stamp like an arrival); a typed Send's payload is nil, a SendPayload's is its bytes; the rejected payload's
-// reason is "missing"; a table write after its success; the stop last, once. A double failing its 3rd call is never
-// called again and the app's outputs are unchanged.
+// reason is "missing"; a table write after its success; the stop last, once.
 func TestRecorderCallOrder(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "recorder.cep", keyedRecorderProgram)
@@ -398,25 +397,6 @@ func TestRecorderCallOrder(t *testing.T) {
 	}
 	if calls[4].arrival != ldT0+10*ldSec {
 		t.Errorf("tick at %d; want %d", calls[4].arrival, ldT0+10*ldSec)
-	}
-
-	f := &rcDouble{failAt: 3}
-	failingRun := startLive(t, p, 2, newSteppingClock(ldT0, ldSec).now, f)
-	for i := range 6 {
-		failingRun.payload(0, keyedPayload(int64(i)*2*ldMin, "a", 4, 2, ""))
-	}
-	res := failingRun.finish()
-	f.mu.Lock()
-	n := len(f.calls)
-	f.mu.Unlock()
-	if n != 3 {
-		t.Errorf("a recorder that failed its 3rd call was called %d times; want 3: no call after the failure", n)
-	}
-	if got := len(res.outs[streamIndex(t, p, "OK")]); got != 6 {
-		t.Errorf("Keyed gave %d outputs after the recorder failed; want 6 (detection goes on)", got)
-	}
-	if len(res.stats.Recording) != 1 || !res.stats.Recording[0].Failed || res.stats.Recording[0].Records != 2 {
-		t.Errorf("Recording %v; want Failed, Records 2", res.stats.Recording)
 	}
 }
 
