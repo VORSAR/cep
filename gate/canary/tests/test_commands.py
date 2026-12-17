@@ -11,11 +11,11 @@ import unittest
 
 from gate.canary.candidate import CanaryError
 from gate.canary.tests import support as canary_support
+from gate.canary.tests.support import REPO
 from gate.runner import main
 from gate.toolchain import manifest
 from gate.toolchain.tests import support
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 MANIFEST_ID = (
     "gate.toolchain.tests.test_manifest.Load.test_the_committed_tools_json_loads_in_file_order_for_both_platforms"
 )
