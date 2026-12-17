@@ -21,7 +21,7 @@ import (
 // the body's call, partition recovers it and resets the key, and the router never sees the event, so the process
 // survives. The child process runs the scenario (the body emits on stream 7 of an app with two streams); the parent
 // checks the child exits cleanly and ran this test, so a -test.run pattern that selects nothing cannot pass.
-func TestBkEmitOnUnknownStreamCrashesProcess(t *testing.T) {
+func TestABodysEmitOnAnUnknownStreamLeavesTheProcessRunning(t *testing.T) {
 	if os.Getenv("BK_CHILD") == "emit-unknown-stream" { //nolint:forbidigo // PERMANENT reason="the child-process marker: the child runs the crashing scenario" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 		ctx := rtCeiling(t)
 		r := rtStart(t, runtime.Config{Shards: 1}, keyedEchoApp(t, 0, 7, func(event.Event) error { return nil }))
@@ -31,7 +31,7 @@ func TestBkEmitOnUnknownStreamCrashesProcess(t *testing.T) {
 		rtStats(t, ctx, r)
 		return
 	}
-	cmd := exec.Command(os.Args[0], "-test.run=^TestBkEmitOnUnknownStreamCrashesProcess$", "-test.count=1", "-test.v")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestABodysEmitOnAnUnknownStreamLeavesTheProcessRunning$", "-test.count=1", "-test.v")
 	cmd.Env = append(os.Environ(), "BK_CHILD=emit-unknown-stream") //nolint:forbidigo // PERMANENT reason="the child-process marker: the child inherits the parent environment" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 	out, err := cmd.CombinedOutput()
 	if err != nil {
