@@ -13,9 +13,11 @@ type testCode struct {
 	r      *runReader
 	code   []*runCode
 	has    map[*runCode]bool
-	valued map[string]bool       // the functions the code names other than to call them, by key
-	uses   map[string]*following // how it uses each variable it names, once asked for
-	behind map[string][]string   // a variable → those the code names that may refer to its memory, itself among them
+	valued map[string]bool          // the functions the code names other than to call them, by key
+	uses   map[string]*following    // how it uses each variable it names, once asked for
+	behind map[string][]string      // a variable → those the code names that may refer to its memory, itself among them
+	calls  map[token.Pos][]calledAt // a function, by where it is declared → the calls of it, once asked for
+	byName map[string][]calledAt    // a method's name → the calls of an interface's method of that name
 }
 
 func newTestCode(r *runReader, test string) *testCode {
@@ -67,11 +69,11 @@ func (tc *testCode) follow(v string) *following {
 	if f := tc.uses[v]; f != nil {
 		return f
 	}
-	f := &following{tc: tc, v: v, seen: map[step]bool{}}
+	f := &following{tc: tc, v: v, funcs: tc.r.functionsOf(v), seen: map[holder]bool{}}
 	tc.uses[v] = f
 	for _, rc := range tc.code {
 		for _, id := range rc.vars[v] {
-			f.use(rc, tc.r.useOf(rc, id, ""), false)
+			f.use(rc, tc.r.useOf(rc, id, held{funcs: f.funcs}))
 		}
 	}
 	for len(f.queue) > 0 {
@@ -86,33 +88,26 @@ func (tc *testCode) follow(v string) *following {
 type following struct {
 	tc     *testCode
 	v      string
-	seen   map[step]bool
-	queue  []step
+	funcs  functionKind // the functions it holds
+	seen   map[holder]bool
+	queue  []holder
 	writes []*valueUse
 }
 
-// step is a holder the value comes to; byTest, through the code of a test file.
-type step struct {
-	holder
-	byTest bool
-}
-
-// use takes in one use of the value in rc, to which it came byTest or not. A use that is not understood is left to
-// production code when the value never was in a test's hands: what that code is seen to write is all that counts.
-func (f *following) use(rc *runCode, use *valueUse, byTest bool) {
+// use takes in one use of the value in rc.
+func (f *following) use(rc *runCode, use *valueUse) {
 	if f.tc.r.varTypes[f.v] == nil {
 		f.useOutside(rc, use)
 		return
 	}
-	byTest = byTest || rc.isTest
-	if use.runs && byTest && f.tc.r.madeByCall[f.v] {
+	if use.runs && f.funcs == keepState {
 		f.wrote(rc, &valueUse{how: "runs a function that a call made"})
 	}
-	if use.how != "" && (byTest || !use.unsure) {
+	if use.how != "" {
 		f.wrote(rc, use)
 	}
 	for _, h := range use.to {
-		f.comesTo(step{h, byTest})
+		f.comesTo(h)
 	}
 }
 
@@ -124,13 +119,13 @@ func (f *following) useOutside(rc *runCode, use *valueUse) {
 	}
 	for _, h := range use.to {
 		if h.rc == rc && h.kind == heldValue {
-			f.comesTo(step{holder: h})
+			f.comesTo(h)
 		}
 	}
 }
 
 // comesTo has the value followed on from next, once, when the test may run the code there.
-func (f *following) comesTo(next step) {
+func (f *following) comesTo(next holder) {
 	if !f.seen[next] && f.tc.has[next.rc] {
 		f.seen[next] = true
 		f.queue = append(f.queue, next)
@@ -157,51 +152,95 @@ func (f *following) writing(v string) string {
 }
 
 // hold follows the value from the holder h to each use of it.
-func (f *following) hold(h step) {
-	again := func(rc *runCode, e ast.Expr) { f.use(rc, f.tc.r.useOf(rc, e, h.part), h.byTest) }
+func (f *following) hold(h holder) {
+	again := func(rc *runCode, e ast.Expr) { f.use(rc, f.tc.r.useOf(rc, e, h.held)) }
 	switch h.kind {
 	case heldValue:
 		for _, id := range h.rc.locals[h.at] {
 			again(h.rc, id)
 		}
+		f.returned(h)
 	case heldResults:
 		f.calls(h, func(rc *runCode, x *ast.CallExpr) { again(rc, x) })
 	case heldByFunc:
 		f.given(h)
+	case heldBehind:
+		f.behind(h)
+	case heldByArgs:
+		f.behindArgs(h)
 	}
 }
 
-// calls does do for each call in the code that may run h's function. One it gives as a value may be called anywhere.
-func (f *following) calls(h step, do func(*runCode, *ast.CallExpr)) {
+// returned follows the value from the local h when it is one of the named results of its function, or of a function
+// literal, whose calls are not known.
+func (f *following) returned(h holder) {
+	switch isLit, isResult := h.rc.results[h.at]; {
+	case isLit:
+		f.unsure(h, "returns it from a function literal")
+	case isResult:
+		f.comesTo(holder{rc: h.rc, kind: heldResults, held: h.held})
+	}
+}
+
+// calls does do for each call in the code that may run h's function. One it gives as a value may be called anywhere,
+// and so may a method that a library calls.
+func (f *following) calls(h holder, do func(*runCode, *ast.CallExpr)) {
 	fn := h.rc.obj.(*types.Func)
-	if f.tc.valued[f.tc.r.k.key(fn)] {
-		f.unsure(h, "gives the function "+codeName(fn)+", which returns it, as a value")
+	isValue, how := f.tc.valued[f.tc.r.k.key(fn)], ""
+	switch {
+	case isValue:
+		how = "gives the function " + codeName(fn) + ", which returns it, as a value"
+	case fn.Signature().Recv() != nil && slices.Contains(calledMethods, fn.Name()):
+		how = "has the method " + codeName(fn) + ", which a library may call"
+	}
+	if how != "" && h.by != nil {
+		f.lost(h)
+	} else if how != "" {
+		f.unsure(h, how)
+	}
+	if isValue {
 		return
 	}
-	for _, from := range f.tc.code {
-		for _, x := range from.calls {
-			if called := callee(from.info, x); called != nil && (called.Origin().Pos() == fn.Pos() ||
-				isInterfaceMethod(called) && mayImplement(fn, called)) {
-				do(from, x)
+	for _, call := range f.tc.callsOf(fn) {
+		do(call.rc, call.x)
+	}
+}
+
+// callsOf are the calls in the code that may run the module function fn.
+func (tc *testCode) callsOf(fn *types.Func) []calledAt {
+	if tc.calls == nil {
+		tc.calls, tc.byName = map[token.Pos][]calledAt{}, map[string][]calledAt{}
+		for _, rc := range tc.code {
+			for _, call := range rc.named {
+				if isInterfaceMethod(call.fn) {
+					tc.byName[call.fn.Name()] = append(tc.byName[call.fn.Name()], call)
+				} else {
+					tc.calls[call.fn.Origin().Pos()] = append(tc.calls[call.fn.Origin().Pos()], call)
+				}
 			}
 		}
 	}
+	calls := tc.calls[fn.Pos()]
+	for _, call := range tc.byName[fn.Name()] {
+		if mayImplement(fn, call.fn) {
+			calls = append(slices.Clip(calls), call)
+		}
+	}
+	return calls
 }
 
-// unsure is use of a use that is not understood.
-func (f *following) unsure(h step, how string) {
-	f.use(h.rc, &valueUse{how: how, unsure: true}, h.byTest)
-}
+// unsure records a use in h's code that this check does not understand.
+func (f *following) unsure(h holder, how string) { f.use(h.rc, &valueUse{how: how}) }
 
 // given follows the value to the functions the local or the parameter h holds: those the code gives it, and those each
 // call of its function does.
-func (f *following) given(h step) {
+func (f *following) given(h holder) {
 	giveTo := func(rc *runCode, fn ast.Expr) {
-		w := &useWalk{r: f.tc.r, rc: rc, use: &valueUse{}}
+		w := &useWalk{r: f.tc.r, rc: rc, use: &valueUse{}, held: h.held, own: true}
 		w.give(fn, fn)
-		f.use(rc, w.use, h.byTest)
+		f.use(rc, w.use)
 	}
-	f.args(h, giveTo)
+	f.args(h, func(rc *runCode, fn ast.Expr, _ bool) { giveTo(rc, fn) }, giveTo)
 	values, all := h.rc.sources(h.at)
 	if !all {
 		f.unsure(h, "hands it to the function "+h.rc.locals[h.at][0].Name+", which may be any")
@@ -211,26 +250,57 @@ func (f *following) given(h step) {
 	}
 }
 
-// args does do for each argument the calls in the code give h, when it is a parameter of its function.
-func (f *following) args(h step, do func(*runCode, ast.Expr)) {
+// args does do for each argument the calls in the code give h, when it is a parameter of its function, packed when in a
+// slice the call makes; or doRecv for what they call the method of, when h is its receiver.
+func (f *following) args(h holder, do func(rc *runCode, arg ast.Expr, packed bool), doRecv func(*runCode, ast.Expr)) {
 	fn, isFunc := h.rc.obj.(*types.Func)
-	if !isFunc {
+	if !isFunc || !h.rc.params[h.at] {
 		return
 	}
-	params := fn.Signature().Params()
-	for i := range params.Len() {
-		if params.At(i).Pos() != h.at {
-			continue
+	if recv := fn.Signature().Recv(); recv != nil && recv.Pos() == h.at {
+		f.calls(h, func(rc *runCode, x *ast.CallExpr) { f.receiver(h, rc, x, do, doRecv) })
+		return
+	}
+	i, isMany := paramAt(fn, h.at)
+	f.calls(h, func(rc *runCode, x *ast.CallExpr) {
+		args := x.Args[receivers(rc, x):]
+		if len(args) == 1 && isTuple(rc.info.TypeOf(args[0])) {
+			f.unsure(h, "gives "+codeName(fn)+" the results of "+types.ExprString(args[0]))
+			return
 		}
-		f.calls(h, func(rc *runCode, x *ast.CallExpr) {
-			args := x.Args[receivers(rc, x):]
-			if len(args) == 1 && isTuple(rc.info.TypeOf(args[0])) {
-				f.unsure(h, "gives "+codeName(fn)+" the results of "+types.ExprString(args[0]))
-			}
-			for j := i; j < len(args) && (j == i || fn.Signature().Variadic() && i == params.Len()-1); j++ {
-				do(rc, args[j])
-			}
-		})
+		if !isMany {
+			args = args[:i+1]
+		}
+		for _, arg := range args[i:] {
+			do(rc, arg, isMany && !x.Ellipsis.IsValid())
+		}
+	})
+}
+
+// paramAt is the index of fn's parameter declared at at, which isMany when it gets a variable number of arguments.
+func paramAt(fn *types.Func, at token.Pos) (i int, isMany bool) {
+	params := fn.Signature().Params()
+	i = slices.IndexFunc(slices.Collect(params.Variables()), func(p *types.Var) bool { return p.Pos() == at })
+	return i, fn.Signature().Variadic() && i == params.Len()-1
+}
+
+// receiver does do for the receiver that rc's call x gives h's method as its own type is, or doRecv for the value whose
+// address it gives.
+func (f *following) receiver(h holder, rc *runCode, x *ast.CallExpr, do func(*runCode, ast.Expr, bool),
+	doRecv func(*runCode, ast.Expr)) {
+	sel, _ := ast.Unparen(x.Fun).(*ast.SelectorExpr)
+	recv := h.rc.obj.(*types.Func).Signature().Recv().Type()
+	switch {
+	case sel == nil || rc.info.Selections[sel] == nil || len(rc.info.Selections[sel].Index()) > 1:
+		f.unsure(h, "calls "+types.ExprString(x.Fun)+", a method of an embedded type")
+	case rc.info.Selections[sel].Kind() == types.MethodExpr:
+		do(rc, x.Args[0], false)
+	case isPointer(recv) == isPointer(rc.info.TypeOf(sel.X)), types.IsInterface(rc.info.TypeOf(sel.X)):
+		do(rc, sel.X, false)
+	case isPointer(recv):
+		doRecv(rc, sel.X)
+	default:
+		f.unsure(h, "calls "+types.ExprString(x.Fun)+" on what a pointer leads to")
 	}
 }
 

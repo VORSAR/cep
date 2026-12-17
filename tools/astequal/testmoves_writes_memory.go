@@ -106,23 +106,25 @@ func isLocalVar(obj types.Object) bool {
 }
 
 // holdsReferences reports a type whose values may name memory others hold: a pointer, a slice, a map, a channel, an
-// interface, a function, or an array, a struct or a tuple holding one.
-func holdsReferences(t types.Type) bool {
+// interface, a function when funcs is set, or an array, a struct or a tuple holding one.
+func holdsReferences(t types.Type, funcs bool) bool {
 	switch u := t.Underlying().(type) {
+	case *types.Signature:
+		return funcs
 	case *types.Basic:
 		return u.Kind() == types.UnsafePointer
 	case *types.Array:
-		return holdsReferences(u.Elem())
+		return holdsReferences(u.Elem(), funcs)
 	case *types.Struct:
 		for f := range u.Fields() {
-			if holdsReferences(f.Type()) {
+			if holdsReferences(f.Type(), funcs) {
 				return true
 			}
 		}
 		return false
 	case *types.Tuple:
 		for v := range u.Variables() {
-			if holdsReferences(v.Type()) {
+			if holdsReferences(v.Type(), funcs) {
 				return true
 			}
 		}
@@ -133,7 +135,7 @@ func holdsReferences(t types.Type) bool {
 
 // holdsMemory reports a type whose values may hold a variable's memory: not the handles every test passes on. An error
 // may hold some, which only code that asserts its type reaches (mentioned).
-func holdsMemory(t types.Type) bool { return holdsReferences(t) && !isHandle(t) }
+func holdsMemory(t types.Type) bool { return held{}.in(t) }
 
 // isHandle reports a type whose values tests hand on to every helper beside any variable, as no code changes what one
 // holds: a time, the files built in, a type, and what package testing and the parser's library make, behind a pointer
@@ -258,10 +260,12 @@ func (r *runReader) isOnce(obj types.Object) bool {
 	}
 	value := r.values[varName(obj)]
 	call, isCall := ast.Unparen(value.expr).(*ast.CallExpr)
-	if !isCall {
-		return false
-	}
-	fn := callee(value.info, call)
+	return isCall && isOnceCall(value.info, call)
+}
+
+// isOnceCall reports a call of sync.OnceFunc, OnceValue or OnceValues.
+func isOnceCall(info *types.Info, call *ast.CallExpr) bool {
+	fn := callee(info, call)
 	return fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == "sync" && strings.HasPrefix(fn.Name(), "Once")
 }
 
@@ -294,7 +298,7 @@ func addressed(info *types.Info, body ast.Node) []types.Object {
 				operand = x.X
 			}
 		case *ast.SelectorExpr:
-			if sel := info.Selections[x]; sel != nil && sel.Kind() == types.MethodVal && !isPointer(sel.Recv()) {
+			if byPointer(info.Selections[x]) {
 				operand = x.X
 			}
 		}

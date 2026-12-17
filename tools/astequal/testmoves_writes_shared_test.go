@@ -95,7 +95,7 @@ func Mark(err error) {
 
 // sharedImports are the packages the cases name, as code names what they hold.
 const sharedImports = "bytes. context. encoding/binary. encoding/json. errors. example.com/m/prod. flag. fmt. iter. log. maps. " +
-	"net/http. os. os/exec. regexp. runtime. runtime/debug. slices. " +
+	"net/http. os. os/exec. regexp. runtime. runtime/debug. slices. strings. " +
 	onceName + ". " + onceName + "/atomic. testing. time."
 
 // onceName is the name of the package that holds OnceValue, spelled in two parts: it is also a name that a planned move
@@ -122,7 +122,7 @@ func sharedFile(pkg, decls string) string {
 func sharedOutcome(t *testing.T, tc sharedCase) renameOutcome {
 	t.Helper()
 	testA := "func TestA(t *testing.T) {\n" + tc.body + "\n}"
-	both := []string{"p/p.go", "package p\n", "q/q.go", "package q\n", "prod/prod.go", prodFile,
+	both := []string{"p/p.go", "package p\n", "q/q.go", "package q\n", "prod/prod.go", prodFile, "prod/table.go", prodTable,
 		"p/d_test.go", sharedFile("p", tc.decls),
 		"p/z_test.go", sharedFile("p", "func TestB(t *testing.T) {\n"+tc.reader+"\n}")}
 	var copies []pathMove
@@ -264,7 +264,7 @@ func TestMoveOfATestGivingASharedVariableAwayIsRefused(t *testing.T) {
 		{"a literal's named result", fake, "get := func() (f *fake) { f = shared; return }; get().n = 2", read, "p.shared",
 			"returns it from a function literal"},
 		{"a map's key", fake, "m := map[*fake]bool{}; m[shared] = true\n\tfor f := range m { f.n = 2 }", read, "p.shared",
-			"puts shared in m"},
+			"writes through f"},
 		{"a panic", fake, "defer func() { recover().(*fake).n = 2 }(); panic(shared)", read, "p.shared", "calls panic on shared"},
 		{"a channel", fake, "c := make(chan *fake, 1); c <- shared; (<-c).n = 2", read, "p.shared",
 			"uses shared in a way this check does not follow"},
@@ -277,7 +277,7 @@ func TestMoveOfATestGivingASharedVariableAwayIsRefused(t *testing.T) {
 		{"a converted function", fake + "type visit func(*fake)\nfunc give(f *fake, v visit) { v(f) }\n",
 			"give(shared, visit(func(f *fake) { f.n = 2 }))", "_ = give; _ = shared", "p.shared", "writes through f"},
 		{"a method in parentheses", fake, "(shared.Add)(1)", read, "p.shared", "writes through f"},
-		{"a copy of references", list, "c := make([]*fake, 1); copy(c, shared); c[0].n = 2", read, "p.shared", "puts shared in c"},
+		{"a copy of references", list, "c := make([]*fake, 1); copy(c, shared); c[0].n = 2", read, "p.shared", "writes through c[0]"},
 		{"an embedded pointer", fake, "o := struct{ *fake; k int }{shared, 1}; o.n = 2", read, "p.shared", "writes through o"},
 		{"an error set elsewhere", "type myErr struct{ n int }\nfunc (e *myErr) Error() string { return \"e\" }\n" +
 			"var shared error = &myErr{1}\n", "to := new(*myErr); _ = errors.As(shared, to); (*to).n = 2", read, "p.shared",
