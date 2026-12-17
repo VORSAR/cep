@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(astequal): the tests of renamed fields that json, fmt or reflect reads are reflective_fields_test.go",
+  "reshapes": [
+    {
+      "dir": "tools/astequal",
+      "from": [
+        "design_reflective_test.go"
+      ],
+      "to": [
+        "reflective_fields_test.go"
+      ]
+    }
+  ]
+}
