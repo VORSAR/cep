@@ -1056,13 +1056,13 @@ class Names(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(self.faults(path), [])
 
-    def test_only_a_support_module_may_leave_out_the_sub_package_of_its_module(self):
+    def test_a_name_leaving_out_the_sub_package_of_its_module_is_named(self):
         self.assertIn("gate/runner/rows/pytests.py", TREE)
-        self.assertEqual(self.faults("gate/runner/tests/support_pytests.py"), [])
-        self.assertEqual(
-            self.faults(path := "gate/runner/tests/test_pytests.py"),
-            [f"name {path}: pytests names no module of gate/runner and no listed topic"],
-        )
+        for path in ("gate/runner/tests/support_pytests.py", "gate/runner/tests/test_pytests.py"):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    self.faults(path), [f"name {path}: pytests names no module of gate/runner and no listed topic"]
+                )
 
     def test_support_module_named_for_no_module_or_topic_is_named(self):
         for path, stem, pkg in (
