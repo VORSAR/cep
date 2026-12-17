@@ -1462,6 +1462,108 @@ class UnlistedReaderTest(unittest.TestCase):
                 )
                 self.assertEqual(code, want, lines)
 
+    PRODUCT = {
+        "gate/zz/prod.py": "def drive(item):\n    return getattr(item, 'test_' + 'one')\n\n\n"
+        "class Store:\n    def keep(self, item):\n        return getattr(item, 'test_' + 'one')\n"
+    }
+
+    def _given(self, call: str, top: str = "", tail: str = "") -> tuple[int, list[str]]:
+        before = PAIR.replace("import unittest\n", "import functools\nimport unittest\n\nfrom gate.zz import prod\n")
+        before = before.replace(UNLISTED, call).replace("class OneTest", top + "class OneTest") + tail
+        after = before.replace(LISTED, "self.assertTrue(2)")
+        return _verdict({A: before, **self.PRODUCT}, {A: after, **self.PRODUCT}, _changed(f"py:{MA}.OneTest.test_one"))
+
+    def test_product_code_given_the_test_in_any_way_may_run_any(self) -> None:
+        check = "def check(case):\n    prod.drive(case)\n\n\n"
+        for name, case in {
+            "in a tuple": ("prod.drive((self,))",),
+            "in a table": ("prod.drive({'case': self})",),
+            "spread": ("prod.drive(*[self])",),
+            "by a helper": ("check(self)", check),
+            "by a helper of the helper": ("outer(self)", check + "def outer(test):\n    check(case=test)\n\n\n"),
+            "by a helper, second": ("pair(1, self)", "def pair(n, case):\n    prod.drive([n, case])\n\n\n"),
+            "by a helper, from the rest": ("rest(1, self)", "def rest(*items):\n    prod.drive(items)\n\n\n"),
+            "by a method": ("self.hand(self)", "", "\n    def hand(self, case):\n        prod.drive(case)\n"),
+            "by a local function": ("def go(case):\n            prod.drive(case)\n\n        go(self)",),
+            "by a lambda": ("(lambda case: prod.drive(case))(self)",),
+            "under another name": ("case = self\n        prod.drive(case)",),
+            "from a list": ("cases = []\n        cases.append(self)\n        prod.drive(cases)",),
+            "from a loop": ("for case in (self,):\n            prod.drive(case)",),
+            "by a partial": ("functools.partial(prod.drive, self)()",),
+            "by unittest": ("self.addCleanup(prod.drive, self)",),
+            "to a method": ("prod.Store().keep(self)",),
+            "by a function it is given": ("run(prod.drive, self)", "def run(go, case):\n    go(case)\n\n\n"),
+            "from a table of functions": ("GO['a'](self)", "GO = {'a': prod.drive}\n\n\n"),
+            "by a function given back": ("made()(self)", "def made():\n    return prod.drive\n\n\n"),
+            "under a name of the module": ("go(self)", "go = prod.drive\n\n\n"),
+            "as a member": ("self.go()", "", "\n    go = prod.drive\n"),
+            "as a property": ("self.go", "", "\n    go = property(prod.drive)\n"),
+            "from a property": ("prod.drive(self.me)", "", "\n    @property\n    def me(self):\n        return self\n"),
+            "from a property made by a call": (
+                "prod.drive(self.me)",
+                "",
+                "\n    me = property(lambda self: self)\n",
+            ),
+            "from what a function gives": ("prod.drive(next(iter([lambda: self]))())",),
+            "under a name it is set to": (
+                "world = World()\n        setattr(world, 'case', self)\n        world.run()",
+                "class World:\n    case = None\n\n    def run(self):\n        prod.drive(self.case)\n\n\n",
+            ),
+            "kept in a fixture": (
+                "World(self).run()",
+                "class World:\n    def __init__(self, case):\n        self.case = case\n\n"
+                "    def run(self):\n        prod.drive(self.case)\n\n\n",
+            ),
+            "given back by a helper": (
+                "prod.drive(wrap(self))",
+                "def wrap(case):\n    return [case]\n\n\n",
+            ),
+        }.items():
+            with self.subTest(name):
+                code, lines = self._given(*case)
+                self.assertEqual(code, 1, lines)
+                self.assertIn("may run it: it gives a test to product code", lines[0])
+
+    def test_product_code_given_what_a_test_owns_runs_none(self) -> None:
+        for name, case in {
+            "a value of the test": ("self.n = [1]\n        prod.drive(self.n)",),
+            "a method's result": ("prod.drive(self.count())", "", "\n    def count(self):\n        return 1\n"),
+            "a helper's other argument": (
+                "pair(1, self)",
+                "def pair(n, case):\n    prod.drive(n)\n    case.n = n\n\n\n",
+            ),
+            "a helper's result": (
+                "prod.drive(make(self))",
+                "def make(case):\n    case.n = 1\n    return [case.n]\n\n\n",
+            ),
+            "a helper given no test": ("check(1)", "def check(case):\n    prod.drive(case)\n\n\n"),
+            "text about it": ("prod.drive(str(self))",),
+            "a member that is no function": ("self.fail()", "", "\n    size = prod.drive.__name__\n"),
+            "a function beside a test given to none": (
+                "check(self, prod.drive)",
+                "def check(case, go):\n    case.n = go([1])\n\n\n",
+            ),
+        }.items():
+            with self.subTest(name):
+                code, lines = self._given(*case)
+                self.assertEqual(code, 0, lines)
+
+    def test_a_fixtures_method_given_the_test_looks_up_on_it(self) -> None:
+        """A fixture's own parameter is an instance of it, unless the method is called with another object."""
+        box = "class Box:\n    def get(self, name):\n        return getattr(self, 'test_' + name)\n\n\n"
+        for call, tail in (
+            ("Box.get(self, 'one')()", ""),
+            ("functools.partial(Box.get, self)('one')()", ""),
+            ("self.get('one')()", "\n    get = Box.get\n"),
+            ("{'a': Box.get}['a'](self, 'one')()", ""),
+            ("made()(self, 'one')()", "\n\ndef made():\n    return Box.get\n"),
+            ("Heir.look(self)", "\n\nclass Heir(Box):\n    def look(self):\n        super().get('one')()\n"),
+        ):
+            with self.subTest(call):
+                code, lines = self._given(call, box, tail)
+                self.assertEqual(code, 1, lines)
+                self.assertIn(f"{MA}.Box.get ({A}:9) may run it: it looks up a name it makes", lines[0])
+
     def test_a_changed_helper_no_listed_test_reaches_is_unequal(self) -> None:
         before = PAIR.replace("class OneTest", "def spare():\n    return 1\n\n\nclass OneTest")
         after = before.replace("return 1", "return 2").replace(LISTED, "self.assertTrue(2)")

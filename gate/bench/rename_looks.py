@@ -61,24 +61,24 @@ def first_parameter(function: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambd
     return next((argument.arg for argument in (*function.args.posonlyargs, *function.args.args)), "")
 
 
-def _given(target: ast.expr, value: ast.expr | None) -> Iterator[tuple[ast.expr, ast.expr | None]]:
+def given(target: ast.expr, value: ast.expr | None) -> Iterator[tuple[ast.expr, ast.expr | None]]:
     """Each part of an assignment's target with the expression it takes; None where that is not one expression."""
     match target, value:
         case ((ast.Tuple(elts=targets) | ast.List(elts=targets)), (ast.Tuple(elts=values) | ast.List(elts=values))) if (
             len(targets) == len(values) and not any(isinstance(e, ast.Starred) for e in (*targets, *values))
         ):
             for part, item in zip(targets, values, strict=True):
-                yield from _given(part, item)
+                yield from given(part, item)
         case ((ast.Tuple(elts=targets) | ast.List(elts=targets)), _):
             for part in targets:
-                yield from _given(part, None)
+                yield from given(part, None)
         case ast.Starred(value=part), _:
-            yield from _given(part, None)
+            yield from given(part, None)
         case _:
             yield target, value
 
 
-def _local_values(node: ast.AST) -> dict[str, list[ast.expr | None]]:
+def local_values(node: ast.AST) -> dict[str, list[ast.expr | None]]:
     """Each name a function of a node binds, or one inside it, with every value it takes there; None stands for what is
     not followed: a caller's argument, a loop's item, what a `with` gives."""
     found: dict[str, list[ast.expr | None]] = {}
@@ -87,7 +87,7 @@ def _local_values(node: ast.AST) -> dict[str, list[ast.expr | None]]:
         pairs: list[tuple[ast.expr, ast.expr | None]] = []
         match inner:
             case ast.Assign(targets=targets, value=value):
-                pairs = [pair for target in targets for pair in _given(target, value)]
+                pairs = [pair for target in targets for pair in given(target, value)]
             case ast.AnnAssign(target=target, value=value) if value is not None:
                 pairs = [(target, value)]
             case ast.NamedExpr(target=target, value=value):
@@ -134,13 +134,23 @@ class Looks:
     ) -> None:
         self.hierarchy, self.references, self.nodes, self.brings = hierarchy, references, nodes, brings
         self.tests = tests  # the classes unittest runs, and each that one of them derives from, by key
-        self._values: dict[int, dict[str, list[ast.expr | None]]] = {}  # a node, by id -> _local_values
+        self._product_methods: frozenset[str] | None = None
+        self._read: dict[tuple[int, object], object] = {}  # a node, by id, and a function -> what it gives for it
+
+    def cached[T](self, node: ast.AST, read: Callable[[ast.AST], T]) -> T:
+        """read(node), read once."""
+        if (id(node), read) not in self._read:
+            self._read[id(node), read] = read(node)
+        return self._read[id(node), read]
+
+    def local_values(self, node: ast.AST) -> dict[str, list[ast.expr | None]]:
+        return self.cached(node, local_values)
 
     def is_apart(self, module: str, node: ast.AST, value: ast.expr, seen: frozenset[str] = frozenset()) -> bool:
         """Whether an expression in a node is known to give an object that is no test and no test's class: a module, a
         class no test derives from, an instance of one, what product code defines or gives, a literal, or a name that
         takes only such values. What product code was given a test may give it back; that use is counted where the test
-        is handed over."""
+        is handed over. seen are the names that are not: each that holds a test here, and each that is being judged."""
         match value:
             case ast.Constant() | ast.JoinedStr() | ast.Tuple() | ast.List() | ast.Set() | ast.Dict():
                 return True
@@ -160,20 +170,15 @@ class Looks:
         if isinstance(reference, rename_scopes.Binding) and reference.holder < 0:
             return not rename_reach.is_judged(reference.module) or self._is_fixture(reference)
         if isinstance(reference, rename_scopes.Binding) and isinstance(value, ast.Name):
+            values = self.local_values(node).get(value.id, [None])
             receiver = self.hierarchy.receiver_class(reference)
-            if receiver is not None and self._values_of(node).get(value.id) == [None]:
-                return self._is_fixture(receiver)
-            values = self._values_of(node).get(value.id, [None])
+            if receiver is not None and values == [None]:
+                return value.id not in seen and self._is_fixture(receiver)
             return value.id not in seen and all(
                 v is not None and self.is_apart(module, node, v, seen | {value.id}) for v in values
             )
         outside = self.brings.named_outside(module, value)
         return outside is not None and isinstance(outside[0], types.ModuleType)
-
-    def _values_of(self, node: ast.AST) -> dict[str, list[ast.expr | None]]:
-        if id(node) not in self._values:
-            self._values[id(node)] = _local_values(node)
-        return self._values[id(node)]
 
     def _makes_what_is_apart(self, module: str, func: ast.expr) -> bool:
         """Whether a call gives what is_apart knows: an instance of a class that leaves its making to Python, or what
@@ -200,9 +205,36 @@ class Looks:
         if isinstance(value, ast.Lambda):
             return [value]
         named = self.hierarchy.denoted(module, value, self.references(module).get(value))
-        objects = [n for n in named if isinstance(n, rename_scopes.Binding) and n.holder < 0]
-        found = [node for n in objects for node in self.nodes(f"{n.module}:{'.'.join((*n.scope, n.name))}")]
-        return [node for node in found if isinstance(node, FUNCTIONS)]
+        return [f for n in named if isinstance(n, rename_scopes.Binding) for f in self.object_functions(n)]
+
+    def object_functions(self, one: rename_scopes.Binding) -> list[Function]:
+        """The defs of a module-level name or a class's member."""
+        nodes = self.nodes(f"{one.module}:{'.'.join((*one.scope, one.name))}") if one.holder < 0 else []
+        return [node for node in nodes if isinstance(node, FUNCTIONS)]
+
+    def product_methods(self) -> frozenset[str]:
+        """The name of each method a product class has."""
+        if self._product_methods is None:
+            trees = [m.tree for name, m in self.hierarchy.index.items() if not rename_reach.is_judged(name)]
+            classes = (n for tree in trees for n in ast.walk(tree) if isinstance(n, ast.ClassDef))
+            self._product_methods = frozenset(m.name for c in classes for m in c.body if isinstance(m, FUNCTIONS))
+        return self._product_methods
+
+    def is_product_function(self, module: str, value: ast.expr) -> bool:
+        """Whether a value names a def or a class of product code."""
+        named = self.hierarchy.denoted(module, value, self.references(module).get(value))
+        product = [n for n in named if isinstance(n, rename_scopes.Binding) and not rename_reach.is_judged(n.module)]
+        return any(self.object_functions(n) or self.hierarchy.is_class(n) for n in product)
+
+    def bound_values(self, cls: ast.ClassDef) -> list[tuple[ast.stmt, ast.expr]]:
+        """What a class body binds that takes an instance of the class, or the class, as its first argument if it is a
+        function, with its statement: `get = Box.get`, `n = property(get)`, and not what it makes static."""
+        static = rename_scopes.made_by(cls, "staticmethod")
+        found: list[tuple[ast.stmt, ast.expr]] = []
+        for statement in (s for s in cls.body if isinstance(s, (ast.Assign, ast.AnnAssign)) and s.value is not None):
+            values = statement.value.args if isinstance(statement.value, ast.Call) else [statement.value]
+            found += [(statement, value) for value in values if not any(value is one for one in static)]
+        return found
 
     def class_methods(self, cls: str) -> list[Function]:
         """The functions that hold a class under their first parameter, the one at a key: its class methods, each made
@@ -218,13 +250,15 @@ class Looks:
                 found += self.functions(module, given)
         return found
 
-    def names_read(self, key: str, node: ast.AST, holding: Collection[Function]) -> dict[str, Read]:
+    def names_read(
+        self, key: str, node: ast.AST, holding: Collection[Function], held: Collection[str] = ()
+    ) -> dict[str, Read]:
         """Each name a node of the object at key may read on an object whose class the proof does not follow, with its
         first read: an attribute's, a class pattern's, one that a string spells (`getattr(self, "verify")`,
         `"{0.want}".format(self)`), and ANY_NAME for a name that is made as it runs and for a read of every name an
         object has (ANY_IN_PRODUCT in product code). In test code an object's class as a value is one too: called with
         a test's name, `type(self)(name)`, it makes the case that runs that test. holding are the functions whose first
-        parameter is the class."""
+        parameter is the class, held the names that may hold a test here."""
         module = key.partition(":")[0]
         is_test = rename_reach.is_judged(module)
         looked_at = _looked_at(node) if is_test else set()
@@ -234,7 +268,7 @@ class Looks:
         found: dict[str, Read] = {}
 
         def is_open(value: ast.expr) -> bool:
-            return not is_test or not self.is_apart(module, node, value)
+            return not is_test or not self.is_apart(module, node, value, frozenset(held))
 
         for inner in ast.walk(node):
             names: list[str] = []
