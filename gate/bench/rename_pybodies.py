@@ -46,13 +46,20 @@ def object_node(index: Mapping[str, rename_scopes.PyModule], key: str) -> ast.st
     return node
 
 
-def _bindings(body: list[ast.stmt]) -> dict[str, list[ast.stmt]]:
-    """Each name a body's defs, classes and assignments bind, mapped to every statement that binds it, in order."""
+def _bindings(scope: ast.Module | ast.ClassDef) -> dict[str, list[ast.stmt]]:
+    """Each name the defs, classes and assignments of a module or a class bind, mapped to every statement that binds it,
+    in order. A class's import binds a member of it; a module's only passes on an object of another module."""
     found: dict[str, list[ast.stmt]] = {}
-    for statement in body:
-        for name in definitions([statement]):
+    for statement in scope.body:
+        for name in _members([statement]) if isinstance(scope, ast.ClassDef) else definitions([statement]):
             found.setdefault(name, []).append(statement)
     return found
+
+
+def _members(body: list[ast.stmt]) -> list[str]:
+    """Each name statements of a class body bind, an import's too."""
+    imports = [s for s in body if isinstance(s, (ast.Import, ast.ImportFrom))]
+    return sorted({*definitions(body), *(name for s in imports for name in _import_names(s))})
 
 
 def root_key(index: Mapping[str, rename_scopes.PyModule], root: str) -> str:
@@ -98,7 +105,7 @@ class _Reach:
                 bodies = [s for s in scopes if isinstance(s, (ast.Module, ast.ClassDef))]
                 for scope in bodies:
                     if id(scope) not in self._bound:
-                        self._bound[id(scope)] = _bindings(scope.body)
+                        self._bound[id(scope)] = _bindings(scope)
                 scopes = [s for scope in bodies for s in self._bound[id(scope)].get(part, [])]
             self._nodes[key] = scopes
         return self._nodes[key]
@@ -128,16 +135,17 @@ class _Reach:
             self._handed[id(node)] = [(target, n.lineno) for n, target in targets if id(n) not in read_on]
         return self._handed[id(node)]
 
-    def _targets(self, module: str, node: ast.AST) -> list[tuple[ast.expr, str]]:
+    def _targets(self, module: str, node: ast.AST) -> list[tuple[ast.AST, str]]:
         """Each reference inside a node to an object of the index, with the object's key, in source order."""
-        found, either = self.references(module), self.hierarchy.either(module)
-        targets: list[tuple[ast.expr, str]] = []
-        for inner in (n for n in ast.walk(node) if isinstance(n, ast.expr)):
-            for reference in (found.get(inner), either.get(inner)):
-                if isinstance(reference, rename_scopes.Binding) and reference.holder < 0:
-                    target = f"{reference.module}:{'.'.join((*reference.scope, reference.name))}"
-                    if self.nodes(target):
-                        targets.append((inner, target))
+        found = self.references(module)
+        targets: list[tuple[ast.AST, str]] = []
+        for inner in ast.walk(node):
+            if isinstance(inner, (ast.Name, ast.Attribute, ast.Import, ast.ImportFrom)):
+                for reference in self.hierarchy.denoted(module, inner, found.get(inner)):
+                    if isinstance(reference, rename_scopes.Binding) and reference.holder < 0:
+                        target = f"{reference.module}:{'.'.join((*reference.scope, reference.name))}"
+                        if self.nodes(target):
+                            targets.append((inner, target))
         return sorted(targets, key=lambda t: t[0].lineno)
 
     def from_keys(self, keys: Collection[str], nodes: Collection[tuple[str, ast.AST]] = ()) -> set[str]:
@@ -153,9 +161,7 @@ class _Reach:
             key, statements, is_reached = pending.pop()
             targets = {target for s in statements for target, _ in self.direct(key.partition(":")[0], s)}
             if is_reached:
-                targets |= {
-                    f"{key}.{n}" for s in statements if isinstance(s, ast.ClassDef) for n in definitions(s.body)
-                }
+                targets |= {f"{key}.{n}" for s in statements if isinstance(s, ast.ClassDef) for n in _members(s.body)}
             for target in sorted(targets):
                 reached.add(target)
                 if target not in walked:
@@ -277,8 +283,8 @@ def _elements(module: rename_scopes.PyModule, name: str, blanked: Collection[str
 
 def _class_elements(cls: ast.ClassDef, owner: str, blanked: Collection[str]) -> Iterator[_Element]:
     """One element for each statement of a class's body, in order: two that bind one name are two elements under one
-    key, and one that is no def, class or assignment (a del, an import, a type alias, an expression) keeps its place. A
-    pass does nothing, and is none."""
+    key, and one that is no def, class or assignment (a del, an import, a type alias, an expression) keeps its place,
+    an import with the members it binds. A pass does nothing, and is none."""
     for k, statement in enumerate(_strip_docstring(cls.body), 1):
         if isinstance(statement, ast.Pass):
             continue
@@ -286,7 +292,9 @@ def _class_elements(cls: ast.ClassDef, owner: str, blanked: Collection[str]) -> 
         if not names:
             label = f"statement {k}"
             key = f"{owner}.#{label}"
-            yield _Element(key, f"{cls.name}.{label}", _dump(statement), statement, "class statement", owner=owner)
+            keys = tuple(f"{owner}.{bound}" for bound in _members([statement]))
+            place = f"{cls.name}.{label}"
+            yield _Element(key, place, _dump(statement), statement, "class statement", keys, owner)
             continue
         keys = tuple(f"{owner}.{bound}" for bound in names)
         is_test = isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)) and names[0].startswith("test")
@@ -616,15 +624,17 @@ class _Users:
 
     def _is_other(self, element: _Element) -> bool:
         """Whether an element runs without a listed test: one that no listed test reaches, and a test, a class or a
-        member that unittest itself uses, whatever else uses it too."""
+        member that unittest itself uses, whatever else uses it too. A test that is no def (`test_x = check`) is one:
+        no map can list it."""
         if element.key in self.listed | self.set_up:
             return False
         if element.kind == "test" or not self.of_listed.intersection(element.names):
             return True
         if element.kind == "class":
             return element.key in self.sides.runs(self.side)
-        name = element.key.rpartition(".")[2]
-        return element.owner in self.sides.runs(self.side) and _is_unittest_name(name)
+        names = [key.rpartition(".")[2] for key in element.names]
+        is_run = any(name.startswith("test") or _is_unittest_name(name) for name in names)
+        return element.owner in self.sides.runs(self.side) and is_run
 
     def overridden(self, element: _Element) -> list[str]:
         """The key of each repository method or attribute a class's member overrides."""
