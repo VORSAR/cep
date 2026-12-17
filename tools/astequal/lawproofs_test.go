@@ -74,6 +74,17 @@ func TestMoveDoesNotEditTheLawNamesOfAStayingTest(t *testing.T) {
 	}
 }
 
+// The file a proof goes to is judged by what it declares, so it has to be a test file.
+func TestMoveTakingALawProofToAFileWithNoTestsIsRefused(t *testing.T) {
+	t.Parallel()
+	o := provenMove(t, lawNaming("p.TestB", "p/a_test.go", "TestA"), lawNaming("p.TestB", "q/a_test.txt", "TestA"),
+		lawEditAt("/instruments/0/proofs/1/path", "p/a_test.go", "q/a_test.txt"))
+	want := []string{`edits[0]: "p/a_test.go" → "q/a_test.txt" is not a rename under this map (p → q is not a pair of the map)`}
+	if exitOf(o) != 2 || !slices.Equal(o.refused, want) {
+		t.Fatalf("exit %d, differ %q, refused %q; want 2 with %q", exitOf(o), o.differ, o.refused, want)
+	}
+}
+
 func TestReshapeTakesTheLawProofOfItsTestAlong(t *testing.T) {
 	t.Parallel()
 	both := []string{"p/p.go", "package p\n"}
