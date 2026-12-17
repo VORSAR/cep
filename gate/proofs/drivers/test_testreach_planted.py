@@ -159,6 +159,20 @@ class TestReachPlanted(support.DriverTest):
         want = "Z is shared by the module's tests; each test owns its world (testing.md rule 3)"
         self.assertNamed(in_test("type(self).seen = 1"), 6, want)
 
+    def test_a_list_of_a_class_filled_by_its_instance_is_red(self):
+        want = "Z.seen is shared by the module's tests; each test owns its world (testing.md rule 3)"
+        text = "import unittest\n\n\nclass Z(unittest.TestCase):\n    seen = []\n\n"
+        self.assertNamed(text + "    def test_z(self):\n        self.seen.append(1)\n", 8, want)
+
+    def test_a_directory_left_changed_is_red(self):
+        want = "os.chdir changes the whole process and nothing here puts it back; give a cleanup what does"
+        self.assertNamed("import os\n" + in_test("os.chdir('/')"), 7, want)
+
+    def test_unittest_left_to_find_tests_in_a_child_process_is_red(self):
+        text = "import subprocess\nimport sys\n" + in_test("subprocess.run([sys.executable, '-m', 'unittest', '-v'])")
+        want = "unittest looks for tests in a child process and runs each module it finds; name the module it runs"
+        self.assertNamed(text, 8, want)
+
     def test_an_exception_asked_for_another_name_is_red(self):
         text = "from gate.bench import rename_scopes\n" + in_test("rename_scopes.import_isolated(self.name)")
         name, covers = "gate.bench.rename_scopes.import_isolated", "standard-library names only"
