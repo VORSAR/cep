@@ -19,6 +19,19 @@ from gate.toolchain.tests import support
 from gate.toolchain.tests.support import Member
 from gate.toolchain.tests.support_install import UNREACHABLE, Exec, InstallTest
 
+BLOCK = tarfile.BLOCKSIZE
+
+
+def tar_bytes(*members: tuple[str, bytes]) -> bytes:
+    """An uncompressed ustar stream of regular files, so every header is exactly one block."""
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w", format=tarfile.USTAR_FORMAT) as tf:
+        for name, data in members:
+            info = tarfile.TarInfo(name)
+            info.size, info.mode = len(data), 0o755
+            tf.addfile(info, io.BytesIO(data))
+    return buffer.getvalue()
+
 
 class HappyPath(InstallTest):
     MEMBERS = [
@@ -683,6 +696,37 @@ class Main(InstallTest):
         self.assert_refused(code, lines, UNREACHABLE)
         self.assertEqual(os.listdir(self.cache), [])
         self.assertNotIn("second 1.0: installed", lines)
+
+
+# tarfile ends its iteration without a word when a header after the first is cut short, so a tar stream stopping
+# inside the second member's header would install the first member only and stamp it complete. The installer
+# refuses it with exit 2 and publishes nothing; the witness: the same two members, whole, install both.
+class TruncatedArchive(InstallTest):
+    MEMBERS = (("demo/bin/demo", b"A" * BLOCK), ("demo/bin/second", b"B" * BLOCK))
+
+    def pin_bytes(self, data: bytes) -> str:
+        """Pin exactly these archive bytes; return the tool's final directory."""
+        with open(self.archive, "wb") as f:
+            f.write(data)
+        tools_json = support.write_tools(self.repo, [support.tool_entry(self.archive)])
+        (tool,) = manifest.load(tools_json, manifest.platform_key())
+        return manifest.tool_home(self.cache, tool)
+
+    def test_the_whole_archive_installs_both_members(self):
+        home = self.pin_bytes(gzip.compress(tar_bytes(*self.MEMBERS)))
+        code, lines = self.run_main("install")
+        self.assertEqual((code, lines), (0, ["demo 1.0: installed"]))
+        self.assertEqual(sorted(os.listdir(os.path.join(home, "bin"))), ["demo", "second"])
+
+    def test_a_tar_stream_cut_inside_a_header_is_refused(self):
+        whole = tar_bytes(*self.MEMBERS)
+        self.assertEqual(whole[2 * BLOCK : 2 * BLOCK + 15], b"demo/bin/second")  # the second header starts here
+        home = self.pin_bytes(gzip.compress(whole[: 2 * BLOCK + 200]))
+        code, lines = self.run_main("install")
+        installed = sorted(os.listdir(os.path.join(home, "bin"))) if os.path.isdir(home) else None
+        self.assertEqual(code, 2, f"a truncated archive was published: {lines}, bin/ holds {installed}")
+        self.assertEqual(lines[-2:], ["GATE FAILED", "exit: 2"])
+        self.assertFalse(os.path.lexists(home))
 
 
 if __name__ == "__main__":

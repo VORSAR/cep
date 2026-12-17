@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "commit": "test(gate/toolchain/tests): the truncated-archive tests join test_install with their tar helper",
+  "changed": [
+    {
+      "id": "py:gate.toolchain.tests.test_breakit_archive.TruncatedArchive.test_the_whole_archive_installs_both_members",
+      "finding": "G8-92",
+      "into": [
+        "py:gate.toolchain.tests.test_install.TruncatedArchive.test_the_whole_archive_installs_both_members"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-50.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.toolchain.tests.test_install.TruncatedArchive.test_the_whole_archive_installs_both_members",
+      "finding": "G8-92",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-50.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.toolchain.tests.test_breakit_archive.TruncatedArchive.test_a_tar_stream_cut_inside_a_header_is_refused",
+      "finding": "G8-92",
+      "into": [
+        "py:gate.toolchain.tests.test_install.TruncatedArchive.test_a_tar_stream_cut_inside_a_header_is_refused"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-50.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "gate/toolchain/tests/test_breakit_archive.py:53",
+            "reason": "approved exception (G8-92, the tar fixture's layout self-check): it reads the bytes the test's own tar_bytes wrote; no production code makes them"
+          }
+        ]
+      }
+    },
+    {
+      "id": "py:gate.toolchain.tests.test_install.TruncatedArchive.test_a_tar_stream_cut_inside_a_header_is_refused",
+      "finding": "G8-92",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-50.json"
+        ]
+      }
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/23/min_wants",
+      "from": 44,
+      "to": 43
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/22/min_wants",
+      "from": 44,
+      "to": 43
+    }
+  ]
+}
