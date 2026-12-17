@@ -14,6 +14,7 @@ type heldTypeCase struct {
 	copies                  []string // the names copied, each from p to q
 	more                    map[string]string
 	refused                 string
+	heldBefore              string // what q declares before the move, when that is not held
 }
 
 func runHeldTypeCases(t *testing.T, cases []heldTypeCase) {
@@ -30,8 +31,11 @@ func runHeldTypeCases(t *testing.T, cases []heldTypeCase) {
 			for name, text := range tc.more {
 				more[name] = text
 			}
-			before, after := fuzzSides(more, map[string]string{"p/a_test.go": "package p" + imports + tc.testA},
-				map[string]string{"q/a_test.go": "package q" + imports + tc.testA})
+			beforeOnly := map[string]string{"p/a_test.go": "package p" + imports + tc.testA}
+			if tc.heldBefore != "" {
+				beforeOnly["q/h_test.go"] = "package q\n\n" + tc.heldBefore
+			}
+			before, after := fuzzSides(more, beforeOnly, map[string]string{"q/a_test.go": "package q" + imports + tc.testA})
 			dir, from, to := kindRepo(t, before, after, `{"schema": 2, "commit": "test(q): TestA moves to q", "moves": `+
 				`[{"from": "p", "to": "q", "decls": ["p/p.TestA"], "qualifiers": {}, "copies": [`+strings.Join(copies, ", ")+
 				"]}]}\n")
@@ -83,6 +87,31 @@ func TestMoveOntoATypeWithOtherMethodsIsRefused(t *testing.T) {
 		{name: "in a file of the source for another build", from: resType, held: resType, testA: printsRes,
 			copies: []string{"res"}, more: map[string]string{"p/h_race_test.go": "//go:build race\n\npackage p\n" + resString},
 			refused: "moves[0]: copies[0]: p/h_race_test.go:5 gives p/p.res the method String in another build"},
+	})
+}
+
+// The tests the destination already has print its type too, so a copy that brings the type a method changes what they
+// do, though the type and the method are equal to the source's.
+func TestMoveGivingATypeOfTheDestinationAMethodIsRefused(t *testing.T) {
+	t.Parallel()
+	const gained = "moves[0]: copies[0]: example.com/m/q.res.String is a method of q/q.res after the move, and q/q.res " +
+		"before it has none like it"
+	const buffered = "type res struct{ bytes.Buffer }\n\nvar keep = res{}\n"
+	const buffer = "import \"bytes\"\n\n"
+	onPointer := strings.Replace(resString, "r res", "r *res", 1)
+	runHeldTypeCases(t, []heldTypeCase{
+		{name: "on the value", from: resType + resString, held: resType + resString, heldBefore: resType, testA: printsRes,
+			copies: []string{"res", "res.String"}, refused: gained},
+		{name: "on the value, in place of the pointer's", from: resType + resString, held: resType + resString,
+			heldBefore: resType + onPointer, testA: printsRes, copies: []string{"res", "res.String"}, refused: gained},
+		{name: "in place of a library type's", from: buffer + buffered + onPointer, held: buffer + buffered + onPointer,
+			heldBefore: buffer + buffered, testA: strings.Replace(printsNew, "res{}", "&res{}", 1),
+			copies: []string{"res", "res.String"}, refused: gained},
+		{name: "in place of an embedded type's", from: "type base struct{}\n\nfunc (base) String() string { return \"\" }\n\n" +
+			embedsRes + resString, held: "type base struct{}\n\nfunc (base) String() string { return \"\" }\n\n" + embedsRes +
+			resString, heldBefore: "type base struct{}\n\nfunc (base) String() string { return \"\" }\n\n" + embedsRes,
+			testA: printsNew, copies: []string{"base", "base.String", "res", "res.String"},
+			refused: "moves[0]: copies[2]: example.com/m/q.res.String is a method of q/q.res after the move"},
 	})
 }
 
