@@ -32,10 +32,12 @@ class _Body:
     given_back: list[ast.expr]
     functions: list[rename_looks.Function]
     values: list[ast.expr]  # each name, attribute and lambda it uses without calling it or reading an attribute of it
+    methods: list[rename_looks.Function]  # the methods of the classes inside it
+    operands: list[ast.expr]  # what an operator, a comparison or a subscript is given
 
 
 def _body(node: ast.AST) -> _Body:
-    body = _Body([], [], [], [], [])
+    body = _Body([], [], [], [], [], [], [])
     used = {id(n.func) for n in ast.walk(node) if isinstance(n, ast.Call)}
     used |= {id(n.value) for n in ast.walk(node) if isinstance(n, ast.Attribute)}
     for inner in ast.walk(node):
@@ -46,8 +48,9 @@ def _body(node: ast.AST) -> _Body:
         match inner:
             case ast.Assign(targets=targets, value=value):
                 for target in targets:
-                    pairs = rename_looks.given(target, value)
-                    body.pairs.extend((part, value if item is None else item) for part, item in pairs)
+                    pairs = [(part, item or value) for part, item in rename_looks.given(target, value)]
+                    body.pairs.extend(pairs)
+                    body.operands.extend(item for part, item in pairs if isinstance(part, ast.Subscript))
             case ast.AnnAssign(target=target, value=value) if value is not None:
                 body.pairs.append((target, value))
             case ast.NamedExpr(target=target, value=value) | ast.AugAssign(target=target, value=value):
@@ -68,6 +71,14 @@ def _body(node: ast.AST) -> _Body:
                 body.given_back.append(value)
             case ast.Call():
                 body.calls.append(inner)
+            case ast.ClassDef(body=members):
+                body.methods.extend(m for m in members if isinstance(m, rename_looks.FUNCTIONS))
+            case ast.BinOp(left=left, right=right):
+                body.operands.extend((left, right))
+            case ast.Compare(left=left, comparators=others):
+                body.operands.extend((left, *others))
+            case ast.Subscript(slice=place):
+                body.operands.append(place)
         if isinstance(inner, (*rename_looks.FUNCTIONS, ast.Lambda)):
             body.functions.append(inner)
             arguments = inner.args
@@ -95,8 +106,11 @@ class Spread:
         self.place = {id(f): k for k, body in enumerate(self.bodies) for f in body.functions}
         self.methods: dict[str, list[rename_looks.Function]] = {}
         for key, node in self.parts:
-            if isinstance(node, rename_looks.FUNCTIONS) and "." in key.partition(":")[2]:
-                self.methods.setdefault(node.name, []).append(node)
+            own = [node] if isinstance(node, rename_looks.FUNCTIONS) and "." in key.partition(":")[2] else []
+            for method in (*own, *looks.cached(node, _body).methods):
+                self.methods.setdefault(method.name, []).append(method)
+        # what Python runs for an operator, an item or a call of an object, without its name
+        self.special = [f for name, methods in self.methods.items() if name[:2] == "__" == name[-2:] for f in methods]
         self._changed = True
         self.loose: list[rename_looks.Function] = []  # each function a part names and does not call: anyone may
         self.has_loose_product = False
@@ -165,6 +179,8 @@ class Spread:
                 self._bind(k, target)
         for call in body.calls:
             self._call(k, call)
+        if any(self._holds(k, value) for value in body.operands):
+            self._give(self.special)
         if k not in self.given_back and any(self._holds(k, value) for value in body.given_back):
             self.given_back.add(k)
             self._changed = True
@@ -175,8 +191,9 @@ class Spread:
             case ast.Name(id=name):
                 return name in self.names[k]
             case ast.Attribute(attr=name):
-                # a property of that name may give it back
-                return name in self.attributes or any(map(self._gives_back, self.methods.get(name, [])))
+                # a property of that name may give it back, and a __getattr__ under any
+                getters = [*self.methods.get(name, []), *self.methods.get("__getattr__", [])]
+                return name in self.attributes or any(map(self._gives_back, getters))
             case ast.Tuple(elts=parts) | ast.List(elts=parts) | ast.Set(elts=parts) | ast.BoolOp(values=parts):
                 return any(self._holds(k, part) for part in parts)
             case ast.Dict(keys=keys, values=values):
@@ -200,12 +217,15 @@ class Spread:
 
     def _gives(self, k: int, call: ast.Call) -> bool:
         """Whether a call may give a test: a helper that gives one back, a container that holds one, or code outside the
-        repository that is given one. A fixture made with a test is none: its names are its own class's, and where they
-        give the test is followed inside the class."""
+        repository that is given one. A fixture made with a test is none, as its names are its own class's, unless a
+        special method of it gives the test back, as a container's does."""
         func = call.func
         if isinstance(func, ast.Name) and func.id == "super":
             return True
         called = self._called(k, func)
+        if called.cls:
+            methods = (f for cls in called.cls for f in self._methods_of(cls))
+            return any(f.name[:2] == "__" == f.name[-2:] and self._gives_back(f) for f in methods)
         if called.functions:
             return any(
                 self._holds(k, f.body) if isinstance(f, ast.Lambda) else self._gives_back(f)
@@ -226,7 +246,13 @@ class Spread:
         if isinstance(func, ast.Lambda):
             return _Called([(func, 0)])
         reference = looks.references(module).get(func)
-        if isinstance(func, ast.Name) and isinstance(reference, rename_scopes.Binding) and reference.scope:
+        is_class = isinstance(reference, rename_scopes.Binding) and looks.hierarchy.is_class(reference)
+        if (
+            isinstance(func, ast.Name)
+            and not is_class
+            and isinstance(reference, rename_scopes.Binding)
+            and reference.scope
+        ):
             called = _Called([(f, 0) for f in self.bodies[k].functions if getattr(f, "name", "") == func.id])
             for value in looks.local_values(node).get(func.id, []) if func.id not in seen else []:
                 if isinstance(value, (ast.Name, ast.Attribute, ast.Lambda)):
@@ -241,8 +267,8 @@ class Spread:
             elif isinstance(one, rename_scopes.Binding):
                 called.functions += [(f, self._skipped(module, func, one, f)) for f in looks.object_functions(one)]
         if not called.is_known() and isinstance(func, ast.Attribute):
-            # a method of an object whose class is not followed: each of that name may be it
-            called.functions = [(f, 1) for f in self.methods.get(func.attr, [])]
+            # a method of an object, or a class, that is not followed: each of that name may be it
+            called.functions = [(f, skipped) for f in self.methods.get(func.attr, []) for skipped in (1, 0)]
             called.is_product = func.attr in looks.product_methods()
         if not called.is_known():
             kind = getattr(reference, "kind", "") if isinstance(func, (ast.Name, ast.Attribute)) else "open"
@@ -280,7 +306,7 @@ class Spread:
             self._fill(k, call, function, skipped)
         for cls in called.cls:
             self._make(k, call, cls)
-        given: list[rename_looks.Function] = list(self.loose) if called.is_open else []
+        given: list[rename_looks.Function] = [*self.loose, *self.special] if called.is_open else []
         if called.is_outside:
             # unittest, a partial or a map calls the function it is given beside the test with it
             for value in _arguments(call):
@@ -294,13 +320,20 @@ class Spread:
             for name in (*spelled, *(keyword.arg for keyword in call.keywords if self._holds(k, keyword.value))):
                 if isinstance(name, str):
                     self._name_attribute(name)
-        for function in given:
-            for name in _parameters(function):
-                self._take(function, name)
+        self._give(given)
         if isinstance(func, ast.Attribute) and func.attr in CONTAINER_METHODS and not called.functions:
             self._bind(k, func.value)
         if is_product:
             self.handed.add((key, call.lineno))
+
+    def _give(self, functions: Iterable[rename_looks.Function]) -> None:
+        for function in functions:
+            for name in _parameters(function):
+                self._take(function, name)
+
+    def _methods_of(self, cls: rename_scopes.Binding) -> list[ast.FunctionDef | ast.AsyncFunctionDef]:
+        nodes = [self.looks.hierarchy.node(owner) for owner in self.looks.hierarchy.mro(cls)]
+        return [m for n in nodes if n is not None for m in n.body if isinstance(m, rename_looks.FUNCTIONS)]
 
     def _fill(self, k: int, call: ast.Call, function: rename_looks.Function, skipped: int) -> None:
         """The parameters of a function that a call gives a test, by place or by name."""
@@ -318,14 +351,14 @@ class Spread:
 
     def _make(self, k: int, call: ast.Call, cls: rename_scopes.Binding) -> None:
         """A fixture made with a test: its __init__ takes it, or each field the class declares."""
-        made = self.looks.hierarchy.lookup(cls, "__init__")
-        for function in self.looks.object_functions(made) if made is not None else []:
+        made = [f for f in self._methods_of(cls) if f.name == "__init__"]
+        for function in made:
             self._fill(k, call, function, 1)
-        if made is None:
-            for owner in self.looks.hierarchy.mro(cls):
-                node = self.looks.hierarchy.node(owner)
-                for field in (s for s in (node.body if node is not None else []) if isinstance(s, ast.AnnAssign)):
-                    self._bind(k, ast.Attribute(ast.Name(""), getattr(field.target, "id", "")))
+        for owner in self.looks.hierarchy.mro(cls) if not made else ():
+            node = self.looks.hierarchy.node(owner)
+            for field in (s.target for s in (node.body if node is not None else []) if isinstance(s, ast.AnnAssign)):
+                if isinstance(field, ast.Name):
+                    self._name_attribute(field.id)
 
 
 @dataclasses.dataclass

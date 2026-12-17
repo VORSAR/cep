@@ -645,10 +645,11 @@ class _Users:
         parts: dict[int, tuple[str, ast.AST]] = {}  # a body that runs, by id -> its object's key and the body
         while holders := [e for e in left if holds(e)]:
             left = [e for e in left if not holds(e)]
-            own = [(e.key, part) for e in holders for part in e.parts()]
+            for e in holders:
+                parts |= {id(part): (e.key, part) for part in e.parts()}
             # a reached class's members are reached too, so of the class itself only what runs as it is made is asked
             reached = [(key, node) for key in sorted(self._reached(holders)) for node in self.reach.nodes(key)]
-            for key, node in (*own, *reached):
+            for key, node in reached:
                 for part in _made_with(node) if isinstance(node, ast.ClassDef) else [node]:
                     parts.setdefault(id(part), (key, part))
             judged = [found for found in parts.values() if rename_reach.is_judged(found[0].partition(":")[0])]
