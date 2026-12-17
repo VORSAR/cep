@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(runner): test_law's DocLine joins test_law_doc_line, so one module holds the doc line's tests",
+  "moves": [
+    {
+      "from": "gate.runner.tests.test_law",
+      "to": "gate.runner.tests.test_law_doc_line",
+      "decls": [
+        "DocLine"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ]
+}
