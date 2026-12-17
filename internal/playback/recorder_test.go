@@ -419,3 +419,28 @@ func TestRecorderCallOrder(t *testing.T) {
 		t.Errorf("Recording %v; want Failed, Records 2", res.stats.Recording)
 	}
 }
+
+// TestAFailedRecorderIsNeverCalledAgain: a recorder that fails its 3rd call is never called again: the recording reads
+// failed with the 2 records written before, and the app goes on, every output through its sink.
+func TestAFailedRecorderIsNeverCalledAgain(t *testing.T) {
+	t.Parallel()
+	p := buildProgram(t, "recorder.cep", keyedRecorderProgram)
+	f := &rcDouble{failAt: 3}
+	failingRun := startLive(t, p, 2, newSteppingClock(ldT0, ldSec).now, f)
+	for i := range 6 {
+		failingRun.payload(0, keyedPayload(int64(i)*2*ldMin, "a", 4, 2, ""))
+	}
+	res := failingRun.finish()
+	f.mu.Lock()
+	n := len(f.calls)
+	f.mu.Unlock()
+	if n != 3 {
+		t.Errorf("a recorder that failed its 3rd call was called %d times; want 3: no call after the failure", n)
+	}
+	if got := len(res.outs[streamIndex(t, p, "OK")]); got != 6 {
+		t.Errorf("Keyed gave %d outputs after the recorder failed; want 6 (detection goes on)", got)
+	}
+	if len(res.stats.Recording) != 1 || !res.stats.Recording[0].Failed || res.stats.Recording[0].Records != 2 {
+		t.Errorf("Recording %v; want Failed, Records 2", res.stats.Recording)
+	}
+}

@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-135#0",
+      "assertion": "internal/playback/recorder_test.go:427",
+      "file": "internal/plan/plan.go",
+      "find": "func Build(app *model.App) (*App, error) {",
+      "replace": "func Build(app *model.App) (*App, error) {\n\treturn nil, errors.New(\"planted: Build refuses every app\")",
+      "added": true,
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestAFailedRecorderIsNeverCalledAgain"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-135#1",
+      "assertion": "internal/playback/recorder_test.go:429",
+      "file": "internal/runtime/runtime.go",
+      "find": "func Start(cfg Config, apps []App) (*Runtime, error) {",
+      "replace": "func Start(cfg Config, apps []App) (*Runtime, error) {\n\treturn nil, errors.New(\"planted: Start refuses every app\")",
+      "added": true,
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestAFailedRecorderIsNeverCalledAgain"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-135#2",
+      "assertion": "internal/playback/recorder_test.go:438",
+      "file": "internal/runtime/recorder.go",
+      "find": "err = q.rec.BatchEnd(it.stream, it.batch)\n\t}\n\treturn err",
+      "replace": "err = q.rec.BatchEnd(it.stream, it.batch)\n\t}\n\treturn nil",
+      "added": true,
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestAFailedRecorderIsNeverCalledAgain"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-135#3",
+      "assertion": "internal/playback/recorder_test.go:441",
+      "file": "internal/plan/body.go",
+      "find": "if a.Set && e.Ts <= addSat(a.At, b.every) {",
+      "replace": "if a.Set {",
+      "added": true,
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestAFailedRecorderIsNeverCalledAgain"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-135#4",
+      "assertion": "internal/playback/recorder_test.go:444",
+      "file": "internal/runtime/recorder.go",
+      "find": "q.records++",
+      "replace": "q.records += 2",
+      "added": true,
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestAFailedRecorderIsNeverCalledAgain"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
