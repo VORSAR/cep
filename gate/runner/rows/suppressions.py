@@ -40,6 +40,8 @@ RUFF_PINNED: dict[str, object] = {
         "gate/run.py": "py312",
         "gate/runner/pyshim.py": "py312",
         "gate/runner/tests/test_run_guard.py": "py312",
+        "gate/tests/test_bootstrap.py": "py312",
+        "gate/tests/test_run_guard.py": "py312",
         "gate/toolchain/tests/support.py": "py312",
         "gate/toolchain/tests/test_bootstrap.py": "py312",
         "gate/toolchain/tests/test_install.py": "py312",
