@@ -1,0 +1,22 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the conformance row's proofs are ConformancePlanted and the tripwire row's TripwirePlanted, named for the rows they prove",
+  "py": [
+    {
+      "module": "gate.proofs.drivers.test_expect_planted",
+      "object": "ExpectPlanted",
+      "to": "ConformancePlanted"
+    },
+    {
+      "module": "gate.proofs.drivers.test_tripwire_planted",
+      "object": "TripwireAndDeterminismPlanted",
+      "to": "TripwirePlanted"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-13-plants/W3s-65.json",
+    "docs/sprints/s1-1c-13-renames/P5-1.json",
+    "docs/sprints/s1-1c-13-renames/W3s-65.json"
+  ]
+}

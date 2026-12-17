@@ -18,7 +18,7 @@ PLAYBACK = "github.com/vorsar/cep/internal/playback"
 TRIPWIRE_RED = f"exit 1: {PLAYBACK}: TestCorpusHighWaterMarksStayUnderTheirCeilings"
 
 
-class TripwireAndDeterminismPlanted(support.DriverTest):
+class TripwirePlanted(support.DriverTest):
     def engine_world(self) -> None:
         self.world.copy_gate()
         for rel in ("go.mod", "go.sum", "gate/tripwire.json", "docs/language/SPEC.md"):
