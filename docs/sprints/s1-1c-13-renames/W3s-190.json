@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the conformance row's proof driver is test_conformance_planted.py, named for the row it proves; expect, its old name, is no row",
+  "files": [
+    {
+      "from": "gate/proofs/drivers/test_expect_planted.py",
+      "to": "gate/proofs/drivers/test_conformance_planted.py"
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/36/expected_scope/23",
+      "from": "gate/proofs/drivers/test_expect_planted.py",
+      "to": "gate/proofs/drivers/test_conformance_planted.py"
+    },
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/39/expected_scope/2",
+      "from": "gate/proofs/drivers/test_expect_planted.py",
+      "to": "gate/proofs/drivers/test_conformance_planted.py"
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/35/expected_scope/23",
+      "from": "gate/proofs/drivers/test_expect_planted.py",
+      "to": "gate/proofs/drivers/test_conformance_planted.py"
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/38/expected_scope/2",
+      "from": "gate/proofs/drivers/test_expect_planted.py",
+      "to": "gate/proofs/drivers/test_conformance_planted.py"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s3-3-2-design-qa.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-13-plants/W3s-65.json",
+    "docs/sprints/s1-1c-13-renames/P5-1.json",
+    "docs/sprints/s1-1c-13-renames/W3s-126.json",
+    "docs/sprints/s1-1c-13-renames/W3s-65.json",
+    "docs/sprints/s1-1c-7-plants/survey-index.json",
+    "docs/sprints/s3-3-2-design.md"
+  ]
+}

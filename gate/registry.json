@@ -1354,7 +1354,7 @@
         ":(glob,exclude)gate/proofs/drivers/test_smells_planted.py",
         ":(glob,exclude)gate/proofs/drivers/test_stress_planted.py",
         ":(glob,exclude)gate/proofs/drivers/test_docsync_planted.py",
-        ":(glob,exclude)gate/proofs/drivers/test_expect_planted.py",
+        ":(glob,exclude)gate/proofs/drivers/test_conformance_planted.py",
         ":(glob,exclude)gate/proofs/drivers/test_hooks_off.py",
         ":(glob,exclude)gate/proofs/drivers/test_leak_planted.py",
         ":(glob,exclude)gate/proofs/drivers/test_notbuilt_expired.py",
@@ -1478,7 +1478,7 @@
       "expected_scope": [
         "git",
         ":(glob)gate/proofs/drivers/test_docsync_planted.py",
-        ":(glob)gate/proofs/drivers/test_expect_planted.py",
+        ":(glob)gate/proofs/drivers/test_conformance_planted.py",
         ":(glob)gate/proofs/drivers/test_hooks_off.py",
         ":(glob)gate/proofs/drivers/test_leak_planted.py",
         ":(glob)gate/proofs/drivers/test_notbuilt_expired.py",
