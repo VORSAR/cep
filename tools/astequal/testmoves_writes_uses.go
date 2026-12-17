@@ -328,12 +328,15 @@ func (w *useWalk) hold(at token.Pos, part string) {
 	}
 }
 
-// ranged follows e to what p ranges over it with.
+// ranged follows e to what p ranges over it with. An iterator is a function, which the loop runs.
 func (w *useWalk) ranged(e ast.Expr, p *ast.RangeStmt) {
 	w.part = ""
-	if _, isChan := w.rc.info.TypeOf(e).Underlying().(*types.Chan); isChan {
+	switch w.rc.info.TypeOf(e).Underlying().(type) {
+	case *types.Chan:
 		w.use.writes("receives from " + types.ExprString(e))
 		return
+	case *types.Signature:
+		w.use.runs = true
 	}
 	for _, t := range []ast.Expr{p.Key, p.Value} {
 		if t != nil {
