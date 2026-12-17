@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the suppression tests' other two contexts are fixture_ctx with the fields that differ; ctx is repo_resolving_ctx, named for what differs",
+  "changed": [
+    {
+      "id": "py:gate.runner.tests.test_suppressions.Check.test_the_policys_examples_are_valid",
+      "finding": "G3-74",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-114.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_suppressions.Nolint.test_an_accepted_lll_waiver_passes",
+      "finding": "G3-74",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-114.json"
+        ]
+      }
+    }
+  ]
+}
