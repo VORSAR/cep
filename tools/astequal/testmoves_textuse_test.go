@@ -216,3 +216,20 @@ func TestMoveOfComparedTextIsEqual(t *testing.T) {
 	if _, err := fs.Stat(root.FS(), "sub"); err == nil { t.Error("./sub") }`), "", nil},
 	})
 }
+
+// Each looks for a file of p, and of q after the move.
+func TestMoveNamingAFileByALibrarysLookupDiffers(t *testing.T) {
+	t.Parallel()
+	const differs = "q/q_test.TestP differs from p/p_test.TestP moved"
+	wantOwnPlaces(t, []ownPlace{
+		{"exec.LookPath", "\t\"os/exec\"\n", testBody("_, _ = exec.LookPath(\"./bad.sh\")"), differs, nil},
+		{"exec.LookPath of testdata", "\t\"os/exec\"\n", testBody("_, _ = exec.LookPath(\"testdata/bad.sh\")"), "reads p/testdata/bad.sh", nil},
+		{"os.Chown", "\t\"os\"\n", testBody("_ = os.Chown(\"bad.txt\", -1, -1)"), differs, nil},
+		{"os.Lchown", "\t\"os\"\n", testBody("_ = os.Lchown(\"bad.txt\", -1, -1)"), differs, nil},
+	})
+	wantOwnPlaces(t, []ownPlace{
+		{"a command of the system", "\t\"os/exec\"\n", testBody("_, _ = exec.LookPath(\"/bin/ls\")\n\tname := \"go\"\n\t" +
+			"_, _ = exec.LookPath(name)"), "", nil},
+		{"a file of its own", "\t\"os\"\n", testBody("_ = os.Lchown(t.TempDir(), -1, -1)"), "", nil},
+	})
+}
