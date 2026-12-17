@@ -45,6 +45,7 @@ func storesOf(info *types.Info, n ast.Node) []memoryStore {
 		if isBuiltinCall(info, x, "copy") {
 			return []memoryStore{{target: x.Args[0], value: x.Args[1], into: true}}
 		}
+		return handedOn(info, x)
 	}
 	return nil
 }

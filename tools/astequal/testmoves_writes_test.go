@@ -27,6 +27,60 @@ func (c Cell) Get() int { return c.N }
 
 type Setter interface{ Set(n int) }
 
+type Holder struct{ V any }
+
+func Hold(Holder) {}
+
+type Reg struct{ All []*Cell }
+
+func (r *Reg) Add(c *Cell) { r.All = append(r.All, c) }
+
+func (r *Reg) Get() *Cell { return r.All[0] }
+
+func NewReg(c *Cell) *Reg {
+	r := &Reg{}
+	r.All = append(r.All, c)
+	return r
+}
+
+func Opt(c *Cell) func(*Reg) { return func(r *Reg) { r.All = append(r.All, c) } }
+
+func With(opts ...func(*Reg)) *Reg {
+	r := &Reg{}
+	for _, o := range opts {
+		o(r)
+	}
+	return r
+}
+
+func Again() *Cell { return Cells() }
+
+func Bump(a struct{ C *Cell }) { a.C.N++ }
+
+func Put(m map[string]*Cell, c *Cell) { m["a"] = c }
+
+func SendOn(to chan<- *Cell, c *Cell) { to <- c }
+
+type Pusher interface{ Push(*Cell) }
+
+func PushTo(to Pusher, c *Cell) { to.Push(c) }
+
+func Iter(cells []*Cell) func(func(*Cell) bool) {
+	return func(yield func(*Cell) bool) {
+		for _, c := range cells {
+			if !yield(c) {
+				return
+			}
+		}
+	}
+}
+
+func SetAll(all ...any) {
+	for _, v := range all {
+		v.(Setter).Set(2)
+	}
+}
+
 var (
 	Count  int
 	Order  = []int{2, 1}
