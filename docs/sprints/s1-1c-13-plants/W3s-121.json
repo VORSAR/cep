@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-121#0",
+      "assertion": "gate/runner/tests/test_law.py:598",
+      "successor": "gate/runner/tests/test_law.py:593",
+      "file": "gate/runner/law.py",
+      "find": "    for i in range(start, end):\n        if i in found:\n            return found[i]\n",
+      "replace": "    for i in range(start, end):\n        if i in found:\n            return heads[start - 1] if start else \"\"\n",
+      "before": {
+        "py": "gate.runner.tests.test_law.DocLineAtSectionBoundaries.test_a_changed_heading_names_its_own_section"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_law.DocLine.test_a_changed_heading_names_its_own_section"
+      }
+    },
+    {
+      "id": "W3s-121#1",
+      "assertion": "gate/runner/tests/test_law.py:604",
+      "successor": "gate/runner/tests/test_law.py:599",
+      "file": "gate/runner/law.py",
+      "find": "    for i in range(start, end):\n        if i in found:\n            return found[i]\n",
+      "replace": "    for i in range(start, start):\n        if i in found:\n            return found[i]\n",
+      "before": {
+        "py": "gate.runner.tests.test_law.DocLineAtSectionBoundaries.test_a_new_section_appended_names_the_new_section"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_law.DocLine.test_a_new_section_appended_names_the_new_section"
+      }
+    }
+  ]
+}
