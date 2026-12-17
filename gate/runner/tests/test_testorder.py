@@ -230,15 +230,45 @@ class LeftBehind(OrderTest):
         )
         self.assertEqual(self.left(clean), [])
 
-    def test_a_file_left_in_another_packages_directory_or_in_none_is_red(self):
+    ELSEWHERE = "ex.com/m/b: TestLeaves changes files outside its package's directory: "
+
+    def left_elsewhere(self, *written, root=""):
+        """What is found when package b's test leaves each of those paths, named from its directory, beside package a,
+        whose test leaves nothing, and a package at the tree's root when there is a test for it."""
         self.write("go.mod", MOD)
         self.write("a/a_test.go", TESTS + self.IDLE)
-        self.write("b/b_test.go", TESTS + test_func("TestB", writes("../a/left.txt") + "\n" + writes("../shared.txt")))
-        found = self.whats(self.check_tree(["ex.com/m/a", "ex.com/m/b"]))
-        self.assertEqual(len(found), 2, found)
-        self.assertRegex(found[0], r"^ex\.com/m/a: its directory changed while .*: a/left\.txt was written$")
+        self.write("b/b_test.go", TESTS + test_func("TestLeaves", "\n".join(map(writes, written))) + self.IDLE)
+        if root:
+            self.write("root_test.go", TESTS + root)
+        return self.whats(self.check_tree([*(["ex.com/m"] if root else []), "ex.com/m/a", "ex.com/m/b"]))
+
+    def test_a_file_left_in_another_packages_directory_or_in_none_is_named_with_the_test(self):
         self.assertEqual(
-            found[1], "the tree: its files outside the tested packages' directories changed: shared.txt was written"
+            self.left_elsewhere("../a/left.txt", "../shared.txt"),
+            [self.ELSEWHERE + "a/left.txt was written, shared.txt was written"],
+        )
+
+    def test_an_ignored_file_left_in_another_packages_directory_or_in_none_is_named_with_the_test(self):
+        self.track(".gitignore", "*.log\ntmp/\n")
+        self.assertEqual(
+            self.left_elsewhere("../a/left.log", "../out.log"),
+            [self.ELSEWHERE + "a/left.log was written, out.log was written"],
+        )
+
+    def test_an_ignored_file_left_in_the_root_packages_directory_is_named_with_the_test(self):
+        # The package at the tree's root holds whatever no other package does.
+        self.track(".gitignore", "*.log\n")
+        self.assertEqual(self.left_elsewhere("../out.log", root=self.IDLE), [self.ELSEWHERE + "out.log was written"])
+
+    def test_a_file_outside_the_package_that_no_run_makes_again_is_red_unless_git_ignores_it(self):
+        self.track(".gitignore", "*.log\n")
+        once = "".join(
+            f'if _, err := os.Stat("../{name}"); err != nil {{ {writes(f"../{name}")} }}\n'
+            for name in ("once.log", "once.txt")
+        )
+        self.assertEqual(
+            self.left(test_func("TestOnce", once)),
+            ["the tree: its files outside the tested packages' directories changed: once.txt was written"],
         )
 
     def test_every_run_has_an_empty_temporary_folder_of_its_own_and_none_is_left(self):
@@ -269,7 +299,11 @@ class Blame(support.GateTest):
         os.makedirs(os.path.join(self.repo, "a"), exist_ok=True)
         package = testorder.Package("ex.com/m/a", os.path.join(self.repo, "a"), ".", "./a", ("a_test.go",))
         tree = testorder._Tree(self.repo)
-        check = testorder._Check(package, "a.test", testorder.LIMITS, testorder._Directory(tree, "a", ()))
+
+        def directory(rel):
+            return testorder._Directory(tree, rel, ())
+
+        check = testorder._Check(package, "a.test", testorder.LIMITS, directory("a"), directory("."))
         check.names = list(self.WRITES)
         waiting = dict(inside)
 
@@ -285,7 +319,7 @@ class Blame(support.GateTest):
         for name in self.WRITES:
             if name not in inside.values():
                 check.run_alone(runs, name)
-        check.settle(runs, tree)
+        check.settle(runs)
         self.assertEqual(sorted(check.alone), sorted(self.WRITES))
         for path in ("both.txt", "own.txt"):
             os.remove(os.path.join(self.repo, "a", path))
@@ -306,6 +340,22 @@ class Blame(support.GateTest):
         for inside in plans:
             with self.subTest(inside=inside):
                 self.assertEqual(self.found(inside), expected)
+
+
+class GoingAt(support.GateTest):
+    """The runs that a file's time of change points to."""
+
+    def test_a_run_counts_for_a_file_whose_time_lags_behind_the_clock_and_not_for_an_older_or_a_later_one(self):
+        package = testorder.Package("ex.com/m/a", self.repo, ".", ".", ("a_test.go",))
+        directory = testorder._Directory(testorder._Tree(self.repo), ".", ())
+        started, over = 5_000_000_000, 6_000_000_000
+        clock = mock.Mock(side_effect=[started, over])
+        check = testorder._Check(package, "a.test", testorder.LIMITS, directory, directory, clock)
+        check.names = ["TestA"]
+        check.run_alone(mock.Mock(run=lambda *_: ended()), "TestA")
+        lag = testorder.CLOCK_STEP_NS
+        times = (started - lag - 1, started - lag, over, over + 1)
+        self.assertEqual([bool(check.going_at(when)) for when in times], [False, True, True, False])
 
 
 class Subtests(OrderTest):
