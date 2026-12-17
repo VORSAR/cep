@@ -56,7 +56,8 @@ func TestMoveEmbeddingATypeOfItsPackageDiffers(t *testing.T) {
 		{"a struct's", "type env struct{ PKGT }" + use, []string{"env"}, "q/q.env differs from p/p.env moved"},
 		{"by pointer", "type env struct{ *PKGT }" + use, []string{"env"}, "q/q.env differs from p/p.env moved"},
 		{"a generic type's", "type env struct{ PKGBox[int] }" + use, []string{"env"}, "q/q.env differs from p/p.env moved"},
-		{"an interface's", "type env interface{ PKGI }" + use, []string{"env"}, "q/q.env differs from p/p.env moved"},
+		{"an interface's", "type env interface{ PKGI }" + use, []string{"env"}, "moves[0]: decls[1]: example.com/m/p.I.M is " +
+			"a method of p/p.env, and q/q.env has none like it"},
 		{"an anonymous struct's", "func TestA(t *testing.T) { _ = struct{ PKGT }{} }", nil,
 			"q/q.TestA differs from p/p.TestA moved"},
 		{"a nested struct's", "type env struct{ in struct{ PKGT } }" + use, []string{"env"},
