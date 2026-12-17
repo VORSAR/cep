@@ -1,7 +1,7 @@
 """The testnames row: no test file, test module or support module is named for a sprint, review, lane, wave,
 decision or finding id.
 
-The row lists every `*_test.go`, `test_*.py`, `support.py` and `support_<topic>.py` outside `testdata`, and judges
+The row lists every `*_test.go`, `test_*.py`, `support.py` and `support_<name>.py` outside `testdata`, and judges
 them with gate/runner/testnames.py and its word list gate/testnames.json. Each hit is a failure line in the tool's
 form `<path>:<line>: <kind> <name>: <rule ids>`, in the tool's order (by path, then by line); the tool's count line
 is not a failure. A listed file that cannot be opened is a failure line `<path>: cannot be read: <why>`, placed first,

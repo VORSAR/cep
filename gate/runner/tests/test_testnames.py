@@ -24,15 +24,26 @@ RULE_IDS = (
     "review-role or sprint-shorthand prefix",
     "decision id",
     "review word alone",
+    "review word in a file name",
 )
+SPRINT = "sprint id"
 PREFIX = "review-role or sprint-shorthand prefix"
 DECISION = "decision id"
 DIGIT = "review id with a digit"
 WORD = "review word alone"
+FILE_WORD = "review word in a file name"
 # The names the word list was widened for, each with the rules it must hit, written by hand from the rule before the
-# list changed: decision ids, review ids with a digit (a lane's f1 and f1b among them), the vsc and Bk prefixes and
-# the review word as a whole name; and the green names beside them that hold a fix, a digit or a d inside a word.
+# list changed: a sprint and its number, decision ids, review ids with a digit (a lane's f1 and f1b among them), the
+# vsc and Bk prefixes and the review word as a whole name; and the green names beside them: a sprint with no number, a
+# pattern engine's states q1 and q2, and names that hold a fix, a digit or a d inside a word.
 WIDENED = (
+    ("TestSprint4ReviewFindings", (SPRINT,)),
+    ("test_sprint_4_rows", (SPRINT,)),
+    ("sprint12b", (SPRINT,)),
+    ("sprint4review", (SPRINT,)),
+    ("TestSprintPlanRowsAreRead", ()),
+    ("TestStepFromQ1ReachesQ2", ()),
+    ("q2", ()),
     ("TestRuleClock_D1_NoSealedInstant", (DECISION,)),
     ("TestQuiet_D5_DrainsOnce", (DECISION,)),
     ("d1", (DECISION,)),
@@ -58,11 +69,29 @@ WIDENED = (
     ("TestSHA256Sum", ()),
     ("TestDrainHolds", ()),
 )
+# Files by their own name's verdict, written by hand from the rule: a review word or a numbered round is refused
+# wherever it stands in a file's name, and passes in the name of a test, a class or a helper. A word that only holds
+# one of them, or a round with no number, passes in both.
+FILE_NAMES = (
+    ("internal/pattern/nfa_sprint4_review_fixes_test.go", (FILE_WORD, SPRINT)),
+    ("internal/pattern/nfa_fixes_test.go", (FILE_WORD,)),
+    ("internal/pattern/nfa_round2_test.go", (FILE_WORD,)),
+    ("internal/pattern/nfa_round_2_test.go", (FILE_WORD,)),
+    ("internal/pattern/fix_test.go", (WORD, FILE_WORD)),
+    ("tools/astequal/kinds_review_test.go", (FILE_WORD,)),
+    ("gate/x/tests/test_review.py", (FILE_WORD,)),
+    ("gate/x/tests/test_sum_reviews.py", (FILE_WORD,)),
+    ("gate/x/tests/support_fix.py", (FILE_WORD,)),
+    ("gate/runner/tests/test_rows_smells_findings.py", ()),
+    ("internal/diag/fixtext_test.go", ()),
+    ("internal/diag/previews_test.go", ()),
+    ("internal/event/round_trip_test.go", ()),
+)
 TOOL_CEILING_S = 120
 GOOD_WORDS = {
     "schema": 1,
     "note": "a test word list",
-    "rules": [{"id": "lane", "pattern": "lane_[a-z]"}, {"id": "wave", "pattern": "wave_?\\d+"}],
+    "rules": [{"id": "lane", "pattern": "lane_[a-z]"}, {"id": "wave", "pattern": "wave_?\\d+", "kind": "file"}],
 }
 
 
@@ -127,7 +156,8 @@ class Golden(support.GateTest):
         missing = sorted({str(n) for n in range(20, 32)} - present, key=int)
         self.assertEqual(missing, [])
         # Every rule of the word list has a red row, in the golden table or among the names it was widened for.
-        red = {rule for row in table["names"] for rule in row["rules"]} | {rule for _, ids in WIDENED for rule in ids}
+        red = {rule for row in table["names"] for rule in row["rules"]}
+        red |= {rule for _, ids in (*WIDENED, *FILE_NAMES) for rule in ids}
         self.assertEqual(sorted(red), sorted(RULE_IDS))
 
     def test_every_name_the_list_was_widened_for_gets_the_verdict_written_beside_it(self) -> None:
@@ -136,6 +166,18 @@ class Golden(support.GateTest):
         for name, ids in WIDENED:
             with self.subTest(name=name):
                 self.assertEqual(testnames.match(rules, name), ids)
+
+    def test_a_review_word_or_a_numbered_round_is_refused_in_a_file_name_alone(self) -> None:
+        rules = testnames.load_rules(WORDS)
+        for path, ids in FILE_NAMES:
+            with self.subTest(path=path):
+                name = testnames.names(path, "")[0]
+                self.assertEqual(name.kind, "file")
+                self.assertEqual([h.rules for h in testnames.judge(rules, [name])], [ids] if ids else [])
+        text = "class FixRows:\n    def test_the_review_fixes_hold(self):\n        pass\n\n\ndef round2():\n    pass\n"
+        found = testnames.names("gate/x/tests/test_sum.py", text)
+        self.assertEqual([n.name for n in found], ["test_sum", "FixRows", "test_the_review_fixes_hold", "round2"])
+        self.assertEqual(testnames.judge(rules, found), [])
 
     def test_tokens_split_on_separators_and_case_changes(self) -> None:
         cases = {
@@ -164,7 +206,7 @@ class Golden(support.GateTest):
             return path
 
         good = testnames.load_rules(words("good.json", GOOD_WORDS))  # the positive witness: the base list loads
-        self.assertEqual(tuple(rule.id for rule in good), ("lane", "wave"))
+        self.assertEqual(tuple((rule.id, rule.kind) for rule in good), (("lane", ""), ("wave", "file")))
         lane, wave = GOOD_WORDS["rules"]
         bad = {
             "top-key.json": {**GOOD_WORDS, "extra": 1},
@@ -173,6 +215,9 @@ class Golden(support.GateTest):
             "schema-true.json": {**GOOD_WORDS, "schema": True},
             "rule-key.json": {**GOOD_WORDS, "rules": [{**lane, "flags": "i"}, wave]},
             "rule-no-pattern.json": {**GOOD_WORDS, "rules": [{"id": "lane"}, wave]},
+            "rule-kind.json": {**GOOD_WORDS, "rules": [lane, {**wave, "kind": "module"}]},
+            "rule-kind-empty.json": {**GOOD_WORDS, "rules": [lane, {**wave, "kind": ""}]},
+            "rule-kind-list.json": {**GOOD_WORDS, "rules": [lane, {**wave, "kind": ["file"]}]},
             "same-id.json": {**GOOD_WORDS, "rules": [lane, {**wave, "id": "lane"}]},
             "bad-pattern.json": {**GOOD_WORDS, "rules": [lane, {**wave, "pattern": "wave_(\\d+"}]},
             "late-flag.json": {**GOOD_WORDS, "rules": [lane, {**wave, "pattern": "(?i)wave"}]},
