@@ -64,6 +64,11 @@ RUNNER_OVERRIDES: dict[tuple[str, str], str] = {
 TOOLS_CACHE = "~/.cache/vorsar/cep/tools"
 
 
+# The project's own machine keeps its tools and Go's caches on disk from one job to the next, and its line to GitHub's
+# cache store is slow enough to run a job into its time limit. So there a job leaves the store alone.
+AT_GITHUB = "runner.environment == 'github-hosted'"
+
+
 def runner(tier: str, job: str, *, canary: bool = False) -> str:
     """The canary runs tool versions nobody has reviewed yet, so its macOS jobs stay on GitHub's machines."""
     chosen = RUNNER_OVERRIDES.get((tier, job), "ubuntu-latest")
@@ -119,11 +124,13 @@ def _go_cache_prefix(job: str) -> str:
     return f"go-${{{{ runner.os }}}}-{job}-${{{{ {MODULE_FILES} }}}}-"
 
 
-def _go_cache_restore(job: str) -> list[str]:
-    """Every run restores the job's newest cache: this commit's, else the latest one main saved for the job."""
+def _go_cache_restore(job: str, own: bool) -> list[str]:
+    """Every run restores the job's newest cache: this commit's, else the latest one main saved for the job. `own`: the
+    job may run on the project's own machine."""
     prefix = _go_cache_prefix(job)
     return [
         f"      - {_uses('cache', '/restore')}",
+        *([f"        if: {AT_GITHUB}"] if own else []),
         "        id: go-cache",
         "        with:",
         *GO_CACHE_PATHS,
@@ -132,14 +139,14 @@ def _go_cache_restore(job: str) -> list[str]:
     ]
 
 
-def _go_cache_save(job: str) -> list[str]:
+def _go_cache_save(job: str, own: bool) -> list[str]:
     """Only a run on main that got this far saves, so the cache store holds one set of caches per commit of main
     and a pull request's pushes add none; a pull request builds on main's caches and rebuilds what it changed. A
     run that restored this commit's own cache saves nothing: a key is written once, so a second save of it (a
     nightly on a commit the gate already ran, a re-run) could only build the archive and be refused."""
     return [
         f"      - {_uses('cache', '/save')}",
-        NOT_YET_SAVED_ON_MAIN,
+        NOT_YET_SAVED_ON_MAIN + (f" && {AT_GITHUB}" if own else ""),
         "        with:",
         *GO_CACHE_PATHS,
         f"          key: {_go_cache_prefix(job)}${{{{ github.sha }}}}",
@@ -164,10 +171,12 @@ def _setup_steps(
     *,
     restore_only: bool = False,
     swap: bool = False,
+    own: bool = False,
 ) -> list[str]:
     """`job` keys the Go cache; None for a job that runs no row, which builds nothing with go and has no Go cache.
     `restore_only`: the tool cache is restored and not saved. `swap`: the canary's T4 job puts the candidate
-    tools.json in place before anything reads tools.json."""
+    tools.json in place before anything reads tools.json. `own`: the job may run on the project's own machine, which
+    leaves GitHub's cache store alone."""
     return [
         f"      - {_uses('checkout')}",
         "        with:",
@@ -175,10 +184,11 @@ def _setup_steps(
         *(["          fetch-depth: 0"] if history else []),
         *([*_candidate_download(), f"      - run: cp {CANDIDATE_JOB}/tools.json tools.json"] if swap else []),
         f"      - {_cache(restore_only)}",
+        *([f"        if: {AT_GITHUB}"] if own else []),
         "        with:",
         f"          path: {TOOLS_CACHE}",
         "          key: tools-${{ runner.os }}-${{ hashFiles('tools.json') }}",
-        *(_go_cache_restore(job) if job else []),
+        *(_go_cache_restore(job, own) if job else []),
         "      - run: make setup tools",
         *(MODULE_STEPS if modules else []),
         *(VULNDB_FETCH if vulndb else []),
@@ -195,16 +205,18 @@ def _job(
     canary: bool = False,
 ) -> list[str]:
     run_dir = f".gate/ci/{job}"
+    runs_on = runner(tier, job, canary=canary)
+    own = runs_on == OWN_OR_HOSTED_MACOS
     return [
         f"  {job}:",
-        f"    runs-on: {runner(tier, job, canary=canary)}",
+        f"    runs-on: {runs_on}",
         f"    timeout-minutes: {timeout_min}",
         *([f"    needs: {CANDIDATE_JOB}"] if canary else []),
         "    steps:",
-        *_setup_steps(job, history, modules, vulndb, restore_only=canary, swap=canary),
+        *_setup_steps(job, history, modules, vulndb, restore_only=canary, swap=canary, own=own),
         f"      - run: python3 -I -B gate/bootstrap.py exec -- --tier {tier} --job {job} "
         f"--run-id {RUN_ID} --commit ${{{{ github.sha }}}} --run-dir {run_dir}",
-        *([] if canary else _go_cache_save(job)),
+        *([] if canary else _go_cache_save(job, own)),
         f"      - {_uses('upload')}",
         "        if: always()",
         "        with:",

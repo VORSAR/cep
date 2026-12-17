@@ -234,6 +234,21 @@ class Render(unittest.TestCase):
             },
         )
 
+    def test_a_job_on_the_projects_own_machine_leaves_githubs_cache_alone(self):
+        # That machine keeps its tools and Go's caches on disk from one job to the next, so there the store would only
+        # send hundreds of megabytes over its own line. Every cache step of such a job asks for GitHub's machine, and no
+        # step of another job does.
+        text = generate.render([*ROWS, row("determinism-macos", "determinism-macos", ("T4",))], "T4")
+        for job, body in jobs_of(text).items():
+            steps = [s for s in re.split(r"^      - ", body, flags=re.M)[1:] if s.startswith("uses: actions/cache")]
+            for step in steps:
+                with self.subTest(job=job, step=step.split("@")[0]):
+                    conditions = re.findall(r"^        if: (.+)$", step, flags=re.M)
+                    asks = any("runner.environment == 'github-hosted'" in c for c in conditions)
+                    self.assertEqual(asks, job == "determinism-macos", step)
+            if job != "strict-gate":
+                self.assertEqual(len(steps), 3, job)  # the tools, Go's caches restored, Go's caches saved
+
     def test_the_canary_runs_on_githubs_machines_alone(self):
         # It runs tool versions nobody has reviewed yet, so none of its jobs may reach the project's own machine; the
         # gate's same job may, which is the witness that the variable is what is looked for.
