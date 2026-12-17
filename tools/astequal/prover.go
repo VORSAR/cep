@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/vorsar/cep/tools/archcheck/startupfx"
@@ -16,6 +17,7 @@ import (
 type prover struct {
 	judge *startupfx.Loader
 	tasks map[string]string // by archive, "" for one that holds no init task
+	nm    string            // the file of the go command's tool nm, once asked for
 }
 
 // newProver is a prover that has read nothing.
@@ -42,7 +44,7 @@ func (p *prover) initTasks(tree string, entries []goListPackage) (map[string]str
 
 // readArchives reads the init task of each archive of entries not read before, from the symbols go tool nm lists.
 func (p *prover) readArchives(tree string, entries []goListPackage) error {
-	args := []string{"tool", "nm", "-sort", "none"}
+	args := []string{"-sort", "none"}
 	read := map[string]string{}
 	for _, e := range entries {
 		if _, known := p.tasks[e.Export]; !known && e.Export != "" {
@@ -53,7 +55,11 @@ func (p *prover) readArchives(tree string, entries []goListPackage) error {
 	if len(read) == 0 {
 		return nil
 	}
-	if err := eachGoLine(tree, func(line []byte) {
+	nm, err := p.nmFile(tree)
+	if err != nil {
+		return err
+	}
+	if err := eachLine(tree, func(line []byte) {
 		// "<archive>:\t<address> <code> <symbol>", "(_go_.o)" after the archive of a package with assembly; a symbol
 		// the archive only refers to, as an imported package's task, has no address.
 		if !bytes.HasSuffix(line, []byte("..inittask")) {
@@ -63,11 +69,22 @@ func (p *prover) readArchives(tree string, entries []goListPackage) error {
 		if f := strings.Fields(symbol); len(f) == 3 {
 			read[strings.TrimSuffix(file, "(_go_.o)")] = f[2]
 		}
-	}, args...); err != nil {
+	}, nm, args...); err != nil {
 		return err
 	}
-	for archive, task := range read {
-		p.tasks[archive] = task
-	}
+	maps.Copy(p.tasks, read)
 	return nil
+}
+
+// nmFile is the file of the go command's tool nm. A Go release holds the tool's source alone, so each go tool nm first
+// works out whether the tool is built, which takes the go command far longer than nm takes to read a few archives.
+func (p *prover) nmFile(tree string) (string, error) {
+	if p.nm == "" {
+		file, err := goOutput(tree, "tool", "-n", "nm")
+		if err != nil {
+			return "", err
+		}
+		p.nm = strings.TrimSpace(string(file))
+	}
+	return p.nm, nil
 }

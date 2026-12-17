@@ -316,28 +316,29 @@ func isInModule(path, module string) bool {
 	return module != "" && (path == module || path == module+"_test" || strings.HasPrefix(path, module+"/"))
 }
 
-// goOutput is the standard output of a go command run in tree (runGo).
+// goOutput is the standard output of a go command run in tree (runTool).
 func goOutput(tree string, args ...string) ([]byte, error) {
 	var stdout bytes.Buffer
-	err := runGo(tree, &stdout, args...)
+	err := runTool(tree, &stdout, "go", args...)
 	return stdout.Bytes(), err
 }
 
-// eachGoLine calls each for every line a go command run in tree (runGo) prints, its line ending dropped, as it comes:
-// an output too large to hold is never held. The line is each's only until it returns.
-func eachGoLine(tree string, each func(line []byte), args ...string) error {
+// eachLine calls each for every line a command run in tree (runTool) prints, its line ending dropped, as it comes: an
+// output too large to hold is never held. The line is each's only until it returns.
+func eachLine(tree string, each func(line []byte), name string, args ...string) error {
 	lines := &lineWriter{each: each}
-	if err := runGo(tree, lines, args...); err != nil {
+	if err := runTool(tree, lines, name, args...); err != nil {
 		return err
 	}
 	lines.end()
 	return nil
 }
 
-// runGo runs a go command in tree under the gate's Go environment (gate/runner/env.py's PINNED) over the process's,
-// its standard output going to stdout; PWD makes go list's Dir name tree. Its error is the command's first stderr line.
-func runGo(tree string, stdout io.Writer, args ...string) error {
-	cmd := exec.Command("go", args...)
+// runTool runs the command name, go or one of its tools, in tree under the gate's Go environment (gate/runner/env.py's
+// PINNED) over the process's, its standard output going to stdout; PWD makes go list's Dir name tree. Its error is the
+// command's first stderr line.
+func runTool(tree string, stdout io.Writer, name string, args ...string) error {
+	cmd := exec.Command(name, args...)
 	cmd.Dir = tree
 	cmd.Env = append(cmd.Environ(), "PWD="+tree,
 		"GOTOOLCHAIN=local", "GOENV=off", "GOFLAGS=", "GOWORK=off", "CGO_ENABLED=0")
@@ -375,9 +376,10 @@ func (w *lineWriter) end() {
 }
 
 // goListEntries runs go list -export -deps -test -json ./... in tree and decodes its stream of entries. A failure is
-// "go list at <rev>: <its first stderr line>".
+// "go list at <rev>: <its first stderr line>". Without -buildvcs=false the go command asks git for the tree's commit
+// and stamps each test binary's main package with it, so every commit would have all of them compiled again.
 func goListEntries(tree, revName string) ([]goListPackage, error) {
-	stdout, err := goOutput(tree, "list", "-export", "-deps", "-test", "-json", "./...")
+	stdout, err := goOutput(tree, "list", "-buildvcs=false", "-export", "-deps", "-test", "-json", "./...")
 	if err != nil {
 		return nil, fmt.Errorf("go list at %s: %w", revName, err)
 	}

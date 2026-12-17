@@ -45,6 +45,9 @@ func TestProverReadsEachArchiveOnce(t *testing.T) {
 	if got, want := len(p.tasks), len(before)+len(after); got != want {
 		t.Errorf("the prover has read %d archives, want %d: each side's, those of both once", got, want)
 	}
+	if !filepath.IsAbs(p.nm) {
+		t.Errorf("the prover keeps %q as the file of go tool nm, want the one it ran for both sides", p.nm)
+	}
 	// With every archive read, the next side that lists them asks nothing of the go command: a directory that is not
 	// there fails any that runs in it.
 	listed := []goListPackage{}
