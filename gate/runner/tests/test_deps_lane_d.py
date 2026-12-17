@@ -22,7 +22,7 @@ def resolve(ref: str) -> str:
     return "" if ref == REF else f"{ref.split('#')[0]} has no heading #{ref.split('#')[-1]}"
 
 
-CTX = allowlists.EntryContext(
+SPRINT_AND_REF_CTX = allowlists.EntryContext(
     today=date(2026, 11, 12),
     tier="T2",
     order=ORDER,
@@ -32,7 +32,7 @@ CTX = allowlists.EntryContext(
 )
 
 
-def E(module: str, sprint: str = "S1.1c-1", ref: str = REF) -> deps.Entry:
+def approved_entry(module: str, sprint: str = "S1.1c-1", ref: str = REF) -> deps.Entry:
     return deps.Entry(
         module=module,
         version="v1.0.0",
@@ -45,8 +45,8 @@ def E(module: str, sprint: str = "S1.1c-1", ref: str = REF) -> deps.Entry:
     )
 
 
-def compare(modules, graph, entries):
-    return deps.compare(modules, frozenset(graph), entries, list(deps.GOMODS), lambda d: None, CTX)
+def register_faults(modules, graph, entries):
+    return deps.compare(modules, frozenset(graph), entries, list(deps.GOMODS), lambda d: None, SPRINT_AND_REF_CTX)
 
 
 def entry_json(**over: str) -> dict:
@@ -67,21 +67,26 @@ def entry_json(**over: str) -> dict:
 class RegisterSprintAndRef(unittest.TestCase):
     def test_a_good_entry_passes(self):
         self.assertEqual(
-            compare([deps.Module("example.com/a", "v1.0.0", "", False)], ["example.com/a"], [E("example.com/a")]), []
+            register_faults(
+                [deps.Module("example.com/a", "v1.0.0", "", False)],
+                ["example.com/a"],
+                [approved_entry("example.com/a")],
+            ),
+            [],
         )
 
     def test_a_graph_node_selected_by_neither_build_list_is_red(self):
         self.assertEqual(
-            compare([], ["example.com/g"], [E("example.com/g")]),
+            register_faults([], ["example.com/g"], [approved_entry("example.com/g")]),
             ["deps: example.com/g is in the module graph and selected by neither module's build list"],
         )
 
     def test_a_sprint_after_the_marker_is_red(self):
         self.assertEqual(
-            compare(
+            register_faults(
                 [deps.Module("example.com/a", "v1.0.0", "", False)],
                 ["example.com/a"],
-                [E("example.com/a", sprint="S1.1c-9")],
+                [approved_entry("example.com/a", sprint="S1.1c-9")],
             ),
             ["deps: example.com/a: sprint S1.1c-9 is after the current sprint S1.1c-2"],
         )
@@ -89,15 +94,17 @@ class RegisterSprintAndRef(unittest.TestCase):
     def test_an_unresolved_ref_is_red(self):
         bad = "docs/sprints/decisions.md#gone"
         self.assertEqual(
-            compare(
-                [deps.Module("example.com/a", "v1.0.0", "", False)], ["example.com/a"], [E("example.com/a", ref=bad)]
+            register_faults(
+                [deps.Module("example.com/a", "v1.0.0", "", False)],
+                ["example.com/a"],
+                [approved_entry("example.com/a", ref=bad)],
             ),
             ["deps: example.com/a: docs/sprints/decisions.md has no heading #gone"],
         )
 
     def test_the_loader_reads_sprint_and_ref(self):
         text = json.dumps({"schema": 1, "note": "n", "modules": [entry_json()]})
-        self.assertEqual(deps.load_allowlist(text), (E("example.com/a"),))
+        self.assertEqual(deps.load_allowlist(text), (approved_entry("example.com/a"),))
 
     def test_an_entry_missing_sprint_or_ref_is_refused(self):
         for key in ("sprint", "ref"):

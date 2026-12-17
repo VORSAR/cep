@@ -1,0 +1,21 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the deps register's sprint and ref tests name their context, entry and faults apart from test_deps' own",
+  "py": [
+    {
+      "module": "gate.runner.tests.test_deps_lane_d",
+      "object": "CTX",
+      "to": "SPRINT_AND_REF_CTX"
+    },
+    {
+      "module": "gate.runner.tests.test_deps_lane_d",
+      "object": "E",
+      "to": "approved_entry"
+    },
+    {
+      "module": "gate.runner.tests.test_deps_lane_d",
+      "object": "compare",
+      "to": "register_faults"
+    }
+  ]
+}
