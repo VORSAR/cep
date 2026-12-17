@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-69#0",
+      "assertion": "gate/runner/tests/test_testreach.py:112",
+      "file": "gate/runner/testreach_files.py",
+      "find": "return path.startswith(\"gate/\") and path.endswith(\".py\")",
+      "replace": "return path.startswith((\"gate/\", \"docs/\")) and path.endswith(\".py\")",
+      "before": {
+        "py": "gate.runner.tests.test_testreach.Scope.test_the_scope_is_the_gates_python_without_its_fixtures"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_testreach.Scope.test_the_scope_is_the_gates_python_without_its_fixtures"
+      }
+    }
+  ]
+}
