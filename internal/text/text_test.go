@@ -25,7 +25,7 @@ func TestUnicodeVersionsAgree(t *testing.T) {
 	}
 }
 
-// TestIngestFlagsFlagsAZeroWidthSpaceInAPrompt is the reference executor's check 5.1 · RT-13: U+200B inside a prompt flags the
+// TestIngestFlagsFlagsAZeroWidthSpaceInAPrompt is the reference executor's check 5.1 · invisibles: U+200B inside a prompt flags the
 // event; clean text does not.
 func TestIngestFlagsFlagsAZeroWidthSpaceInAPrompt(t *testing.T) {
 	t.Parallel()
