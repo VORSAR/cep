@@ -1,0 +1,21 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the summary tests' locals named old say which records they hold: the replaced one, an earlier attempt's, the current attempt's",
+  "py": [
+    {
+      "module": "gate.runner.tests.test_summarize",
+      "object": "BuildSummary.set#old",
+      "to": "previous"
+    },
+    {
+      "module": "gate.runner.tests.test_summarize",
+      "object": "BuildSummary.test_a_job_only_from_an_earlier_attempt_is_stale#old",
+      "to": "earlier_attempt"
+    },
+    {
+      "module": "gate.runner.tests.test_summarize",
+      "object": "BuildSummary.test_two_attempts_judge_only_the_current#old",
+      "to": "current"
+    }
+  ]
+}

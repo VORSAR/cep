@@ -68,8 +68,12 @@ class BuildSummary(support.GateTest):
 
     def set(self, job: str, row_id: str, artifact: str | None = None, **over: object) -> None:
         name = artifact or f"records-{job}-{ATTEMPT}"
-        old = self.tree[f"records-{job}-{ATTEMPT}"]["records"].get((job, row_id))
-        fields = {} if not isinstance(old, dict) else {"started_ms": old["started_ms"], "ended_ms": old["ended_ms"]}
+        previous = self.tree[f"records-{job}-{ATTEMPT}"]["records"].get((job, row_id))
+        fields = (
+            {}
+            if not isinstance(previous, dict)
+            else {"started_ms": previous["started_ms"], "ended_ms": previous["ended_ms"]}
+        )
         self.tree.setdefault(name, {"job": job, "registry_sha256": self.digest, "records": {}})
         self.tree[name]["records"][(job, row_id)] = self.rec(job, row_id, **{**fields, **over})
 
@@ -229,19 +233,19 @@ class BuildSummary(support.GateTest):
 
     def test_a_job_only_from_an_earlier_attempt_is_stale(self):
         """Re-run failed jobs: the lint job's records are attempt 1's."""
-        old = self.tree.pop(f"records-lint-{ATTEMPT}")
-        old["records"] = {k: {**v, "run_id": "4242-1"} for k, v in old["records"].items()}
-        self.tree["records-lint-1"] = old
+        earlier_attempt = self.tree.pop(f"records-lint-{ATTEMPT}")
+        earlier_attempt["records"] = {k: {**v, "run_id": "4242-1"} for k, v in earlier_attempt["records"].items()}
+        self.tree["records-lint-1"] = earlier_attempt
         out = self.assertRed("lint", "gofmt", "stale")
         self.assertNotIn("missing", self.cells(out, "lint", "gofmt")[4].lower(), out)
 
     def test_two_attempts_judge_only_the_current(self):
         """Attempts 1 and 2 both downloaded ("re-run all jobs"). Only the current attempt is judged, so a complete
         re-run can pass; the older records are never duplicates."""
-        old = self.tree[f"records-lint-{ATTEMPT}"]
+        current = self.tree[f"records-lint-{ATTEMPT}"]
         self.tree["records-lint-1"] = {
-            **old,
-            "records": {k: {**v, "run_id": "4242-1"} for k, v in old["records"].items()},
+            **current,
+            "records": {k: {**v, "run_id": "4242-1"} for k, v in current["records"].items()},
         }
         code, out = self.summarize()
         self.assertEqual((code, self.tail(out)), (0, ["GATE PASSED", "exit: 0"]), out)
