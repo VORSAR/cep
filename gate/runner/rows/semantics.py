@@ -1,7 +1,7 @@
 """The semantics row: the language's reference checks run on every gate, not by hand.
 
 docs/language/checks/test_semantics.py is the executable oracle the engine's tests cite: SEMANTICS' worked examples
-and the RT regressions, run against the reference executor. It prints one `<section> · <desc> · OK` or
+and the regression checks, run against the reference executor. It prints one `<section> · <desc> · OK` or
 `· FAIL: …` line per check and exits non-zero on a failure. Each listed harness runs under the pinned CPython. A
 failing check fails the row naming it; a harness that crashes fails naming its exit; and every `@check` the file
 declares must report OK, so a check that never ran cannot pass. GATE_COVERED counts the harness files that passed.

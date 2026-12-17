@@ -6,9 +6,11 @@ the red-team review** ([review/redteam-semantics.md](../review/redteam-semantics
 skill's `ref_executor.py`) implementing our stated semantics — patterns (§6),
 multi-stream/playback/derived-stream watermarks (§2.1), the four MVP windows (§7),
 text operators (§5), rate limiting (§8), partition TTL (§9), null-strict comparisons
-(§1.1) — and `test_semantics.py` asserts every worked example in the spec **plus the
-RT-labeled regression checks** (RT-01, RT-03/04/06/07/09/10/12/13/14/16/17/18/20/21/22)
-pinning the fixed defects, one printed line per check. Run from the repo root:
+(§1.1) — and `test_semantics.py` asserts every worked example in the spec **plus
+regression checks** pinning the defects that review found, one printed line per check.
+A check's label is its section and what it shows; five keep the review's finding id,
+by which other documents and tests cite them: RT-01, RT-07, RT-10, RT-14 and RT-16.
+Run from the repo root:
 `python3 docs/language/checks/test_semantics.py` (stdlib only; exit 0 = all green).
 
 Documented divergences from the base executor: (1) simultaneous completion under
