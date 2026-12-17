@@ -37,13 +37,13 @@ func twoTableApp() *plan.App {
 	}}
 }
 
-// cnFailWriter fails every Write with err and counts the calls.
-type cnFailWriter struct {
+// failingWriter fails every Write with err and counts the calls.
+type failingWriter struct {
 	err    error
 	writes int
 }
 
-func (w *cnFailWriter) Write([]byte) (int, error) { w.writes++; return 0, w.err }
+func (w *failingWriter) Write([]byte) (int, error) { w.writes++; return 0, w.err }
 
 var errTestWrite = errors.New("the test writer's failure")
 
