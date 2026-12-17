@@ -21,8 +21,8 @@ var openedArgs = map[[2]string]int{
 	{"go/parser", "ParseFile"}: 1, {"go/parser", "ParseDir"}: 1,
 }
 
-// opened are the expressions of node that name a path the code opens relative to its working directory: an argument of
-// openedArgs, and a command's directory.
+// opened are the expressions of node that name a path the code opens relative to its working directory, arguments of
+// openedArgs.
 func opened(info *types.Info, node ast.Node) []ast.Expr {
 	var paths []ast.Expr
 	ast.Inspect(node, func(n ast.Node) bool {
@@ -30,12 +30,6 @@ func opened(info *types.Info, node ast.Node) []ast.Expr {
 			fn := calledFunc(info, call)
 			if i, reads := openedArg(fn); reads && i < len(call.Args) && !isParsedText(info, fn, call) {
 				paths = append(paths, call.Args[i])
-			}
-		}
-		targets, values := pairedTargets(n)
-		for i, target := range targets {
-			if sel, ok := ast.Unparen(target).(*ast.SelectorExpr); ok && isCmdDir(info.Uses[sel.Sel]) {
-				paths = append(paths, values[i])
 			}
 		}
 		return true
@@ -55,12 +49,6 @@ func openedArg(fn *types.Func) (i int, ok bool) {
 // isParsedText reports a call of go/parser.ParseFile that is given the source: its file name names no file.
 func isParsedText(info *types.Info, fn *types.Func, call *ast.CallExpr) bool {
 	return fn.Name() == "ParseFile" && len(call.Args) > 2 && !info.Types[call.Args[2]].IsNil()
-}
-
-// isCmdDir reports the field Dir of an os/exec.Cmd.
-func isCmdDir(obj types.Object) bool {
-	v, ok := obj.(*types.Var)
-	return ok && v.IsField() && v.Name() == "Dir" && v.Pkg() != nil && v.Pkg().Path() == "os/exec"
 }
 
 // opensByName reports whether a declaration of nodes opens a path that is no constant there (a variable, a table's
@@ -115,23 +103,22 @@ func constantText(info *types.Info, e ast.Expr) (string, bool) {
 // directoryFuncs are the functions whose result depends on the directory a test runs in, by package path and name.
 var directoryFuncs = map[[2]string]bool{
 	{"os", "Getwd"}: true, {"os", "Chdir"}: true, {"os", "DirFS"}: true, {"path/filepath", "Abs"}: true,
-	{"runtime", "Caller"}: true, {"runtime", "Callers"}: true,
+	{"runtime", "Caller"}: true, {"runtime", "Callers"}: true, {"os", "StartProcess"}: true,
 }
 
 // directoryUses say how the declaration node asks for the directory it runs in, each with its place: it calls one of
-// directoryFuncs or uses it as a value, starts a command with no directory of its own, or names the variable PWD.
+// directoryFuncs or uses it as a value, makes a command that may have no directory of its own (commandUses), or names
+// the variable PWD.
 func directoryUses(c *typeCheckedSide, info *types.Info, node ast.Node) []string {
-	passed, given := uncalled(info, node), givenDirectory(info, node)
+	passed, given, commands := uncalled(info, node), givenDirectory(info, node), commandUses(info, node)
 	var uses []string
 	ast.Inspect(node, func(n ast.Node) bool {
 		how := ""
-		switch n := n.(type) {
-		case *ast.Ident:
-			how = directoryFunc(info, n, passed, given)
-		case *ast.CompositeLit:
-			if isCmd(info.TypeOf(n)) && !slices.ContainsFunc(n.Elts, isDirElement) {
-				how = "makes an exec.Cmd with no Dir"
-			}
+		if n != nil {
+			how = commands[n]
+		}
+		if id, ok := n.(*ast.Ident); ok && how == "" {
+			how = directoryFunc(info, id, passed, given)
 		}
 		if e, ok := n.(ast.Expr); ok {
 			if text, isConst := constantText(info, e); isConst && namesPWD(text) {
@@ -162,44 +149,6 @@ func directoryFunc(info *types.Info, id *ast.Ident, passed []*ast.Ident, given m
 		how = "uses "
 	}
 	return how + fn.Pkg().Name() + "." + fn.Name()
-}
-
-// givenDirectory are the names of the functions node calls for a command it gives a directory: the call's result is
-// put in a variable whose Dir the code sets.
-func givenDirectory(info *types.Info, node ast.Node) map[*ast.Ident]bool {
-	made, given := map[types.Object]*ast.Ident{}, map[*ast.Ident]bool{}
-	ast.Inspect(node, func(n ast.Node) bool { // a command is made before its directory is set
-		targets, values := pairedTargets(n)
-		for i, target := range targets {
-			switch target := ast.Unparen(target).(type) {
-			case *ast.Ident:
-				if call, ok := ast.Unparen(values[i]).(*ast.CallExpr); ok {
-					if sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr); ok {
-						made[info.ObjectOf(target)] = sel.Sel
-					}
-				}
-			case *ast.SelectorExpr:
-				if x, ok := ast.Unparen(target.X).(*ast.Ident); ok && isCmdDir(info.Uses[target.Sel]) {
-					given[made[info.ObjectOf(x)]] = true
-				}
-			}
-		}
-		return true
-	})
-	return given
-}
-
-// isCmd reports os/exec's type Cmd.
-func isCmd(t types.Type) bool { return t != nil && types.TypeString(t, nil) == "os/exec.Cmd" }
-
-// isDirElement reports a composite literal's element that sets a field Dir.
-func isDirElement(e ast.Expr) bool {
-	kv, ok := e.(*ast.KeyValueExpr)
-	if !ok {
-		return false
-	}
-	key, ok := kv.Key.(*ast.Ident)
-	return ok && key.Name == "Dir"
 }
 
 // namesPWD reports the name of the environment variable that holds the working directory, or text a shell or
