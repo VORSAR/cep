@@ -81,6 +81,9 @@ class Changers:
                 static = any(chain_of(d) == "staticmethod" for d in method.decorator_list)
                 yield callee, method, 0 if static else 1
             return
+        if isinstance(func, ast.Lambda):
+            yield reach, func, 0
+            return
         imported = reach.stands_for(func)
         if not imported:
             yield from ((reach, function, 0) for function in self.local.get((reach.file.module, chain_of(func)), []))
@@ -119,6 +122,26 @@ def _given(call: ast.Call, function: ast.AST, first: int) -> Iterator[tuple[str,
             yield keyword.arg, keyword.value
         elif a.kwarg is not None:
             yield a.kwarg.arg, keyword.value
+
+
+def _is_receiver(file: File, function: ast.AST, name: str) -> bool:
+    """A name is a method's instance or its class: the method's first parameter, which nothing in it binds again. A
+    local of the same name holds whatever it was given."""
+    if not isinstance(function, FUNCTIONS) or not isinstance(file.parent.get(function), ast.ClassDef):
+        return False
+    if any(chain_of(d) == "staticmethod" for d in function.decorator_list) or _binds_itself(function, name):
+        return False
+    return [a.arg for a in (*function.args.posonlyargs, *function.args.args)][:1] == [name]
+
+
+def _binds_itself(function: ast.AST, name: str) -> bool:
+    """Whether anything in a function's body binds a name, a parameter apart: in a scope inside it too."""
+    return any(
+        name in (getattr(node, "name", None), getattr(node, "asname", None), getattr(node, "rest", None))
+        or (isinstance(node, ast.Name) and node.id == name and not isinstance(node.ctx, ast.Load))
+        for statement in (function.body if isinstance(function, FUNCTIONS) else [function.body])
+        for node in ast.walk(statement)
+    )
 
 
 def _is_constant(file: File, node: ast.expr) -> bool:
@@ -174,6 +197,7 @@ class Shared:
 
     def __init__(self, reach: Reach, changers: Changers) -> None:
         self.reach, self.file, self.changers = reach, reach.file, changers
+        self.setter = False  # whether the change _owner looks at sets an attribute or an item
         self.kept = self._kept()
 
     def shared(self) -> Iterator[Finding]:
@@ -181,16 +205,17 @@ class Shared:
             if isinstance(node, ast.Global):
                 yield from (self._shared(node, name) for name in node.names)
                 continue
-            for changed in self._changed(node):
-                if (owner := self._owner(changed)) is not None:
+            for changed, setter in self._changed(node):
+                if (owner := self._owner(changed, setter)) is not None:
                     yield self._shared(node, owner)
 
     def _shared(self, node: ast.AST, name: str) -> Finding:
         text = f"{name} is shared by the module's tests; each test owns its world (testing.md rule 3)"
         return self.reach.finding(node, "7", text)
 
-    def _changed(self, node: ast.AST) -> Iterator[ast.expr]:
-        """The shared objects a node may change in place, itself or through a function it calls."""
+    def _changed(self, node: ast.AST) -> Iterator[tuple[ast.expr, bool]]:
+        """(each shared object a node may change in place, itself or through a function it calls, whether it sets an
+        attribute or an item of it)."""
         stream = isinstance(node, ast.Attribute) and node.attr in STREAMS
         for value, setter in self.changers.changed(self.reach, node):
             for one in _alternatives(value):
@@ -199,7 +224,7 @@ class Shared:
                 if stream and not any(isinstance(value, ast.Call) for value in made):
                     continue
                 if setter or self._holds_values(one):
-                    yield one
+                    yield one, setter
 
     def _holds_values(self, node: ast.expr) -> bool:
         """A value of test code, or the process's environment: a product module's own state is not this clause's."""
@@ -216,15 +241,17 @@ class Shared:
                 return True
         return False
 
-    def _owner(self, node: ast.expr) -> str | None:
+    def _owner(self, node: ast.expr, setter: bool = False) -> str | None:
         """The shared name an object is reached from, when the code is in a function and no scope of it binds the
-        name; None for an object of the function's own. Each name on the way is followed once: what it was given has
-        been looked at whole, whoever asks again."""
+        name; None for an object of the function's own. An attribute or an item set on an object is a change whatever
+        the object is, under another name too. Each name on the way is followed once: what it was given has been
+        looked at whole, whoever asks again."""
         self.seen: set[tuple[ast.AST, str]] = set()
+        self.setter = setter
         return self._reached_from(node)
 
     def _reached_from(self, node: ast.expr) -> str | None:
-        if own := self._own_class(node):
+        if own := self._own_class(node, any_class=self.setter):
             return own
         root = root_of(node)
         if root is None:
@@ -245,17 +272,18 @@ class Shared:
             return None  # a store on the module itself is clause 2's
         return root.id if root.id not in self.reach.modules else ".".join(chain_of(node).split(".")[:2]) or root.id
 
-    def _own_class(self, node: ast.expr) -> str:
-        """The class of the method's own instance, when an object is reached through it: `type(self)`,
-        `self.__class__` or `__class__`. Every test shares it, unless a function makes the class; "" then, and for any
-        other object."""
+    def _own_class(self, node: ast.expr, any_class: bool = False) -> str:
+        """The class of an instance, when an object is reached through it: `type(self)`, `self.__class__` or
+        `__class__`, by the class's name when the instance is the method's own. Every test shares it, unless a function
+        makes the class; "" then, and for any other object. With any_class the class of any other instance is given
+        too, as the source names it: what it is, is not known."""
         while True:
             match node:
-                case ast.Attribute(value=ast.Name(id=instance), attr="__class__"):
+                case ast.Attribute(value=instance, attr="__class__"):
                     break
-                case ast.Call(func=ast.Name(id="type"), args=[ast.Name(id=instance)]):
+                case ast.Call(func=ast.Name(id="type"), args=[instance]):
                     break
-                case ast.Name(id="__class__" as instance):
+                case ast.Name(id="__class__") as instance:
                     break
                 case ast.Attribute(value=value) | ast.Subscript(value=value):
                     node = value
@@ -266,13 +294,13 @@ class Shared:
             around.append(scope)
             scope = self.file.parent.get(scope)
         place = next((k for k, s in enumerate(around) if isinstance(s, ast.ClassDef)), None)
-        if not place or any(isinstance(s, FUNCTIONS) for s in around[place + 1 :]):
-            return ""
-        method = around[place - 1]
+        method = around[place - 1] if place else None
         first = (
             [a.arg for a in (*method.args.posonlyargs, *method.args.args)][:1] if isinstance(method, FUNCTIONS) else []
         )
-        return around[place].name if instance in ("self", "cls", "__class__", *first) else ""
+        if not place or chain_of(instance) not in ("self", "cls", "__class__", *first):
+            return ast.unparse(node) if any_class else ""
+        return "" if any(isinstance(s, FUNCTIONS) for s in around[place + 1 :]) else around[place].name
 
     def _result(self, node: ast.expr) -> str | None:
         """The shared value the function called gives out: its module's own, or one value for every call."""
@@ -285,9 +313,10 @@ class Shared:
         )
 
     def _alias(self, scope: ast.AST, node: ast.expr, root: ast.Name) -> str | None:
-        """The shared value a local name, or an attribute of `self` or `cls`, was given: changed through either, it is
-        changed for every test."""
-        if root.id in ("self", "cls"):
+        """The shared value a local name, or an attribute of a method's `self` or `cls`, was given: changed through
+        either, it is changed for every test. A `self` or a `cls` the function binds itself stands for the class when
+        an attribute is set on it and what it was given is not known."""
+        if root.id in ("self", "cls") and _is_receiver(self.file, scope, root.id):
             parts = chain_of(node).split(".")
             return self.kept.get(parts[1]) if len(parts) > 1 else None
         if (scope, root.id) in self.seen:
@@ -297,13 +326,13 @@ class Shared:
             for one in _alternatives(value):
                 if isinstance(one, ast.Call) and isinstance(one.func, ast.Attribute) and one.func.attr in PARTS:
                     one = one.func.value
-                if self._holds_values(one) and (owner := self._reached_from(one)) is not None:
+                if (self.setter or self._holds_values(one)) and (owner := self._reached_from(one)) is not None:
                     return owner
-        return None
+        return root.id if self.setter and root.id in ("self", "cls") and _binds_itself(scope, root.id) else None
 
     def _given_values(self, scope: ast.AST, name: str) -> Iterator[ast.expr]:
         """What a function gives one of its names: a default, and each value assigned; for an item of a loop over
-        `zip(a, b)` and its like, the collections themselves."""
+        `zip(a, b)` and its like, the collections themselves, and for one over `(a, b)`, or of a tuple, its items."""
         a = scope.args
         positional = [p.arg for p in (*a.posonlyargs, *a.args)]
         defaults = zip(reversed(positional), reversed(a.defaults), strict=False)
@@ -313,6 +342,8 @@ class Shared:
         for value, iterated in Scope(self.file, scope).assigned.get(name, []) if isinstance(scope, FUNCTIONS) else []:
             if iterated and isinstance(value, ast.Call) and chain_of(value.func) in ITEMWISE:
                 yield from value.args
+            elif isinstance(value, ast.Tuple) or (iterated and isinstance(value, (ast.List, ast.Set))):
+                yield from value.elts
             else:
                 yield value
 
@@ -321,13 +352,15 @@ class Shared:
         self.kept = {}
         kept = {}
         for node in self.file.nodes:
-            if isinstance(node, ast.Assign) and root_of(node.value) is not None and self._holds_values(node.value):
+            if not isinstance(node, ast.Assign) or (root_of(node.value) is None and not self._own_class(node.value)):
+                continue
+            if self._holds_values(node.value):
                 for target in node.targets:
                     chain = chain_of(target).split(".")
                     if len(chain) == 2 and chain[0] in ("self", "cls") and (owner := self._owner(node.value)):
                         kept[chain[1]] = owner
                     if len(chain) == 1 and isinstance(self.file.parent[node], ast.ClassDef):
-                        kept[chain[0]] = root_of(node.value).id
+                        kept[chain[0]] = chain_of(root_of(node.value)) or self._own_class(node.value)
         return kept
 
     def _locals(self, function: ast.AST) -> set[str]:
