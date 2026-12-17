@@ -68,7 +68,7 @@ func TestBuildErrorsPropagate(t *testing.T) {
 		"in":               in(bad, "Hosts", false),
 		"text":             text("has_ci", bad, model.TextOperand{Strings: []string{"x"}}),
 		"call argument":    call("abs", bad),
-		"qualified name":   qa("nope", "x"),
+		"qualified name":   qualifiedAttrRef("nope", "x"),
 		"text table":       text("has_ci", attrRef("s"), model.TextOperand{Table: "Nope"}),
 		"unknown function": call("nope:fn"),
 	}
@@ -77,7 +77,7 @@ func TestBuildErrorsPropagate(t *testing.T) {
 			wantCode(t, node, "E-NAME-001")
 		})
 	}
-	_, err := expr.Build(qa("nope", "x"), testScope)
+	_, err := expr.Build(qualifiedAttrRef("nope", "x"), testScope)
 	if err == nil || err.Error() != "E-NAME-001: unknown attribute nope.x" {
 		t.Fatalf("got %v", err)
 	}

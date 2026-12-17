@@ -123,7 +123,7 @@ func TestTypingRules(t *testing.T) {
 		{"and needs booleans", and(attrRef("n"), attrRef("b")), "E-TYPE-001", 0},
 		{"not needs a boolean", not(attrRef("s")), "E-TYPE-001", 0},
 		{"an unknown attribute", attrRef("nope"), "E-NAME-001", 0},
-		{"a capture's attribute", qa("read", "n"), "", event.TInt},
+		{"a capture's attribute", qualifiedAttrRef("read", "n"), "", event.TInt},
 		{"an unknown function", call("nope", attrRef("n")), "E-NAME-001", 0},
 		{"wrong arity", call("abs", attrRef("n"), attrRef("n")), "E-FN-001", 0},
 		{"coalesce of two types", call("coalesce", attrRef("s"), attrRef("n")), "E-TYPE-001", 0},
