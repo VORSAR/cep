@@ -277,6 +277,39 @@ jobs:
           name: records-race-event-${{ github.run_attempt }}
           path: .gate/ci/race-event/
           if-no-files-found: ignore
+  race-astequal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 69
+    needs: candidate
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: candidate
+          path: candidate
+      - run: cp candidate/tools.json tools.json
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/.cache/vorsar/cep/tools
+          key: tools-${{ runner.os }}-${{ hashFiles('tools.json') }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        id: go-cache
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ runner.os }}-race-astequal-${{ hashFiles('go.mod', 'go.sum', 'gate/proofs/go.mod', 'gate/proofs/go.sum') }}-${{ github.sha }}
+          restore-keys: go-${{ runner.os }}-race-astequal-${{ hashFiles('go.mod', 'go.sum', 'gate/proofs/go.mod', 'gate/proofs/go.sum') }}-
+      - run: make setup tools
+      - run: python3 -I -B gate/bootstrap.py exec -- --tier T4 --job race-astequal --run-id ${{ github.run_id }}-${{ github.run_attempt }} --commit ${{ github.sha }} --run-dir .gate/ci/race-astequal
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: records-race-astequal-${{ github.run_attempt }}
+          path: .gate/ci/race-astequal/
+          if-no-files-found: ignore
   determinism:
     runs-on: ubuntu-latest
     timeout-minutes: 17
@@ -531,7 +564,7 @@ jobs:
   summary:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [candidate, lint, test, pytests, pytests-runner, pytests-bench, race, race-event, determinism, determinism-macos, proofs, proofs-2, proofs-3, proofs-4, proofs-5]
+    needs: [candidate, lint, test, pytests, pytests-runner, pytests-bench, race, race-event, race-astequal, determinism, determinism-macos, proofs, proofs-2, proofs-3, proofs-4, proofs-5]
     if: always()
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -577,6 +610,11 @@ jobs:
         with:
           name: records-race-event-${{ github.run_attempt }}
           path: .gate/artifacts/records-race-event-${{ github.run_attempt }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        continue-on-error: true
+        with:
+          name: records-race-astequal-${{ github.run_attempt }}
+          path: .gate/artifacts/records-race-astequal-${{ github.run_attempt }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         continue-on-error: true
         with:
