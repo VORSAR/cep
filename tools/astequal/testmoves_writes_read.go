@@ -245,9 +245,11 @@ func (r *runReader) use(rc *runCode, x *ast.Ident, sets map[*ast.Ident]bool) {
 
 // reached is the code the declaration key may run: its own and that of every declaration it names, directly or not, a
 // type standing for its methods and for the types it is made of.
-func (r *runReader) reached(key string) []*runCode {
+func (r *runReader) reached(key string) []*runCode { return r.reachedOnce(key, map[string]bool{}) }
+
+// reachedOnce is reached without the declarations seen before, which it adds to.
+func (r *runReader) reachedOnce(key string, seen map[string]bool) []*runCode {
 	var code []*runCode
-	seen := map[string]bool{}
 	for queue := []string{key}; len(queue) > 0; queue = queue[1:] {
 		at := queue[0]
 		if seen[at] {

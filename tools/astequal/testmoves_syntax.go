@@ -26,13 +26,25 @@ func unqualifiedText(c *typeCheckedSide, node ast.Node, form *pathForm) string {
 	name := c.fset.Position(node.Pos()).Filename
 	info := c.typeInfoOfFile(name)
 	p := syntaxPrinter{info: info, form: form, paths: opened(info, node)}
-	text := keywordOf(c.files[name], node) + p.text(node) + besideText(c, node)
+	text := keywordOf(c.files[name], node) + p.text(node) + withoutGenerate(besideText(c, node))
 	if fn, ok := node.(*ast.FuncDecl); ok {
 		if output := exampleOutput(fn, c.files[name].Comments); output != "" {
 			text += "output comment:\n" + output
 		}
 	}
 	return text
+}
+
+// withoutGenerate is text with no //go:generate line: go generate reads one for its whole file, wherever it stands, and
+// neither the compiler nor a test does.
+func withoutGenerate(text string) string {
+	var b strings.Builder
+	for line := range strings.Lines(text) {
+		if !strings.HasPrefix(line, "//go:generate ") {
+			b.WriteString(line)
+		}
+	}
+	return b.String()
 }
 
 // keywordOf is the keyword of the declaration of file that holds the spec node, on a line of its own; "" for any other
