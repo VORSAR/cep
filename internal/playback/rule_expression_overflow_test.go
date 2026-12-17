@@ -189,7 +189,7 @@ func checkOverflowRun(t *testing.T, p *plan.App, run string, r *runOutputs, orde
 		lines := r.outs[streamIndex(t, p, wr.out)]
 		var keys []string
 		for _, l := range lines {
-			keys = append(keys, outputKey(l))
+			keys = append(keys, attrOf(l, "k"))
 		}
 		if !slices.Equal(keys, wr.keys) {
 			t.Errorf("%s: %s emitted for keys %v %v; want %v — \"No rule acts on a wrong number\", and the other rules still see the event (SEMANTICS §10)", run, name, keys, lines, wr.keys)
@@ -200,15 +200,4 @@ func checkOverflowRun(t *testing.T, p *plan.App, run string, r *runOutputs, orde
 			}
 		}
 	}
-}
-
-// outputKey is the value of a rendered output's "k" attribute ("<absent>" if it has none).
-func outputKey(line string) string {
-	const name = `"k":"`
-	i := strings.Index(line, name)
-	if i < 0 {
-		return "<absent>"
-	}
-	rest := line[i+len(name):]
-	return rest[:strings.IndexByte(rest, '"')]
 }

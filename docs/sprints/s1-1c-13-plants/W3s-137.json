@@ -1,0 +1,581 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-137#0",
+      "assertion": "internal/playback/recorder_test.go:68",
+      "file": "internal/plan/body.go",
+      "find": "\t\tvals[p.idx] = v",
+      "replace": "\t\tif v.Kind == event.TString {\n\t\t\tv.Str += \"!\"\n\t\t}\n\t\tvals[p.idx] = v",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestArrivalStampsLiveEventsInArrivalOrder"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestArrivalStampsLiveEventsInArrivalOrder"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#1",
+      "assertion": "internal/playback/recorder_test.go:78",
+      "file": "internal/plan/body.go",
+      "find": "T: e.Ts}\n\t}\n\tb.emitOrSuppress",
+      "replace": "T: e.Ts + 1}\n\t}\n\tb.emitOrSuppress",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestArrivalStampsLiveEventsInArrivalOrder"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestArrivalStampsLiveEventsInArrivalOrder"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#2",
+      "assertion": "internal/playback/recorder_test.go:82",
+      "file": "internal/runtime/router_intake.go",
+      "find": "it.ev.Ts = stamp // live stamping at ingest",
+      "replace": "it.ev.Ts = stamp - stamp%60_000",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestArrivalStampsLiveEventsInArrivalOrder"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestArrivalStampsLiveEventsInArrivalOrder"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#3",
+      "assertion": "internal/playback/recording_limits_test.go:293",
+      "file": "internal/playback/driver.go",
+      "find": "\treturn newDriver(p, out)",
+      "replace": "\temit, n := out, 0\n\tout = func(e event.Event) {\n\t\tif n++; n != 1 {\n\t\t\temit(e)\n\t\t}\n\t}\n\treturn newDriver(p, out)",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestConcurrentPayloadSendsReplayToTheLiveOutputs"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestConcurrentPayloadSendsReplayToTheLiveOutputs"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#4",
+      "assertion": "internal/playback/recording_limits_test.go:295",
+      "file": "internal/runtime/sync.go",
+      "find": "KeyErrors: a.keyErr[ri],",
+      "replace": "KeyErrors: a.keyErr[ri] + 1,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestConcurrentPayloadSendsReplayToTheLiveOutputs"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestConcurrentPayloadSendsReplayToTheLiveOutputs"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#5",
+      "assertion": "internal/playback/recording_limits_test.go:298",
+      "file": "internal/runtime/ingest.go",
+      "find": "c.unknown += int64(info.Unknown)",
+      "replace": "c.unknown += 2 * int64(info.Unknown)",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestConcurrentPayloadSendsReplayToTheLiveOutputs"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestConcurrentPayloadSendsReplayToTheLiveOutputs"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#6",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:84",
+      "file": "internal/runtime/stats.go",
+      "find": "rs.Errored += int64(",
+      "replace": "rs.Errored += 1 + int64(",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#7",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:85",
+      "file": "internal/playback/driver.go",
+      "find": "\treturn newDriver(p, out)",
+      "replace": "\treturn nil, fmt.Errorf(\"planted: no driver for %d streams\", len(p.Streams))",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#8",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:86",
+      "file": "internal/runtime/sync.go",
+      "find": "Errored: int64(es.Errored),",
+      "replace": "Errored: int64(es.Errored) + 1,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#9",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:90",
+      "file": "internal/playback/driver.go",
+      "find": "\treturn newDriver(p, out)",
+      "replace": "\temit := out\n\tout = func(e event.Event) {\n\t\tfor i := range e.Values {\n\t\t\tif e.Values[i].Kind == event.TTimestamp {\n\t\t\t\te.Values[i].T++\n\t\t\t}\n\t\t}\n\t\temit(e)\n\t}\n\treturn newDriver(p, out)",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#10",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:93",
+      "file": "internal/runtime/sync.go",
+      "find": "KeyErrors: a.keyErr[ri],",
+      "replace": "KeyErrors: a.keyErr[ri] + 1,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#11",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:185",
+      "file": "internal/runtime/sync.go",
+      "find": "Rules: [][]RuleStats{rules},",
+      "replace": "Rules: nil,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#12",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:187",
+      "file": "internal/runtime/stats.go",
+      "find": "rs.Errored += int64(",
+      "replace": "rs.Errored += 2 * int64(",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#13",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:189",
+      "file": "internal/plan/plan.go",
+      "find": "event.NewSchema(s.Name, attrs(s.Attrs), timeAttr)",
+      "replace": "event.NewSchema(s.Name+map[bool]string{true: \"x\"}[st.Derived], attrs(s.Attrs), timeAttr)",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#14",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:195",
+      "file": "internal/plan/body.go",
+      "find": "\t\tvals[p.idx] = v",
+      "replace": "\t\tif v.Kind == event.TString {\n\t\t\tv.Str += \"!\"\n\t\t}\n\t\tvals[p.idx] = v",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#15",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:199",
+      "file": "internal/plan/body.go",
+      "find": "\t\tvals[p.idx] = v",
+      "replace": "\t\tif v.Kind == event.TDuration {\n\t\t\tv.D++\n\t\t}\n\t\tvals[p.idx] = v",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#16",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:156",
+      "file": "internal/runtime/stats.go",
+      "find": "rs.Errored += int64(",
+      "replace": "rs.Errored += 1 + int64(",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#17",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:158",
+      "file": "internal/playback/driver.go",
+      "find": "\treturn newDriver(p, out)",
+      "replace": "\treturn nil, fmt.Errorf(\"planted: no driver for %d streams\", len(p.Streams))",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#18",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:159",
+      "file": "internal/runtime/sync.go",
+      "find": "Errored: int64(es.Errored),",
+      "replace": "Errored: int64(es.Errored) + 1,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#19",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:163",
+      "file": "internal/playback/driver.go",
+      "find": "\treturn newDriver(p, out)",
+      "replace": "\temit := out\n\tout = func(e event.Event) {\n\t\tfor i := range e.Values {\n\t\t\tif e.Values[i].Kind == event.TTimestamp {\n\t\t\t\te.Values[i].T++\n\t\t\t}\n\t\t}\n\t\temit(e)\n\t}\n\treturn newDriver(p, out)",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#20",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:166",
+      "file": "internal/runtime/sync.go",
+      "find": "KeyErrors: a.keyErr[ri],",
+      "replace": "KeyErrors: a.keyErr[ri] + 1,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#21",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:185",
+      "file": "internal/runtime/sync.go",
+      "find": "Rules: [][]RuleStats{rules},",
+      "replace": "Rules: nil,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#22",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:187",
+      "file": "internal/runtime/stats.go",
+      "find": "rs.Errored += int64(",
+      "replace": "rs.Errored += 2 * int64(",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#23",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:189",
+      "file": "internal/plan/plan.go",
+      "find": "event.NewSchema(s.Name, attrs(s.Attrs), timeAttr)",
+      "replace": "event.NewSchema(s.Name+map[bool]string{true: \"x\"}[st.Derived], attrs(s.Attrs), timeAttr)",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#24",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:195",
+      "file": "internal/plan/body.go",
+      "find": "\t\tvals[p.idx] = v",
+      "replace": "\t\tif v.Kind == event.TString {\n\t\t\tv.Str += \"!\"\n\t\t}\n\t\tvals[p.idx] = v",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#25",
+      "assertion": "internal/playback/rule_expression_overflow_test.go:199",
+      "file": "internal/plan/body.go",
+      "find": "\t\tvals[p.idx] = v",
+      "replace": "\t\tif v.Kind == event.TInt {\n\t\t\tv.I++\n\t\t}\n\t\tvals[p.idx] = v",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#26",
+      "assertion": "internal/playback/multipart_keys_test.go:220",
+      "file": "internal/runtime/sync.go",
+      "find": "Suppressed: int64(es.Suppressed),",
+      "replace": "Suppressed: int64(es.Suppressed) + 1,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysWorkedExamples"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysWorkedExamples"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#27",
+      "assertion": "internal/playback/multipart_keys_test.go:222",
+      "file": "internal/runtime/stats.go",
+      "find": "rs.Suppressed += int64(",
+      "replace": "rs.Suppressed += 1 + int64(",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysWorkedExamples"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysWorkedExamples"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#28",
+      "assertion": "internal/playback/multipart_keys_test.go:307",
+      "file": "internal/playback/driver.go",
+      "find": "\treturn newDriver(p, out)",
+      "replace": "\treturn nil, fmt.Errorf(\"planted: no driver for %d streams\", len(p.Streams))",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#29",
+      "assertion": "internal/playback/multipart_keys_test.go:309",
+      "file": "internal/runtime/runtime.go",
+      "find": "func Start(cfg Config, apps []App) (*Runtime, error) {",
+      "replace": "func Start(cfg Config, apps []App) (*Runtime, error) {\n\treturn nil, errors.New(\"planted: Start refuses every app\")",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#30",
+      "assertion": "internal/playback/multipart_keys_test.go:311",
+      "file": "internal/plan/plan.go",
+      "find": "event.NewSchema(s.Name, attrs(s.Attrs), timeAttr)",
+      "replace": "event.NewSchema(s.Name+map[bool]string{true: \"x\"}[st.Derived], attrs(s.Attrs), timeAttr)",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#31",
+      "assertion": "internal/playback/multipart_keys_test.go:314",
+      "file": "internal/playback/driver.go",
+      "find": "\treturn newDriver(p, out)",
+      "replace": "\temit, n := out, 0\n\tout = func(e event.Event) {\n\t\tif n++; n != 1 {\n\t\t\temit(e)\n\t\t}\n\t}\n\treturn newDriver(p, out)",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#32",
+      "assertion": "internal/playback/multipart_keys_test.go:318",
+      "file": "internal/runtime/sync.go",
+      "find": "Rules: [][]RuleStats{rules},",
+      "replace": "Rules: nil,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#33",
+      "assertion": "internal/playback/multipart_keys_test.go:320",
+      "file": "internal/runtime/sync.go",
+      "find": "KeyErrors: a.keyErr[ri],",
+      "replace": "KeyErrors: a.keyErr[ri] + 1,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#34",
+      "assertion": "internal/playback/multipart_keys_test.go:325",
+      "file": "internal/runtime/sync.go",
+      "find": "\treturn Stats{\n\t\tStreams: [][]StreamStats{streamStats(a)},",
+      "replace": "\tlate := streamStats(a)\n\tlate[0].Late++\n\treturn Stats{\n\t\tStreams: [][]StreamStats{late},",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-137#35",
+      "assertion": "internal/playback/multipart_keys_test.go:339",
+      "file": "internal/plan/body.go",
+      "find": "\t\t\tb.stats.Suppressed++\n",
+      "replace": "",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

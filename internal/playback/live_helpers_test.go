@@ -8,6 +8,7 @@ package playback_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"sort"
@@ -216,28 +217,18 @@ func outputsByKey(t testing.TB, p *plan.App, lines []string, n int) map[string][
 	out := map[string][]string{}
 	for _, l := range lines {
 		// AppendEvent sorts attribute names; the key is recovered from the line by the caller's key names instead.
-		out[keyOfOutput(l, n)] = append(out[keyOfOutput(l, n)], l)
+		key := keyOfOutput(l, n)
+		out[key] = append(out[key], l)
 	}
 	return out
 }
 
-// keyOfOutput is a line's grouping key: the values of its "p1".."pn" attributes (the key projections the tests'
-// programs name p1, p2, …), in order.
+// keyOfOutput is a line's grouping key: its "p1".."pn" attributes (the key projections the tests' programs name p1, p2,
+// …), in order, each as its JSON, so a string and a number that read alike stay two keys.
 func keyOfOutput(line string, n int) string {
-	var parts []string
-	for i := 1; i <= n; i++ {
-		name := fmt.Sprintf(`"p%d":`, i)
-		j := strings.Index(line, name)
-		if j < 0 {
-			parts = append(parts, "<absent>")
-			continue
-		}
-		rest := line[j+len(name):]
-		end := strings.IndexAny(rest, ",}")
-		if strings.HasPrefix(rest, `"`) {
-			end = strings.Index(rest[1:], `"`) + 2
-		}
-		parts = append(parts, rest[:end])
+	parts := make([]string, n)
+	for i := range parts {
+		parts[i] = attrJSON(line, fmt.Sprintf("p%d", i+1))
 	}
 	return strings.Join(parts, "|")
 }
@@ -298,26 +289,29 @@ func lateRow(ss []runtime.StreamStats) []int64 {
 // JSON escape, so the source holds no invisible byte.
 const zeroWidthSpaceEscape = `\u200b`
 
-// attrOf is the raw JSON of attribute name in an AppendEvent line (a string value keeps its quotes stripped).
-func attrOf(line, name string) string {
-	key := fmt.Sprintf(`"%s":`, name)
-	for i := 0; i+len(key) <= len(line); i++ {
-		if line[i:i+len(key)] != key {
-			continue
-		}
-		rest := line[i+len(key):]
-		if rest[0] == '"' {
-			for j := 1; j < len(rest); j++ {
-				if rest[j] == '"' {
-					return rest[1:j]
-				}
-			}
-		}
-		for j := 0; j < len(rest); j++ {
-			if rest[j] == ',' || rest[j] == '}' {
-				return rest[:j]
-			}
-		}
+// attrJSON is attribute name's value in an AppendEvent line as JSON, the bytes AppendEvent wrote; "<absent>" when the
+// event has no such attribute, and "<not an event: …>" for a line that is not an event's JSON. Neither is JSON, so
+// neither equals a value.
+func attrJSON(line, name string) string {
+	var e struct {
+		Attrs map[string]json.RawMessage `json:"attrs"`
 	}
-	return "<absent>"
+	if err := json.Unmarshal([]byte(line), &e); err != nil {
+		return fmt.Sprintf("<not an event: %v>", err)
+	}
+	value, ok := e.Attrs[name]
+	if !ok {
+		return "<absent>"
+	}
+	return string(value)
+}
+
+// attrOf is attrJSON with a string value's own text in place of its JSON.
+func attrOf(line, name string) string {
+	value := attrJSON(line, name)
+	var text string
+	if strings.HasPrefix(value, `"`) && json.Unmarshal([]byte(value), &text) == nil {
+		return text
+	}
+	return value
 }
