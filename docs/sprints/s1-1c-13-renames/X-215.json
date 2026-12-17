@@ -1,0 +1,20 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the nets of the launch guard's tests now in gate/tests",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-27",
+      "field": "py",
+      "from": "gate.runner.tests.test_run_guard.Guard.test_dropping_isolation_or_no_bytecode_or_utf8_mode_is_refused",
+      "to": "gate.tests.test_run_guard.Guard.test_dropping_isolation_or_no_bytecode_or_utf8_mode_is_refused"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-28",
+      "field": "py",
+      "from": "gate.runner.tests.test_run_guard.Copy.test_no_bytecode_lands_in_the_repository",
+      "to": "gate.tests.test_run_guard.Copy.test_no_bytecode_lands_in_the_repository"
+    }
+  ]
+}

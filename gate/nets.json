@@ -230,7 +230,7 @@
       "file": "gate/run.py",
       "find": "    if not (sys.flags.isolated and sys.dont_write_bytecode and sys.flags.utf8_mode):\n",
       "replace": "    if not (sys.flags.isolated and sys.dont_write_bytecode):\n",
-      "py": "gate.runner.tests.test_run_guard.Guard.test_dropping_isolation_or_no_bytecode_or_utf8_mode_is_refused",
+      "py": "gate.tests.test_run_guard.Guard.test_dropping_isolation_or_no_bytecode_or_utf8_mode_is_refused",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the utf8_mode clause removed from the guard"
@@ -241,7 +241,7 @@
       "file": "gate/run.py",
       "find": "    sys.path.insert(0, REPO)\n",
       "replace": "    pass  # planted: the repository is never put on sys.path\n",
-      "py": "gate.runner.tests.test_run_guard.Copy.test_no_bytecode_lands_in_the_repository",
+      "py": "gate.tests.test_run_guard.Copy.test_no_bytecode_lands_in_the_repository",
       "timeout": "120s",
       "expect": "caught",
       "guards": "a crash before main is imported"
