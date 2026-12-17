@@ -1,0 +1,11 @@
+{
+  "schema": 2,
+  "commit": "test(runner): test_law_doc_line's class is DocLineHeadingsAndMarkers, apart from test_law's DocLine",
+  "py": [
+    {
+      "module": "gate.runner.tests.test_law_doc_line",
+      "object": "DocLine",
+      "to": "DocLineHeadingsAndMarkers"
+    }
+  ]
+}
