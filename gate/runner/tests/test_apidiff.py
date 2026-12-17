@@ -2,9 +2,9 @@
 merge base is a stated pass, not a skip; an incompatible change is red only while api/exports.golden is unchanged
 against the merge base; a compatible change passes with its report printed.
 
-Each test owns a repository: one commit, `main` at it, then one change committed on another branch. The module is a
+Each test owns a repository: `main` at its last commit, then one change committed on another branch. The module is a
 throwaway (`ex.com/m`) carrying the real go.mod's require and tool lines and the real go.sum, so the module's own
-`go tool apidiff` builds from the module cache; its one package is `p`.
+`go tool apidiff` builds from the module cache. Its package is `p`; the tests on a removed package add `q` to `main`.
 """
 
 import os

@@ -486,7 +486,7 @@ class EntriesReadUnderADecompressionBomb(unittest.TestCase):
 
 
 class HostileCopyRow(_Row):
-    """A copy that is corrupt, replaced, withdrawn or old, through the row: each fault is named, none a crash."""
+    """A corrupt, malformed or old copy, or a replaced module, through the row: each fault is named, none a crash."""
 
     def install(self, body: bytes, fetched: str | None = None) -> None:
         """`body` as the copy, with a stamp that matches it (as make vulndb would write after its validation)."""

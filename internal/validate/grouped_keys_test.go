@@ -2,8 +2,9 @@ package validate
 
 // Grouped partition keys have one spelling, so a one-attribute group `(k) of S`, an attribute named twice in one
 // group, and a part-count mismatch between streams are each a deploy error whose message shows the valid form. The
-// counter-files in testdata/ prove each code at its position with errors.md's fix (TestStatic); these pin the exact
-// messages, the order of the checks, the request/response and position-typed examples, and the valid forms.
+// counter-files in testdata/ prove each code at its position with errors.md's fix
+// (TestEachCounterProgramRaisesItsOneFinding); these pin the exact messages, the order of the checks, the
+// request/response and position-typed examples, and the valid forms.
 
 import (
 	"strings"
