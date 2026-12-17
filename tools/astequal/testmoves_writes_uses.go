@@ -280,14 +280,13 @@ func (w *useWalk) store(e, t ast.Expr) {
 	}
 	switch root := rootIdent(w.rc.info, t); {
 	case isName && w.rc.info.ObjectOf(id) == nil: // a type switch's symbol, declared where it is named, or _
-		w.hold(id.Pos())
+		w.hold(id.Pos(), w.part)
 	case root == nil || !isLocalVar(w.rc.info.ObjectOf(root)) || reference(w.rc.info, t) != nil:
 		w.use.refuses("puts " + types.ExprString(e) + " in " + types.ExprString(t))
 	case isName:
-		w.hold(w.rc.info.ObjectOf(id).Pos())
+		w.hold(w.rc.info.ObjectOf(id).Pos(), w.part)
 	default:
-		w.part = w.partOf(t)
-		w.hold(w.rc.info.ObjectOf(root).Pos())
+		w.hold(w.rc.info.ObjectOf(root).Pos(), w.partOf(t))
 	}
 }
 
@@ -317,15 +316,15 @@ func (w *useWalk) partOf(t ast.Expr) string {
 	}
 }
 
-// hold records that the variable of w's code declared at at holds the value, and so do the function's results when it
-// is one of them.
-func (w *useWalk) hold(at token.Pos) {
-	w.use.to = append(w.use.to, holder{rc: w.rc, at: at, part: w.part})
+// hold records that the variable of w's code declared at at holds the value in its field part, and so do the function's
+// results when it is one of them.
+func (w *useWalk) hold(at token.Pos, part string) {
+	w.use.to = append(w.use.to, holder{rc: w.rc, at: at, part: part})
 	switch isLit, isResult := w.rc.results[at]; {
 	case isLit:
 		w.use.refuses("returns it from a function literal")
 	case isResult:
-		w.use.to = append(w.use.to, holder{rc: w.rc, kind: heldResults, part: w.part})
+		w.use.to = append(w.use.to, holder{rc: w.rc, kind: heldResults, part: part})
 	}
 }
 
