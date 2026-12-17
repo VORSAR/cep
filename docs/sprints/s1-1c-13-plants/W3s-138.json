@@ -1,0 +1,627 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-138#0",
+      "assertion": "internal/playback/equivalence_test.go:377",
+      "file": "internal/runtime/sync.go",
+      "find": "KeyErrors: a.keyErr[ri],",
+      "replace": "KeyErrors: a.keyErr[ri] + 1,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#1",
+      "assertion": "internal/playback/equivalence_test.go:380",
+      "file": "internal/playback/reader.go",
+      "find": "func NewReader(src io.Reader, app *App) (*Reader, error) {",
+      "replace": "var plantedReads int\n\nfunc NewReader(src io.Reader, app *App) (*Reader, error) {\n\tif plantedReads++; plantedReads > 8 {\n\t\treturn nil, errors.New(\"planted: reader 9 is refused\")\n\t}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#2",
+      "assertion": "internal/playback/equivalence_test.go:395",
+      "file": "internal/plan/body.go",
+      "find": "\t\t\tb.stats.Suppressed++\n",
+      "replace": "",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#3",
+      "assertion": "internal/playback/equivalence_test.go:210",
+      "file": "internal/table/table.go",
+      "find": "func New(name string, attrs []event.Attr, keyCols []string) (*Table, error) {",
+      "replace": "func New(name string, attrs []event.Attr, keyCols []string) (*Table, error) {\n\tif name != \"\" {\n\t\treturn nil, errors.New(\"planted: no table is built\")\n\t}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "successor": "internal/playback/equivalence_test.go:191",
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#4",
+      "assertion": "internal/playback/equivalence_test.go:218",
+      "file": "internal/runtime/shutdown.go",
+      "find": "func (r *Runtime) Close(ctx context.Context) error {",
+      "replace": "func (r *Runtime) Close(ctx context.Context) error {\n\tif err := r.closeAll(ctx); err != nil {\n\t\treturn err\n\t}\n\treturn errors.New(\"planted: Close reports an error\")\n}\n\nfunc (r *Runtime) closeAll(ctx context.Context) error {",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#5",
+      "assertion": "internal/playback/equivalence_test.go:408",
+      "file": "internal/runtime/sync.go",
+      "find": "KeyErrors: a.keyErr[ri],",
+      "replace": "KeyErrors: a.keyErr[ri] + 1,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayCatchesAShardDependentBody"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayCatchesAShardDependentBody"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#6",
+      "assertion": "internal/playback/equivalence_test.go:415",
+      "file": "internal/runtime/lifecycle.go",
+      "find": "func New(cfg Config) (*Runtime, error) {",
+      "replace": "func New(cfg Config) (*Runtime, error) {\n\tcfg.Shards = min(cfg.Shards, 1) // planted: every runtime has one shard",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayCatchesAShardDependentBody"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayCatchesAShardDependentBody"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#7",
+      "assertion": "internal/playback/equivalence_test.go:210",
+      "file": "internal/table/table.go",
+      "find": "func New(name string, attrs []event.Attr, keyCols []string) (*Table, error) {",
+      "replace": "func New(name string, attrs []event.Attr, keyCols []string) (*Table, error) {\n\tif name != \"\" {\n\t\treturn nil, errors.New(\"planted: no table is built\")\n\t}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayCatchesAShardDependentBody"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayCatchesAShardDependentBody"
+      },
+      "successor": "internal/playback/equivalence_test.go:191",
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#8",
+      "assertion": "internal/playback/equivalence_test.go:218",
+      "file": "internal/runtime/shutdown.go",
+      "find": "func (r *Runtime) Close(ctx context.Context) error {",
+      "replace": "func (r *Runtime) Close(ctx context.Context) error {\n\tif err := r.closeAll(ctx); err != nil {\n\t\treturn err\n\t}\n\treturn errors.New(\"planted: Close reports an error\")\n}\n\nfunc (r *Runtime) closeAll(ctx context.Context) error {",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayCatchesAShardDependentBody"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayCatchesAShardDependentBody"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#9",
+      "assertion": "internal/playback/tripwire_test.go:57",
+      "file": "gate/tripwire.json",
+      "find": "\"sink-depth\": {\"ceiling\": 1024}",
+      "replace": "\"sink-depth\": {\"ceiling\": \"high\"}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#10",
+      "assertion": "internal/playback/tripwire_test.go:67",
+      "file": "gate/tripwire.json",
+      "find": "\"outbox\": {\"ceiling\": 65536,",
+      "replace": "\"outbox\": {\"ceiling\": 0,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#11",
+      "assertion": "internal/playback/tripwire_test.go:74",
+      "file": "internal/runtime/runtime.go",
+      "find": "func Start(cfg Config, apps []App) (*Runtime, error) {",
+      "replace": "func Start(cfg Config, apps []App) (*Runtime, error) {\n\treturn nil, errors.New(\"planted: Start refuses every app\")",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#12",
+      "assertion": "internal/playback/tripwire_test.go:79",
+      "file": "internal/runtime/stats.go",
+      "find": "w.stats.SinkHigh = append(w.stats.SinkHigh, high)",
+      "replace": "_ = high // planted: no app has sink marks",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#13",
+      "assertion": "internal/playback/tripwire_test.go:85",
+      "file": "internal/runtime/stats.go",
+      "find": "w.stats.SinkHigh = append(w.stats.SinkHigh, high)",
+      "replace": "w.stats.SinkHigh = append(w.stats.SinkHigh, high[:0])",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#14",
+      "assertion": "internal/playback/tripwire_test.go:96",
+      "file": "gate/tripwire.json",
+      "find": "\"partial-count\": {\"ceiling\": \"none\",",
+      "replace": "\"partial-count\": {\"ceiling\": 0,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#15",
+      "assertion": "internal/playback/rule_corpus_helpers_test.go:148",
+      "file": "internal/table/table.go",
+      "find": "func New(name string, attrs []event.Attr, keyCols []string) (*Table, error) {",
+      "replace": "func New(name string, attrs []event.Attr, keyCols []string) (*Table, error) {\n\tif name != \"\" {\n\t\treturn nil, errors.New(\"planted: no table is built\")\n\t}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "successor": "internal/playback/rule_corpus_helpers_test.go:129",
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#16",
+      "assertion": "internal/playback/rule_corpus_helpers_test.go:150",
+      "file": "internal/runtime/lifecycle.go",
+      "find": "func New(cfg Config) (*Runtime, error) {",
+      "replace": "func New(cfg Config) (*Runtime, error) {\n\tif cfg.Shards > 0 {\n\t\treturn nil, errors.New(\"planted: New refuses every runtime\")\n\t}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#17",
+      "assertion": "internal/playback/rule_corpus_helpers_test.go:156",
+      "file": "internal/runtime/shutdown.go",
+      "find": "func (r *Runtime) Close(ctx context.Context) error {",
+      "replace": "func (r *Runtime) Close(ctx context.Context) error {\n\tif err := r.closeAll(ctx); err != nil {\n\t\treturn err\n\t}\n\treturn errors.New(\"planted: Close reports an error\")\n}\n\nfunc (r *Runtime) closeAll(ctx context.Context) error {",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#18",
+      "assertion": "internal/playback/rule_corpus_helpers_test.go:176",
+      "file": "internal/runtime/boundary.go",
+      "find": "func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {",
+      "replace": "func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {\n\tif e.StreamID >= 0 {\n\t\treturn errors.New(\"planted: Send refuses every event\")\n\t}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#19",
+      "assertion": "internal/playback/rule_corpus_helpers_test.go:181",
+      "file": "internal/runtime/stats.go",
+      "find": "func (r *Runtime) Stats(ctx context.Context) (Stats, error) {",
+      "replace": "func (r *Runtime) Stats(ctx context.Context) (Stats, error) {\n\tif len(r.shards) > 0 {\n\t\treturn Stats{}, context.Canceled // planted: Stats always fails\n\t}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#20",
+      "assertion": "internal/playback/rule_corpus_helpers_test.go:147",
+      "file": "internal/runtime/stats.go",
+      "find": "func (r *Runtime) Stats(ctx context.Context) (Stats, error) {",
+      "replace": "func (r *Runtime) Stats(ctx context.Context) (Stats, error) {\n\tif cap(r.shards) > 0 {\n\t\treturn Stats{}, context.DeadlineExceeded // planted: Stats always fails\n\t}",
+      "added": true,
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#21",
+      "assertion": "internal/playback/multipart_keys_test.go:307",
+      "file": "internal/playback/driver.go",
+      "find": "\treturn newDriver(p, out)",
+      "replace": "\treturn nil, fmt.Errorf(\"planted: no driver for %d streams\", len(p.Streams))",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#22",
+      "assertion": "internal/playback/multipart_keys_test.go:309",
+      "file": "internal/runtime/runtime.go",
+      "find": "func Start(cfg Config, apps []App) (*Runtime, error) {",
+      "replace": "func Start(cfg Config, apps []App) (*Runtime, error) {\n\treturn nil, errors.New(\"planted: Start refuses every app\")",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "successor": "internal/playback/multipart_keys_test.go:257",
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#23",
+      "assertion": "internal/playback/multipart_keys_test.go:311",
+      "file": "internal/plan/plan.go",
+      "find": "event.NewSchema(s.Name, attrs(s.Attrs), timeAttr)",
+      "replace": "event.NewSchema(s.Name+map[bool]string{true: \"x\"}[st.Derived], attrs(s.Attrs), timeAttr)",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#24",
+      "assertion": "internal/playback/multipart_keys_test.go:314",
+      "file": "internal/playback/driver.go",
+      "find": "\treturn newDriver(p, out)",
+      "replace": "\temit, n := out, 0\n\tout = func(e event.Event) {\n\t\tif n++; n != 1 {\n\t\t\temit(e)\n\t\t}\n\t}\n\treturn newDriver(p, out)",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#25",
+      "assertion": "internal/playback/multipart_keys_test.go:318",
+      "file": "internal/runtime/sync.go",
+      "find": "Rules: [][]RuleStats{rules},",
+      "replace": "Rules: nil,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#26",
+      "assertion": "internal/playback/multipart_keys_test.go:320",
+      "file": "internal/runtime/sync.go",
+      "find": "KeyErrors: a.keyErr[ri],",
+      "replace": "KeyErrors: a.keyErr[ri] + 1,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#27",
+      "assertion": "internal/playback/multipart_keys_test.go:325",
+      "file": "internal/runtime/sync.go",
+      "find": "\treturn Stats{\n\t\tStreams: [][]StreamStats{streamStats(a)},",
+      "replace": "\tlate := streamStats(a)\n\tlate[0].Late++\n\treturn Stats{\n\t\tStreams: [][]StreamStats{late},",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#28",
+      "assertion": "internal/playback/multipart_keys_test.go:339",
+      "file": "internal/plan/body.go",
+      "find": "\t\t\tb.stats.Suppressed++\n",
+      "replace": "",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#29",
+      "assertion": "internal/playback/multipart_keys_test.go:255",
+      "file": "internal/playback/reader.go",
+      "find": "func NewReader(src io.Reader, app *App) (*Reader, error) {",
+      "replace": "var plantedReads int\n\nfunc NewReader(src io.Reader, app *App) (*Reader, error) {\n\tif plantedReads++; plantedReads > 1 {\n\t\treturn nil, errors.New(\"planted: reader 2 is refused\")\n\t}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "successor": "internal/playback/multipart_keys_test.go:254",
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#30",
+      "assertion": "internal/playback/multipart_keys_test.go:266",
+      "file": "internal/runtime/lifecycle.go",
+      "find": "func New(cfg Config) (*Runtime, error) {",
+      "replace": "func New(cfg Config) (*Runtime, error) {\n\tif cfg.Shards > 0 {\n\t\treturn nil, errors.New(\"planted: New refuses every runtime\")\n\t}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "successor": "internal/playback/multipart_keys_test.go:88",
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#31",
+      "assertion": "internal/playback/multipart_keys_test.go:276",
+      "file": "internal/runtime/boundary.go",
+      "find": "func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {",
+      "replace": "func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {\n\tif e.StreamID >= 0 {\n\t\treturn errors.New(\"planted: Send refuses every event\")\n\t}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "successor": "internal/playback/multipart_keys_test.go:90",
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#32",
+      "assertion": "internal/playback/multipart_keys_test.go:259",
+      "file": "internal/runtime/router_intake.go",
+      "find": "stamp := rt.raiseStamp(r.cfg.Now())\n\tif a.app",
+      "replace": "stamp := rt.raiseStamp(min(r.cfg.Now(), r.cfg.Now()))\n\tif a.app",
+      "added": true,
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysLiveEqualsReplay"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#33",
+      "assertion": "internal/playback/multipart_keys_test.go:220",
+      "file": "internal/runtime/sync.go",
+      "find": "Suppressed: int64(es.Suppressed),",
+      "replace": "Suppressed: int64(es.Suppressed) + 1,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysWorkedExamples"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysWorkedExamples"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#34",
+      "assertion": "internal/playback/multipart_keys_test.go:222",
+      "file": "internal/runtime/stats.go",
+      "find": "rs.Suppressed += int64(",
+      "replace": "rs.Suppressed += 1 + int64(",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysWorkedExamples"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysWorkedExamples"
+      },
+      "successor": "internal/playback/multipart_keys_test.go:215",
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#35",
+      "assertion": "internal/playback/multipart_keys_test.go:89",
+      "file": "internal/runtime/lifecycle.go",
+      "find": "func New(cfg Config) (*Runtime, error) {",
+      "replace": "func New(cfg Config) (*Runtime, error) {\n\tif cfg.Shards > 0 {\n\t\treturn nil, errors.New(\"planted: New refuses every runtime\")\n\t}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysWorkedExamples"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysWorkedExamples"
+      },
+      "successor": "internal/playback/multipart_keys_test.go:88",
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#36",
+      "assertion": "internal/playback/multipart_keys_test.go:94",
+      "file": "internal/runtime/boundary.go",
+      "find": "func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {",
+      "replace": "func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {\n\tif e.StreamID >= 0 {\n\t\treturn errors.New(\"planted: Send refuses every event\")\n\t}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysWorkedExamples"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysWorkedExamples"
+      },
+      "successor": "internal/playback/multipart_keys_test.go:90",
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#37",
+      "assertion": "internal/playback/multipart_keys_test.go:211",
+      "file": "internal/playback/reader.go",
+      "find": "func NewReader(src io.Reader, app *App) (*Reader, error) {",
+      "replace": "var plantedReads int\n\nfunc NewReader(src io.Reader, app *App) (*Reader, error) {\n\tif plantedReads++; plantedReads > 1 {\n\t\treturn nil, errors.New(\"planted: reader 2 is refused\")\n\t}",
+      "added": true,
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysWorkedExamples"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W3s-138#38",
+      "assertion": "internal/playback/multipart_keys_test.go:214",
+      "file": "internal/runtime/runtime.go",
+      "find": "func Start(cfg Config, apps []App) (*Runtime, error) {",
+      "replace": "func Start(cfg Config, apps []App) (*Runtime, error) {\n\treturn nil, errors.New(\"planted: Start refuses every app\")",
+      "added": true,
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestMultiPartKeysWorkedExamples"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

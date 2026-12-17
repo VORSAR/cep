@@ -12,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -117,35 +116,18 @@ func generateRecording(p *plan.App, seed uint64) string {
 }
 
 // runCorpusLive runs recs live on two shards with a sink on every derived stream: the counters and the drain's result.
+// Its sinks do nothing, where startLive's render each output under a lock: the tripwire holds the sinks' queue depth
+// under a ceiling, and a slow sink would add to it.
 func runCorpusLive(t testing.TB, p *plan.App, recs []playback.Record) (runtime.Stats, runtime.DrainResult) {
 	t.Helper()
-	var mu sync.Mutex
-	var stamps []int64
-	for _, rec := range recs {
-		switch rec.Kind {
-		case playback.RecHeader:
-			stamps = append(stamps, rec.Time)
-		case playback.RecEvent:
-			stamps = append(stamps, rec.Arrival)
-		}
-	}
-	now := func() int64 {
-		mu.Lock()
-		defer mu.Unlock()
-		if len(stamps) == 0 {
-			return ldT0
-		}
-		v := stamps[0]
-		stamps = stamps[1:]
-		return v
-	}
 	var sinks []runtime.SinkBinding
 	for i, s := range p.Streams {
 		if s.Derived {
 			sinks = append(sinks, runtime.SinkBinding{Stream: i, Sink: func(event.Event) error { return nil }})
 		}
 	}
-	r, err := runtime.Start(runtime.Config{Shards: 2, Now: now}, []runtime.App{runtime.FromPlan(p, freshTables(t, p), sinks)})
+	r, err := runtime.Start(runtime.Config{Shards: 2, Now: newStampQueueClock(recs).now},
+		[]runtime.App{runtime.FromPlan(p, freshTables(t, p), sinks)})
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -156,25 +138,9 @@ func runCorpusLive(t testing.TB, p *plan.App, recs []playback.Record) (runtime.S
 			t.Errorf("Close: %v", err)
 		}
 	}()
-	var drained runtime.DrainResult
-	for _, rec := range recs {
-		switch rec.Kind {
-		case playback.RecEvent:
-			err = r.Send(ctx, 0, rec.Event)
-		case playback.RecTable:
-			op := runtime.TablePut
-			if rec.Op == playback.OpDelete {
-				op = runtime.TableDelete
-			}
-			err = r.TableWrite(ctx, 0, rec.Table, op, [][]event.Value{rec.Row})
-		case playback.RecTick:
-			err = r.Tick(ctx, rec.Time)
-		case playback.RecStop:
-			drained, err = r.Drain(ctx, 0)
-		}
-		if err != nil {
-			t.Fatalf("line %d: %v", rec.Line, err)
-		}
+	drained, err := feedRecords(ctx, r, recs)
+	if err != nil {
+		t.Fatal(err)
 	}
 	st, err := r.Stats(ctx)
 	if err != nil {

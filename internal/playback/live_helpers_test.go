@@ -78,6 +78,77 @@ func (c *steppingClock) handedOut() []int64 {
 	return slices.Clone(c.seen)
 }
 
+// stampQueueClock is a Config.Now that hands out a recording's stamps in order: the header's start, then each event's
+// arrival. The router reads the clock once at Start and once per event, so misread names every other read.
+type stampQueueClock struct {
+	mu     sync.Mutex
+	stamps []int64
+	extra  int // reads after the last stamp
+}
+
+func newStampQueueClock(recs []playback.Record) *stampQueueClock {
+	c := &stampQueueClock{}
+	for _, rec := range recs {
+		switch rec.Kind {
+		case playback.RecHeader:
+			c.stamps = append(c.stamps, rec.Time)
+		case playback.RecEvent:
+			c.stamps = append(c.stamps, rec.Arrival)
+		}
+	}
+	return c
+}
+
+func (c *stampQueueClock) now() int64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.stamps) == 0 {
+		c.extra++
+		return ldT0
+	}
+	v := c.stamps[0]
+	c.stamps = c.stamps[1:]
+	return v
+}
+
+// misread is nil when the clock was read exactly once per stamp.
+func (c *stampQueueClock) misread() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.extra > 0 {
+		return fmt.Errorf("Config.Now read %d times beyond once at Start and once per event", c.extra)
+	}
+	if len(c.stamps) != 0 {
+		return fmt.Errorf("Config.Now read %d times short of once at Start and once per event", len(c.stamps))
+	}
+	return nil
+}
+
+// feedRecords gives app 0 of r each record of a log as its live call, in the log's order, and returns the result of the
+// Drain its stop is (zero without one). The header is no call: Start reads it through Config.Now.
+func feedRecords(ctx context.Context, r *runtime.Runtime, recs []playback.Record) (drained runtime.DrainResult, err error) {
+	for _, rec := range recs {
+		switch rec.Kind {
+		case playback.RecEvent:
+			err = r.Send(ctx, 0, rec.Event)
+		case playback.RecTable:
+			op := runtime.TablePut
+			if rec.Op == playback.OpDelete {
+				op = runtime.TableDelete
+			}
+			err = r.TableWrite(ctx, 0, rec.Table, op, [][]event.Value{rec.Row})
+		case playback.RecTick:
+			err = r.Tick(ctx, rec.Time)
+		case playback.RecStop:
+			drained, err = r.Drain(ctx, 0)
+		}
+		if err != nil {
+			return drained, fmt.Errorf("line %d: %w (state: the live runtime accepting the record)", rec.Line, err)
+		}
+	}
+	return drained, nil
+}
+
 // liveRun is one live runtime over p with one app.
 type liveRun struct {
 	t      testing.TB
