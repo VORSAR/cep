@@ -70,7 +70,7 @@ def report(*issues: dict, enabled: list[str] | None = None, error: str = "", war
     return {"Issues": list(issues) or None, "Report": rep}
 
 
-def clean(*issues: dict, **kw) -> dict:
+def golangci_run(*issues: dict, **kw) -> dict:
     return {"exit": 1 if issues or kw.get("error") else 0, "report": report(*issues, **kw)}
 
 
@@ -80,7 +80,7 @@ GOCYCLO = "cyclomatic complexity 11 of func `F` is high (> 10)"
 FUNLEN = "Function 'F' is too long (61 > 60)"
 
 
-def temp(target: str, kind: str = "TEMP", expiry: str = "2026-12-14", cap: int = 9) -> dict:
+def size_exclusion(target: str, kind: str = "TEMP", expiry: str = "2026-12-14", cap: int = 9) -> dict:
     entry = {"target": target, "kind": kind, "reason": "size family not yet cleaned", "sprint": "S1.1c-5", "cap": cap}
     if kind == "TEMP":
         entry |= {"expiry": expiry, "issue": "S1.1c-5-1"}
@@ -122,7 +122,7 @@ class World(unittest.TestCase):
         self.packages = {"linux": [package("internal/p", "p.go")], "darwin": [package("internal/p", "p.go")]}
         self.tracked = ["internal/p/p.go"]
         self.gomods = ["go.mod"]
-        self.lint = {"linux": clean(), "darwin": clean()}
+        self.lint = {"linux": golangci_run(), "darwin": golangci_run()}
         self.smells: list[dict] = []
         self.generated: list[dict] = []
 
