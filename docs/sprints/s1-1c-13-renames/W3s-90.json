@@ -1,0 +1,19 @@
+{
+  "schema": 2,
+  "commit": "test(gate/baseline/tests): the regen tests' second corpus file and its rule are named for what they are, not numbered",
+  "py": [
+    {
+      "module": "gate.baseline.tests.test_regen",
+      "object": "F09",
+      "to": "PARAMS_AND_QUOTING"
+    },
+    {
+      "module": "gate.baseline.tests.test_regen",
+      "object": "R09",
+      "to": "HIGH_RISK"
+    }
+  ],
+  "checked": [
+    "docs/sprints/s1-1c-13-design.md"
+  ]
+}

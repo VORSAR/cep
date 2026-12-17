@@ -29,9 +29,9 @@ SPEC = "docs/language/SPEC.md"
 BASELINE_DIR = "conformance/baseline"
 
 F10 = "10-grouped-keys.cep"
-F09 = "09-params-and-quoting.cep"
+PARAMS_AND_QUOTING = "09-params-and-quoting.cep"
 R10 = "AdminScopeGrant"
-R09 = "HighRisk"
+HIGH_RISK = "HighRisk"
 SHA_A = "a" * 64
 SHA_B = "b" * 64
 REV = 9
@@ -158,8 +158,11 @@ class Classify(unittest.TestCase):
         self.assertEqual(verdicts, [verdict(added, "additive-new-block", True)])
 
     def test_a_file_only_in_the_new_run_is_additive_for_each_block(self):
-        first, second = block(1, K1, A, file=F09, rule=R09), block(2, K2, file=F09, rule=R09)
-        new = files(baseline(block(1, K3, A)), baseline(first, second, file=F09))
+        first, second = (
+            block(1, K1, A, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
+            block(2, K2, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
+        )
+        new = files(baseline(block(1, K3, A)), baseline(first, second, file=PARAMS_AND_QUOTING))
         verdicts = self.classify(files(baseline(block(1, K3, A))), new)
         self.assertEqual(
             verdicts, [verdict(first, "additive-new-block", True), verdict(second, "additive-new-block", True)]
@@ -171,8 +174,11 @@ class Classify(unittest.TestCase):
         self.assertEqual(verdicts, [verdict(gone, "block-removed", True)])
 
     def test_a_file_only_in_the_old_baseline_is_removed_for_each_block(self):
-        first, second = block(1, K1, A, file=F09, rule=R09), block(2, K2, B, file=F09, rule=R09)
-        old = files(baseline(block(1, K3, A)), baseline(first, second, file=F09))
+        first, second = (
+            block(1, K1, A, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
+            block(2, K2, B, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
+        )
+        old = files(baseline(block(1, K3, A)), baseline(first, second, file=PARAMS_AND_QUOTING))
         verdicts = self.classify(old, files(baseline(block(1, K3, A))))
         self.assertEqual(verdicts, [verdict(first, "block-removed", True), verdict(second, "block-removed", True)])
 
@@ -208,7 +214,7 @@ class Classify(unittest.TestCase):
         return new, self.classify(old, files(baseline(block(1, K1, A), new)), rev=rev, accept=accept)
 
     def test_a_spec_rev_named_by_its_block_is_recorded(self):
-        new, verdicts = self.spec_rev_case((f"{F09}", f"{F10}:{R10}:2"))
+        new, verdicts = self.spec_rev_case((f"{PARAMS_AND_QUOTING}", f"{F10}:{R10}:2"))
         self.assertEqual(verdicts, [verdict(new, "spec-rev", True)])
 
     def test_a_spec_rev_named_by_its_file_is_recorded(self):
@@ -220,7 +226,12 @@ class Classify(unittest.TestCase):
         self.assertEqual(verdicts, [verdict(new, "value-change", False)])
 
     def test_a_spec_rev_named_by_another_block_or_file_is_refused_as_value_change(self):
-        for accept in [(f"{F10}:{R10}:1",), (f"{F10}:{R09}:2",), (F09,), (f"{F09}:{R10}:2",)]:
+        for accept in [
+            (f"{F10}:{R10}:1",),
+            (f"{F10}:{HIGH_RISK}:2",),
+            (PARAMS_AND_QUOTING,),
+            (f"{PARAMS_AND_QUOTING}:{R10}:2",),
+        ]:
             with self.subTest(accept=accept):
                 new, verdicts = self.spec_rev_case(accept)
                 self.assertEqual(verdicts, [verdict(new, "value-change", False)])
@@ -272,13 +283,22 @@ class Classify(unittest.TestCase):
 
     def test_verdicts_are_sorted_by_file_then_ordinal_then_key(self):
         o10 = baseline(block(1, K1, A), block(2, K2, A))
-        o09 = baseline(block(1, K1, A, file=F09, rule=R09), file=F09)
+        o09 = baseline(block(1, K1, A, file=PARAMS_AND_QUOTING, rule=HIGH_RISK), file=PARAMS_AND_QUOTING)
         n10 = baseline(block(1, K1, A, B), block(2, K2, B, A), sha=SHA_A)
-        n09 = baseline(block(1, K1, A, file=F09, rule=R09), block(2, K3, C, file=F09, rule=R09), file=F09, sha=SHA_B)
+        n09 = baseline(
+            block(1, K1, A, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
+            block(2, K3, C, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
+            file=PARAMS_AND_QUOTING,
+            sha=SHA_B,
+        )
         verdicts = self.classify(files(o10, o09), files(n10, n09))
         self.assertEqual(
             [(v.file, v.ordinal, v.key, v.cls) for v in verdicts],
-            [(F09, 2, K3, "additive-new-block"), (F10, 1, K1, "count-change"), (F10, 2, K2, "count-change")],
+            [
+                (PARAMS_AND_QUOTING, 2, K3, "additive-new-block"),
+                (F10, 1, K1, "count-change"),
+                (F10, 2, K2, "count-change"),
+            ],
         )
 
 
@@ -361,11 +381,16 @@ class Main(unittest.TestCase):
 
     def test_one_refused_block_writes_nothing(self):
         # 09 gains a block (recorded on its own), 10's block 1 gains an output (refused): nothing is written.
-        o09 = baseline(block(1, K2, A, file=F09, rule=R09), file=F09, rev=self.rev)
-        n09 = baseline(block(1, K2, A, file=F09, rule=R09), block(2, K3, C, file=F09, rule=R09), file=F09, sha=SHA_B)
+        o09 = baseline(block(1, K2, A, file=PARAMS_AND_QUOTING, rule=HIGH_RISK), file=PARAMS_AND_QUOTING, rev=self.rev)
+        n09 = baseline(
+            block(1, K2, A, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
+            block(2, K3, C, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
+            file=PARAMS_AND_QUOTING,
+            sha=SHA_B,
+        )
         old, new = self.old_and_new()
         self.store(old, o09)
-        self.fresh_files(new, baseline(*n09.blocks, file=F09, sha=SHA_B, rev=self.rev))
+        self.fresh_files(new, baseline(*n09.blocks, file=PARAMS_AND_QUOTING, sha=SHA_B, rev=self.rev))
         before = self.snapshot()
         code, printed = self.main()
         self.assertEqual(code, 1, printed)
