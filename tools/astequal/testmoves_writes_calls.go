@@ -100,7 +100,8 @@ func (w *useWalk) isKeptBy(name string, i int) bool {
 }
 
 // appended follows the argument i of x, a call of append, to what that gives: the list e, longer, or one whose elements
-// e is of, or whose elements are e's unless these hold no reference.
+// e is of, or whose elements are e's unless these hold no reference. It may be put in the first argument's memory too,
+// past the end of that, which only a list cut to an end of its own shows.
 func (w *useWalk) appended(e ast.Expr, i int, x *ast.CallExpr) ast.Expr {
 	switch isSpread := i > 0 && x.Ellipsis.IsValid(); {
 	case isSpread && w.isFlat(e):
@@ -108,10 +109,41 @@ func (w *useWalk) appended(e ast.Expr, i int, x *ast.CallExpr) ast.Expr {
 	case isSpread:
 		w.held = w.copied()
 	case i > 0:
-		w.held = w.behind()
-		w.part = ""
+		w.held = held{depth: w.behind().depth, funcs: w.funcs}
+	}
+	if i > 0 && w.r.isCut(w.rc.info.TypeOf(x)) {
+		w.put(w.held, e, x.Args[0], x.Args[0])
 	}
 	return x
+}
+
+// isCut reports that the module's code cuts a list or an array with elements as t's has to an end it names (x[:n]).
+func (r *runReader) isCut(t types.Type) bool {
+	if r.cut == nil {
+		r.cut = map[string]bool{}
+		for name, f := range r.c.files {
+			info := r.c.typeInfoOfFile(name)
+			ast.Inspect(f, func(n ast.Node) bool {
+				if x, isSlice := n.(*ast.SliceExpr); isSlice && x.High != nil && info != nil {
+					r.cut[elementName(info.TypeOf(x.X))] = true
+				}
+				return true
+			})
+		}
+	}
+	return r.cut[elementName(t)]
+}
+
+// elementName is the name of the type of the elements of t, a list or an array or a pointer to one, by its package's
+// path; "" for a string's.
+func elementName(t types.Type) string {
+	if p, isPointer := t.Underlying().(*types.Pointer); isPointer {
+		t = p.Elem()
+	}
+	if elems := elementTypes(t); len(elems) == 1 {
+		return types.TypeString(elems[0], nil)
+	}
+	return ""
 }
 
 // copiedTo follows e, whose elements the call x of copy or maps.Copy puts in its first argument.

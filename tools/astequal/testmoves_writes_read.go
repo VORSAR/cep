@@ -64,6 +64,7 @@ type runReader struct {
 	imported   []*types.Package           // the packages the module's files import
 	library    []map[string]bool          // the methods of the types outside the module (libraryMethods), once asked for
 	followed   map[valueAt]*valueUse      // an expression → where its value goes, once asked for
+	cut        map[string]bool            // the types of the elements of the lists the module cuts (isCut), once asked for
 	tests      map[string][]string        // a directory → its tests, benchmarks, fuzz targets and examples, sorted
 }
 
