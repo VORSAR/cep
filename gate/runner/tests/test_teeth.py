@@ -454,8 +454,8 @@ RUNS_LESS = {
 
 class TeethCountsWhatRuns(unittest.TestCase):
     """A driver whose module keeps unittest from loading a counted case is a fault: the pin counts a driver's cases
-    from its source while the proofs row runs what unittest loads. The Go side is
-    tools/archcheck/breakit_s11c2_test.go."""
+    from its source while the proofs row runs what unittest loads. The Go side, a test in a file that go may not
+    compile, is TestCasesCountsNoCaseOfAFileGoMayNotCompile in tools/archcheck/main_test.go."""
 
     def test_each_module_that_runs_less_than_it_counts_is_a_fault(self):
         for why, tail in RUNS_LESS.items():
