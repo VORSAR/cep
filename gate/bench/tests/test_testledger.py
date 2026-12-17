@@ -12,7 +12,7 @@ import sys
 import tempfile
 import unittest
 
-from gate.bench import rename_map, testledger
+from gate.bench import nets, rename_map, testledger
 from gate.bench.testledger import Computation, Deferral, UnitLine, Unreadable
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -1050,6 +1050,36 @@ class Names(unittest.TestCase):
         self.assertIn("lifecycle", topics)
         with self.assertRaises(Unreadable):
             testledger.parse_topics('{"schema": 1, "topics": [{"word": "x"}]}')
+
+
+class TreeNames(unittest.TestCase):
+    """The naming rule over the repository's own tracked files, with gate/testtopics.json and the registry's rows."""
+
+    def setUp(self) -> None:
+        self.tracked = sorted(nets.tracked_files(REPO))
+        with open(os.path.join(REPO, testledger.TOPICS), encoding="utf-8") as f:
+            self.topics = testledger.parse_topics(f.read())
+        with open(os.path.join(REPO, "gate", "registry.json"), encoding="utf-8") as f:
+            self.rows = [row["id"] for row in json.load(f)["rows"]]
+
+    def test_every_test_file_is_named_for_a_module_or_a_listed_topic(self):
+        go, python = "internal/runtime/nothing_here_test.go", "gate/runner/tests/support_nothing_here.py"
+        self.assertEqual(
+            testledger.name_faults([*self.tracked, go, python], self.topics, self.rows),
+            [
+                f"name {python}: nothing_here names no module of gate/runner and no listed topic",
+                f"name {go}: nothing_here names no file of its directory and no listed topic",
+            ],
+            "only the two planted names may be at fault: name a test file for the module it tests, or for a topic "
+            f"listed in {testledger.TOPICS}",
+        )
+
+    def test_every_topic_names_a_tracked_test_file(self):
+        self.assertEqual(
+            testledger.idle_topics(self.tracked, [*self.topics, "nothing_here"]),
+            ["topic nothing_here: no tracked test file is named for it"],
+            f"only the planted topic may be idle: take a topic out of {testledger.TOPICS} with its last test file",
+        )
 
 
 def registry(*rows: tuple[str, int, list[str], str]) -> str:
