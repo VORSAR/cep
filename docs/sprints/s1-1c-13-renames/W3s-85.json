@@ -1,0 +1,33 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the review report's ref in the parts tests is named for the document it points into",
+  "changed": [
+    {
+      "id": "py:gate.runner.tests.test_parts.OnlyDecisionsMd.test_a_forward_moved_with_a_decision_outside_decisions_md_is_red",
+      "finding": "D7",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-85.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_parts.OnlyDecisionsMd.test_a_forward_moved_with_a_decision_in_decisions_md_is_green",
+      "finding": "D7",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-85.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_parts.Caps.test_a_cap_raised_with_a_decision_outside_decisions_md_is_red",
+      "finding": "D7",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-85.json"
+        ]
+      }
+    }
+  ]
+}
