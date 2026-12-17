@@ -285,8 +285,8 @@ class ShimRunnerPatchForge(support.GateTest):
         self.write("pkg/test_m.py", FORGE)
         report = os.path.join(self.root, "pkg.test_m.report")
         shim = os.path.join(support.GATE, "runner", "pyshim.py")
-        flags = ("-I", "-B", "-X", "dev", "-W", "error")  # rows.SHIM_FLAGS
-        code, out, err = support.run_tool([sys.executable, *flags, shim, self.repo, "pkg.test_m", report], self.repo)
+        argv = [sys.executable, *rows.SHIM_FLAGS, shim, self.repo, "pkg.test_m", report]  # as the row starts it
+        code, out, err = support.run_tool(argv, self.repo)
         with open(report, encoding="utf-8") as f:
             said = f.read()
         self.assertEqual(code, 1, (said, out, err))

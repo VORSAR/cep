@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-110#0",
+      "assertion": "gate/runner/tests/test_pyshim.py:292",
+      "patch": "--- a/gate/runner/pyshim.py\n+++ b/gate/runner/pyshim.py\n@@ -93,7 +93,7 @@\n     except Exception as e:  # the loader only catches ImportError\n         raise ImportFailed(name) from e\n     defined = count_cases(suite) if isinstance(suite, unittest.TestSuite) else 0\n-    result = run_suite(runner_class(stream=sys.stderr, verbosity=2, resultclass=result_class), suite)\n+    result = runner_class(stream=sys.stderr, verbosity=2, resultclass=result_class).run(suite)\n     gc.collect()\n \n     problems: list[str] = []\n@@ -103,8 +103,6 @@\n         problems.append(\"import error\")\n     elif result.testsRun == 0:\n         problems.append(\"ran 0 tests\")\n-    elif result.testsRun != defined and not result.shouldStop:  # a test that never started is no pass\n-        problems.append(f\"ran {result.testsRun} of {defined} tests\")\n     if result.failures or result.errors:\n         problems.append(f\"failed: {len(result.failures)} failures, {len(result.errors)} errors\")\n     if result.skipped:\n",
+      "before": {
+        "py": "gate.runner.tests.test_pyshim.ShimRunnerPatchForge.test_a_module_patching_the_runner_is_red"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_pyshim.ShimRunnerPatchForge.test_a_module_patching_the_runner_is_red"
+      }
+    },
+    {
+      "id": "W3s-110#1",
+      "assertion": "gate/runner/tests/test_pyshim.py:293",
+      "patch": "--- a/gate/runner/pyshim.py\n+++ b/gate/runner/pyshim.py\n@@ -93,7 +93,7 @@\n     except Exception as e:  # the loader only catches ImportError\n         raise ImportFailed(name) from e\n     defined = count_cases(suite) if isinstance(suite, unittest.TestSuite) else 0\n-    result = run_suite(runner_class(stream=sys.stderr, verbosity=2, resultclass=result_class), suite)\n+    result = runner_class(stream=sys.stderr, verbosity=2, resultclass=result_class).run(suite)\n     gc.collect()\n \n     problems: list[str] = []\n@@ -103,8 +103,6 @@\n         problems.append(\"import error\")\n     elif result.testsRun == 0:\n         problems.append(\"ran 0 tests\")\n-    elif result.testsRun != defined and not result.shouldStop:  # a test that never started is no pass\n-        problems.append(f\"ran {result.testsRun} of {defined} tests\")\n     if result.failures or result.errors:\n         problems.append(f\"failed: {len(result.failures)} failures, {len(result.errors)} errors\")\n     if result.skipped:\n@@ -117,7 +115,7 @@\n         problems.append(f\"leak: {'; '.join(sorted(leaks))}\")\n     if problems:\n         return f\"pyshim: {name}: {'; '.join(problems)}\", 1\n-    return f\"pyshim: {name}: passed {result.testsRun} tests\", 0  # the wrapper requires this line, in the report file\n+    return f\"pyshim: {name}: passed {result.testsRun} tests\", int(result.testsRun != defined)  # the wrapper requires this line, in the report file\n \n \n if __name__ == \"__main__\":\n",
+      "before": {
+        "py": "gate.runner.tests.test_pyshim.ShimRunnerPatchForge.test_a_module_patching_the_runner_is_red"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_pyshim.ShimRunnerPatchForge.test_a_module_patching_the_runner_is_red"
+      }
+    }
+  ]
+}
