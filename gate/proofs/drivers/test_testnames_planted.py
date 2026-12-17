@@ -14,28 +14,6 @@ from gate.proofs.drivers import support
 
 ROW = "testnames"
 JOB = "lint"
-# The row's registry entry, written out until it is registered; the driver then reads it with registry_row(ROW).
-ROW_SPEC = {
-    "id": "testnames",
-    "job": "lint",
-    "tiers": ["T0", "T1", "T2", "T3", "T4"],
-    "blocking": True,
-    "timeout_s": 120,
-    "needs": [],
-    "scope": ["test", "tools", "proofs"],
-    "expected_scope": [
-        "git",
-        ":(glob)**/*_test.go",
-        ":(glob)**/test_*.py",
-        ":(glob)**/support.py",
-        ":(glob)**/support_*.py",
-        ":(glob,exclude)**/testdata/**",
-    ],
-    "min_wants": 1,
-    "lands_in": "S1.1c-13",
-    "exclusive": False,
-    "command": ["python3.15", "-I", "-B", "-X", "utf8", "gate/runner/rows/testnames.py", "{files}"],
-}
 GO_PACKAGE = "internal/x"
 PY_PACKAGE = "gate/x/tests"
 BASE = {
@@ -64,7 +42,7 @@ class TestNamesPlanted(support.DriverTest):
     def run_row(self, rel: str, text: str) -> support.Run:
         self.world.track(rel, text)
         self.world.commit()
-        return self.world.run(registry=self.world.registry(ROW_SPEC))
+        return self.world.run(registry=self.world.registry(support.registry_row(ROW)))
 
     def assertNamed(self, run: support.Run, want: str) -> None:
         """The row red with exactly one failure line: the planted name's hit."""
@@ -122,6 +100,6 @@ class TestNamesPlanted(support.DriverTest):
     def test_a_staged_history_named_file_is_refused_at_t0(self):
         self.world.commit()
         self.world.track(GO_SPRINT_FILE, GO_SPRINT_TEXT)  # staged, not committed
-        run = self.world.run(registry=self.world.registry(ROW_SPEC), tier="T0")
+        run = self.world.run(registry=self.world.registry(support.registry_row(ROW)), tier="T0")
         self.assertNamed(run, GO_SPRINT_HIT)
         self.assertIn("GATE_COVERED 1\n", run.row_stdout(JOB, ROW), run.stdout)  # cut to the one staged file
