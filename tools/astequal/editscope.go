@@ -14,7 +14,7 @@ import (
 // as needleApplies applies it with the scan's own fixed set. A run a files or packages move renames is also covered
 // inside an old path form of the move that the edit turns into the move's new form there, a package's bare spelling
 // only in the map's scan list. Each entry with an uncovered run is refused once, naming its first; an entry the loader
-// or the token rule refuses is left to them.
+// or the token rule refuses is left to them, and so is one that follows a moved test (followsItsTest).
 func editScopeRefusals(m *renameMap, targets []target, before side, needles []leftoverNeedle,
 	fixedSet map[string]bool) []string {
 	scope := editScope{m: m, targets: targets, needles: needles, fixedSet: fixedSet,
@@ -32,7 +32,11 @@ func editScopeRefusals(m *renameMap, targets []target, before side, needles []le
 			refused = append(refused, place+": "+line)
 		}
 	}
+	law, _ := decodeLawFile(lawFilePath, before.files[lawFilePath])
 	for i, edit := range m.edits {
+		if followsItsTest(m, law, edit) {
+			continue
+		}
 		seg := leftoverSegment{bare: true} // an edit names a string value, never a key
 		place := fmt.Sprintf("edits[%d]: %s %s", i, edit.file, edit.pointer)
 		if edit.file == netsFile {
