@@ -98,6 +98,28 @@ def _class_scope_reads(statement: ast.stmt) -> Iterator[ast.Name]:
                 stack += ast.iter_child_nodes(node)
 
 
+def evaluated(statement: ast.stmt) -> Iterator[ast.AST]:
+    """The parts of a top-level statement that run as its module loads: a class's body does, and the body of a function
+    or a lambda, and an annotation, do not."""
+    stack: list[ast.AST | None] = [statement]
+    while stack:
+        node = stack.pop()
+        if node is None:
+            continue
+        yield node
+        match node:
+            case ast.FunctionDef() | ast.AsyncFunctionDef():
+                stack += [*node.decorator_list, *node.args.defaults, *node.args.kw_defaults]
+            case ast.Lambda():
+                stack += [*node.args.defaults, *node.args.kw_defaults]
+            case ast.AnnAssign():
+                stack += [node.target, node.value]
+            case ast.TypeAlias():
+                pass
+            case _:
+                stack += ast.iter_child_nodes(node)
+
+
 def module_reads(statement: ast.stmt) -> frozenset[str]:
     """The names a top-level statement reads, or binds, in the module's own scope."""
     found: set[str] = set()

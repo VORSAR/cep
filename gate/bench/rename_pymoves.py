@@ -3,7 +3,10 @@ borrowers onto it, a test move between test modules, and a base split with the i
 
 import ast
 import collections
+import contextlib
 import dataclasses
+import functools
+import unittest
 from collections.abc import Callable, Collection, Mapping
 
 from gate.bench import rename_brings, rename_map, rename_ownnames, rename_reach, rename_scopes
@@ -123,6 +126,65 @@ def _binding_counts(tree: ast.Module) -> collections.Counter[str]:
     return rename_brings.binding_counts(ast.Module(body, []))
 
 
+# What a statement is made of when making its value runs nothing: it only binds names to new or given objects.
+RUNS_NOTHING = (
+    *(ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Assign, ast.AnnAssign, ast.Pass, ast.Expr),
+    *(ast.Constant, ast.Name, ast.Attribute, ast.Tuple, ast.List, ast.Dict, ast.Set, ast.Lambda),
+    *(ast.keyword, ast.expr_context),
+)
+# Functions that keep what they are given, the function or class they decorate too, and run none of it.
+KEEPERS = (
+    *(classmethod, staticmethod, property, functools.cache, functools.lru_cache, functools.partial),
+    *(contextlib.contextmanager, contextlib.asynccontextmanager, dataclasses.dataclass, dataclasses.field),
+    *(unittest.expectedFailure, unittest.skip, unittest.skipIf, unittest.skipUnless),
+)
+
+
+class _LoadOrder:
+    """Which of a module's moved statements need their order: one that reads another as the module loads, through the
+    functions it runs too, and two that run code over one value, which either may change. One that runs nothing needs
+    only the names it reads itself: a def, a class of defs, a literal."""
+
+    def __init__(self, module: str, index: dict[str, rename_scopes.PyModule], moving: Collection[str]) -> None:
+        self.module, self.brings = module, rename_brings.Brings(index)
+        declared = _declared(index, module)
+        self.reads = {x: rename_ownnames.module_reads(declared[x]) & set(moving) for x in moving}
+        self.runs: dict[str, bool] = {}
+        self.needs: dict[str, set[str]] = {}
+        for name in moving:
+            parts = list(rename_ownnames.evaluated(declared[name]))
+            self.runs[name] = any(map(self._runs, parts))
+            read = {p.id for p in parts if isinstance(p, ast.Name)} & set(moving)
+            self.needs[name] = self._reached(name) if self.runs[name] else read
+
+    def _runs(self, part: ast.AST) -> bool:
+        """Whether a part of a statement runs a function, by a call, a decorator, a metaclass or an operator."""
+        if isinstance(part, ast.Call):
+            return not self._keeps(part.func)
+        if isinstance(part, ast.ClassDef) and part.keywords:
+            return True
+        made = (d.func if isinstance(d, ast.Call) else d for d in getattr(part, "decorator_list", ()))
+        return not isinstance(part, RUNS_NOTHING) or not all(map(self._keeps, made))
+
+    def _keeps(self, func: ast.expr) -> bool:
+        found = self.brings.named_outside(self.module, func)
+        return found is not None and any(found[0] is keeper for keeper in KEEPERS)
+
+    def _reached(self, name: str) -> set[str]:
+        found: set[str] = set()
+        pending = [name]
+        while pending:
+            new = self.reads[pending.pop()] - found
+            found |= new
+            pending += new
+        return found
+
+    def matters(self, one: str, other: str) -> bool:
+        if one in self.needs[other] or other in self.needs[one]:
+            return True
+        return self.runs[one] and self.runs[other] and not self.needs[one].isdisjoint(self.needs[other])
+
+
 def _binding_refusals(
     i: int,
     move: rename_map.Move,
@@ -132,7 +194,8 @@ def _binding_refusals(
 ) -> list[str]:
     """The names of an entry that one statement does not show whole. A name is compared by the statement that declares
     it, and a module that binds it again gives its readers the other binding; a statement that binds a second name
-    takes that name along; and one that reads or changes another moved name as the module loads needs their order."""
+    takes that name along; and one that reads or changes another moved name as the module loads needs their order
+    (_LoadOrder)."""
     refused: list[str] = []
     for side, module, index in (("before", move.from_, before), ("after", move.to, after)):
         counts = _binding_counts(index[module].tree)
@@ -157,7 +220,10 @@ def _binding_refusals(
     ]
     kept = [name for name in _moved_names(move) if name in lines[1]]
     was, now = (sorted(kept, key=lambda name: (at[name], name)) for at in lines)
-    if swapped := next(((x, y) for x, y in zip(was, now, strict=True) if x != y), None):
+    order = _LoadOrder(move.from_, before, kept) if was != now else None
+    place = {name: k for k, name in enumerate(now)}
+    pairs = ((x, y) for k, x in enumerate(was) for y in was[k + 1 :] if place[y] < place[x])
+    if order is not None and (swapped := next(((x, y) for x, y in pairs if order.matters(x, y)), None)):
         refused.append(
             f"moves[{i}]: {move.to} declares {swapped[1]} before {swapped[0]}, {move.from_} after it; what a module "
             "makes as it loads depends on the order"
