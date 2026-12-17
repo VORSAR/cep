@@ -212,10 +212,10 @@ func syncSameOut(a, b event.Event) bool {
 	return a.StreamID == b.StreamID && a.Ts == b.Ts && slices.Equal(a.Values, b.Values)
 }
 
-// qaCounted is a body that reports fixed plan.Stats: RuleStats sums them over the shards.
-type qaCounted struct{ rtBody }
+// countedBody is a body that reports fixed plan.Stats: RuleStats sums them over the shards.
+type countedBody struct{ rtBody }
 
-func (qaCounted) Stats() plan.Stats { return plan.Stats{Suppressed: 3, Errored: 2} }
+func (countedBody) Stats() plan.Stats { return plan.Stats{Suppressed: 3, Errored: 2} }
 
 // TestRuleStatsSumEachBodysCountedStats: RuleStats' Suppressed and Errored are summed from each body's plan.Counted: one body per
 // shard, so with 2 shards 6 and 4; Sync (one shard) 3 and 2.
@@ -223,7 +223,7 @@ func TestRuleStatsSumEachBodysCountedStats(t *testing.T) {
 	t.Parallel()
 	app := syncApp(t, 0, 60*rtSec, nil, nil)
 	app.Rules = app.Rules[:1]
-	app.Rules[0].NewBody = func(emit runtime.Emit) partition.Body { return &qaCounted{rtBody{rule: "A", emit: emit}} }
+	app.Rules[0].NewBody = func(emit runtime.Emit) partition.Body { return &countedBody{rtBody{rule: "A", emit: emit}} }
 	ctx := rtCeiling(t)
 	r := rtStart(t, runtime.Config{Shards: 2}, app)
 	if rs := rtStats(t, ctx, r).Rules[0][0]; rs.Suppressed != 6 || rs.Errored != 4 {
