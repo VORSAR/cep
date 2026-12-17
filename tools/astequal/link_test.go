@@ -226,9 +226,9 @@ func TestLinkPromotedMethodSatisfiesInterfaceRefused(t *testing.T) {
 		"go[0]: example.com/m/p.T.Name → Label makes E satisfy Labeler, tested at p/a.go:19"})
 }
 
-// nr1Shape is the satisfaction shape over every module type: Labeler.Label and T.Label, a third type U with the
-// method other (line 13), asserted at line 16 and converted at line 20.
-func nr1Shape(other string) string {
+// unlinkedTypeShape is the satisfaction shape over every module type: Labeler.Label and T.Label, a third type U with
+// the method other (line 13), asserted at line 16 and converted at line 20.
+func unlinkedTypeShape(other string) string {
 	return sourceShape + "type Labeler interface{ Label() string }\n\ntype T struct{}\n\n" +
 		"func (T) Label() string { return \"t\" }\n\ntype U struct{}\n\n" +
 		"func (U) " + other + "() string { return \"u\" }\n\n" + assertedShape("Labeler") + "\nvar _ = Labeler(T{})\n"
@@ -236,7 +236,7 @@ func nr1Shape(other string) string {
 
 func TestLinkInterfaceMethodOntoUnlinkedTypesMethodRefused(t *testing.T) {
 	t.Parallel()
-	refused, linked := linkVerdict(t, []string{"Labeler.Label", "Name", "T.Label", "Name"}, "p/a.go", nr1Shape("Name"))
+	refused, linked := linkVerdict(t, []string{"Labeler.Label", "Name", "T.Label", "Name"}, "p/a.go", unlinkedTypeShape("Name"))
 	wantLinkLines(t, "refused", refused, []string{
 		"go[0]: example.com/m/p.Labeler.Label → Name makes U satisfy Labeler, tested at p/a.go:16",
 		"go[0]: example.com/m/p.Labeler.Label → Name makes U satisfy Labeler, tested at p/a.go:20",
@@ -248,7 +248,7 @@ func TestLinkInterfaceMethodOntoUnlinkedTypesMethodRefused(t *testing.T) {
 
 func TestLinkInterfaceMethodNoOtherSatisfierAllowed(t *testing.T) {
 	t.Parallel()
-	refused, linked := linkVerdict(t, []string{"Labeler.Label", "Name", "T.Label", "Name"}, "p/a.go", nr1Shape("Title"))
+	refused, linked := linkVerdict(t, []string{"Labeler.Label", "Name", "T.Label", "Name"}, "p/a.go", unlinkedTypeShape("Title"))
 	wantLinkLines(t, "refused", refused, nil)
 	wantLinkLines(t, "linked", linked, []string{
 		"linked example.com/m/p.T.Label -> Name", "linked example.com/m/p.Labeler.Label -> Name",
