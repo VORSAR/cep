@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(astequal): the tests of a new name already spelled elsewhere are scope_spellings_test.go",
+  "reshapes": [
+    {
+      "dir": "tools/astequal",
+      "from": [
+        "design_scope_test.go"
+      ],
+      "to": [
+        "scope_spellings_test.go"
+      ]
+    }
+  ]
+}
