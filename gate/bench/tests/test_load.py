@@ -43,6 +43,8 @@ SLOWEST_CI_ENTRY_S: dict[tuple[str, str], float] = {
     ("internal/playback", "TestMultiPartKeysWorkedExamples"): 0.9,
     ("internal/playback", "TestOverflowDropsTheEventForThatRuleOnly"): 0.8,
     ("internal/playback", "TestRecorderCallOrder"): 0.8,
+    # Its scenario ran inside TestRecorderCallOrder in that nightly, so that wall bounds its own.
+    ("internal/playback", "TestAFailedRecorderIsNeverCalledAgain"): 0.8,
     ("internal/playback", "TestRecorderFailureLeavesDetectionRunning"): 1.1,
     ("internal/playback", "TestRecorderReplayGivesTheLiveRun"): 0.6,
     ("internal/playback", "TestRecordingStampsNeverFallBelowTheStart"): 0.7,
