@@ -1,0 +1,18 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the pinned go's directory is copied into the drivers' support module, beside the other pinned tools' paths",
+  "moves": [
+    {
+      "from": "gate.proofs.drivers.test_regen_baseline",
+      "to": "gate.proofs.drivers.support",
+      "decls": [],
+      "qualifiers": {},
+      "copies": [
+        {
+          "from": "gate.proofs.drivers.test_regen_baseline:pinned_go_bin_dir",
+          "to": "gate.proofs.drivers.support:pinned_go_bin_dir"
+        }
+      ]
+    }
+  ]
+}

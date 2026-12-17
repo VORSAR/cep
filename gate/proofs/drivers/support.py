@@ -87,6 +87,12 @@ def pinned_python() -> str:
     return os.path.realpath(os.path.join(home(real_cache(), "python"), python.path_dir, python.command))
 
 
+def pinned_go_bin_dir() -> str:
+    """The directory of the pinned go command, to go first on a child's PATH."""
+    pinned = tool("go")
+    return os.path.join(home(real_cache(), "go"), pinned.path_dir)
+
+
 def tool_executable(name: str) -> str:
     """A pinned tool's command in the shared tool cache."""
     pinned = tool(name)
