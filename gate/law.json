@@ -1475,7 +1475,7 @@
       "tiers": [
         "T4"
       ],
-      "min_wants": 19,
+      "min_wants": 20,
       "expected_scope": [
         "git",
         ":(glob)gate/proofs/drivers/test_*.py",
