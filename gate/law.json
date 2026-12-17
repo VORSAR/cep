@@ -447,8 +447,8 @@
       "min_wants": 5,
       "expected_scope": [
         "git",
-        "gate/runner/tests/test_run_guard.py",
-        "gate/toolchain/tests/test_bootstrap.py",
+        "gate/tests/test_run_guard.py",
+        "gate/tests/test_bootstrap.py",
         "gate/toolchain/tests/test_install.py",
         "gate/toolchain/tests/test_manifest.py",
         "gate/hooks/tests/test_launcher.py"
@@ -1079,7 +1079,7 @@
         "T4",
         "nightly"
       ],
-      "min_wants": 36,
+      "min_wants": 38,
       "expected_scope": [
         "git",
         ":(glob)gate/**/test_*.py",
@@ -1112,7 +1112,7 @@
         "T4",
         "nightly"
       ],
-      "min_wants": 88,
+      "min_wants": 86,
       "expected_scope": [
         "git",
         ":(glob)gate/runner/**/test_*.py"

@@ -185,8 +185,8 @@
       ],
       "expected_scope": [
         "git",
-        "gate/runner/tests/test_run_guard.py",
-        "gate/toolchain/tests/test_bootstrap.py",
+        "gate/tests/test_run_guard.py",
+        "gate/tests/test_bootstrap.py",
         "gate/toolchain/tests/test_install.py",
         "gate/toolchain/tests/test_manifest.py",
         "gate/hooks/tests/test_launcher.py"
@@ -876,7 +876,7 @@
         ":(glob,exclude)gate/bench/**",
         ":(glob,exclude)gate/runner/**"
       ],
-      "min_wants": 36,
+      "min_wants": 38,
       "lands_in": "S1.1a-1",
       "exclusive": false,
       "command": [
@@ -908,7 +908,7 @@
         "git",
         ":(glob)gate/runner/**/test_*.py"
       ],
-      "min_wants": 88,
+      "min_wants": 86,
       "lands_in": "S1.1a-1",
       "exclusive": false,
       "command": [
