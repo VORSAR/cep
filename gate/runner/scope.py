@@ -35,6 +35,7 @@ class NothingStaged(Exception):
 class Expansion:
     items: tuple[bytes, ...]  # what files.nul lists: paths, or import paths for the go kinds
     count: int  # the row's expected covered count
+    tracked: int = -1  # T0: the tracked files the scope lists, of which `items` are the staged ones; -1: no cut
 
 
 def _capture(argv: Sequence[str], group: Group, cwd: str, env: Mapping[str, str], row_dir: str) -> bytes:
@@ -71,7 +72,7 @@ def _staged(tracked: Expansion, group: Group, cwd: str, env: Mapping[str, str], 
     paths = tuple(p for p in tracked.items if p in staged)
     if not paths:
         raise NothingStaged(tracked.count)
-    return Expansion(paths, len(paths))
+    return Expansion(paths, len(paths), tracked=tracked.count)
 
 
 def _is_real(entry: dict) -> bool:

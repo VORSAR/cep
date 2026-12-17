@@ -23,6 +23,7 @@ class Facts:
     first_failure: str = ""  # the row's own first failure line, if it printed one (step.first_failure)
     covered: Covered = field(default_factory=Covered)
     expected: int = 0
+    tracked: int = -1  # T0: the tracked count of a scope cut to its staged files; -1: not cut
 
 
 @dataclass(frozen=True)
@@ -61,6 +62,11 @@ def decide(facts: Facts) -> Verdict:
         return Verdict(False, facts.covered.problem)
     if facts.covered.count != facts.expected:
         return Verdict(False, f"covered {facts.covered.count} ≠ expected {facts.expected}")
-    if facts.covered.count < facts.min_wants:
+    # A floor says how many files the scope must hold. At T0 the row covers the staged ones alone, so the floor judges
+    # what the scope listed before that cut: a narrowed scope is red at the commit hook as it is at every other tier.
+    if facts.tracked >= 0:
+        if facts.tracked < facts.min_wants:
+            return Verdict(False, f"scope lists {facts.tracked} < min_wants {facts.min_wants}")
+    elif facts.covered.count < facts.min_wants:
         return Verdict(False, f"covered {facts.covered.count} < min_wants {facts.min_wants}")
     return Verdict(True, f"covered {facts.covered.count}")

@@ -410,6 +410,7 @@ class Runner:
                 first_failure=outcome.first_failure,
                 covered=outcome.covered,
                 expected=outcome.expected,
+                tracked=outcome.tracked,
             )
         )
         code = NEVER_RAN if outcome.returncode is None else outcome.returncode
