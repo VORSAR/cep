@@ -5,9 +5,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
-	"iter"
 	"maps"
-	"path"
 	"slices"
 	"strings"
 )
@@ -16,55 +14,107 @@ import (
 // no text of the moved code's own, when that code asks for its working directory, runs a command in it, or opens a
 // relative name: one it spells itself, or one that starts with a parameter or a field the moved code leaves empty.
 
-// placeReader reads the production code some moved declarations use.
+// placeReader reads the production code some moved declarations use, and how it starts the paths it opens.
 type placeReader struct {
-	run  *runReader
-	seen map[string]bool // the production declarations reached, by key
-	code []reachedCode
-	// leads are the parameters, fields and variables whose value production code opens a path with, by place, each with
-	// whether an empty one names the code's own directory: more of the path follows it
-	leads  map[token.Pos]bool
-	starts map[pathStart]bool           // what start has judged
-	uses   map[ast.Node]map[string]bool // each moved declaration → how the production code it uses asks for its directory
+	run     *runReader
+	seen    map[string]bool          // the production declarations reached, by key
+	code    []reachedCode            // the moved declarations' code, then that of the production declarations reached
+	byDecl  map[ast.Node]reachedCode // the same by declaration
+	gives   *givesIndex
+	params  map[token.Pos]bool // the parameters of the functions read that no code names but to call them
+	dynamic []placedCall       // the calls of a value, and of a library's function that may be given one
+	byValue []openedPart       // what the functions they run open
+	fills   []filledArg        // the interfaces given to a library that may fill what they hold
+	starts  map[startKey]bool  // what start has judged
+	judging map[startKey]bool  // what a pass of mayBeEmpty has asked about; nil outside one
+	empties map[startKey]bool  // the texts that may be empty, as far as asked
+	// uses tells for each moved declaration how the production code it uses asks for its directory
+	uses map[ast.Node]map[string]bool
 }
 
-// reachedCode is production code with the moved declaration that uses it first.
+// reachedCode is code with the moved declaration that uses it first: production code, or the moved declaration's own.
 type reachedCode struct {
 	*runCode
-	by ast.Node
+	by    ast.Node
+	moved bool
 }
 
 // newPlaceReader reads the production code that the moved declarations nodes use. What several of them use is told of
 // the first.
 func newPlaceReader(run *runReader, nodes []ast.Node) *placeReader {
-	r := &placeReader{run: run, seen: map[string]bool{}, leads: map[token.Pos]bool{},
-		starts: map[pathStart]bool{}, uses: map[ast.Node]map[string]bool{}}
+	r := &placeReader{run: run, seen: map[string]bool{}, byDecl: map[ast.Node]reachedCode{}, gives: newGivesIndex(),
+		params: map[token.Pos]bool{}, starts: map[startKey]bool{}, empties: map[startKey]bool{},
+		uses: map[ast.Node]map[string]bool{}}
 	for _, node := range nodes {
 		if r.uses[node] == nil {
 			r.uses[node] = map[string]bool{}
-			r.reach(node)
+			info := run.c.typeInfoOfFile(run.c.fset.Position(node.Pos()).Filename)
+			r.addCode(node, reachedCode{&runCode{info: info, body: node, parents: parentsIn(node)}, node, true})
+		}
+	}
+	for _, rc := range slices.Clone(r.code) {
+		r.reach(rc.by)
+	}
+	r.indexGives()
+	for _, rc := range r.code {
+		if !rc.moved {
+			r.read(rc)
+		}
+	}
+	for _, o := range r.byValue {
+		if !o.code.moved {
+			r.open(o.code, o.expr, false)
+		}
+	}
+	return r
+}
+
+// indexGives records what the code gives each variable, field and parameter.
+func (r *placeReader) indexGives() {
+	for decl, rc := range r.byDecl {
+		if fd, isFunc := decl.(*ast.FuncDecl); isFunc {
+			for _, param := range fieldObjects(rc.info, fd.Recv, fd.Type.Params) {
+				r.params[param.Pos()] = true
+			}
 		}
 	}
 	for _, rc := range r.code {
-		r.read(rc)
+		r.dropValued(rc)
 	}
-	for known := map[token.Pos]bool(nil); !maps.Equal(known, r.leads); { // what gives a lead its value is a lead too
-		known = maps.Clone(r.leads)
-		for _, rc := range r.code {
-			r.eachGiven(rc.info, rc.body, func(obj types.Object, value ast.Expr) {
-				if joined, leads := r.leads[obj.Pos()]; leads && value != nil {
-					r.start(rc, pathStart{value, value, joined})
-				}
-			})
+	for _, rc := range r.code {
+		givesReader{r, rc}.gather()
+	}
+	r.linkCalls()
+	r.fillInterfaces()
+}
+
+// dropValued takes the parameters of the functions that rc names other than to call them from params.
+func (r *placeReader) dropValued(rc reachedCode) {
+	for _, id := range uncalled(rc.info, rc.body) {
+		for _, m := range r.run.mayRun(rc.info.Uses[id]) {
+			for param := range m.(*types.Func).Signature().Params().Variables() {
+				delete(r.params, param.Pos())
+			}
 		}
-		for _, node := range nodes {
-			r.leadsOf(node)
-		}
 	}
-	for _, node := range nodes {
-		r.emptyNames(node)
+}
+
+// addCode adds the code of the declaration decl.
+func (r *placeReader) addCode(decl ast.Node, rc reachedCode) {
+	if _, added := r.byDecl[decl]; !added {
+		r.byDecl[decl] = rc
+		r.code = append(r.code, rc)
 	}
-	return r
+}
+
+// codeAt is the code of the function decl, told of the same moved declaration as the code from when no code read
+// reaches it.
+func (r *placeReader) codeAt(decl *ast.FuncDecl, from reachedCode) reachedCode {
+	if rc, added := r.byDecl[decl]; added {
+		return rc
+	}
+	info := r.run.c.typeInfoOfFile(r.run.c.fset.Position(decl.Pos()).Filename)
+	return reachedCode{&runCode{info: info, body: decl, parents: parentsIn(decl)}, from.by, from.moved}
 }
 
 // movedPlaces is the placeReader of the pairs that a move puts in another directory.
@@ -101,13 +151,23 @@ func (r *placeReader) reach(node ast.Node) {
 		for _, obj := range used {
 			for _, m := range r.run.mayRun(obj) {
 				for _, rc := range r.run.reachedOnce(r.run.k.key(m), r.seen) {
-					r.code = append(r.code, reachedCode{rc, node})
+					r.addProduction(rc, node)
 					next = append(next, rc.interfaceCalls()...)
 				}
 			}
 		}
 		used = next
 	}
+}
+
+// addProduction adds the code of rc's declaration, told of the moved declaration by: a function's, or what a variable
+// is declared with.
+func (r *placeReader) addProduction(rc *runCode, by ast.Node) {
+	decl := declNodeOf(r.run.c, rc.obj)
+	if _, isVar := rc.obj.(*types.Var); isVar {
+		rc = &runCode{obj: rc.obj, info: rc.info, body: decl, isTest: rc.isTest, parents: parentsIn(decl)}
+	}
+	r.addCode(decl, reachedCode{rc, by, false})
 }
 
 // isProductionCode reports a function, or a package-level variable, which may hold one, that no test file declares.
@@ -121,42 +181,91 @@ func (r *placeReader) say(rc reachedCode, how string, n ast.Node) {
 	r.uses[rc.by]["uses production code that "+how+" ("+positionOf(r.run.c, n.Pos())+")"] = true
 }
 
-// read records how the code asks for its directory, and the leads of the paths it opens.
+// read records how the production code asks for its directory, and judges the paths the code opens.
 func (r *placeReader) read(rc reachedCode) {
+	r.readDirectory(rc)
+	ast.Inspect(rc.body, func(n ast.Node) bool {
+		targets, values := pairedTargets(n)
+		for i, target := range targets {
+			if isCmdDir(namedVar(rc.info, target)) {
+				r.open(rc, values[i], true)
+			}
+		}
+		if call, isCall := n.(*ast.CallExpr); isCall {
+			r.readCall(rc, call)
+		} else if e, isExpr := n.(ast.Expr); isExpr && rc.info.Types[e].Value != nil && isServedDirectory(rc.info.TypeOf(e)) {
+			r.open(rc, e, true)
+		}
+		return true
+	})
+}
+
+// readDirectory records how the code asks for its directory, or runs a command in it.
+func (r *placeReader) readDirectory(rc reachedCode) {
 	given := givenDirectory(rc.info, rc.body)
 	for n, how := range commandUses(rc.info, rc.body) {
-		if how == noDir {
+		if how == noDir && r.mayRunAt(rc, n) {
 			r.say(rc, how, n)
 		}
 	}
 	ast.Inspect(rc.body, func(n ast.Node) bool {
 		if id, isName := n.(*ast.Ident); isName && !given[id] {
-			if fn, isFunc := rc.info.Uses[id].(*types.Func); isFunc && asksDirectory[fn.FullName()] {
+			if fn, isFunc := rc.info.Uses[id].(*types.Func); isFunc && asksDirectory[fn.FullName()] && r.mayRunAt(rc, id) {
 				r.say(rc, "calls "+fn.FullName(), id)
 			}
 		}
-		r.readPaths(rc, n)
 		return true
 	})
 }
 
-// readPaths starts each path the node n itself opens, or makes the directory of a command.
-func (r *placeReader) readPaths(rc reachedCode, n ast.Node) {
-	targets, values := pairedTargets(n)
-	for i, target := range targets {
-		if isCmdDir(namedVar(rc.info, target)) {
-			r.start(rc, pathStart{values[i], values[i], true})
-		}
-	}
-	call, isCall := n.(*ast.CallExpr)
-	if !isCall {
-		return
-	}
+// readCall judges each path the call itself opens, or takes for a directory.
+func (r *placeReader) readCall(rc reachedCode, call *ast.CallExpr) {
 	for _, arg := range openedBy(rc.info, call) {
-		r.start(rc, pathStart{arg, arg, false})
+		r.open(rc, arg, false)
 	}
-	if empty, takes := takesDirectory[fullName(callee(rc.info, call))]; takes {
-		r.start(rc, pathStart{call.Args[0], call.Args[0], empty})
+	fn := callee(rc.info, call)
+	empty, takes := takesDirectory[fullName(fn)]
+	if rc.info.Types[ast.Unparen(call.Fun)].IsType() && isServedDirectory(rc.info.TypeOf(call)) {
+		empty, takes = true, true
+	}
+	if takes {
+		r.open(rc, call.Args[0], empty)
+	}
+	for _, arg := range systemPaths(rc.info, call, fn) {
+		r.open(rc, arg, false)
+	}
+}
+
+// systemPaths are the arguments that name a path in a system call of fn, or in one of package net on a Unix socket.
+func systemPaths(info *types.Info, call *ast.CallExpr, fn *types.Func) []ast.Expr {
+	switch {
+	case fn == nil || fn.Pkg() == nil:
+	case isPathSyscall(fn):
+		return slices.DeleteFunc(slices.Clone(call.Args), func(e ast.Expr) bool { return !isTextType(info.TypeOf(e)) })
+	case opensSocket(info, call, fn):
+		return call.Args[1:2]
+	}
+	return nil
+}
+
+// opensSocket reports a call of package net whose argument 1 is the path of a Unix socket.
+func opensSocket(info *types.Info, call *ast.CallExpr, fn *types.Func) bool {
+	if fn.Pkg().Path() != "net" || len(call.Args) < 2 {
+		return false
+	}
+	network, _ := constantText(info, call.Args[0])
+	return strings.HasPrefix(network, "unix")
+}
+
+// isServedDirectory reports net/http's type Dir, whose value opens files in the directory it names.
+func isServedDirectory(t types.Type) bool {
+	return t != nil && types.TypeString(t, nil) == "net/http.Dir"
+}
+
+// open judges the path e that the code opens; joined reports that an empty one names the code's own directory.
+func (r *placeReader) open(rc reachedCode, e ast.Expr, joined bool) {
+	if r.mayRunAt(rc, e) {
+		r.start(rc, e, textSource{code: rc, expr: e, result: anyResult, joined: joined})
 	}
 }
 
@@ -175,268 +284,4 @@ func fullName(fn *types.Func) string {
 		return ""
 	}
 	return fn.FullName()
-}
-
-// pathStart is what a path that code opens starts with: opens is the path, and first its first part, of which joined
-// reports that an empty one leaves a name of the code's own directory.
-type pathStart struct {
-	opens, first ast.Expr
-	joined       bool
-}
-
-// start judges what a path starts with. A relative constant names a file of the code's own directory, and so does an
-// empty one before another part. A variable may hold either, so it is a lead, judged by what it is given. A function of
-// the module is judged by what it returns.
-func (r *placeReader) start(rc reachedCode, s pathStart) {
-	if r.starts[s] {
-		return
-	}
-	r.starts[s] = true
-	if text, known := textOf(rc.info, rc.body, s.first); known {
-		r.startText(rc, s, text)
-		return
-	}
-	if first := firstPart(rc.info, s.first); first != nil {
-		r.start(rc, pathStart{s.opens, first, true})
-		return
-	}
-	obj := namedVar(rc.info, s.first)
-	if obj == nil {
-		r.startResult(rc, s)
-		return
-	}
-	r.leads[obj.Pos()] = r.leads[obj.Pos()] || s.joined
-	values, _ := givenValues(rc.info, rc.body, obj)
-	for _, v := range values {
-		if v.End() <= s.first.Pos() || s.first.Pos() == obj.Pos() { // a named result takes a later value
-			r.start(rc, pathStart{s.opens, v, s.joined})
-		}
-	}
-	if text, isConst := initialText(r.run.c, obj); isConst {
-		r.startText(rc, s, text)
-	}
-}
-
-// startResult is start for a path that starts with the result of a call. A variable of the environment may be unset.
-func (r *placeReader) startResult(rc reachedCode, s pathStart) {
-	call, isCall := ast.Unparen(s.first).(*ast.CallExpr)
-	if !isCall {
-		return
-	}
-	fn := callee(rc.info, call)
-	switch {
-	case fn == nil:
-	case fn.FullName() == "os.Getenv" && s.joined:
-		r.say(rc, "starts a path with a variable of the environment", s.opens)
-	case r.run.inModule(fn):
-		for _, m := range r.run.mayRun(fn) {
-			code := r.run.codeOf(r.run.k.key(m))
-			if code == nil {
-				continue
-			}
-			for _, result := range code.returns {
-				if isTextType(code.info.TypeOf(result)) {
-					r.start(reachedCode{code, rc.by}, pathStart{result, result, s.joined})
-				}
-			}
-		}
-	}
-}
-
-// isTextType reports a type of text.
-func isTextType(t types.Type) bool {
-	b, isBasic := t.Underlying().(*types.Basic)
-	return isBasic && b.Info()&types.IsString != 0
-}
-
-// startText is start for a path that starts with the constant text.
-func (r *placeReader) startText(rc reachedCode, s pathStart, text string) {
-	if !path.IsAbs(text) && (text != "" || s.joined) {
-		r.say(rc, "opens a relative name", s.opens)
-	}
-}
-
-// firstPart is the first part of the text e makes of several: the left of a sum, the first argument of a function of
-// package path or path/filepath or of a conversion, and what a format starts with; nil for other text.
-func firstPart(info *types.Info, e ast.Expr) ast.Expr {
-	switch x := ast.Unparen(e).(type) {
-	case *ast.BinaryExpr:
-		return x.X
-	case *ast.CallExpr:
-		name := fullName(callee(info, x))
-		switch {
-		case len(x.Args) == 0:
-		case name == "fmt.Sprintf" && len(x.Args) > 1:
-			if format, _ := constantText(info, x.Args[0]); strings.HasPrefix(format, "%") {
-				return x.Args[1]
-			}
-			return x.Args[0]
-		case info.Types[ast.Unparen(x.Fun)].IsType(), slices.Contains(holders, name) && strings.HasPrefix(name, "path"):
-			return x.Args[0]
-		}
-	}
-	return nil
-}
-
-// namedVar is the variable or field e names; nil for another expression.
-func namedVar(info *types.Info, e ast.Expr) types.Object {
-	if id := typeIdent(e); id != nil {
-		if v, isVar := info.ObjectOf(id).(*types.Var); isVar {
-			return v
-		}
-	}
-	return nil
-}
-
-// initialText is the constant a package-level variable is declared with; isConst is false for any other.
-func initialText(c *typeCheckedSide, obj types.Object) (text string, isConst bool) {
-	if !isPackageVar(obj) {
-		return "", false
-	}
-	spec, isSpec := declNodeOf(c, obj).(*ast.ValueSpec)
-	if !isSpec || len(spec.Values) != len(spec.Names) {
-		return "", false
-	}
-	info := c.typeInfoOfFile(c.fset.Position(spec.Pos()).Filename)
-	return constantText(info, spec.Values[slices.IndexFunc(spec.Names, func(id *ast.Ident) bool {
-		return id.Pos() == obj.Pos()
-	})])
-}
-
-// leadsOf makes each variable of the moved declaration node a lead that gives a lead its value, and judges what a
-// production function gives one. The texts of the node itself are judged by their shape (pathForm).
-func (r *placeReader) leadsOf(node ast.Node) {
-	info := r.run.c.typeInfoOfFile(r.run.c.fset.Position(node.Pos()).Filename)
-	r.eachGiven(info, node, func(obj types.Object, value ast.Expr) {
-		joined, leads := r.leads[obj.Pos()]
-		if value == nil || !leads {
-			return
-		}
-		for first := value; first != nil; first, joined = firstPart(info, first), true {
-			if v := namedVar(info, first); v != nil {
-				r.leads[v.Pos()] = r.leads[v.Pos()] || joined
-			}
-			if call, isCall := first.(*ast.CallExpr); isCall && callee(info, call) != nil &&
-				isProductionCode(r.run.c, callee(info, call)) {
-				r.startResult(reachedCode{&runCode{info: info, body: node}, node}, pathStart{value, first, joined})
-			}
-		}
-	})
-}
-
-// emptyNames records where the moved declaration node leaves a lead empty.
-func (r *placeReader) emptyNames(node ast.Node) {
-	info := r.run.c.typeInfoOfFile(r.run.c.fset.Position(node.Pos()).Filename)
-	r.eachGiven(info, node, func(obj types.Object, value ast.Expr) {
-		if !r.leads[obj.Pos()] {
-			return
-		}
-		at := node
-		if value != nil {
-			if text, known := textOf(info, node, value); !known || text != "" {
-				return
-			}
-			at = value
-		}
-		r.uses[node]["leaves "+obj.Name()+" empty, with which production code starts a path ("+
-			positionOf(r.run.c, at.Pos())+")"] = true
-	})
-}
-
-// giver is told each parameter, field and package-level variable some code gives a value, with the value: nil for a
-// field of text that a struct the code makes leaves out, when the code assigns it nowhere.
-type giver func(obj types.Object, value ast.Expr)
-
-// eachGiven tells give what the node gives: an assignment's value, a call's argument, an element of a struct.
-func (r *placeReader) eachGiven(info *types.Info, node ast.Node, give giver) {
-	assigned := assignedVars(info, node, give)
-	leftOut := func(t types.Type, set map[string]bool) { leftOutFields(t, set, assigned, give) }
-	ast.Inspect(node, func(n ast.Node) bool {
-		switch x := n.(type) {
-		case *ast.CallExpr:
-			if isBuiltinCall(info, x, "new") {
-				leftOut(info.TypeOf(x.Args[0]), nil)
-			}
-			r.givenArgs(info, x, give)
-		case *ast.ValueSpec:
-			if len(x.Values) == 0 && x.Type != nil {
-				leftOut(info.TypeOf(x.Type), nil)
-			}
-		case *ast.CompositeLit:
-			leftOut(info.TypeOf(x), givenFields(info, x, give))
-		}
-		return true
-	})
-}
-
-// leftOutFields tells give each field of text of the struct t that is neither set nor assigned.
-func leftOutFields(t types.Type, set map[string]bool, assigned map[token.Pos]bool, give giver) {
-	for field := range fieldsOf(t) {
-		if isTextType(field.Type()) && !set[field.Name()] && !assigned[field.Pos()] {
-			give(field, nil)
-		}
-	}
-}
-
-// assignedVars tells give each field and package-level variable the node assigns, and returns them by place.
-func assignedVars(info *types.Info, node ast.Node, give giver) map[token.Pos]bool {
-	assigned := map[token.Pos]bool{}
-	ast.Inspect(node, func(n ast.Node) bool {
-		targets, values := pairedTargets(n)
-		for i, target := range targets {
-			if v := namedVar(info, target); v != nil && !isLocalVar(v) {
-				assigned[v.Pos()] = true
-				give(v, values[i])
-			}
-		}
-		return true
-	})
-	return assigned
-}
-
-// givenArgs tells give the parameters of each function the call may run, with their arguments.
-func (r *placeReader) givenArgs(info *types.Info, call *ast.CallExpr, give giver) {
-	fn := callee(info, call)
-	if fn == nil || !r.run.inModule(fn) {
-		return
-	}
-	for _, m := range r.run.mayRun(fn) {
-		for i, arg := range call.Args {
-			if param := paramOf(m.(*types.Func), i); param != nil {
-				give(param, arg)
-			}
-		}
-	}
-}
-
-// givenFields tells give the fields that the literal of a struct sets, and returns their names.
-func givenFields(info *types.Info, lit *ast.CompositeLit, give giver) map[string]bool {
-	set := map[string]bool{}
-	fields := slices.Collect(fieldsOf(info.TypeOf(lit)))
-	for i, e := range lit.Elts {
-		kv, isPair := e.(*ast.KeyValueExpr)
-		switch {
-		case len(fields) == 0:
-		case !isPair:
-			set[fields[i].Name()] = true
-			give(fields[i], e)
-		default:
-			if field := info.Uses[typeIdent(kv.Key)]; field != nil {
-				set[field.Name()] = true
-				give(field, kv.Value)
-			}
-		}
-	}
-	return set
-}
-
-// fieldsOf are the fields of the struct t is, or points to; none for another type.
-func fieldsOf(t types.Type) iter.Seq[*types.Var] {
-	if p, ok := t.Underlying().(*types.Pointer); ok {
-		t = p.Elem()
-	}
-	if st, ok := t.Underlying().(*types.Struct); ok {
-		return st.Fields()
-	}
-	return func(func(*types.Var) bool) {}
 }
