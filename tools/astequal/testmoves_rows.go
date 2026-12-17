@@ -26,19 +26,6 @@ func deferredRepeatLine(fromID, toID, item, toDir string) string {
 		fromID, toID, item, toDir)
 }
 
-// rowPrograms are the programs a go-scope row may run, each with the item it gives a test its packages hold: race,
-// unit and cpu by kind, gotest by row id; the coverage program is printed; the others run no test.
-var rowPrograms = map[string]string{
-	"gate/runner/rows/race.py":    "race",
-	"gate/runner/rows/unit.py":    "unit",
-	"gate/runner/rows/cpu.py":     "cpu",
-	"gate/runner/rows/gotest.py":  "gotest",
-	"gate/coverage/main.py":       "coverage",
-	"gate/runner/rows/apidiff.py": "",
-	"gate/runner/rows/docsync.py": "",
-	"./tools/apipartition":        "",
-}
-
 // raceStressTimeout is race.py's go timeout of a --repeat row with no --timeout (gate/runner/rows/race.py's
 // STRESS_TIMEOUT_MIN).
 const raceStressTimeout = "25m"
@@ -46,9 +33,8 @@ const raceStressTimeout = "25m"
 // gateRow is one registry row as the row kinds read it.
 type gateRow struct {
 	id, program string
+	kind        string   // expected_scope's kind, one of scopeKinds
 	scope       []string // expected_scope after its kind
-	git         bool     // a git-scope row: scope holds pathspecs
-	goScope     bool     // a go-scope row: scope holds go package arguments, and its program must be known
 	flags       []string // the command's arguments after the program
 	tiers       []string
 }
@@ -105,7 +91,7 @@ func objects(list []any) []*jsonObject {
 func newGateRow(row *jsonObject) gateRow {
 	r := gateRow{id: row.stringAt("id"), tiers: stringsOf(row.listAt("tiers"))}
 	if scope := stringsOf(row.listAt("expected_scope")); len(scope) > 0 {
-		r.git, r.goScope, r.scope = scope[0] == "git", scope[0] == "go", scope[1:]
+		r.kind, r.scope = scope[0], scope[1:]
 	}
 	command := stringsOf(row.listAt("command"))
 	switch {
@@ -200,13 +186,13 @@ func rowItemsOf(s side, g gateFiles, d, n, file string) rowItems {
 	dirPath := moduleImportPath(s.module, d)
 	tiersOf := map[string][]string{}
 	for _, row := range g.rows {
-		if row.git {
+		if row.kind == "git" {
 			if pathspecsHold(row.scope, file) {
 				r.items["file "+row.id] = append(r.items["file "+row.id], row.id)
 			}
 			continue
 		}
-		kind, known := rowPrograms[row.program] // a go-scope row's unknown program is refused by unknownProgramRefusals
+		kind, known := rowPrograms[row.program] // an unknown program is refused by unknownRowRefusals
 		if !known || kind == "" || !rowHolds(s, row, dirPath) {
 			continue
 		}
@@ -372,11 +358,11 @@ func rowMovedTests(bc, ac *typeCheckedSide, mv testMove) []rowMovedTest {
 // moveRowLines is K5's row kinds for every Go moves entry: R(before, from, N) against R(after, to, N) for each moved
 // test N, a failing item a difference but for the first move into a new test package, whose missing race-repeat item
 // is deferred; the go timeouts of the race-repeat rows, leaving coverage-inclusion's scope and each net to re-anchor
-// are printed. A go-scope row running a program K5 does not know is refused.
+// are printed. A row K5 cannot read is refused (unknownRowRefusals).
 func moveRowLines(bc, ac *typeCheckedSide, before, after side, m *renameMap) (printed, differ, refused []string) {
 	gb, ga := readGateFiles(before), readGateFiles(after)
 	refused = slices.Concat(gb.refused, ga.refused)
-	refused = append(refused, unknownProgramRefusals(gb, ga)...)
+	refused = append(refused, unknownRowRefusals(gb, ga)...)
 	if len(refused) > 0 {
 		return nil, nil, refused
 	}
@@ -388,22 +374,6 @@ func moveRowLines(bc, ac *typeCheckedSide, before, after side, m *renameMap) (pr
 		}
 	}
 	return printed, differ, nil
-}
-
-// unknownProgramRefusals refuse each go-scope row of either side whose program K5 does not know, each once, sorted;
-// a row of another scope kind (git, go-vet-units) runs no go test over packages, so its program is not refused.
-func unknownProgramRefusals(gb, ga gateFiles) []string {
-	var refused []string
-	for _, g := range []gateFiles{gb, ga} {
-		for _, row := range g.rows {
-			if _, known := rowPrograms[row.program]; row.goScope && !known {
-				refused = append(refused, fmt.Sprintf("rows: %s runs %s, which K5 does not know; add it to the item "+
-					"table", row.id, row.program))
-			}
-		}
-	}
-	slices.Sort(refused)
-	return slices.Compact(refused)
 }
 
 // holdsTestBefore reports whether the before side declares a test function other than TestMain in a test file of
