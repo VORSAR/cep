@@ -18,7 +18,8 @@ func gkPlain(keys string) string {
 		"rule R intent 'x' partition by " + keys + " ttl 10 min from S select k output first every 5 min insert into Out;\n"
 }
 
-// gkTwo is a two-stream pattern rule over A and B keyed by keys; bTypes are B's two attributes' types.
+// gkTwo is a two-stream pattern rule over A and B keyed by keys; aAttrs and bAttrs are the attributes A and B declare
+// before their ts.
 func gkTwo(aAttrs, bAttrs, keys string) string {
 	return "language cep/0.1;\n" +
 		"stream A (" + aAttrs + ", ts timestamp) time ts watermark bounded 1 min idle after 1 min;\n" +
