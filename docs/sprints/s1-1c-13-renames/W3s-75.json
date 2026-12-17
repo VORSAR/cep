@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the vulndb, vulns row and tidy exit-code tests of test_fix_s11c4 join the modules of what they test",
+  "moves": [
+    {
+      "from": "gate.runner.tests.test_fix_s11c4",
+      "to": "gate.runner.tests.test_vulndb",
+      "decls": [
+        "FindingsEdgeCases",
+        "Format",
+        "UtcDays"
+      ],
+      "qualifiers": {},
+      "copies": []
+    },
+    {
+      "from": "gate.runner.tests.test_fix_s11c4",
+      "to": "gate.runner.tests.test_vulns_row",
+      "decls": [
+        "EXAMPLE_DEP",
+        "_Raising",
+        "MemberUnreadable",
+        "_Row",
+        "NoStampBesideAZip",
+        "CorruptMemberRow",
+        "_bulky",
+        "TotalCap"
+      ],
+      "qualifiers": {},
+      "copies": []
+    },
+    {
+      "from": "gate.runner.tests.test_fix_s11c4",
+      "to": "gate.runner.tests.test_deps_rows",
+      "decls": [
+        "TidyExitCode"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/24/min_wants",
+      "from": 93,
+      "to": 92
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/23/min_wants",
+      "from": 93,
+      "to": 92
+    }
+  ]
+}
