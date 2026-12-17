@@ -1804,6 +1804,20 @@ class LookUpTest(unittest.TestCase):
                 code, lines = self._verdict("self.assertFalse(self.missing)", "", member, *ids)
                 self.assertEqual(code, 0, lines)
 
+    def test_the_refusal_lists_the_tests_whose_set_up_does_it(self) -> None:
+        """OneTest is listed whole, and another class's set-up reaches the helper the two share."""
+        base = "class Base(unittest.TestCase):\n    def setUp(self):\n        self.rows = self.fill(prod, ['one'])\n\n"
+        base += "    def fill(self, box, names):\n        return [getattr(box, name) for name in names]\n\n\n"
+        other = "\n\nclass OtherTest(Base):\n    def test_o(self):\n        self.assertTrue(self.rows)\n"
+        before = PAIR.replace("import unittest\n", "import unittest\n\nfrom gate.zz import prod\n") + other
+        before = before.replace("class OneTest(unittest.TestCase)", base + "class OneTest(Base)")
+        one, two, rest = (f"py:{MA}.{name}" for name in ("OneTest.test_one", "OneTest.test_two", "OtherTest.test_o"))
+        after = before.replace(LISTED, "self.assertTrue(2)")
+        for listed, want in (((one, two), 1), ((one, two, rest), 0)):
+            code, lines = _verdict({A: before, **PRODUCT}, {A: after, **PRODUCT}, _changed(*listed))
+            self.assertEqual(code, want, lines)
+            self.assertEqual(lines[0].endswith(f"on what may be a test; list {rest}"), bool(want), lines)
+
     def test_the_refusal_says_who_may_run_the_test_and_what_to_list(self) -> None:
         """A look-up is no use of the test: the line says what was looked up, where, and which tests run it."""
         helper = "    def look(self, name):\n        return getattr(self, name)()\n\n"

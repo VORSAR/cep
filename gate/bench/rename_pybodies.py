@@ -698,6 +698,7 @@ class _Judge:
         self.differ: list[str] = []
         self.accepted: dict[str, int] = {}  # each helper that may change -> the side it was judged at
         self.reported: set[str] = set()
+        self._runs_it: dict[tuple[int, str], list[str]] = {}  # a side and a user -> _tests_of
 
     def _gone_classes(self) -> set[str]:
         """The classes of the before side that go with their tests: every test that runs their set-up is listed, and
@@ -848,16 +849,18 @@ class _Judge:
         return f"{self.sides.paths[found.user.partition(':')[0]]}:{found.line}"
 
     def _tests_of(self, side: int, user: str) -> list[str]:
-        """The id of each unlisted test that runs a user: the test itself, one that reaches it, or one whose class's
-        set-up it is."""
-        runs, users = self.sides.runs(side), self.users[side]
-        owner, _, member = user.rpartition(".")
-        tests = {i: key for i, key in runs.get(owner, {}).items() if key} if _is_unittest_name(member) else {}
-        if not tests:
-            every = [e for e in users.others if e.kind == "test"]
-            reaching = {e.key for e in every if e.key == user or user in self.sides.reach[side].from_keys({e.key})}
-            tests = {i: key for found in runs.values() for i, key in found.items() if key in reaching}
-        return sorted(i for i, key in tests.items() if key not in self.listed[side])
+        """The id of each unlisted test that runs a user: the test itself, and one that reaches it, or whose set-up is
+        it or reaches it."""
+        if (side, user) not in self._runs_it:
+            reach, found = self.sides.reach[side], []
+            for cls, tests in self.sides.runs(side).items():
+                set_up = [f"{base}.{name}" for base in self.sides.bases(side, cls) for name in SET_UP]
+                is_around = user in {*set_up, *reach.from_keys(set_up)}
+                own = {i: key for i, key in tests.items() if key and i.startswith(f"{_key_id(cls)}.")}
+                unlisted = {i: key for i, key in own.items() if key not in self.listed[side]}
+                found += [i for i, key in unlisted.items() if is_around or user in {key, *reach.from_keys({key})}]
+            self._runs_it[side, user] = sorted(found)
+        return self._runs_it[side, user]
 
 
 def _import_names(statement: ast.Import | ast.ImportFrom) -> list[str]:
