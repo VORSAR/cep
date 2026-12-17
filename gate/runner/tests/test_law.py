@@ -604,5 +604,70 @@ class DocLineAtSectionBoundaries(unittest.TestCase):
         self.assertEqual(law.doc_line(old, new, FLAG), f"§2 — {FLAG}")
 
 
+INSTRUMENT_ROW = {
+    "id": "docsync",
+    "row": "docsync",
+    "lands_in": "S1.1c-2",
+    "code": ["gate/runner/rows/docsync.py"],
+    "proofs": [{"path": "gate/proofs/drivers/test_docsync_planted.py", "cases": 2}],
+    "tiers": ["T2", "T3", "T4"],
+    "min_wants": 1,
+    "expected_scope": ["go", "./..."],
+}
+INSTRUMENT_GO = {
+    "id": "docsync-d",
+    "row": "unit",
+    "lands_in": "S1.1c-2",
+    "code": ["internal/parser/errorcounts_test.go"],
+    "proofs": [{"path": "internal/parser/errorcounts_test.go", "cases": 1, "test": "TestErrorCountsMatchTheCatalogue"}],
+    "go_test": "internal/parser.TestErrorCountsMatchTheCatalogue",
+}
+PATHS = [{"path": "gate/runner/", "kind": "code"}]
+
+
+def manifest(*instruments: dict) -> str:
+    return json.dumps({"schema": 1, "note": "n", "paths": PATHS, "instruments": list(instruments)})
+
+
+class Instruments(unittest.TestCase):
+    def test_both_shapes_load(self):
+        m = law.load_manifest(manifest(INSTRUMENT_ROW, INSTRUMENT_GO))
+        row, go = m.instruments
+        self.assertEqual((row.id, row.tiers, row.min_wants, row.go_test), ("docsync", ("T2", "T3", "T4"), 1, ""))
+        self.assertEqual(row.proofs, (law.Proof("gate/proofs/drivers/test_docsync_planted.py", 2),))
+        self.assertEqual((go.row, go.go_test, go.tiers, go.min_wants), ("unit", INSTRUMENT_GO["go_test"], (), -1))
+        self.assertEqual(go.proofs[0].test, "TestErrorCountsMatchTheCatalogue")
+
+    def test_an_empty_list_loads(self):
+        self.assertEqual(law.load_manifest(manifest()).instruments, ())
+
+    def test_proofs_and_exempt_together_are_refused(self):
+        both = dict(INSTRUMENT_ROW, exempt="docsync")
+        with self.assertRaises(law.ManifestError) as cm:
+            law.load_manifest(manifest(both))
+        self.assertTrue(str(cm.exception).startswith("gate/law.json: instruments[0]"), str(cm.exception))
+
+    def law_text(self, *instruments: dict, with_key: bool = True) -> str:
+        data = {"schema": 1, "note": "n", "paths": PATHS}
+        if with_key:
+            data["instruments"] = list(instruments)
+        return json.dumps(data)
+
+    def test_an_instrument_added_to_an_old_side_without_the_key(self):
+        self.assertEqual(
+            law.delta("law", self.law_text(with_key=False), self.law_text(INSTRUMENT_ROW)), "+instrument docsync"
+        )
+
+    def test_an_instrument_removed(self):
+        self.assertEqual(law.delta("law", self.law_text(INSTRUMENT_ROW), self.law_text()), "−instrument docsync")
+
+    def test_an_instrument_field_changed(self):
+        lowered = dict(INSTRUMENT_ROW, min_wants=0)
+        self.assertEqual(
+            law.delta("law", self.law_text(INSTRUMENT_ROW), self.law_text(lowered)),
+            "instrument docsync: min_wants 1 → 0",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

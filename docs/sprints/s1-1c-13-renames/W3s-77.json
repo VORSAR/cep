@@ -1,0 +1,28 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the law tests of the gomod kind and of the manifest's instruments join test_law_kinds and test_law",
+  "moves": [
+    {
+      "from": "gate.runner.tests.test_law_lane_d",
+      "to": "gate.runner.tests.test_law_kinds",
+      "decls": [
+        "GoMod"
+      ],
+      "qualifiers": {},
+      "copies": []
+    },
+    {
+      "from": "gate.runner.tests.test_law_lane_d",
+      "to": "gate.runner.tests.test_law",
+      "decls": [
+        "INSTRUMENT_ROW",
+        "INSTRUMENT_GO",
+        "PATHS",
+        "manifest",
+        "Instruments"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ]
+}
