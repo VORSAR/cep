@@ -53,6 +53,9 @@ type side struct {
 	// startup is the side's tree as the start-up precondition loaded it (startupRefusals): what a package of the module or
 	// a library does when a binary starts. nil for a commit that changes no Go file, and for a side with no tree.
 	startup *startupfx.Tree
+	// listing is what go list printed for the side's module, for the start-up precondition to load the tree from. nil for
+	// a side built without go list.
+	listing []byte
 	// fileSet is the file set external's positions are in, set by compareRenamedSides: a later type check of this
 	// side (a net's mutant) parses into it, so no module file's position is an imported object's.
 	fileSet *token.FileSet

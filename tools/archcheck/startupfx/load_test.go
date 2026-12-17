@@ -1,6 +1,7 @@
 package startupfx
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -91,4 +92,48 @@ func TestLoaderKeepsNothingOfATreeDoneWith(t *testing.T) {
 		t.Error("the standard library's package os is not kept")
 	}
 	runtime.KeepAlive(l)
+}
+
+// A tree whose module the caller has listed already is loaded from that listing and not listed again: here one that
+// leaves out package q, whose file is then judged by its syntax alone.
+func TestLoadListedReadsTheListingItIsGiven(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	replacedModule(t, root, "return 1")
+	const q = "package q\n\nimport \"z.example/z\"\n\n// X is what z gives.\nvar X = z.Set()\n"
+	if err := os.Mkdir(filepath.Join(root, "q"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "q", "q.go"), []byte(q), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	listing, err := listCommand(root).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := bytes.SplitAfter(listing, []byte("\n}\n"))
+	withoutQ := bytes.Join(slices.DeleteFunc(slices.Clone(entries), func(entry []byte) bool {
+		return bytes.Contains(entry, []byte(`"ImportPath": "example.com/m/q"`))
+	}), nil)
+	if len(withoutQ) == len(listing) {
+		t.Fatal("go list does not name package q")
+	}
+	for _, tc := range []struct {
+		name    string
+		listing []byte
+		want    []string
+	}{
+		{"the whole module", listing, nil},
+		{"all but q", withoutQ,
+			[]string{"q/q.go:6: X has a start-up effect: calls z.Set, in a file this machine's build leaves out"}},
+		{"no listing given", nil, nil},
+	} {
+		tree, err := NewLoader().LoadListed(root, tc.listing)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if got := findingLines(tree.Findings()); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: findings %q, want %q", tc.name, got, tc.want)
+		}
+	}
 }

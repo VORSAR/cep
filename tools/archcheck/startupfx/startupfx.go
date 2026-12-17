@@ -68,7 +68,12 @@ func Load(root string) (*Tree, error) { return NewLoader().Load(root) }
 // packages, so calls are followed from source; a file outside any module, one this machine's build leaves out and one
 // whose package does not type-check are judged by their syntax alone, and any call in one of their initialisers is
 // refused.
-func (l *Loader) Load(root string) (*Tree, error) {
+func (l *Loader) Load(root string) (*Tree, error) { return l.LoadListed(root, nil) }
+
+// LoadListed is Load for a root whose own module the caller has listed already: listing is the standard output of a go
+// list -deps -test -json ./... that succeeded there, under the Go environment listCommand sets and with at least the
+// fields it asks for. A nil listing is asked for as Load does.
+func (l *Loader) LoadListed(root string, listing []byte) (*Tree, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
@@ -79,7 +84,11 @@ func (l *Loader) Load(root string) (*Tree, error) {
 	}
 	t := &Tree{programs: map[string]*program{}}
 	for _, m := range modules {
-		if t.programs[m], err = l.loadModule(filepath.Join(abs, filepath.FromSlash(m))); err != nil {
+		var listed []byte
+		if m == "." {
+			listed = listing
+		}
+		if t.programs[m], err = l.loadModule(filepath.Join(abs, filepath.FromSlash(m)), listed); err != nil {
 			return nil, err
 		}
 	}

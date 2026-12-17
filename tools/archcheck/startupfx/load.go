@@ -131,8 +131,8 @@ func listCommand(dir string) *exec.Cmd {
 	return cmd
 }
 
-// listModule runs go list in the module at dir and decodes its entries, dependencies first.
-func listModule(dir string) ([]listEntry, error) {
+// listModule is the standard output of listCommand in the module at dir.
+func listModule(dir string) ([]byte, error) {
 	cmd := listCommand(dir)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -141,8 +141,13 @@ func listModule(dir string) ([]listEntry, error) {
 		first, _, _ := strings.Cut(strings.TrimSpace(stderr.String()), "\n")
 		return nil, fmt.Errorf("go list in %s: %s", dir, cmp.Or(first, err.Error()))
 	}
+	return out, nil
+}
+
+// listEntries decodes the packages go list printed for the module at dir, dependencies first.
+func listEntries(dir string, listing []byte) ([]listEntry, error) {
 	var entries []listEntry
-	dec := jsontext.NewDecoder(bytes.NewReader(out))
+	dec := jsontext.NewDecoder(bytes.NewReader(listing))
 	for {
 		var e listEntry
 		if err := json.UnmarshalDecode(dec, &e); err != nil {
@@ -156,10 +161,17 @@ func listModule(dir string) ([]listEntry, error) {
 }
 
 // loadModule type-checks every package go list names for the module at dir, the test variants included and the
-// synthesized test mains left out. A package that does not load is left out with its reason, and so is each that
-// imports it: their files are judged by syntax alone.
-func (l *Loader) loadModule(dir string) (*program, error) {
-	entries, err := listModule(dir)
+// synthesized test mains left out; listing is what go list printed there, nil when it has not been asked yet. A package
+// that does not load is left out with its reason, and so is each that imports it: their files are judged by syntax
+// alone.
+func (l *Loader) loadModule(dir string, listing []byte) (*program, error) {
+	if listing == nil {
+		var err error
+		if listing, err = listModule(dir); err != nil {
+			return nil, err
+		}
+	}
+	entries, err := listEntries(dir, listing)
 	if err != nil {
 		return nil, err
 	}

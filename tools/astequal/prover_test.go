@@ -122,7 +122,7 @@ func TestProverReadsEachArchiveOnce(t *testing.T) {
 	for _, body := range []string{"return 1", "return 2"} {
 		dir, _ := writeModule(t, []string{"p/p.go", "package p\n\nfunc F() int { " + body + " }\n", "p/p_test.go",
 			emptyTest("p_test", "TestA")})
-		entries, err := goListEntries(dir, "the fixture")
+		entries, err := goListings(dir)[0].entries("the fixture")
 		if err != nil {
 			t.Fatal(err)
 		}

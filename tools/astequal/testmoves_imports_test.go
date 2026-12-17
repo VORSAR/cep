@@ -54,7 +54,7 @@ func listedSide(t *testing.T, fset *token.FileSet, pairs []string) side {
 	t.Helper()
 	s, dir := builtSide(t, fset, pairs)
 	var err error
-	if s.startup, err = proverOf(t).judge.Load(dir); err != nil {
+	if s.startup, err = proverOf(t).judge.LoadListed(dir, s.listing); err != nil {
 		t.Fatalf("loading the tree for the start-up judge: %v", err)
 	}
 	return s
