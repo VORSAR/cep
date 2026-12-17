@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "commit": "test(playback): an output line's attribute is read by decoding the line, in attrJSON; the three hand-written scanners, attrOf's own, keyOfOutput's and outputKey, are gone",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestArrivalStampsLiveEventsInArrivalOrder",
+      "finding": "G8-137",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-137.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestConcurrentPayloadSendsReplayToTheLiveOutputs",
+      "finding": "G8-137",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-137.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly",
+      "finding": "G8-137",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-137.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "internal/playback/rule_expression_overflow_test.go:88",
+            "reason": "streamIndex looks up OL, OM, OD and OP, which checkOverflowRun has just looked up in the same program, so a missing stream fails there first"
+          }
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestMultiPartKeysLiveEqualsReplay",
+      "finding": "G8-137",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-137.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "internal/playback/multipart_keys_test.go:330",
+            "reason": "comparableRuleStats reads the replay's rules, which the comparison with the live run has just read, so a missing row fails there first"
+          },
+          {
+            "unit": "internal/playback/multipart_keys_test.go:335",
+            "reason": "streamStatsOf reads the replay's streams, which the comparison with the live run has just read, so a missing row fails there first"
+          }
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestMultiPartKeysWorkedExamples",
+      "finding": "G8-137",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-137.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestOverflowDropsTheEventForThatRuleOnly",
+      "finding": "G8-137",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-137.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "internal/playback/rule_expression_overflow_test.go:161",
+            "reason": "streamIndex looks up OS, OW and OP, which checkOverflowRun has just looked up in the same program, so a missing stream fails there first"
+          }
+        ]
+      }
+    }
+  ]
+}
