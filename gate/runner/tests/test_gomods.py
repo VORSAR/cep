@@ -233,7 +233,7 @@ class Load(support.GateTest):
     def test_the_tool_constant_is_gone(self):
         from gate.runner.rows import deps as deps_row
 
-        self.assertFalse(hasattr(deps_row, "TOOL"), "design §2.7: the tool lines are read, not one constant")
+        self.assertFalse(hasattr(deps_row, "TOOL"), "the tool lines are read, not one constant")
 
 
 CHILD = "import sys; print('out'); print('first\\nsecond', file=sys.stderr); sys.exit(int(sys.argv[1]))"

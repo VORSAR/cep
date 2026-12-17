@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-86#0",
+      "assertion": "gate/runner/tests/test_gomods.py:236",
+      "successor": "gate/runner/tests/test_gomods.py:236",
+      "file": "gate/runner/rows/deps.py",
+      "find": "ENV = gomods.ENV\n",
+      "replace": "ENV = gomods.ENV\nTOOL = \"golang.org/x/exp/cmd/apidiff\"\n",
+      "before": {
+        "py": "gate.runner.tests.test_gomods.Load.test_the_tool_constant_is_gone"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_gomods.Load.test_the_tool_constant_is_gone"
+      }
+    },
+    {
+      "id": "W3s-86#1",
+      "assertion": "gate/runner/tests/test_suppressions.py:844",
+      "successor": "gate/runner/tests/test_suppressions.py:844",
+      "file": "gate/runner/suppressions.py",
+      "find": "CONFIG = \".golangci.toml\"\n",
+      "replace": "CONFIG = \".golangci.toml\"\nENABLED = frozenset({\"gosec\"})\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Enabled.test_the_enabled_set_is_the_configs_and_no_enabled_constant_exists"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.Enabled.test_the_enabled_set_is_the_configs_and_no_enabled_constant_exists"
+      }
+    },
+    {
+      "id": "W3s-86#2",
+      "assertion": "gate/runner/tests/test_suppressions.py:843",
+      "file": "gate/runner/golangci.py",
+      "find": "    return frozenset(names)\n",
+      "replace": "    return frozenset(names[1:])\n",
+      "before": {
+        "py": "gate.runner.tests.test_suppressions.Enabled.test_the_enabled_set_is_the_configs_and_no_enabled_constant_exists"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_suppressions.Enabled.test_the_enabled_set_is_the_configs_and_no_enabled_constant_exists"
+      }
+    }
+  ]
+}

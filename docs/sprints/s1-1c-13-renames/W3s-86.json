@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(runner): two removed-constant checks fail with messages that say what they assert, without a design section",
+  "changed": [
+    {
+      "id": "py:gate.runner.tests.test_gomods.Load.test_the_tool_constant_is_gone",
+      "finding": "ARCH-P-7",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-86.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_suppressions.Enabled.test_the_enabled_set_is_the_configs_and_no_enabled_constant_exists",
+      "finding": "ARCH-P-7",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/W3s-86.json"
+        ]
+      }
+    }
+  ]
+}
