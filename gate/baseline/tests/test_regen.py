@@ -28,9 +28,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 SPEC = "docs/language/SPEC.md"
 BASELINE_DIR = "conformance/baseline"
 
-F10 = "10-grouped-keys.cep"
+GROUPED_KEYS = "10-grouped-keys.cep"
 PARAMS_AND_QUOTING = "09-params-and-quoting.cep"
-R10 = "AdminScopeGrant"
+ADMIN_SCOPE_GRANT = "AdminScopeGrant"
 HIGH_RISK = "HighRisk"
 SHA_A = "a" * 64
 SHA_B = "b" * 64
@@ -57,11 +57,13 @@ B = out("bob", "2026-01-01T10:01:00Z")
 C = out("carol", "2026-01-01T10:02:00Z")
 
 
-def block(ordinal: int, key: str, *outputs: str, rule: str = R10, file: str = F10, counts=ZERO) -> Block:
+def block(
+    ordinal: int, key: str, *outputs: str, rule: str = ADMIN_SCOPE_GRANT, file: str = GROUPED_KEYS, counts=ZERO
+) -> Block:
     return Block(file=file, rule=rule, ordinal=ordinal, key=key, outputs=tuple(outputs), counts=counts)
 
 
-def baseline(*blocks: Block, file: str = F10, sha: str = SHA_A, rev: int = REV, fmt: int = 1) -> Baseline:
+def baseline(*blocks: Block, file: str = GROUPED_KEYS, sha: str = SHA_A, rev: int = REV, fmt: int = 1) -> Baseline:
     return Baseline(file=file, format=fmt, source_sha256=sha, spec_rev=rev, blocks=tuple(blocks))
 
 
@@ -101,13 +103,13 @@ SAMPLE = baseline(
     block(3, K3, ODD, B, counts=(("errored", 0), ("key_errors", 2), ("late", 0), ("panics", 0))),
 )
 SAMPLE_TEXT = (
-    f'{{"file":"{F10}","format":1,"source_sha256":"{SHA_A}","spec_rev":9}}\n'
+    f'{{"file":"{GROUPED_KEYS}","format":1,"source_sha256":"{SHA_A}","spec_rev":9}}\n'
     f'{{"block":1,"counts":{{"errored":0,"key_errors":0,"late":0,"panics":0}},"key":"{K1}","outputs":[{A}],'
-    f'"rule":"{R10}"}}\n'
+    f'"rule":"{ADMIN_SCOPE_GRANT}"}}\n'
     f'{{"block":2,"counts":{{"errored":0,"key_errors":0,"late":0,"panics":0}},"key":"{K2}","outputs":[],'
-    f'"rule":"{R10}"}}\n'
+    f'"rule":"{ADMIN_SCOPE_GRANT}"}}\n'
     f'{{"block":3,"counts":{{"errored":0,"key_errors":2,"late":0,"panics":0}},"key":"{K3}","outputs":[{ODD},{B}],'
-    f'"rule":"{R10}"}}\n'
+    f'"rule":"{ADMIN_SCOPE_GRANT}"}}\n'
 )
 
 
@@ -128,7 +130,7 @@ class Format(unittest.TestCase):
         header = SAMPLE_TEXT.split("\n")[0] + "\n"
         cases = {
             "a header that is not JSON": "not json\n" + SAMPLE_TEXT.split("\n", 1)[1],
-            "a header without its format": f'{{"file":"{F10}","source_sha256":"{SHA_A}","spec_rev":9}}\n',
+            "a header without its format": f'{{"file":"{GROUPED_KEYS}","source_sha256":"{SHA_A}","spec_rev":9}}\n',
             "a block line cut short": header + '{"block":1,"counts":{"errored":0\n',
             "a block line without its key": header + line(block(1, K1, A)).replace(f'"key":"{K1}",', ""),
             "a block line that is a list": header + "[1,2]\n",
@@ -150,7 +152,7 @@ class Classify(unittest.TestCase):
         new = baseline(block(1, K1, A))
         verdicts = self.classify(files(baseline(block(1, K1, A), fmt=2)), files(new))
         self.assertTrue(verdicts, "a stored format 2 gives a verdict even with every block equal")
-        self.assertEqual({(v.file, v.cls, v.recorded) for v in verdicts}, {(F10, "format-change", False)})
+        self.assertEqual({(v.file, v.cls, v.recorded) for v in verdicts}, {(GROUPED_KEYS, "format-change", False)})
 
     def test_a_new_key_is_recorded_as_additive(self):
         added = block(2, K2, C)
@@ -214,11 +216,11 @@ class Classify(unittest.TestCase):
         return new, self.classify(old, files(baseline(block(1, K1, A), new)), rev=rev, accept=accept)
 
     def test_a_spec_rev_named_by_its_block_is_recorded(self):
-        new, verdicts = self.spec_rev_case((f"{PARAMS_AND_QUOTING}", f"{F10}:{R10}:2"))
+        new, verdicts = self.spec_rev_case((f"{PARAMS_AND_QUOTING}", f"{GROUPED_KEYS}:{ADMIN_SCOPE_GRANT}:2"))
         self.assertEqual(verdicts, [verdict(new, "spec-rev", True)])
 
     def test_a_spec_rev_named_by_its_file_is_recorded(self):
-        new, verdicts = self.spec_rev_case((F10,))
+        new, verdicts = self.spec_rev_case((GROUPED_KEYS,))
         self.assertEqual(verdicts, [verdict(new, "spec-rev", True)])
 
     def test_a_spec_rev_not_named_is_refused_as_value_change(self):
@@ -227,23 +229,23 @@ class Classify(unittest.TestCase):
 
     def test_a_spec_rev_named_by_another_block_or_file_is_refused_as_value_change(self):
         for accept in [
-            (f"{F10}:{R10}:1",),
-            (f"{F10}:{HIGH_RISK}:2",),
+            (f"{GROUPED_KEYS}:{ADMIN_SCOPE_GRANT}:1",),
+            (f"{GROUPED_KEYS}:{HIGH_RISK}:2",),
             (PARAMS_AND_QUOTING,),
-            (f"{PARAMS_AND_QUOTING}:{R10}:2",),
+            (f"{PARAMS_AND_QUOTING}:{ADMIN_SCOPE_GRANT}:2",),
         ]:
             with self.subTest(accept=accept):
                 new, verdicts = self.spec_rev_case(accept)
                 self.assertEqual(verdicts, [verdict(new, "value-change", False)])
 
     def test_a_value_change_with_an_unchanged_rev_is_refused_even_when_named(self):
-        for accept in [(), (F10,), (f"{F10}:{R10}:2",)]:
+        for accept in [(), (GROUPED_KEYS,), (f"{GROUPED_KEYS}:{ADMIN_SCOPE_GRANT}:2",)]:
             with self.subTest(accept=accept):
                 new, verdicts = self.spec_rev_case(accept, rev=REV)
                 self.assertEqual(verdicts, [verdict(new, "value-change", False)])
 
     def test_the_first_matching_row_wins(self):
-        named = (F10,)
+        named = (GROUPED_KEYS,)
         drift_and_value = out("bob", "2026-01-01T10:01:00.001Z", scope="admin:all")
         cases = [
             ("count and drops: count-change", block(1, K1, A, B, C, counts=LATE), "count-change"),
@@ -296,8 +298,8 @@ class Classify(unittest.TestCase):
             [(v.file, v.ordinal, v.key, v.cls) for v in verdicts],
             [
                 (PARAMS_AND_QUOTING, 2, K3, "additive-new-block"),
-                (F10, 1, K1, "count-change"),
-                (F10, 2, K2, "count-change"),
+                (GROUPED_KEYS, 1, K1, "count-change"),
+                (GROUPED_KEYS, 2, K2, "count-change"),
             ],
         )
 
@@ -407,7 +409,7 @@ class Main(unittest.TestCase):
         code, printed = self.main()
         self.assertEqual(code, 0, printed)
         self.assertIn("additive-new-block", printed)
-        self.assertEqual(self.snapshot(), {F10 + ".jsonl": text(new).encode(), "README.md": readme})
+        self.assertEqual(self.snapshot(), {GROUPED_KEYS + ".jsonl": text(new).encode(), "README.md": readme})
 
     def test_no_difference_prints_no_change(self):
         old = baseline(block(1, K1, A, B), block(2, K2), rev=self.rev)
@@ -425,7 +427,7 @@ class Main(unittest.TestCase):
         self.store(old)
         self.fresh_files(new)
         before = self.snapshot()
-        token = f"{F10}:{R10}:1"
+        token = f"{GROUPED_KEYS}:{ADMIN_SCOPE_GRANT}:1"
         with self.subTest("not named: refused, its ACCEPT token printed"):
             code, printed = self.main()
             self.assertEqual(code, 1, printed)
@@ -436,7 +438,7 @@ class Main(unittest.TestCase):
             code, printed = self.main("--accept", token)
             self.assertEqual(code, 0, printed)
             self.assertIn("spec-rev", printed)
-            self.assertEqual(self.snapshot()[F10 + ".jsonl"], text(new).encode())
+            self.assertEqual(self.snapshot()[GROUPED_KEYS + ".jsonl"], text(new).encode())
 
 
 class Parse(unittest.TestCase):
@@ -491,12 +493,12 @@ class MainRefusals(unittest.TestCase):
         corpus = os.path.join(self.repo, "docs", "language", "examples")
         os.makedirs(corpus, exist_ok=True)
         src = b"language cep/0.1;\n"
-        with open(os.path.join(corpus, F10), "wb") as f:
+        with open(os.path.join(corpus, GROUPED_KEYS), "wb") as f:
             f.write(src)
         sha = hashlib.sha256(src).hexdigest()
         old = baseline(block(1, K1, A), sha=sha, rev=self.rev)
         self.store(old)
-        self.fresh_files()  # the fresh run wrote nothing for F10
+        self.fresh_files()  # the fresh run wrote nothing for GROUPED_KEYS
         before = self.snapshot()
         code, printed = self.main()
         self.assertNotEqual(code, 0, f"the stored baseline of a corpus file still there was removed:\n{printed}")
@@ -510,10 +512,11 @@ class MainRefusals(unittest.TestCase):
         new = baseline(block(1, K1, A, out("bob", "2026-01-01T10:01:00Z", scope="admin:all")), rev=self.rev)
         self.store(old)
         self.fresh_files(new)
-        token = f"{F10}:{R10}:1"
+        token = f"{GROUPED_KEYS}:{ADMIN_SCOPE_GRANT}:1"
         code, printed = self.main()
         self.assertEqual(code, 1, printed)
-        self.assertIn(f"value-change {F10} rule {R10} block 1 key {K1[:12]}: REFUSED", printed)  # the witness
+        # the witness
+        self.assertIn(f"value-change {GROUPED_KEYS} rule {ADMIN_SCOPE_GRANT} block 1 key {K1[:12]}: REFUSED", printed)
         self.assertNotIn(token, printed)
 
 
