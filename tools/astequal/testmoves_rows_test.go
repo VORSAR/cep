@@ -222,11 +222,36 @@ func vetRow(program string) string {
 		`"-I", "-B", "-X", "utf8", "` + program + `", "./..."]}`
 }
 
-func TestRowOfAnotherScopeWithAnUnknownProgramIsNotRefused(t *testing.T) {
+func TestRowThatRunsTheVetProgramIsNotRefused(t *testing.T) {
 	t.Parallel()
 	g := registry(vetRow("gate/runner/rows/vet.py"))
 	printed, differ, refused := moveAB(t, []string{"gate/registry.json", g}, []string{"gate/registry.json", g})
 	wantRows(t, printed, differ, refused, nil, nil, nil)
+}
+
+// A row over Go packages may run their tests, whatever its scope's kind is called.
+func TestRowOverVetUnitsWithAnUnknownProgramIsRefused(t *testing.T) {
+	t.Parallel()
+	g := registry(vetRow("gate/runner/rows/other.py"))
+	_, _, refused := moveAB(t, []string{"gate/registry.json", g}, []string{"gate/registry.json", g})
+	wantRows(t, nil, nil, refused, nil, nil,
+		[]string{"rows: vet runs gate/runner/rows/other.py, which K5 does not know; add it to the item table"})
+}
+
+// A scope of a kind the proof does not read says nothing it could compare, so the row is refused, not passed over.
+func TestRowWithAnUnknownScopeKindIsRefused(t *testing.T) {
+	t.Parallel()
+	known := goRow("unit", `"T2"`, "gate/runner/rows/unit.py", nil, "./...")
+	for kind, scope := range map[string]string{`"go-files"`: `["go-files", "./..."]`, `""`: `[]`} {
+		row := `{"id": "new", "tiers": ["T2"], "expected_scope": ` + scope +
+			`, "command": ["python3.15", "gate/runner/rows/unit.py", "./..."]}`
+		want := []string{"rows: new has the scope kind " + kind + ", which K5 does not know; it reads git, go and " +
+			"go-vet-units"}
+		for _, sides := range [][2]string{{registry(known, row), registry(known)}, {registry(known), registry(known, row)}} {
+			_, _, refused := moveAB(t, []string{"gate/registry.json", sides[0]}, []string{"gate/registry.json", sides[1]})
+			wantRows(t, nil, nil, refused, nil, nil, want)
+		}
+	}
 }
 
 func TestOnlyTheGoScopeRowWithAnUnknownProgramIsRefused(t *testing.T) {
