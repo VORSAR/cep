@@ -268,6 +268,12 @@ func (r *textReader) given(h heldText, call *ast.CallExpr) (textUse, []heldText)
 	return r.givenLiteral(h, call)
 }
 
+// isBuiltinCall reports a call of one of the named built-in functions.
+func isBuiltinCall(info *types.Info, x *ast.CallExpr, names ...string) bool {
+	id, ok := ast.Unparen(x.Fun).(*ast.Ident)
+	return ok && info.Types[id].IsBuiltin() && slices.Contains(names, id.Name)
+}
+
 // handed is what the function fn does with the text its call is given, as an argument or behind its receiver.
 func (r *textReader) handed(h heldText, fn *types.Func, call *ast.CallExpr) (textUse, []heldText) {
 	_, info := r.declaration(call)

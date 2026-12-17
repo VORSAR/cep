@@ -27,6 +27,10 @@ func (c Cell) Get() int { return c.N }
 
 type Setter interface{ Set(n int) }
 
+type Bad struct{ N int }
+
+func (*Bad) Error() string { return "bad" }
+
 type Holder struct{ V any }
 
 func Hold(Holder) {}
@@ -92,6 +96,8 @@ var (
 	Same   = Shared
 	Log    bytes.Buffer
 	ErrBad = errors.New("bad")
+
+	ErrOwn error = &Bad{N: 1}
 )
 
 func SetCount(n int) { Count = n }
@@ -174,8 +180,8 @@ func runMoveOutcome(t *testing.T, before, after []string, mv testMove) renameOut
 // writeRefusal is the refusal of TestA writing the variable of package p as how says, TestP reading it.
 func writeRefusal(variable, how string) string {
 	return "writes p -> q: example.com/m/p_test.TestA " + how + ", and example.com/m/p_test.TestP, in p's test binary, " +
-		"reads " + variable + "; a moved test may write a package-level variable only when no other test of its source's " +
-		"or its destination's binary reads it"
+		"reads " + variable + "; a moved test may write a package-level variable, or use one in a way this check does not " +
+		"follow, only when no other test of its source's or its destination's binary reads it"
 }
 
 // Each case writes a variable TestP reads, so run with go test TestP sees the write before the move and not after it.
@@ -204,19 +210,19 @@ func TestMoveOfATestWritingAVariableAStayingTestReadsIsRefused(t *testing.T) {
 		{"in a production function", "", "p.SetCount(2)", "_ = p.Count", p + "Count",
 			"runs " + p + "SetCount, which writes " + p + "Count"},
 		{"through a production parameter", "", "p.Fill(p.Order)", "_ = p.Order[0]", p + "Order",
-			"calls " + p + "Fill on p.Order"},
+			"runs " + p + "Fill, which writes through xs"},
 		{"through a production function's callee", "", "p.FillAll(p.Order)", "_ = p.Order[0]", p + "Order",
-			"calls " + p + "FillAll on p.Order"},
+			"runs " + p + "Fill, which writes through xs"},
 		{"by a production function's local", "", `p.Forget("a")`, "_ = len(p.Names)", p + "Names",
-			"runs " + p + "Forget, which writes " + p + "Names"},
+			"runs " + p + "Forget, which calls delete on names"},
 		{"through a receiver", "", "p.Value.Set(2)", "_ = p.Value.N", p + "Value",
-			"calls (*" + p + "Cell).Set on p.Value"},
+			"runs (*" + p + "Cell).Set, which writes through c"},
 		{"through an interface", "", "var s p.Setter = p.Shared; s.Set(2)", "_ = p.Shared.N", p + "Shared",
 			"calls (" + p + "Setter).Set on s"},
 		{"through a closure's parameter", "", "set := func(c *p.Cell) { c.N = 2 }; set(p.Shared)", "_ = p.Shared.N",
 			p + "Shared", "writes through c"},
 		{"through a field a helper sets", "", "var h struct{ m map[string]int }\nhold := func(m *map[string]int) " +
-			"{ *m = p.Names }\nhold(&h.m)\nh.m[\"a\"] = 2", `_ = p.Names["a"]`, p + "Names", "writes through h.m"},
+			"{ *m = p.Names }\nhold(&h.m)\nh.m[\"a\"] = 2", `_ = p.Names["a"]`, p + "Names", "puts p.Names in *m"},
 		{"deleted", "", `delete(p.Names, "a")`, "_ = len(p.Names)", p + "Names", "calls delete on p.Names"},
 		{"in the standard library", "slices", "slices.Sort(p.Order)", "_ = p.Order[0]", p + "Order",
 			"calls slices.Sort on p.Order"},
@@ -293,8 +299,8 @@ func TestMoveOfATestWritingACopyTheDestinationReadsIsRefused(t *testing.T) {
 	refusedOnly(t, copiedCount(t, "count++", countFile("p", main),
 		countFile("q", "if count > 1 {\n\t\tt.Fatal(count)\n\t}"+main)),
 		"writes p -> q: example.com/m/q.TestA writes example.com/m/q.count, and example.com/m/q.TestQ, in q's test "+
-			"binary, reads example.com/m/q.count; a moved test may write a package-level variable only when no other "+
-			"test of its source's or its destination's binary reads it")
+			"binary, reads example.com/m/q.count; a moved test may write a package-level variable, or use one in a way "+
+			"this check does not follow, only when no other test of its source's or its destination's binary reads it")
 }
 
 // TestMain sets count up in both packages: it is the binary's harness, no test that reads what TestA writes.
@@ -315,7 +321,7 @@ func TestMoveOfATestReadingWhatTestMainWritesIsEqual(t *testing.T) {
 func readRefusal(variable, how string) string {
 	return "writes p -> q: example.com/m/p_test.TestA reads " + variable + ", and example.com/m/p_test.TestP, in p's " +
 		"test binary, " + how + "; a moved test may read a package-level variable only when no test its source's binary " +
-		"keeps or its destination's holds writes it"
+		"keeps or its destination's holds writes it, or uses it in a way this check does not follow"
 }
 
 // Each case is the reverse: TestP, which stays, writes what TestA reads, so run with go test TestA sees the write
@@ -330,7 +336,7 @@ func TestMoveOfATestReadingAVariableAStayingTestWritesIsRefused(t *testing.T) {
 		{"in a production function", "_ = p.Count", "p.SetCount(2)", p + "Count",
 			"runs " + p + "SetCount, which writes " + p + "Count"},
 		{"through a production parameter", "_ = p.First(p.Order)", "p.Fill(p.Order)", p + "Order",
-			"calls " + p + "Fill on p.Order"},
+			"runs " + p + "Fill, which writes through xs"},
 		{"by a standard method", "_ = p.Log.Len()", `p.Log.WriteString("x")`, p + "Log",
 			"calls (*bytes.Buffer).WriteString on p.Log"},
 	} {
@@ -348,7 +354,7 @@ func TestMoveOfATestReadingACopyTheDestinationWritesIsRefused(t *testing.T) {
 	refusedOnly(t, copiedCount(t, "_ = count", countFile("p", main), countFile("q", "count = 2"+main)),
 		"writes p -> q: example.com/m/q.TestA reads example.com/m/q.count, and example.com/m/q.TestQ, in q's test "+
 			"binary, writes example.com/m/q.count; a moved test may read a package-level variable only when no test "+
-			"its source's binary keeps or its destination's holds writes it")
+			"its source's binary keeps or its destination's holds writes it, or uses it in a way this check does not follow")
 }
 
 // The staying test writes memory of its own or a copy.

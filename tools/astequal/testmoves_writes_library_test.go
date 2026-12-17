@@ -64,7 +64,7 @@ func TestMoveOfATestWritingWhatALibraryHandsOnIsRefused(t *testing.T) {
 	const reads, cells = "_ = p.Shared.N", `map[string]*p.Cell{"a": p.Shared}`
 	wantLibraryCases(t, []libraryCase{
 		{"maps.Copy's destination", "maps", "c := map[string]*p.Cell{}\n\tmaps.Copy(c, " + cells + ")\n\tc[\"a\"].N = 2", "",
-			reads, "Shared", "calls maps.Copy on c"},
+			reads, "Shared", "puts map[string]*p.Cell{…} in c"},
 		{"errors.As's target", "errors", "var err error = &we{p.Shared}\n\tvar x *we\n\tif errors.As(err, &x) {\n\t\tx.c.N = 2\n\t}",
 			errType, reads, "Shared", "writes through x.c"},
 		{"errors.AsType's result", "errors", "var err error = &we{p.Shared}\n\tif x, ok := errors.AsType[*we](err); ok {\n\t\t" +
@@ -72,10 +72,10 @@ func TestMoveOfATestWritingWhatALibraryHandsOnIsRefused(t *testing.T) {
 		{"a range of maps.Values", "maps", "for c := range maps.Values(" + cells + ") {\n\t\tc.N = 2\n\t}", "", reads, "Shared",
 			"writes through c"},
 		{"a package variable set as the test runs", "", "keep = p.Shared\n\tkeep.N = 2", "\nvar keep *p.Cell\n", reads, "Shared",
-			"writes example.com/m/p_test.keep"},
+			"puts p.Shared in keep"},
 		{"a package map filled as the test runs", "maps", "maps.Copy(keep, " + cells + ")\n\tkeep[\"a\"].N = 2",
-			"\nvar keep = map[string]*p.Cell{}\n", reads, "Shared", "calls maps.Copy on keep"},
-		{"an error's own type", "", "if x, ok := p.ErrBad.(*we); ok {\n\t\tx.c = nil\n\t}", errType, "_ = p.ErrBad", "ErrBad",
+			"\nvar keep = map[string]*p.Cell{}\n", reads, "Shared", "puts map[string]*p.Cell{…} in keep"},
+		{"an error's own type", "", "if x, ok := p.ErrOwn.(*p.Bad); ok {\n\t\tx.N = 2\n\t}", errType, "_ = p.ErrOwn", "ErrOwn",
 			"writes through x"},
 	})
 }
@@ -96,21 +96,21 @@ func TestMoveOfATestWhoseValueWritesInALibraryCallIsRefused(t *testing.T) {
 		{"json.Unmarshal's input", "encoding/json", "_ = json.Unmarshal(p.Lines[0], &raw{})", rawType, "_ = p.Lines[0]", "Lines",
 			"writes through b"},
 		{"a method production calls", "", "p.SetAll(wc{p.Shared})", "\ntype wc struct{ c *p.Cell }\n\nfunc (w wc) Set(n int) { w.c.N = n }\n",
-			reads, "Shared", "calls example.com/m/p.SetAll on wc{\u2026}"},
+			reads, "Shared", "runs example.com/m/p.SetAll, which calls (example.com/m/p.Setter).Set on v.(Setter)"},
 		{"an embedded type's method", "fmt", "var o outer\n\to.c = p.Shared\n\t_ = fmt.Sprint(o)",
 			textType + "\ntype outer struct{ wc }\n", reads, "Shared", "writes through w.c"},
 		{"a method of a value set later", "", "w := new(wc)\n\tw.c = p.Shared\n\tt.Log(p.Holder{V: w})", textType, reads, "Shared",
-			"writes through w.c"},
+			"puts p.Shared in w.c"},
 		{"a named function", "slices", "_ = slices.ContainsFunc([]*p.Cell{p.Shared}, set)", setBool, reads, "Shared",
 			"writes through c"},
 		{"a function's value", "", "f := set\n\tf(p.Shared)", setFunc, reads, "Shared", "writes through c"},
-		{"a method's value", "", "f := (wc{p.Shared}).set\n\tf()", setType, reads, "Shared", "writes through w.c"},
+		{"a method's value", "", "f := (wc{p.Shared}).set\n\tf()", setType, reads, "Shared", "gives the method (wc{…}).set as a value"},
 		{"a production function's value", "", "f := p.Fill\n\tf(p.Order)", "", "_ = p.Order[0]", "Order",
-			"calls f on p.Order, which may run example.com/m/p.Fill"},
+			"runs example.com/m/p.Fill, which writes through xs"},
 		{"a production method's value", "", "f := p.Shared.Set\n\tf(2)", "", reads, "Shared",
-			"calls (*example.com/m/p.Cell).Set on p.Shared"},
+			"gives the method p.Shared.Set as a value"},
 		{"a library function's value", "sort", "f := sort.Ints\n\tf(p.Order)", "", "_ = p.Order[0]", "Order",
-			"calls f on p.Order, which may run sort.Ints"},
+			"hands it to the function sort.Ints"},
 	})
 }
 
@@ -130,7 +130,7 @@ func TestMoveOfATestWritingThroughAReadingPackageIsRefused(t *testing.T) {
 		{"time.Time.AppendFormat", "time", "_ = time.Time{}.AppendFormat(p.Lines[0][:0], \"5\")", "", line, "Lines",
 			"calls (time.Time).AppendFormat on p.Lines[0][:0]"},
 		{"json.Encoder.Encode", "encoding/json", "_ = json.NewEncoder(&p.Log).Encode(1)", "", log, "Log",
-			"calls (*encoding/json.Encoder).Encode on json.NewEncoder(&p.Log)"},
+			"calls encoding/json.NewEncoder on &p.Log"},
 		{"reflect.Value.SetInt", "reflect", "v := reflect.ValueOf(p.Shared).Elem()\n\tv.Field(0).SetInt(2)", "", "_ = p.Shared.N",
 			"Shared", "calls (reflect.Value).SetInt on v.Field(0)"},
 		{"errors.As", "errors", "_ = errors.As(errors.New(\"x\"), &p.ErrBad)", "", "_ = p.ErrBad", "ErrBad",
@@ -143,28 +143,28 @@ func TestMoveOfATestWritingWhatProductionHandsOnIsRefused(t *testing.T) {
 	t.Parallel()
 	const reads = "_ = p.Shared.N"
 	wantLibraryCases(t, []libraryCase{
-		{"a receiver's field", "", "var r p.Reg\n\tr.Add(p.Shared)\n\tr.All[0].N = 2", "", reads, "Shared", "writes through r.All[0]"},
-		{"a method's result", "", "r := &p.Reg{}\n\tr.Add(p.Shared)\n\tr.Get().N = 2", "", reads, "Shared", "writes through r.Get()"},
+		{"a receiver's field", "", "var r p.Reg\n\tr.Add(p.Shared)\n\tr.All[0].N = 2", "", reads, "Shared", "runs (*example.com/m/p.Reg).Add, which puts append(r.All, c) in r.All"},
+		{"a method's result", "", "r := &p.Reg{}\n\tr.Add(p.Shared)\n\tr.Get().N = 2", "", reads, "Shared", "runs (*example.com/m/p.Reg).Add, which puts append(r.All, c) in r.All"},
 		{"a map's element", "", "m := map[string]*p.Cell{}\n\tp.Put(m, p.Shared)\n\tm[\"a\"].N = 2", "", reads, "Shared",
-			`writes through m["a"]`},
+			`runs example.com/m/p.Put, which puts c in m["a"]`},
 		{"a channel's element", "", "c := make(chan *p.Cell, 1)\n\tp.SendOn(c, p.Shared)\n\t(<-c).N = 2", "", reads, "Shared",
-			"writes through (<-c)"},
+			"runs example.com/m/p.SendOn, which uses c in a way this check does not follow"},
 		{"a function's value", "", "f, m := p.Put, map[string]*p.Cell{}\n\tf(m, p.Shared)\n\tm[\"a\"].N = 2", "", reads, "Shared",
-			`writes through m["a"]`},
+			`runs example.com/m/p.Put, which puts c in m["a"]`},
 		{"what a constructor keeps", "", "p.NewReg(p.Shared).All[0].N = 2", "", reads, "Shared",
-			"writes through p.NewReg(p.Shared).All[0]"},
+			"runs example.com/m/p.NewReg, which puts append(r.All, c) in r.All"},
 		{"a function's result handed on", "", "p.Again().N = 2", "", reads, "Shared", "writes through p.Again()"},
 		{"a struct's field", "", "p.Bump(struct{ C *p.Cell }{p.Shared})", "", reads, "Shared",
-			"calls example.com/m/p.Bump on struct{C *p.Cell}{…}"},
+			"runs example.com/m/p.Bump, which writes through a.C"},
 		{"an embedded pointer's method", "", "p.SetAll(outer{p.Shared})", "\ntype outer struct{ *p.Cell }\n", reads, "Shared",
-			"calls example.com/m/p.SetAll on outer{…}"},
+			"runs example.com/m/p.SetAll, which calls (example.com/m/p.Setter).Set on v.(Setter)"},
 		{"a method's value", "", "var r p.Reg\n\tadd := r.Add\n\tadd(p.Shared)\n\tr.All[0].N = 2", "", reads, "Shared",
-			"writes through r.All[0]"},
+			"hands it to the function r.Add"},
 		{"an option", "", "p.With(p.Opt(p.Shared)).All[0].N = 2", "", reads, "Shared",
-			"writes through p.With(p.Opt(p.Shared)).All[0]"},
+			"runs example.com/m/p.Opt, which puts append(r.All, c) in r.All"},
 		{"maps.Copy's value", "maps", "f, c := maps.Copy[map[string]*p.Cell, map[string]*p.Cell], map[string]*p.Cell{}\n\t" +
 			"f(c, map[string]*p.Cell{\"a\": p.Shared})\n\tc[\"a\"].N = 2", "", reads, "Shared",
-			`writes through c["a"]`},
+			"hands it to the function maps.Copy"},
 		{"a type only a signature names", "fmt", "_ = fmt.Sprint(mk())", textType + "\nfunc mk() (w wc) { w.c = p.Shared; return }\n",
 			reads, "Shared", "writes through w.c"},
 		{"a named result", "", "cell().N = 2", "\nfunc cell() (c *p.Cell) { c = p.Shared; return }\n", reads, "Shared",
@@ -192,9 +192,6 @@ func TestMoveOfATestHandingALibraryWhatItReadsIsEqual(t *testing.T) {
 		{"a reading function's value", "", "f := p.First\n\t_ = f(p.Order)", "", "_ = p.Order[0]", "", ""},
 		{"a method of its own beside a held interface", "", "k := &keep{map[string]int{}}\n\tp.Hold(p.Holder{V: p.Names})\n\tk.add()",
 			"\ntype keep struct{ out map[string]int }\n\nfunc (k *keep) add() { k.out[\"a\"] = 2 }\n", `_ = p.Names["a"]`, "", ""},
-		{"a method that writes its own beside a printed interface", "", "var v any = p.Names\n\tt.Log(v, &keep{map[string]int{}})",
-			"\ntype keep struct{ out map[string]int }\n\nfunc (k *keep) String() string { k.out[\"a\"] = 2; return \"\" }\n",
-			`_ = p.Names["a"]`, "", ""},
 		{"a method production may call, on its own", "", "p.SetAll(p.Order, &keep{map[string]int{}})",
 			"\ntype keep struct{ out map[string]int }\n\nfunc (k *keep) Set(n int) { k.out[\"a\"] = n }\n", `_ = p.Names["a"]`, "", ""},
 		{"an encoder of its own", "bytes encoding/json", "var b bytes.Buffer\n\tenc := json.NewEncoder(&b)\n\t_ = enc.Encode(p.Names)\n\t" +
@@ -203,9 +200,21 @@ func TestMoveOfATestHandingALibraryWhatItReadsIsEqual(t *testing.T) {
 			"", "_ = p.Shared.N", "", ""},
 		{"production's stores of its own", "", "var r p.Reg\n\tr.Add(&p.Cell{})\n\tr.Get().N = 2\n\tp.NewReg(&p.Cell{}).All[0].N = 2\n\t" +
 			"p.Bump(struct{ C *p.Cell }{&p.Cell{}})\n\t_ = p.Shared.N", "", "_ = p.Shared.N", "", ""},
+		{"a writing function's value on its own", "", "f := p.Fill\n\tf([]int{1})\n\t_ = p.Order[0]", "", "_ = p.Order[0]", "", ""},
+	})
+}
+
+// A use this check does not follow is refused though it writes nothing another test reads: which type an interface holds
+// is not known, so any of the module's methods may be the one that runs.
+func TestMoveOfATestHandingASharedVariableOnAsAnInterfaceIsRefused(t *testing.T) {
+	t.Parallel()
+	wantLibraryCases(t, []libraryCase{
+		{"a method that writes its own beside a printed interface", "", "var v any = p.Names\n\tt.Log(v, &keep{map[string]int{}})",
+			"\ntype keep struct{ out map[string]int }\n\nfunc (k *keep) String() string { k.out[\"a\"] = 2; return \"\" }\n",
+			`_ = p.Names["a"]`, "Names", "writes through k.out"},
 		{"a blank parameter production may fill", "", "n := &note{}\n\tk := &keep{map[string]int{}}\n\tp.SetAll(n, p.Names)\n\t" +
 			"p.SetAll(n, k)\n\tk.out[\"a\"] = 2", "\ntype keep struct{ out map[string]int }\n\ntype note struct{}\n\n" +
-			"func (n *note) Set(int) {}\n\nfunc (n *note) Note(_ any) {}\n", `_ = p.Names["a"]`, "", ""},
-		{"a writing function's value on its own", "", "f := p.Fill\n\tf([]int{1})\n\t_ = p.Order[0]", "", "_ = p.Order[0]", "", ""},
+			"func (n *note) Set(int) {}\n\nfunc (n *note) Note(_ any) {}\n", `_ = p.Names["a"]`, "Names",
+			"runs example.com/m/p.SetAll, which calls (example.com/m/p.Setter).Set on v.(Setter)"},
 	})
 }
