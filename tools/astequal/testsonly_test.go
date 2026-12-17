@@ -43,6 +43,7 @@ func TestMapThatNamesTestFilesOnlyLeavesProductionCodeAsItWas(t *testing.T) {
 	renamed := []goRename{{object: "one", to: "single"}}
 	text := []literalEdit{{file: "p/p.go", line: 6, from: "negative input", to: "input below zero"}}
 	script := []literalEdit{{file: "gate/row.py", line: 1, from: "check G8-41", to: "the drain"}}
+	version := []literalEdit{{file: "go.mod", line: 3, from: "v1.0.0", to: "v1.0.1"}}
 	plain := productionText("ErrNegative is for a negative input.", "negative input")
 	for _, c := range []struct {
 		name          string
@@ -61,6 +62,9 @@ func TestMapThatNamesTestFilesOnlyLeavesProductionCodeAsItWas(t *testing.T) {
 		{"a Python program's text", &renameMap{literals: script},
 			[]string{"p/p.go", plain, "gate/row.py", "MESSAGE = \"check G8-41\"\n"},
 			[]string{"p/p.go", plain, "gate/row.py", "MESSAGE = \"the drain\"\n"}, "gate/row.py"},
+		{"the module's dependencies", &renameMap{literals: version},
+			[]string{"p/p.go", plain, "go.mod", "module example.com/m\n\nrequire z.example/z v1.0.0\n"},
+			[]string{"p/p.go", plain, "go.mod", "module example.com/m\n\nrequire z.example/z v1.0.1\n"}, "go.mod"},
 	} {
 		v := testsOnlyVerdict(t, c.m, c.before, c.after)
 		if want := []string{testsOnlyRefusal(c.file)}; !slices.Equal(v.refused, want) {
