@@ -94,8 +94,8 @@ func Mark(err error) {
 `
 
 // sharedImports are the packages the cases name, as code names what they hold.
-const sharedImports = "bytes. context. encoding/binary. encoding/json. errors. example.com/m/prod. fmt. iter. log. maps. os. " +
-	"os/exec. regexp. slices. " +
+const sharedImports = "bytes. context. encoding/binary. encoding/json. errors. example.com/m/prod. flag. fmt. iter. log. maps. " +
+	"net/http. os. os/exec. regexp. runtime. runtime/debug. slices. " +
 	onceName + ". " + onceName + "/atomic. testing. time."
 
 // onceName is the name of the package that holds OnceValue, spelled in two parts: it is also a name that a planned move
@@ -110,7 +110,7 @@ func sharedFile(pkg, decls string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "package %s\n", pkg)
 	for _, im := range strings.Fields(sharedImports) {
-		if strings.Contains(decls, path.Base(im)) {
+		if regexp.MustCompile(`\b` + regexp.QuoteMeta(path.Base(im))).MatchString(decls) {
 			fmt.Fprintf(&b, "\nimport %q\n", strings.TrimSuffix(im, "."))
 		}
 	}

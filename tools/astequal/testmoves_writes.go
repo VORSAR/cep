@@ -42,13 +42,16 @@ func newRunWrites(c *typeCheckedSide) *runWrites {
 		names: map[string]map[string]bool{}}
 }
 
-// written is how the test's code writes the variable v, "" when it only reads it.
-func (w *runWrites) written(test, v string) string {
+// codeOf is the code the test may run, gathered once.
+func (w *runWrites) codeOf(test string) *testCode {
 	if w.code[test] == nil {
 		w.code[test] = newTestCode(w.r, test)
 	}
-	return w.code[test].written(v)
+	return w.code[test]
 }
+
+// written is how the test's code writes the variable v, "" when it only reads it.
+func (w *runWrites) written(test, v string) string { return w.codeOf(test).written(v) }
 
 // refusals refuse each variable one of the moved tests, which dir's test binary holds at this side, writes and another
 // test of that binary reads, naming the first such test; and each a moved test reads and a test that is not moved

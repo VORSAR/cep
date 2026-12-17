@@ -62,7 +62,7 @@ func first(a, b string) string {
 }
 
 // follow follows every value of the variable v the code names. Of a variable outside the module, which a test passes on
-// as its package means it to be (time.UTC, os.Stdout), only an assignment counts.
+// as its package means it to be (time.UTC, os.Stdout), only an assignment counts, of it or of memory behind it.
 func (tc *testCode) follow(v string) *following {
 	if f := tc.uses[v]; f != nil {
 		return f
@@ -71,9 +71,7 @@ func (tc *testCode) follow(v string) *following {
 	tc.uses[v] = f
 	for _, rc := range tc.code {
 		for _, id := range rc.vars[v] {
-			if use := tc.r.useOf(rc, id, ""); use.assigns || tc.r.varTypes[v] != nil {
-				f.use(rc, use, false)
-			}
+			f.use(rc, tc.r.useOf(rc, id, ""), false)
 		}
 	}
 	for len(f.queue) > 0 {
@@ -102,6 +100,10 @@ type step struct {
 // use takes in one use of the value in rc, to which it came byTest or not. A use that is not understood is left to
 // production code when the value never was in a test's hands: what that code is seen to write is all that counts.
 func (f *following) use(rc *runCode, use *valueUse, byTest bool) {
+	if f.tc.r.varTypes[f.v] == nil {
+		f.useOutside(rc, use)
+		return
+	}
 	byTest = byTest || rc.isTest
 	if use.runs && byTest && f.tc.r.madeByCall[f.v] {
 		f.wrote(rc, &valueUse{how: "runs a function that a call made"})
@@ -111,6 +113,19 @@ func (f *following) use(rc *runCode, use *valueUse, byTest bool) {
 	}
 	for _, h := range use.to {
 		f.comesTo(step{h, byTest})
+	}
+}
+
+// useOutside is use for a variable outside the module, of which an assignment counts alone, of it or of what it refers
+// to: where rc names it, as a test hands one on only to be used.
+func (f *following) useOutside(rc *runCode, use *valueUse) {
+	if use.how != "" && use.assigns {
+		f.wrote(rc, use)
+	}
+	for _, h := range use.to {
+		if h.rc == rc && h.kind == heldValue {
+			f.comesTo(step{holder: h})
+		}
 	}
 }
 
@@ -124,12 +139,9 @@ func (f *following) comesTo(next step) {
 
 // wrote records a write in rc's code, or a use there that may be one.
 func (f *following) wrote(rc *runCode, use *valueUse) {
-	if !rc.isTest {
-		told := *use
-		told.how = "runs " + codeName(rc.obj) + ", which " + use.how
-		use = &told
-	}
-	f.writes = append(f.writes, use)
+	wrote := *use
+	wrote.how = told(rc, use.how)
+	f.writes = append(f.writes, &wrote)
 }
 
 // writing is the first way the uses of f's variable write v, which is that variable or one it may refer to; "" for
