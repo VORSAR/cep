@@ -1,0 +1,30 @@
+{
+  "schema": 2,
+  "commit": "test(runner): the vulns row's world, its clean database and the entry it holds are copied into support_vulns",
+  "moves": [
+    {
+      "from": "gate.runner.tests.test_vulns_row",
+      "to": "gate.runner.tests.support_vulns",
+      "decls": [],
+      "qualifiers": {},
+      "copies": [
+        {
+          "from": "gate.runner.tests.test_vulns_row:ENTRY_ID",
+          "to": "gate.runner.tests.support_vulns:ENTRY_ID"
+        },
+        {
+          "from": "gate.runner.tests.test_vulns_row:AFFECTED",
+          "to": "gate.runner.tests.support_vulns:AFFECTED"
+        },
+        {
+          "from": "gate.runner.tests.test_vulns_row:clean_db",
+          "to": "gate.runner.tests.support_vulns:clean_db"
+        },
+        {
+          "from": "gate.runner.tests.test_vulns_row:Scan",
+          "to": "gate.runner.tests.support_vulns:Scan"
+        }
+      ]
+    }
+  ]
+}
