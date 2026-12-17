@@ -1,0 +1,33 @@
+{
+  "schema": 2,
+  "commit": "test(gate/toolchain/tests): the vulndb fetch's other refusal tests join test_vulndb_fetch_refusals, with the database they build",
+  "moves": [
+    {
+      "from": "gate.toolchain.tests.test_fix_s11c4",
+      "to": "gate.toolchain.tests.test_vulndb_fetch_refusals",
+      "decls": [
+        "MODIFIED",
+        "ENTRY",
+        "members",
+        "stored",
+        "FetchRefusals"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/23/min_wants",
+      "from": 36,
+      "to": 35
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/22/min_wants",
+      "from": 36,
+      "to": 35
+    }
+  ]
+}
