@@ -112,7 +112,7 @@ func (p *prover) compareRevisionSides(dir, before, after string, m *renameMap, c
 }
 
 // revisionTrees is revisionTree for both sides, the before side's made first: each side's tree then lies where it lay
-// in the run before (worktreeDir). The returned cleanup removes both.
+// in the run before (claimSlot). The returned cleanup removes both.
 func revisionTrees(repo, before, after string) (beforeTree, afterTree string, cleanup func(), err error) {
 	beforeTree, cleanupBefore, err := revisionTree(repo, before)
 	if err != nil {
