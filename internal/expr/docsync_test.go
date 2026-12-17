@@ -68,7 +68,7 @@ func drift(reg *expr.Registry, kinds map[string]expr.Kind) []string {
 	return found
 }
 
-func TestDocsyncAppendixF(t *testing.T) {
+func TestBuiltinsMatchSpecAppendixF(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", "docs", "language", "SPEC.md"))
 	if err != nil {
 		t.Fatal(err)
