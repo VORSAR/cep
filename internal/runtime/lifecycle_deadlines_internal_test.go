@@ -4,7 +4,8 @@ package runtime
 // ends when Close stops the runtime, with the error its contract names (drain.go's Drain, shutdown.go's Remove and
 // Close docs).
 // Internal: the deadline is a cancel fired once the caller is parked in the wait under test (its goroutine's stack),
-// or by the held fixture itself, never by a timer. Prefix: ld.
+// or by the held fixture itself, never by a timer. The last four tests are the lifecycle calls whose outcome another
+// call decided first.
 
 import (
 	"context"
@@ -412,7 +413,7 @@ func TestCloseRemovesAnAppWhoseDeadlinePassedAsItsDrainEnded(t *testing.T) {
 	}
 }
 
-// ---- Install ----
+// ---- Close after an Activate ----
 
 // Activate returns, and Close after it returns: Activate's tail releases the in-flight lock that its own deferred leave
 // and Close's stop take. Each runs on its own goroutine, so a lock never released fails this test at its own deadline.
@@ -433,6 +434,8 @@ func TestCloseReturnsAfterAnActivation(t *testing.T) {
 	}
 }
 
+// ---- Remove of an app another Remove took first ----
+
 // A Remove whose app is removed after its lookup (the removeFault seam runs between appOf and the phase check, and
 // removes the app there) is ErrRemoved: the deterministic form of TestRemoveRacingRemove's window.
 func TestRemoveOfAnAppRemovedAfterItsLookupIsErrRemoved(t *testing.T) {
@@ -450,6 +453,8 @@ func TestRemoveOfAnAppRemovedAfterItsLookupIsErrRemoved(t *testing.T) {
 		t.Errorf("the inner Remove: %v; want nil", inner)
 	}
 }
+
+// ---- Activate once Close has begun ----
 
 // Activate once Close has begun — the in-flight gate closing while an Add is inside, the runtime not yet stopped — is
 // ErrClosed, refused by the gate alone. Activate runs on its own goroutine: a refusal the gate misses leaves it waiting
@@ -492,6 +497,8 @@ func TestActivateIsErrClosedOnceCloseHasBegun(t *testing.T) {
 		t.Errorf("the held Add: %v; want nil or ErrClosed", err)
 	}
 }
+
+// ---- A repeated Drain ----
 
 // A repeated Drain after one that gave up on a stuck run reports what the run returned meanwhile (Run's doc: a run's
 // return value is reported by Drain; awaitRuns' repeat reads the collected returns at once): its error, as it is.
