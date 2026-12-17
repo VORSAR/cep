@@ -10,7 +10,7 @@ import re
 import unittest
 from collections.abc import Callable, Collection, Iterator, Mapping
 
-from gate.bench import rename_brings, rename_map, rename_reach, rename_scopes
+from gate.bench import rename_brings, rename_looks, rename_map, rename_reach, rename_scopes
 
 DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
@@ -182,6 +182,7 @@ UNITTEST_NAMES = frozenset(
     for name in dir(cls)
 )
 INHERITED_REFUSAL = "an inherited run is removed only by the split that causes it"
+HANDS = "gives a test to product code, which may look any name up"
 Result = tuple[list[str], list[str], list[str], int, int, int]
 
 
@@ -387,92 +388,6 @@ def _is_unittest_name(name: str) -> bool:
     return name in UNITTEST_NAMES or (name.startswith("__") and name.endswith("__"))
 
 
-# No member has either name, so no string in the source can be taken for one: a name that test code computes, and one
-# that product code does, which holds a test's instance only when a test hands it over.
-ANY_NAME, ANY_IN_PRODUCT = "", "*"
-_WORD = re.compile(r"\w+")
-
-
-# What gives the class of an object, or every name it has, and what a case of unittest runs: whoever reads one may run
-# any test of the class.
-HANDS_OUT = frozenset(
-    {"__class__", "__dict__", "__init__", "__self__", "__self_class__", "__thisclass__", "_testMethodName"}
-)
-ABOVE = frozenset({"__base__", "__bases__", "__mro__", "mro"})  # read on a class, each gives classes
-TAKES_A_CLASS = frozenset({"assertEqual", "assertIn", "assertIs", "assertIsInstance", "assertIsNot", "assertNotEqual"})
-
-
-def _looked_at(node: ast.AST) -> set[int]:
-    """The expressions inside a node (by id) that go no further than their place: a class a name or a text is read on,
-    one that is compared, asserted on or put in a text, an annotation, and the `__init__` one `__init__` calls."""
-    found: set[int] = set()
-    for inner in ast.walk(node):
-        match inner:
-            case ast.Attribute(value=value, attr=attr) if attr not in ABOVE:
-                found.add(id(value))
-            case ast.FormattedValue(value=value):
-                found.add(id(value))
-            case ast.Compare(left=left, comparators=comparators):
-                found.update(map(id, (left, *comparators)))
-            case ast.Call(func=ast.Attribute(attr=name) | ast.Name(id=name), args=arguments) if (
-                name in TAKES_A_CLASS or name in ("isinstance", "issubclass")
-            ):
-                found.update(map(id, arguments))
-            case ast.Call(func=ast.Name(id="type") as function, args=[_]):
-                found.add(id(function))
-            case ast.arg(annotation=ast.expr() as note) | ast.AnnAssign(annotation=note):
-                found.update(map(id, ast.walk(note)))
-        if isinstance(inner, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            found.update(map(id, ast.walk(inner.returns)) if inner.returns is not None else ())
-            if inner.name == "__init__":
-                found |= {id(n) for n in ast.walk(inner) if isinstance(n, ast.Attribute) and n.attr == "__init__"}
-    return found
-
-
-def _class_names(node: ast.AST) -> set[str]:
-    """The names that hold the class itself in a member of it: `cls`, and a class method's first parameter."""
-    names = {"cls"}
-    for inner in ast.walk(node):
-        if isinstance(inner, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(
-            isinstance(decorator, ast.Name) and decorator.id == "classmethod" for decorator in inner.decorator_list
-        ):
-            names.update(argument.arg for argument in (*inner.args.posonlyargs, *inner.args.args)[:1])
-    return names
-
-
-def _names_read(node: ast.AST, is_test: bool, classes: Collection[str] = ()) -> dict[str, int]:
-    """Each name a node may read on an object whose class the proof does not follow, with its line: an attribute's, a
-    class pattern's, one that a string spells (`getattr(self, "verify")`, `"{0.want}".format(self)`), and ANY_NAME for
-    a name that is computed and for a read of every name an object has (ANY_IN_PRODUCT in product code). In test code
-    an object's class as a value is one too: called with a test's name, `type(self)(name)`, it makes the case that
-    runs that test. classes are the names that hold the class itself."""
-    found: dict[str, int] = {}
-    looked_at = _looked_at(node) if is_test else set()
-    any_name = ANY_NAME if is_test else ANY_IN_PRODUCT
-    hands_out = HANDS_OUT if is_test else {"__dict__"}
-    for inner in ast.walk(node):
-        names: list[str] = []
-        match inner:
-            case ast.Attribute(attr=attr):
-                is_kept = attr in ("__class__", "__init__") and id(inner) in looked_at
-                names = [any_name if attr in hands_out and not is_kept else attr]
-            case ast.MatchClass(kwd_attrs=attributes):
-                names = attributes
-            case ast.Constant(value=str() as text):
-                names = _WORD.findall(text) if "{" in text else [text] if text.isidentifier() else []
-            case ast.Call(func=ast.Name(id="vars" | "dir")):
-                names = [any_name]
-            case ast.Call(func=ast.Name(id="getattr" | "hasattr" | "setattr"), args=[_, name, *_]):
-                names = [] if isinstance(name, ast.Constant) and name.value not in hands_out else [any_name]
-            case ast.Call(func=ast.Name(id="type"), args=[_]) if is_test and id(inner) not in looked_at:
-                names = [any_name]
-            case ast.Name(id=name, ctx=ast.Load()) if is_test and id(inner) not in looked_at:
-                names = [any_name] if name in ("type", "__class__", *classes) else []
-        for name in names:
-            found.setdefault(name, getattr(inner, "lineno", getattr(node, "lineno", 1)))
-    return found
-
-
 class _Sides:
     """Both sides' modules, elements and reach for a removal or a body change."""
 
@@ -485,6 +400,10 @@ class _Sides:
         )
         self.reach = (_Reach(self.index[0]), _Reach(self.index[1]))
         self.brings = tuple(rename_brings.Brings(index) for index in self.index)
+        self.looks = tuple(
+            rename_looks.Looks(reach.hierarchy, reach.references, brings, lambda side=side: self.runs(side))
+            for side, (reach, brings) in enumerate(zip(self.reach, self.brings, strict=True))
+        )
         # the compared modules' elements and every other module's at a side: a test or a helper of any of them may use a
         # compared module's helper
         self.everyone = tuple(
@@ -526,7 +445,7 @@ class _Sides:
                 base = base.value if isinstance(base, ast.Subscript) else base
                 if hierarchy.base_class(owner.module, base) is not None:
                     continue
-                found = self.brings[side]._named_outside(owner.module, base)
+                found = self.brings[side].named_outside(owner.module, base)
                 known = found is not None and isinstance(found[0], type)
                 if not known or issubclass(found[0], unittest.TestCase):
                     return True
@@ -595,9 +514,9 @@ class _Users:
         self.of_listed = self.reach.from_keys(listed | methods, headers)
         self.others = [e for e in everyone if self._is_other(e)]
         self.of_others = self._reached(self.others)
-        self._by_name: dict[str, dict[str, tuple[str, int]]] = {}
+        self._by_name: dict[str, dict[str, rename_looks.Read]] = {}
         self._used: list[_Element] | None = None  # what users gives, until the others grow
-        self.followed: dict[str, tuple[str, int]] = {}  # each member _follow_members finds -> its first reader
+        self.followed: dict[str, rename_looks.Read] = {}  # each member _follow_members finds -> its first reader
         self._follow_members()
 
     def _reached(self, elements: list[_Element]) -> set[str]:
@@ -644,7 +563,7 @@ class _Users:
         keys = [f"{base}.{key.rpartition('.')[2]}" for base in bases for key in element.names]
         return [key for key in keys if self.reach.nodes(key)]
 
-    def reader(self, element: _Element) -> tuple[str, int] | None:
+    def reader(self, element: _Element) -> rename_looks.Read | None:
         """The first of the others, or of what they reach, that refers to what the element binds, or to its class, with
         the line of the reference; one of its own class counts when it refers to the member itself."""
         wanted = {*element.names, element.owner} - {""}
@@ -655,10 +574,10 @@ class _Users:
             for part in user.parts():
                 for target, line in self.reach.direct(user.module, part):
                     if target in refers:
-                        return user.key, line
+                        return rename_looks.Read(user.key, line)
         return None
 
-    def runner(self, test: _Element) -> tuple[str, int] | None:
+    def runner(self, test: _Element) -> rename_looks.Read | None:
         """The first of the others, or of what they reach, that may run a listed test, with the line: one that refers
         to it, one that hands out its class or an heir of it, and with the class every test it has, and one that may
         look the test up by its name."""
@@ -667,7 +586,7 @@ class _Users:
             for part in user.running() if user.key != test.key else ():
                 for target, line in self.reach.handed(user.module, part):
                     if target in wanted:
-                        return user.key, line
+                        return rename_looks.Read(user.key, line)
         return self.by_name(test)
 
     def users(self) -> list[_Element]:
@@ -682,8 +601,8 @@ class _Users:
     def heirs(self, cls: str) -> set[str]:
         return self.sides.heirs(self.side).get(cls, {cls})
 
-    def by_name(self, element: _Element, *also: str) -> tuple[str, int] | None:
-        """The first element that may read a class's member by its name alone, or by a name it computes, with the line:
+    def by_name(self, element: _Element, *also: str) -> rename_looks.Read | None:
+        """The first element that may read a class's member by its name alone, or by a name it makes, with the line:
         a test or a helper of the class, of one that derives from it, or of one these inherit from holds an instance,
         and each hands it to what it calls. also is another name that counts, ANY_IN_PRODUCT where a changed member is
         asked about."""
@@ -693,18 +612,18 @@ class _Users:
             self._by_name[element.owner] = self._names_read_by_kin(element.owner)
         read = self._by_name[element.owner]
         names = [key.rpartition(".")[2] for key in element.names]
-        return next((read[name] for name in (*names, ANY_NAME, *also) if name in read), None)
+        return next((read[name] for name in (*names, rename_looks.ANY_NAME, *also) if name in read), None)
 
-    def unnamed_use(self, element: _Element, *also: str) -> tuple[str, int] | None:
+    def unnamed_use(self, element: _Element, *also: str) -> rename_looks.Read | None:
         """The first of the others that may run or read a class's member without naming it, with the line: as the
         override of a member it reaches, or by its name alone."""
         for key in self.overridden(element):
             if key in self.of_others:
                 base = _Element(key, "", "", self.reach.nodes(key)[-1], "member", (key,), key.rpartition(".")[0])
-                return self.reader(base) or (key, base.node.lineno)
+                return self.reader(base) or rename_looks.Read(key, base.node.lineno)
         return self.by_name(element, *also)
 
-    def _names_read_by_kin(self, owner: str) -> dict[str, tuple[str, int]]:
+    def _names_read_by_kin(self, owner: str) -> dict[str, rename_looks.Read]:
         """Each name that may be read on an instance of a class -> its first reader. A method of the class or of an
         heir holds an instance, and so does a test it inherits and what unittest calls around that; each hands it to
         all it reaches, and to the inherited methods whose names one of these reads. One that names the class is not
@@ -712,7 +631,8 @@ class _Users:
         heirs = self.heirs(owner)
         kin = {base for heir in heirs for base in self.sides.bases(self.side, heir)}
         left = [e for e in self.users() if (e.owner or e.key) in kin]
-        read: dict[str, tuple[str, int]] = {}
+        read: dict[str, rename_looks.Read] = {}
+        looks = self.sides.looks[self.side]
 
         def holds(element: _Element) -> bool:
             names = {key.rpartition(".")[2] for key in element.names}
@@ -726,19 +646,18 @@ class _Users:
             reached = [(key, node) for key in sorted(self._reached(holders)) for node in self.reach.nodes(key)]
             parts += sorted(reached, key=lambda found: isinstance(found[1], ast.ClassDef))
             for key, part in parts:
-                module, is_kin = key.partition(":")[0], key.rpartition(".")[0] in kin
-                is_test = rename_reach.is_judged(module)
-                for found, line in _names_read(part, is_test, _class_names(part) if is_kin else ()).items():
-                    read.setdefault(found, (key, line))
-                if is_kin and (line := self._handed_to_product(module, part)):
-                    read.setdefault(ANY_NAME, (key, line))
+                is_kin = key.rpartition(".")[0] in kin
+                for name, found in looks.names_read(key, part, is_kin=is_kin).items():
+                    read.setdefault(name, found)
+                if is_kin and (line := self._handed_to_product(key.partition(":")[0], part)):
+                    read.setdefault(rename_looks.ANY_NAME, rename_looks.Read(key, line, HANDS))
         return read
 
     def _handed_to_product(self, module: str, part: ast.AST) -> int:
         """The line of the first call of product code a method gives its instance or its class, which may look any
         member of it up; 0 when it has none."""
         found = self.reach.references(module)
-        receivers = {"self", *_class_names(part)}
+        receivers = {"self", *rename_looks.class_names(part)}
         for call in (inner for inner in ast.walk(part) if isinstance(inner, ast.Call)):
             given = [*call.args, *(keyword.value for keyword in call.keywords)]
             if any(isinstance(value, ast.Name) and value.id in receivers for value in given):
@@ -805,7 +724,7 @@ class _Judge:
             return
         for side, at in enumerate((old, new)):
             if at and (found := self.users[side].runner(at[-1])) is not None:
-                self.differ.append(f"{_dotted(key)} changes and {self._use(side, found)}")
+                self.differ.append(f"{_dotted(key)} changes and {self._use(side, found, 'run')}")
                 return
 
     def helpers(self) -> list[str]:
@@ -904,22 +823,41 @@ class _Judge:
         key, found = _dotted(element.key), None
         if not users.of_others.isdisjoint(element.names):
             found = users.reader(element)
-        elif (found := users.unnamed_use(element, ANY_IN_PRODUCT)) is None:
+        elif (found := users.unnamed_use(element, rename_looks.ANY_IN_PRODUCT)) is None:
             return ""
         if found is None:
             return f"{element.module}: {element.label} differs"
-        return f"{key} differs and {self._use(side, found)}"
+        return f"{key} differs and {self._use(side, found, 'read')}"
 
-    def _use(self, side: int, found: tuple[str, int]) -> str:
-        user, line = found
-        owner, _, member = user.rpartition(".")
-        run = self.sides.unlisted_run(side, owner if member in SET_UP else user, self.listed[side])
-        path = self.sides.paths[user.partition(":")[0]]
+    def _use(self, side: int, found: rename_looks.Read, does: str) -> str:
+        """Who uses what changes, where, and what to list. One that only looks a name up may run or read (does) the
+        thing, and says what it does instead."""
+        user, member = found.user, found.user.rpartition(".")[2]
+        place = f"{_dotted(user)} ({self._place(found)})"
+        if found.does:
+            tests = self._tests_of(side, user)
+            listed = ", ".join(tests[:3]) + (f" and {len(tests) - 3} more" if len(tests) > 3 else "")
+            return f"{place} may {does} it: it {found.does}; list {listed or 'every test it changes'}"
+        run = self.sides.unlisted_run(side, user.rpartition(".")[0] if member in SET_UP else user, self.listed[side])
         runs = f", which {run} runs" if run else ""
         if (reader := self.users[side].followed.get(user)) and not run:
-            by, at = reader
-            runs = f", which {_dotted(by)} ({self.sides.paths[by.partition(':')[0]]}:{at}) may read"
-        return f"is used by {_dotted(user)} ({path}:{line}){runs}; list every test it changes"
+            runs = f", which {_dotted(reader.user)} ({self._place(reader)}) may read"
+        return f"is used by {place}{runs}; list every test it changes"
+
+    def _place(self, found: rename_looks.Read) -> str:
+        return f"{self.sides.paths[found.user.partition(':')[0]]}:{found.line}"
+
+    def _tests_of(self, side: int, user: str) -> list[str]:
+        """The id of each unlisted test that runs a user: the test itself, one that reaches it, or one whose class's
+        set-up it is."""
+        runs, users = self.sides.runs(side), self.users[side]
+        owner, _, member = user.rpartition(".")
+        tests = {i: key for i, key in runs.get(owner, {}).items() if key} if _is_unittest_name(member) else {}
+        if not tests:
+            every = [e for e in users.others if e.kind == "test"]
+            reaching = {e.key for e in every if e.key == user or user in self.sides.reach[side].from_keys({e.key})}
+            tests = {i: key for found in runs.values() for i, key in found.items() if key in reaching}
+        return sorted(i for i, key in tests.items() if key not in self.listed[side])
 
 
 def _import_names(statement: ast.Import | ast.ImportFrom) -> list[str]:

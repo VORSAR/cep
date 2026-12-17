@@ -794,6 +794,9 @@ class ImportGraphTest(unittest.TestCase):
     def test_rename_brings_imports_only_the_map_and_the_scopes(self) -> None:
         self.assertEqual(self.bench_imports()["rename_brings"], {"rename_map", "rename_scopes"})
 
+    def test_rename_looks_imports_only_the_scopes_brings_and_reach(self) -> None:
+        self.assertEqual(self.bench_imports()["rename_looks"], {"rename_brings", "rename_reach", "rename_scopes"})
+
     def test_rename_ownnames_imports_nothing_from_gate(self) -> None:
         self.assertEqual(self.bench_imports()["rename_ownnames"], set())
 
@@ -812,6 +815,7 @@ class ImportGraphTest(unittest.TestCase):
                         "rename_scopes",
                         "rename_pairing",
                         "rename_brings",
+                        "rename_looks",
                         "rename_reach",
                         "rename_ownnames",
                     },

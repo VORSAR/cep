@@ -1338,7 +1338,8 @@ class UnlistedReaderTest(unittest.TestCase):
 
     def _another_runs(self, before: str, user: str) -> None:
         got = self._pair(before, before.replace(LISTED, "self.assertTrue(2)"))
-        self._named(got, f"{MA}.OneTest.test_one changes", f"is used by {MA}.{user} (")
+        self.assertEqual(got[0], 1, got[1])
+        self.assertRegex(got[1][0], rf"{MA}.OneTest.test_one changes and (is used by )?{MA}.{user} \(")
 
     def test_a_listed_test_run_through_a_name_the_test_makes_is_used_by_it(self) -> None:
         """What looks a member up by a name it makes may find any test of the object's class."""
@@ -1592,6 +1593,121 @@ class UnchangedMemberTest(unittest.TestCase):
                 code, lines = _verdict({A: before}, {A: before.replace("return 3", "return 4")}, _changed(*listed))
                 self.assertEqual(code, 0, lines)
                 self.assertIn(f"renamecheck: {MA}: want changed; only listed tests reach it", lines)
+
+
+PROD = "gate/zz/prod.py"
+PRODUCT = {PROD: "def one():\n    return 1\n\n\nclass Store:\n    pass\n\n\ndef store():\n    return Store()\n"}
+BOX = "class Box:\n    n = 1\n\n\n"
+
+
+class LookUpTest(unittest.TestCase):
+    """A name that is made as the test runs finds a listed test only on an object that may be one."""
+
+    def _verdict(self, unlisted: str, top: str = "", member: str = "", *ids: str) -> tuple[int, list[str]]:
+        before = PAIR.replace("import unittest\n", "import os\nimport unittest\n\nfrom gate.zz import prod\n")
+        before = _head(before.replace("class OneTest", top + "class OneTest"), member).replace(UNLISTED, unlisted)
+        after = before.replace(LISTED, "self.assertTrue(2)")
+        return _verdict({A: before, **PRODUCT}, {A: after, **PRODUCT}, _changed(f"py:{MA}.OneTest.test_one", *ids))
+
+    def test_a_look_up_on_an_object_that_is_no_test_finds_none(self) -> None:
+        loop = "for name in ('one', 'two'):\n            "
+        local = "box = Box()\n        " + loop
+        for unlisted, top in (
+            (loop + "self.assertTrue(getattr(prod, name))", ""),
+            (loop + "self.assertTrue(hasattr(os, name))", ""),
+            (loop + "self.assertTrue(getattr(os.path, name))", ""),
+            ("self.assertIn('one', dir(prod))", ""),
+            ("self.assertIn('one', prod.__dict__)", ""),
+            ("self.assertEqual(vars(prod.store()), {})", ""),
+            ("self.assertEqual(vars(prod.Store()), {})", ""),
+            ("self.assertEqual(type(prod.one())(2), 2)", ""),
+            ("self.assertEqual(vars(Box()), {})", BOX),
+            (loop + "self.assertFalse(hasattr(Box, name))", BOX),
+            (local + "setattr(box, name, 1)", BOX),
+            ("box, n = Box(), 1\n        self.assertEqual((vars(box), n), ({}, 1))", BOX),
+            ("self.assertTrue(Box())", "class Box:\n    def __init__(self):\n        self.kind = type(self)\n\n\n"),
+            (
+                "self.assertTrue(Box().get('n'))",
+                BOX.rstrip() + "\n\n    def get(self, n):\n        return getattr(self, n)\n\n\n",
+            ),
+            ("for cls in (int, str):\n            self.assertIn(int, {cls, int})", ""),
+        ):
+            with self.subTest(unlisted):
+                code, lines = self._verdict(unlisted, top)
+                self.assertEqual(code, 0, lines)
+
+    def test_a_look_up_on_what_may_be_a_test_may_find_any(self) -> None:
+        call = "'test_' + 'one')()"
+        held = "class Box:\n    def __init__(self, case):\n        self.case = case\n\n\n"
+        for unlisted, top in (
+            (f"box = self\n        getattr(box, {call}", BOX),
+            (f"box = Box()\n        box = self\n        getattr(box, {call}", BOX),
+            (f"for box in (self,):\n            getattr(box, {call}", BOX),
+            (f"box = Box()\n        for box in (self,):\n            getattr(box, {call}", BOX),
+            (f"(lambda box=self: getattr(box, {call})()", BOX),
+            (f"getattr(Box(self).case, {call}", held),
+            (f"box = Box(self)\n        getattr(box.case, {call}", held),
+            (f"getattr(Box(), {call}", "class Box:\n    def __new__(cls):\n        return OneTest()\n\n\n"),
+            (f"look(self, {call[:-3]})", "def look(box, name):\n    getattr(box, name)()\n\n\n"),
+            (
+                f"look(self, {call[:-3]})",
+                BOX + "def look(box, name):\n    if not box:\n        box = Box()\n    getattr(box, name)()\n\n\n",
+            ),
+            (f"getattr(self if self else prod, {call}", ""),
+        ):
+            with self.subTest(unlisted):
+                code, lines = self._verdict(unlisted, top)
+                self.assertEqual(code, 1, lines)
+        mix = "class Mix:\n    def test_one(self):\n        self.assertTrue(1)\n\n\nclass Box(Mix):\n    pass\n\n\n"
+        for owner in ("Mix", "Box"):
+            with self.subTest(owner):
+                before = PAIR.replace("class OneTest(", mix + "class OneTest(Mix, ").replace(
+                    "    def test_one(self):\n        self.assertTrue(1)\n\n    def test_two", "    def test_two"
+                )
+                before = before.replace(UNLISTED, f"getattr({owner}(), {call}")
+                code, lines = _verdict(
+                    {A: before},
+                    {A: before.replace(LISTED, "self.assertTrue(2)")},
+                    _changed(f"py:{MA}.OneTest.test_one"),
+                )
+                self.assertEqual(code, 1, lines)
+
+    def test_a_set_up_that_looks_up_on_product_code_leaves_its_tests_free(self) -> None:
+        member = "    def setUp(self):\n        self.missing = [n for n in ('one',) if not hasattr(prod, n)]\n\n"
+        for ids in ((), (f"py:{MA}.OneTest.test_two",)):
+            with self.subTest(ids):
+                code, lines = self._verdict("self.assertFalse(self.missing)", "", member, *ids)
+                self.assertEqual(code, 0, lines)
+
+    def test_the_refusal_says_who_may_run_the_test_and_what_to_list(self) -> None:
+        """A look-up is no use of the test: the line says what was looked up, where, and which tests run it."""
+        helper = "    def look(self, name):\n        return getattr(self, name)()\n\n"
+        two, set_up = "self.look('test_' + 'one')", "    def setUp(self):\n        getattr(self, 'n' + 'ame', None)\n\n"
+        test_one, test_two = f"{MA}.OneTest.test_one", f"py:{MA}.OneTest.test_two"
+        makes = "looks up a name it makes on what may be a test"
+        for unlisted, member, why in (
+            (
+                "getattr(self, 'test_' + 'one')()",
+                "",
+                f"{MA}.OneTest.test_two ({A}:12) may run it: it {makes}",
+            ),
+            (two, helper, f"{MA}.OneTest.look ({A}:9) may run it: it {makes}"),
+            ("self.fail()", set_up, f"{MA}.OneTest.setUp ({A}:9) may run it: it {makes}"),
+            (
+                "prod.store(self)",
+                "",
+                f"{MA}.OneTest.test_two ({A}:12) may run it: it gives a test to product code, which may look any name "
+                "up",
+            ),
+            (
+                "type(self)('test_' + 'one').run()",
+                "",
+                f"{MA}.OneTest.test_two ({A}:12) may run it: it takes the class of what may be a test",
+            ),
+        ):
+            with self.subTest(unlisted):
+                code, lines = self._verdict(unlisted, "", member)
+                self.assertEqual((code, lines), (1, [f"renamecheck: {test_one} changes and {why}; list {test_two}"]))
 
 
 class ClassReadTest(unittest.TestCase):
