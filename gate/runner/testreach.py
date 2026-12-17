@@ -34,12 +34,10 @@ What the rule does not see. Of a program (8):
 - a program in a string that has unittest look for tests (`unittest.main(module=None)`);
 - a support module run with `-m`: a program of the tests' own belongs in one.
 Of shared values (7):
-- a class's list or dict filled through an instance: `self.seen.append(1)`;
-- `cls.n = 1` in a classmethod, which is how setUpClass sets a class up;
-- a mutable default argument that its function fills;
-- a part of a shared value taken out by a call, `DATA.get("a").append(1)`, or handed on by a second function;
-- a shared value or a class put in a list or a dict and taken out again, `kinds = [type(self)]`, `kinds[0].n = 1`, and
-  one a function gives another name before it changes it;
+- one that an object is given and a method of the object changes: `Keep(ROWS).fill()`, where `fill` changes `self.rows`;
+- one that goes through a function the rule does not follow: a standard one that no list of testreach_shared.py names, a
+  method of an object whose class is not in sight, as of a parameter, and a function taken from a table;
+- one handed on by an attribute set from outside its class: `fake.rows = ROWS`, then `fake.rows.append(1)`;
 - a module-level iterator that a `for` or a `list` uses up;
 - a patch that is started and never stopped;
 - the process's own state: `os.chdir`, `unittest.installHandler`.
@@ -73,7 +71,7 @@ from gate.runner.testreach_files import (
 )
 from gate.runner.testreach_loading import Effects, SetUp
 from gate.runner.testreach_reads import Reach, Read, Starters
-from gate.runner.testreach_shared import Changers, Shared
+from gate.runner.testreach_shared import Shared, Values
 
 __all__ = [
     "LIST",
@@ -110,7 +108,7 @@ class Code:
             found |= set(reach.asked())
         sites = (f.site.partition(" ")[0].partition("::") for f in found if f.site)
         finders = {f"{module_name(path)}.{name}" for path, _, name in sites}
-        changers = Changers(self._reaches)
+        values = Values(self._tree, self._reaches)
         effects = Effects(self._tree, self._reaches)
         starters = self._starters()
         for reach in self._reaches.values():
@@ -123,7 +121,7 @@ class Code:
                 found |= {
                     *setup.module_names(),
                     *setup.statements(reach.file.tree.body),
-                    *Shared(reach, changers).shared(),
+                    *Shared(reach, values).shared(),
                 }
                 found |= set(effects.module(reach.file))
         return sorted(found)
