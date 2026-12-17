@@ -22,17 +22,12 @@ func typeMethodRefusals(bc, ac *typeCheckedSide, before, after side, m *renameMa
 		pairs = append(pairs, resolvedMovePairs(bc, ac, i, mv)...)
 	}
 	kb, ka := newSymbolicKeyer(bc, map[string]string{}), newSymbolicKeyer(ac, map[string]string{})
-	kappa := closureMap{}
-	for _, p := range pairs {
-		if p.before != nil && p.after != nil {
-			kappa[kb.key(p.before)] = ka.key(p.after)
-		}
-	}
 	var refused []string
 	for _, p := range pairs {
 		if !isTypeName(p.before) || !isTypeName(p.after) {
 			continue
 		}
+		kappa := closureInto(p.after.Pkg(), pairs, kb, ka)
 		b, a := methodsByKey(kb, p.before, kappa.apply), methodsByKey(ka, p.after, closureMap{}.apply)
 		lines := slices.Concat(methodsMissing(b, a, p.path, p.afterPath), methodsMissing(a, b, p.afterPath, p.path),
 			otherBuildMethods(before, bc, p.path), otherBuildMethods(after, ac, p.afterPath))
