@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W3s-88#0",
+      "assertion": "gate/runner/tests/test_notbuilt.py:108",
+      "file": "gate/runner/notbuilt.py",
+      "find": "            reached = order.reached(entry.sprint, now)\n",
+      "replace": "            reached = entry.sprint == now\n",
+      "before": {
+        "py": "gate.runner.tests.test_notbuilt.Expired.test_the_marker_at_s4_2_expires_the_same_three"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_notbuilt.Expired.test_a_marker_past_the_first_listed_row_expires_the_same_three_files"
+      }
+    }
+  ]
+}
