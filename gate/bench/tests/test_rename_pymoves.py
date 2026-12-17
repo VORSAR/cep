@@ -674,6 +674,35 @@ class TestMoveTest(unittest.TestCase):
             (code, lines), (1, [f"renamecheck: moves[0]: {MB}:MovedTest is not a copy of {MA}:MovedTest: test_m"])
         )
 
+    def test_a_moved_class_that_reads_a_module_name_it_binds_takes_that_name_along(self) -> None:
+        """`want = staticmethod(want)` reads the module's want: in the other module, another function."""
+        want, other = "def want():\n    return 1\n", "def want():\n    return 2\n"
+        moved = MOVED.replace("    def test_m", "    want = staticmethod(want)\n\n    def test_m")
+        a, b = f"{HEAD}{want}\n\n", f"{HEAD}{other}\n\n{B_ONLY}"
+        before = {A: f"{a}{moved}\n\n{STAYS}", B: b}
+        code, lines = _verdict(before, {A: a + STAYS, B: f"{b}\n\n{moved}"}, _moves(_test_move("MovedTest")))
+        self.assertEqual(code, 2, lines)
+        refers = f"{MA}:MovedTest refers to {MA}:want, which does not move; add it to decls or copies"
+        self.assertEqual(lines[0], f"renamecheck: moves[0]: {refers}")
+        borrowed = a.replace(want, f"from {MS} import want\n")
+        before = {A: f"{borrowed}{moved}\n\n{STAYS}", B: b, S: want}
+        after = {A: borrowed + STAYS, B: f"{b}\n\n{moved}", S: want}
+        code, lines = _verdict(before, after, _moves(_test_move("MovedTest")))
+        self.assertEqual(
+            (code, lines[0]),
+            (1, f"renamecheck: moves[0]: {MB}:MovedTest is not a copy of {MA}:MovedTest: statement 1"),
+        )
+
+    def test_a_name_a_moved_class_reads_and_binds_is_bound_once_by_its_module(self) -> None:
+        moved = MOVED.replace("    def test_m", "    ROWS = [*ROWS, 2]\n\n    def test_m")
+        a = f"{HEAD}from {MS} import ROWS\n\nROWS = ROWS[1:]\n\n\n"
+        support = "ROWS = [1, 2]\n"
+        after = {A: a + STAYS, B: f"from {MS} import ROWS\n{T_B_BEFORE}\n\n{moved}", S: support}
+        code, lines = _verdict(
+            {A: f"{a}{moved}\n\n{STAYS}", B: T_B_BEFORE, S: support}, after, _moves(_test_move("MovedTest"))
+        )
+        self.assertEqual((code, lines[0]), (2, _read_twice(f"{MA}:ROWS", "MovedTest", "before")))
+
     def test_test_move_leaving_the_class_in_place_is_named(self) -> None:
         code, lines = _verdict(
             {A: T_A_BEFORE, B: T_B_BEFORE}, {A: T_A_BEFORE, B: T_B_AFTER}, _moves(_test_move("MovedTest"))
