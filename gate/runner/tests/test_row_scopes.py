@@ -14,6 +14,8 @@ shrink the row's covered count to match a shorter list. The witness: the modules
 The testnames and testimports rows read the whole tree's test code by pattern, so a file that comes or goes does not
 move their floors. Each floor is a round number below the files the scope lists and above what is left of them once
 the scope loses one of its large patterns: the Go tests or the Python ones, the gate's tests or the proof drivers.
+The testreach row reads every gate Python file by one pattern; its floor sits the same way above what is left once the
+scope loses the gate's tests or the proof drivers.
 """
 
 import dataclasses
@@ -95,6 +97,29 @@ class TreeWideFloors(unittest.TestCase):
                 with self.subTest(row=row.id, lost=pattern):
                     self.assertIn(pattern, row.expected_scope)
                     self.assertLess(listed(tuple(p for p in row.expected_scope[1:] if p != pattern)), row.min_wants)
+
+
+# The parts of the testreach row's one pattern whose loss its floor shows.
+TESTREACH_PARTS = (":(glob)gate/**/tests/**", ":(glob)gate/proofs/drivers/**")
+
+
+class TestreachFloor(unittest.TestCase):
+    def row(self) -> registry.Row:
+        rows = [r for r in registry.load(os.path.join(support.GATE, "registry.json")) if r.id == "testreach"]
+        self.assertEqual(len(rows), 1)
+        return rows[0]
+
+    def test_the_whole_scope_reaches_the_floor(self) -> None:
+        row = self.row()
+        self.assertGreaterEqual(listed(row.expected_scope[1:]), row.min_wants)
+
+    def test_a_scope_without_the_gates_tests_or_the_proof_drivers_falls_below_the_floor(self) -> None:
+        row = self.row()
+        for part in TESTREACH_PARTS:
+            with self.subTest(lost=part):
+                self.assertGreater(listed((part,)), 0)  # the witness: the part lists files the scope holds
+                lost = ":(glob,exclude)" + part.removeprefix(":(glob)")
+                self.assertLess(listed((*row.expected_scope[1:], lost)), row.min_wants)
 
 
 class PyfloorScopeCannotShrinkUnseen(PythonRowsTest):

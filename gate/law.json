@@ -785,7 +785,7 @@
       "proofs": [
         {
           "path": "gate/proofs/drivers/test_testreach_planted.py",
-          "cases": 26
+          "cases": 27
         }
       ],
       "tiers": [
@@ -794,7 +794,7 @@
         "T3",
         "T4"
       ],
-      "min_wants": 1,
+      "min_wants": 350,
       "expected_scope": [
         "git",
         ":(glob)gate/**/*.py",
