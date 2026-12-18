@@ -17,9 +17,6 @@ import (
 // errEmit is the error a refusing emitter returns.
 var errEmit = errors.New("emit refused")
 
-// t0 is the instant fcT0 is; nothing reads it.
-var t0 = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).UnixMilli()
-
 // testCtx is the test's deadline context (testing.md rule 4).
 func testCtx(t testing.TB) context.Context {
 	t.Helper()
