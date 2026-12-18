@@ -245,15 +245,48 @@ class GroundTest(unittest.TestCase):
                     code, lines = self.judged(group, {C: BROKEN}, {C: BROKEN})
                     self.assertEqual(code, 0, lines)
 
-    def test_a_past_site_only_the_after_side_has_is_refused(self) -> None:
-        """The table is for commits older than the rule: a commit may keep such a lookup, never add or change one."""
+    def test_a_past_site_the_after_side_alone_has_stands_only_in_a_past_text(self) -> None:
+        """The table is for commits older than the rule, and a past text of a file is one of those commits' sides: a
+        commit may bring such a lookup into its file or change its function only as one of them had the file."""
         more = BROKEN + "        self.assertTrue(5)\n"
-        with _past({C: (BROKEN, more)}, {self.SITE_C: (1, "")}):
-            for group in COMMITS:
-                for what, before in (("added", CLEAN), ("its function changed", more)):
-                    with self.subTest(group=group, what=what):
-                        got = self.judged(group, {C: before}, {C: BROKEN})
-                        self.assertRefused(got, f"after: {FOUND}; {RELIES}")
+        rmap = _map(**COMMITS["move"][2])
+        for what, before in (("added", CLEAN), ("its function changed", more)):
+            with self.subTest(what=what):
+                ground = rename_reach.Ground({C: before}, {C: BROKEN})
+                with _past({C: (BROKEN, more)}, {self.SITE_C: (1, "")}):
+                    self.assertEqual(ground.refusals(rmap, frozenset({C})), [])
+                with _past({C: (more,)}, {self.SITE_C: (1, "")}):
+                    self.assertEqual(ground.refusals(rmap, frozenset({C})), [f"after: {FOUND}; {RELIES}"])
+
+    # A commit that moves a class holding a past site from test_c.py to test_d.py, which holds no such site before it.
+    D, MD, MC = "gate/zz/tests/test_d.py", "gate.zz.tests.test_d", "gate.zz.tests.test_c"
+    LOOKS = 'class CTest(unittest.TestCase):\n    def test_c(self):\n        self.assertTrue(sys.modules["x"])\n'
+    NEW = 'class DTest(unittest.TestCase):\n    def test_d(self):\n        self.assertTrue(sys.modules["y"])\n'
+    MOVED_FROM = f"import sys\n{HEAD}{LOOKS}\n\n{TWO}"
+    MOVED_TO = f"import sys\n{HEAD}{ONE}\n\n{LOOKS}"
+
+    def _moving_a_past_site(self, to: str, pinned: tuple[str, ...]) -> tuple[int, list[str]]:
+        """The move with test_d.py's after side to, its past texts pinned, test_c.py's before side its one."""
+        before = {C: self.MOVED_FROM, self.D: HEAD + ONE}
+        after = {C: HEAD + TWO, self.D: to}
+        listed = {(path, "CTest.test_c", self.SYS): (1, "") for path in (C, self.D)}
+        move = {"from": self.MC, "to": self.MD, "decls": ["CTest"]}
+        with _past({C: (self.MOVED_FROM,), self.D: pinned}, listed):
+            return _verdict(before, after, _map(moves=[move]))
+
+    def test_a_past_site_a_move_carries_to_a_past_text_of_another_file_is_accepted(self) -> None:
+        code, lines = self._moving_a_past_site(self.MOVED_TO, (self.MOVED_TO,))
+        self.assertEqual(code, 0, lines)
+
+    def test_a_new_lookup_beside_a_moved_past_site_is_refused(self) -> None:
+        """Even in a text taken for a past one: the table lists the moved function alone."""
+        more = f"{self.MOVED_TO}\n\n{self.NEW}"
+        want = f"after: {self.D}:17: {self.SYS}; {RELIES}"
+        self.assertRefused(self._moving_a_past_site(more, (more,)), want)
+
+    def test_a_moved_past_site_in_a_text_its_new_file_never_had_is_refused(self) -> None:
+        want = f"after: {self.D}:12: {self.SYS}; {RELIES}"
+        self.assertRefused(self._moving_a_past_site(self.MOVED_TO, (HEAD + ONE,)), want)
 
     def test_a_past_site_is_one_functions_and_as_often_as_listed(self) -> None:
         twice = BROKEN + '        self.assertTrue(sys.modules["y"])\n'

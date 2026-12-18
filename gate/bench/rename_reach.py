@@ -84,9 +84,9 @@ STOPPED = _in(
 # sources a tool parses, and only test_stop_children's are programs that run. The sprint proves each of its commits
 # again at its end, and those before the rule carry what was rewritten when it came. The reads of the file system as a
 # test module loads came to the rule after the sprint's commits that hold them, which keep them at both sides; they
-# hide no reader of a module. A commit keeps such a site as it was: the after side may have none the before side has
-# not, in a function that reads the same. A commit that changes what a hidden module holds is refused. The sprint's
-# close-out deletes this table.
+# hide no reader of a module. A side may hold such a site only in a text its file had in those commits (PAST_TEXTS),
+# whether or not the other side holds it there: a move among them carries one from file to file. A commit that changes
+# what a hidden module holds is refused. The sprint's close-out deletes this table.
 PAST_SITES: Mapping[tuple[str, str, str], tuple[int, str]] = {
     (BENCH_SUPPORT, "", LOOKUP.format("sys.modules")): (1, BENCH),
     (BENCH_SUPPORT, "", SELF): (1, ""),
@@ -220,20 +220,16 @@ class Ground:
         refused = self._out_of_scope(rmap, changed)
         hidden: dict[str, str] = {}
         files = {path for path, _, _ in PAST_SITES}
-        had: collections.Counter[tuple[str, str, str, str]] | None = None  # the before side's past sites
         for side, code, texts in zip(SIDES, self.code, self.texts, strict=True):
             live, _ = testreach.waived(code.findings(), sites)
-            holders = [_holder(texts[f.path], f.line) if f.path in files else ("", "") for f in live]
-            found = [(f.path, name, f.text, text) for f, (name, text) in zip(live, holders, strict=True)]
-            times = collections.Counter(site[:3] for site in found)
-            now = collections.Counter(found)
+            found = [(f.path, _holder(texts[f.path], f.line) if f.path in files else "", f.text) for f in live]
+            times = collections.Counter(found)
             for finding, site in zip(live, found, strict=True):
-                listed, module = PAST_SITES.get(site[:3], (0, "")) if _is_past_text(texts, site[0]) else (0, "")
-                if times[site[:3]] > listed or (had is not None and now[site] > had[site]):
+                listed, module = PAST_SITES.get(site, (0, "")) if _is_past_text(texts, site[0]) else (0, "")
+                if times[site] > listed:
                     refused.append(f"{side}: {finding}; {RELIES}")
                 elif module:
                     hidden.setdefault(module, f"{side}: {finding.path}:{finding.line}")
-            had = now
         for module in sorted(filter(self._changes, hidden)):
             refused.append(f"{hidden[module]} hides who reads {module}, which this commit changes; {RELIES}")
         refused += [
@@ -335,24 +331,19 @@ def _not_utf_8(side: str, texts: Mapping[str, str], changed: Collection[str]) ->
     return found
 
 
-def _holder(text: str, line: int) -> tuple[str, str]:
-    """(the qualified name of the innermost function or class a line of a module lies in, "" at its top level, the
-    source of that function or class, or of the top-level statement)."""
+def _holder(text: str, line: int) -> str:
+    """The qualified name of the innermost function or class a line of a module lies in, "" at its top level."""
     names: list[str] = []
-    held = ""
     body: list[ast.AST] = list(ast.parse(text).body)
     while body:
         node = body.pop()
         first = min([getattr(node, "lineno", line + 1), *(d.lineno for d in getattr(node, "decorator_list", []))])
         if not first <= line <= (getattr(node, "end_lineno", None) or 0):
             continue
-        is_definition = isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
-        if is_definition:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             names.append(node.name)
-        if is_definition or not held:
-            held = ast.unparse(node)
         body = list(ast.iter_child_nodes(node))
-    return ".".join(names), held
+    return ".".join(names)
 
 
 def _readers_outside(side: str, texts: Mapping[str, str]) -> list[str]:
