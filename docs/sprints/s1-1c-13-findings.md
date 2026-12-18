@@ -1,6 +1,6 @@
 # S1.1c-13 — every survey finding and its end
 
-**What this is:** the close-out list [the owner asked for](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built) (2026-12-06, answer 8) and the evidence for the card's exit 7, "every finding id has one disposition". State of 2026-12-17: `main` @ 9d299dbb, with #88, #102, #105, #106 and #107. **Exit 7 is not met yet: one finding of the 878, G4-24, is OPEN in part, and the other 877 have one end each.**
+**What this is:** the close-out list [the owner asked for](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built) (2026-12-06, answer 8) and the evidence for the card's exit 7, "every finding id has one disposition". State of 2026-12-18: `main` @ 3bccc08e, with every pull request of the sprint merged but its close-out. **Exit 7 is met: each of the 878 findings has one end.**
 
 **What is counted,** from [the survey](../reviews/s1-1c-7-survey-findings.md), by [the card](s1-1c-13-plan-check.md#12-the-card) and [the design note](s1-1c-13-design.md) §5.2: every G3 and G4 finding; the G7 and G8 findings whose place is a test, a test helper or a proof driver; the 30 renames in [S1.1c-7's record](s1-1c-7-record.md); the test names in [S1.1c-12's table](s1-1c-12-renames.md) and its one forward to this sprint. The owner's answer of 2026-12-04 added the history ids in production comments: the 13 G7 findings there that quote one. The other G7 and G8 findings on production code are S1.1c-15's.
 
@@ -13,13 +13,13 @@
 | Group | fixed | forwarded | rejected | on the S4.x list | OPEN | All |
 | --- | --: | --: | --: | --: | --: | --: |
 | G3 — history names in tests | 242 | 8 | 1 | 7 | 0 | 258 |
-| G4 — other weak names in tests | 163 | 16 | 0 | 54 | 1 | 234 |
+| G4 — other weak names in tests | 164 | 16 | 0 | 54 | 0 | 234 |
 | G7 — comments in test files | 164 | 1 | 0 | 5 | 0 | 170 |
 | G7 — history ids in production comments | 12 | 0 | 0 | 1 | 0 | 13 |
 | G8 — duplication and misplaced code in tests | 77 | 2 | 9 | 34 | 0 | 122 |
 | The renames S1.1c-7 carried | 28 | 0 | 0 | 2 | 0 | 30 |
 | The test names S1.1c-12 left here | 23 | 23 | 2 | 3 | 0 | 51 |
-| **All** | **709** | **50** | **12** | **106** | **1** | **878** |
+| **All** | **710** | **50** | **12** | **106** | **0** | **878** |
 
 Every commit is on `main` and named by its sha there. [The last table](#the-commits) gives every subject.
 
@@ -179,7 +179,7 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 
 ## G4 — other weak names in tests
 
-**Fixed (163):**
+**Fixed (164):**
 
 | Commits | Findings |
 | --- | --- |
@@ -279,6 +279,7 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 | `cecfee06`, `5bd7409b`, `964f1e21` | G4-117 |
 | `b442100d`, `9147d498`, `ad389771` | G4-143 |
 | `d3f817b0`, `9e50acc1` | G4-23 |
+| `d3f817b0`, `e5aa70a9`, `9ec89aac`, `22b013fa`, `19eb51a4`, `2b39fcc8` | G4-24 |
 
 **Forwarded (16):**
 
@@ -302,12 +303,6 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 | G4-206 | `rgCount`, `rgState` | S1.1c-15; owner, 2026-12-07 and 2026-12-17 | `ec18db58` |
 
 **On the S4.x list (54):** [the list](#still-to-do-the-list-the-s4x-sprints-pick-from) has them.
-
-**OPEN (1):**
-
-| Finding | What is left | Done |
-| --- | --- | --- |
-| G4-24 | the determinism plant is still written out in both `gate/proofs/drivers/test_determinism_planted.py` and `test_determinism_macos_planted.py`: the same three constants, the same world and the same edit; the survey asks for one shared helper. The proof has its own driver now. Waits for a commit or the owner's word | `d3f817b0`, `e5aa70a9`, `9ec89aac`, `22b013fa` |
 
 ## G7 — comments in test files
 
@@ -1089,3 +1084,5 @@ The 106 findings stand by directory, so a sprint that touches a package finds it
 | `9e50acc1` | test(gate): the conformance row's proof driver is test_conformance_planted.py, named for the row it proves; expect, its old name, is no row | `main` |
 | `9ec89aac` | test(gate): the determinism row's planted failure has a driver of its own, test_determinism_planted.py; the proofs row's floor counts it, 20 | `main` |
 | `22b013fa` | test(gate): the tripwire driver holds the tripwire row's proofs alone; the determinism row's, now in test_determinism_planted.py, goes from it | `main` |
+| `19eb51a4` | refactor(gate): the two determinism drivers build and plant their world through one helper, support.plant_nondeterminism | `main` |
+| `2b39fcc8` | refactor(gate): the tripwire and determinism drivers build their world through support.copy_playback_world and name the playback package through support.PLAYBACK | `main` |
