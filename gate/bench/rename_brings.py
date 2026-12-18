@@ -371,7 +371,8 @@ class Brings:
     def _outside(self, source: str, name: str) -> tuple[object] | None:
         """The object a from-import of name from source, a module outside the repository, binds, looked up in the pinned
         interpreter's standard library: the module's attribute before its submodule, as the import does; source itself
-        when there is no name. None for a name of any other module, or one the lookup does not find, and for __future__:
+        when there is no name. A module whose import runs code is never imported: only a constant read from its source
+        (_source_constant). None for a name of any other module, or one the lookup does not find, and for __future__:
         its import changes how the whole module compiles."""
         if source == "__future__" or rename_scopes.is_repo_module(self.index, source.partition(".")[0]):
             return None
