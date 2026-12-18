@@ -1210,6 +1210,8 @@ class UnlistedReaderTest(unittest.TestCase):
                 want = f"{MA}: OneTest.{name} is harness; a body change does not change it"
                 after = PAIR.replace(LISTED, "self.assertTrue(2)")
                 for sides in ((PAIR, _head(after, member)), (_head(PAIR, member), after)):
+                    if name == "asyncSetUp" and sides[1] == after:
+                        continue  # an empty set-up may go where a test stays unlisted (SetUpRemovalTest)
                     self.assertEqual(self._pair(*sides), (2, [f"renamecheck: {want}", "renamecheck: refused"]))
                 one = "    def test_one(self):\n        self.assertTrue(1)\n\n"
                 got = _verdict(
@@ -2421,6 +2423,142 @@ class GoneClassTest(unittest.TestCase):
         self.assertEqual(code, 0, lines)
         self.assertIn(f"renamecheck: {MA}: OneTest.setUp removed; only listed tests reach it", lines)
         self.assertNotIn(f"renamecheck: {MA}: OneTest.setUp removed; nothing uses it", lines)
+
+
+def _set_up_gone(
+    set_up: str,
+    *,
+    two: str = "self.assertEqual(1, 1)",
+    above: str = "",
+    below: str = "",
+    base: str = "unittest.TestCase",
+    head: str = "import unittest\n\n\n",
+) -> tuple[int, list[str]]:
+    """The verdict on a removal of OneTest.test_one that takes OneTest's set-up away, where test_two stays unlisted;
+    above and below stand around the class at both sides."""
+    one = "    def test_one(self):\n        self.assertTrue(self.x)\n\n"
+    cls = f"class OneTest({base}):\n{set_up}{one}    def test_two(self):\n        {two}\n"
+    before = f"{head}{above}{cls}{below}"
+    after = before.replace(set_up, "").replace(one, "")
+    return _verdict({A: before}, {A: after}, _removed(f"py:{MA}.OneTest.test_one"))
+
+
+SET_X = "    def setUp(self):\n        self.x = 1\n\n"
+
+
+class SetUpRemovalTest(unittest.TestCase):
+    """A set-up taken from a class that stays, with a test of it left unlisted, goes where the proof shows that nothing
+    that test reads changes: what runs in its place is unittest's own empty set-up, or the base's that it called first;
+    it binds only values that are made with no effect on its first parameter, or runs another class's set-up that does
+    so; and nothing the class, its bases, its heirs, or what they reach reads any name it bound."""
+
+    def _refused(self, got: tuple[int, list[str]], label: str, why: str) -> None:
+        code, lines = got
+        self.assertEqual(code, 2, lines)
+        self.assertTrue(any(f"{MA}: {label} is harness" in line and why in line for line in lines), lines)
+
+    def test_an_async_set_up_binding_what_only_the_removed_test_read_goes(self) -> None:
+        before = (
+            "import unittest\n\n\nclass OneTest(unittest.IsolatedAsyncioTestCase):\n"
+            "    async def asyncSetUp(self):\n        self.x = 3\n\n"
+            "    async def test_one(self):\n        self.assertTrue(self.x)\n\n"
+            "    async def test_two(self):\n        self.assertEqual(1, 1)\n"
+        )
+        after = (
+            "import unittest\n\n\nclass OneTest(unittest.IsolatedAsyncioTestCase):\n"
+            "    async def test_two(self):\n        self.assertEqual(1, 1)\n"
+        )
+        code, lines = _verdict({A: before}, {A: after}, _removed(f"py:{MA}.OneTest.test_one"))
+        self.assertEqual(code, 0, lines)
+        self.assertIn(f"renamecheck: {MA}: OneTest.asyncSetUp removed; no unlisted test reads what it set", lines)
+
+    def test_a_set_up_running_a_removed_classs_set_up_goes_with_that_class(self) -> None:
+        gone = (
+            "class GoneTest(unittest.TestCase):\n    def setUp(self):\n        self.x = 1\n\n"
+            "    def test_g(self):\n        self.assertTrue(self.x)\n\n\n"
+        )
+        keep = "class KeepTest(unittest.TestCase):\n    def test_k(self):\n        self.assertEqual(1, 1)\n"
+        calls = keep.replace("    def test_k", "    def setUp(self):\n        GoneTest.setUp(self)\n\n    def test_k")
+        before = f"import unittest\n\n\n{gone}{calls}"
+        code, lines = _verdict({A: before}, {A: f"import unittest\n\n\n{keep}"}, _removed(f"py:{MA}.GoneTest.test_g"))
+        self.assertEqual(code, 0, lines)
+        self.assertIn(f"renamecheck: {MA}: KeepTest.setUp removed; no unlisted test reads what it set", lines)
+
+    def test_an_empty_set_up_goes(self) -> None:
+        for set_up in ("    def setUp(self):\n        pass\n\n", "    async def asyncSetUp(self):\n        pass\n\n"):
+            with self.subTest(set_up):
+                code, lines = _set_up_gone(set_up, two="self.assertTrue(1)")
+                self.assertEqual(code, 0, lines)
+
+    def test_a_set_up_calling_the_bases_first_goes(self) -> None:
+        base = "class Base(unittest.TestCase):\n    def setUp(self):\n        self.n = 1\n\n\n"
+        set_up = "    def setUp(self):\n        super().setUp()\n        self.x = 2\n\n"
+        code, lines = _set_up_gone(set_up, two="self.assertEqual(self.n, 1)", above=base, base="Base")
+        self.assertEqual(code, 0, lines)
+
+    def test_a_set_up_whose_base_has_one_it_does_not_call_is_refused(self) -> None:
+        base = "class Base(unittest.TestCase):\n    def setUp(self):\n        self.n = 1\n\n\n"
+        self._refused(
+            _set_up_gone(SET_X, above=base, base="Base"), "OneTest.setUp", f"{MA}.Base.setUp runs in its place"
+        )
+
+    def test_a_set_up_that_patches_is_refused(self) -> None:
+        head = "import os\nimport unittest\nfrom unittest import mock\n\n\n"
+        set_up = (
+            "    def setUp(self):\n        self.x = 1\n        patcher = mock.patch.object(os, 'sep', '|')\n"
+            "        patcher.start()\n        self.addCleanup(patcher.stop)\n\n"
+        )
+        self._refused(_set_up_gone(set_up, head=head), "OneTest.setUp", "mock.patch.object")
+
+    def test_a_set_up_that_writes_a_file_is_refused(self) -> None:
+        head = "import pathlib\nimport unittest\n\n\n"
+        set_up = "    def setUp(self):\n        self.x = 1\n        pathlib.Path('f').write_text('x')\n\n"
+        self._refused(_set_up_gone(set_up, head=head), "OneTest.setUp", "write_text")
+
+    def test_a_set_up_binding_a_value_a_call_makes_is_refused(self) -> None:
+        head = "import tempfile\nimport unittest\n\n\n"
+        set_up = "    def setUp(self):\n        self.x = tempfile.mkdtemp()\n\n"
+        self._refused(_set_up_gone(set_up, head=head), "OneTest.setUp", "tempfile.mkdtemp()")
+
+    def test_a_set_up_adding_a_cleanup_is_refused(self) -> None:
+        set_up = "    def setUp(self):\n        self.x = 1\n        self.addCleanup(list)\n\n"
+        self._refused(_set_up_gone(set_up), "OneTest.setUp", "addCleanup")
+
+    def test_a_set_up_binding_what_an_unlisted_test_reads_is_refused(self) -> None:
+        got = _set_up_gone(SET_X, two="self.assertTrue(self.x)")
+        self._refused(got, "OneTest.setUp", f"{MA}.OneTest.test_two reads x")
+
+    def test_a_set_up_binding_what_a_subclass_test_reads_is_refused(self) -> None:
+        sub = "\n\nclass SubTest(OneTest):\n    def test_s(self):\n        self.assertTrue(self.x)\n"
+        self._refused(_set_up_gone(SET_X, below=sub), "OneTest.setUp", f"{MA}.SubTest.test_s reads x")
+
+    def test_a_set_up_class_binding_what_a_class_method_reads_is_refused(self) -> None:
+        kept = "    @classmethod\n    def value(cls):\n        return cls.x\n\n"
+        set_up = f"    @classmethod\n    def setUpClass(cls):\n        cls.x = 1\n\n{kept}"
+        two = "self.assertEqual(self.value(), 1)"
+        one = "    def test_one(self):\n        self.assertTrue(self.x)\n\n"
+        cls = f"class OneTest(unittest.TestCase):\n{set_up}{one}    def test_two(self):\n        {two}\n"
+        before = f"import unittest\n\n\n{cls}"
+        after = (
+            f"import unittest\n\n\nclass OneTest(unittest.TestCase):\n{kept}    def test_two(self):\n        {two}\n"
+        )
+        got = _verdict({A: before}, {A: after}, _removed(f"py:{MA}.OneTest.test_one"))
+        self._refused(got, "OneTest.setUpClass", f"{MA}.OneTest.value reads x")
+
+    def test_a_set_up_binding_what_an_unlisted_test_looks_up_by_name_is_refused(self) -> None:
+        """The testreach rule lets a constant name through getattr and hasattr, so the proof reads the strings."""
+        for two, why in (
+            ("self.assertEqual(getattr(self, 'x', 2), 2)", f"{MA}.OneTest.test_two names x in a string"),
+            ("self.assertFalse(hasattr(self, 'x'))", f"{MA}.OneTest.test_two names x in a string"),
+            ("self.assertNotIn('y', vars(self))", f"{MA}.OneTest.test_two looks a name up"),
+            ("self.assertNotIn('y', self.__dict__)", f"{MA}.OneTest.test_two looks a name up"),
+        ):
+            with self.subTest(two):
+                self._refused(_set_up_gone(SET_X, two=two), "OneTest.setUp", why)
+
+    def test_a_set_up_binding_a_name_unittest_reads_is_refused(self) -> None:
+        set_up = "    def setUp(self):\n        self.maxDiff = None\n\n"
+        self._refused(_set_up_gone(set_up), "OneTest.setUp", "maxDiff")
 
 
 class NamedByTextTest(unittest.TestCase):
