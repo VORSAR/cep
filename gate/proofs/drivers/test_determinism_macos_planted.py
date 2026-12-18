@@ -9,9 +9,12 @@ beside the plant. Run through the real determinism-macos row at T4, the row fail
 
 from gate.proofs.drivers import support
 
-PACKAGE = "github.com/vorsar/cep/internal/playback"
-REASON = f"exit 1: {PACKAGE}: TestDeterminismGolden"
-FAILED = [f"failed: {PACKAGE}: TestDeterminismGolden", f"failed: {PACKAGE}: package failed", "failed: go test exit 1"]
+REASON = f"exit 1: {support.PLAYBACK}: TestDeterminismGolden"
+FAILED = [
+    f"failed: {support.PLAYBACK}: TestDeterminismGolden",
+    f"failed: {support.PLAYBACK}: package failed",
+    "failed: go test exit 1",
+]
 
 
 class DeterminismMacosPlanted(support.DriverTest):
