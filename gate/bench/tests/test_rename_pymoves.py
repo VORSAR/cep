@@ -1560,12 +1560,19 @@ class SplitTest(unittest.TestCase):
     )
     TEST_V = "\n    def test_v(self):\n        self.verify()\n"
 
-    def _splitting_a_reader(self, statement: str, at_a: str = "") -> tuple[int, list[str]]:
+    def _splitting_a_reader(
+        self, statement: str, at_a: str = "", kept: str | None = None, edit: tuple[str, str] = ("", "")
+    ) -> tuple[int, list[str]]:
         """The verdict on a split of a base that calls an imported helper, the support module importing by statement;
-        the test module gains the import at_a below its class."""
+        the test module keeps the helper's import as kept (unchanged by default), gains the import at_a below its
+        class, and has edit's text replaced at both sides."""
         scan = SCAN_BEFORE.replace("import unittest\n", f"import unittest\n\n{self.IMPORT}", 1)
         before = scan.replace("\n    def test_a(self)", f"{self.VERIFY}{self.TEST_V}\n    def test_a(self)")
-        kept = SCAN_AFTER.replace("import unittest\n\n", f"import unittest\n\n{self.IMPORT}", 1)
+        kept = SCAN_AFTER.replace(
+            "import unittest\n\n", f"import unittest\n\n{self.IMPORT if kept is None else kept}", 1
+        )
+        if edit[0]:
+            before, kept = before.replace(*edit), kept.replace(*edit)
         kept = kept.replace("(bases.Scan):\n    def test_a(self)", f"(bases.Scan):{self.TEST_V}\n    def test_a(self)")
         base = SCAN_BASE.replace("import unittest\n", f"import unittest\n\n{statement}", 1) + self.VERIFY
         sides = ({VULNS: before, **self.HELPERS}, {VULNS: kept + at_a, SUP: base, **self.HELPERS})
@@ -1603,6 +1610,68 @@ class SplitTest(unittest.TestCase):
             with self.subTest(name):
                 code, lines = _verdict({VULNS: before}, {VULNS: after, SUP: support}, _split(*LOST))
                 self.assertEqual((code, lines[0]), (1, "renamecheck: moves[0]: split Scan: bases"))
+
+    def test_a_split_dropping_an_import_only_the_base_read_is_equal(self) -> None:
+        """The test module may drop a name it imports when every read of it at the before side is in the split class
+        and nothing reads it after, as a move's source module may."""
+        for what, kept in (("the import", ""), ("one name of it", "from gate.zz.tests.support_y import WANT\n")):
+            with self.subTest(what):
+                code, lines = self._splitting_a_reader(self.IMPORT, kept=kept)
+                self.assertEqual(code, 0, lines)
+
+    def test_a_split_dropping_an_import_the_base_reads_as_another_object_is_unequal(self) -> None:
+        """The support module's import of the name stands for another object than the one that left."""
+        statement = "from gate.zz.tests.support_y import WANT\nfrom gate.zz.tests.support_z import check\n"
+        got = self._splitting_a_reader(statement, kept="")
+        self.assertEqual(got, (1, ["renamecheck: moves[0]: split Scan: verify"]))
+
+    def test_a_split_dropping_an_import_a_staying_reader_reads_is_unequal(self) -> None:
+        dropped = f"renamecheck: {MV}: statement 2 differs"
+        for what, edit in (
+            ("a test of the split class", ("self.assertEqual(self.n, 1)", "self.assertEqual(self.n + 1, WANT)")),
+            ("a borrower", ("self.assertTrue(self.LIMIT)", "self.assertTrue(self.LIMIT < WANT)")),
+        ):
+            with self.subTest(what):
+                code, lines = self._splitting_a_reader(self.IMPORT, kept="", edit=edit)
+                self.assertEqual((code, dropped in lines), (1, True), lines)
+            with self.subTest(f"{what}, the import kept"):
+                code, lines = self._splitting_a_reader(self.IMPORT, edit=edit)
+                self.assertEqual(code, 0, lines)
+
+    def test_a_split_dropping_an_import_that_may_bring_a_test_is_unequal(self) -> None:
+        """unittest runs a test class the test module imports, so the import that leaves takes its runs along."""
+        extra = "\n\nclass ExtraTest(unittest.TestCase):\n    def test_extra(self):\n        self.assertTrue(1)\n"
+        helpers = {**self.HELPERS, self.CHECK: "import unittest\n\n" + self.HELPERS[self.CHECK] + extra}
+        imports = self.IMPORT.replace("WANT, check", "WANT, ExtraTest, check")
+        verify = self.VERIFY + "        self.assertTrue(ExtraTest)\n"
+        scan = SCAN_BEFORE.replace("import unittest\n", f"import unittest\n\n{imports}", 1)
+        before = scan.replace("\n    def test_a(self)", f"{verify}{self.TEST_V}\n    def test_a(self)")
+        kept = SCAN_AFTER.replace(
+            "(bases.Scan):\n    def test_a(self)", f"(bases.Scan):{self.TEST_V}\n    def test_a(self)"
+        )
+        base = SCAN_BASE.replace("import unittest\n", f"import unittest\n\n{imports}", 1) + verify
+        rmap = _split(*LOST, f"py:{MV}.Exempt.test_v")
+        code, lines = _verdict({VULNS: before, **helpers}, {VULNS: kept, SUP: base, **helpers}, rmap)
+        self.assertEqual((code, f"renamecheck: {MV}: statement 2 differs" in lines), (1, True), lines)
+        # the same import kept passes, so only the drop is judged
+        kept = kept.replace("import unittest\n\n", f"import unittest\n\n{imports}", 1)
+        code, lines = _verdict({VULNS: before, **helpers}, {VULNS: kept, SUP: base, **helpers}, rmap)
+        self.assertEqual(code, 0, lines)
+
+    def test_a_split_dropping_an_import_another_module_reads_from_the_test_module_is_refused(self) -> None:
+        """The test module no longer binds what another module imports from it: the reach rule's to refuse."""
+        b = "import unittest\n\nfrom gate.zz.tests.test_vulns import check\n\n\n" + (
+            "class BTest(unittest.TestCase):\n    def test_b(self):\n        check(self, 2)\n"
+        )
+        scan = SCAN_BEFORE.replace("import unittest\n", f"import unittest\n\n{self.IMPORT}", 1)
+        before = scan.replace("\n    def test_a(self)", f"{self.VERIFY}{self.TEST_V}\n    def test_a(self)")
+        kept = SCAN_AFTER.replace(
+            "(bases.Scan):\n    def test_a(self)", f"(bases.Scan):{self.TEST_V}\n    def test_a(self)"
+        )
+        base = SCAN_BASE.replace("import unittest\n", f"import unittest\n\n{self.IMPORT}", 1) + self.VERIFY
+        sides = ({VULNS: before, B: b, **self.HELPERS}, {VULNS: kept, SUP: base, B: b, **self.HELPERS})
+        got = _verdict(*sides, _split(*LOST, f"py:{MV}.Exempt.test_v"))
+        self.assertEqual(got, _ground(("after", f"{B}:3: {MV} binds no check the check can see")))
 
     def test_a_split_whose_support_import_binds_a_name_of_the_test_module_again_is_refused(self) -> None:
         """The support module may import anything, so a name taken from it can stand for another object."""

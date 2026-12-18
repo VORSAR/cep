@@ -444,12 +444,12 @@ def _arriving_imports(module: str, before: _Side, after: _Side, plan: _Plan) -> 
     return found
 
 
-def _departing_imports(module: str, before: _Side, after: _Side, plan: _Plan) -> dict[int, frozenset[str]]:
-    """The imported names a module drops with what leaves it, by the import statement's position at the before side:
-    each a name only the leaving objects read, that the module neither binds nor reads after, and that takes no test
-    with it. Another module that still read it from here would read a name the module no longer binds, which the reach
-    rule refuses before any compare."""
-    leaving = {x for (m, x) in plan.leaves if m == module}
+def _departing_imports(module: str, before: _Side, after: _Side, leaving: Collection[str]) -> dict[int, frozenset[str]]:
+    """The imported names a module drops with what leaves it (a move's objects, or a split class's members but its
+    tests), by the import statement's position at the before side: each a name only the statements binding leaving
+    names read, that the module neither binds nor reads after, and that takes no test with it. Another module that
+    still read it from here would read a name the module no longer binds, which the reach rule refuses before any
+    compare."""
     if not leaving:
         return {}
     still = set().union(*after.names[module], *after.uses[module])
@@ -471,16 +471,21 @@ def _departing_imports(module: str, before: _Side, after: _Side, plan: _Plan) ->
 
 def _import_without(side: _Side, module: str, k: int, names: frozenset[str]) -> tuple[str, str] | None:
     """The form of the import statement at k with the aliases binding names taken out; None when none is left."""
-    node = side.nodes[module][k]
+    rest = _dump_without(side.nodes[module][k], names)
+    return None if rest is None else (side.forms[module][k][0], rest)
+
+
+def _dump_without(node: ast.stmt, names: frozenset[str]) -> str | None:
+    """The dump of an import statement with the aliases binding names taken out; None when none is left."""
     assert isinstance(node, (ast.Import, ast.ImportFrom))
-    aliases = [a for a, name in zip(node.names, _alias_names(side, module, k), strict=True) if name not in names]
+    aliases = [a for a in node.names if (a.asname or a.name).partition(".")[0] not in names]
     if not aliases:
         return None
     # the node itself dumped with fewer aliases, so every other field an import holds is printed as Python gives it
     every = node.names
     node.names = aliases
     try:
-        return side.forms[module][k][0], ast.dump(node, include_attributes=False)
+        return ast.dump(node, include_attributes=False)
     finally:
         node.names = every
 
@@ -677,7 +682,7 @@ def _module_differences(
             and not rename_reach.does_nothing(node, borrowed)
         ]
         return [f"{module}: {rest[0][0]} differs"] if rest else []
-    old = kept(before, leaving, _departing_imports(module, before, after, plan))
+    old = kept(before, leaving, _departing_imports(module, before, after, leaving))
     new = kept(after, gains, _arriving_imports(module, before, after, plan))
     difference = first_difference(old, new)
     return [f"{module}: {difference} differs"] if difference else []
@@ -917,17 +922,18 @@ def _resolved_differences(
     judged: Mapping[str, Collection[str]],
     written: dict[str, rename_scopes.PyModule],
     brought: tuple[rename_brings.Brings, rename_brings.Brings],
+    plain: tuple[_Side, _Side],
     forms: Forms,
     first_difference: FirstDifference,
 ) -> list[str]:
     """The split's statements with every name resolved: the classes with the base and its copy taken for one object,
-    and every other statement but an import with each as itself."""
+    and every other statement but an import with each as itself (plain: each side's forms with no object mapped)."""
     one = plan.objects(with_copies=True)
-    old, new, plain_old, plain_new = (
-        _side(texts, modules, objects, forms, frozenset(), {}, brings)
-        for objects in (one, {})
+    old, new = (
+        _side(texts, modules, one, forms, frozenset(), {}, brings)
         for texts, brings in zip((before, after), brought, strict=True)
     )
+    plain_old, plain_new = plain
     differ = [line for pair in pairs if (line := pair.difference(old, new, _class(written, *pair.old)))]
     for module in (m for m in modules if m in plain_old.forms and m in plain_new.forms):
         was, now = (
@@ -942,6 +948,31 @@ def _resolved_differences(
         if difference := first_difference(was, now):
             differ.append(f"{module}: {difference} differs")
     return differ
+
+
+def _written_body(index: dict[str, rename_scopes.PyModule], module: str) -> list[ast.stmt]:
+    """A module's top-level statements as its author wrote them, its docstring left out."""
+    body = index[module].tree.body
+    return body[1:] if body and _is_docstring(body[0]) else body
+
+
+def _split_departing_imports(
+    rmap: rename_map.RenameMap, before: dict[str, rename_scopes.PyModule], old: _Side, new: _Side
+) -> dict[str, dict[int, frozenset[str]]]:
+    """The imported names each split class's test module drops with the members that leave the class, by the import
+    statement's position in the written body (_written_body): the rule a move's source module drops a name by
+    (_departing_imports). The class itself stays, so a name its tests still read stays read after."""
+    leaving: dict[str, set[str]] = {}
+    for move in rmap.moves:
+        leaving.setdefault(move.from_, set()).update(move.split)
+    found: dict[str, dict[int, frozenset[str]]] = {}
+    for module, names in sorted(leaving.items()):
+        if module not in old.forms or module not in new.forms:
+            continue
+        # the forms may keep a docstring the written body leaves out; both end at the module's last statement
+        shift = len(old.nodes[module]) - len(_written_body(before, module))
+        found[module] = {k - shift: dropped for k, dropped in _departing_imports(module, old, new, names).items()}
+    return found
 
 
 def compare_split(
@@ -1052,27 +1083,34 @@ def compare_split(
     supports = {move.to for move in rmap.moves}
     brought = rename_brings.Brings(bi), rename_brings.Brings(ai)
     modules = sorted(changed_modules | set(judged))
-    differ += _resolved_differences(before, after, plan, modules, pairs, judged, bi, brought, forms, first_difference)
+    # each side's forms with no object mapped: what the resolved compare and the departing imports read
+    plain_old, plain_new = (
+        _side(texts, modules, {}, forms, frozenset(), {}, brings)
+        for texts, brings in zip((before, after), brought, strict=True)
+    )
+    plain = (plain_old, plain_new)
+    differ += _resolved_differences(
+        before, after, plan, modules, pairs, judged, bi, brought, plain, forms, first_difference
+    )
+    departing = _split_departing_imports(rmap, bi, *plain)
     statements = 0
     for module in modules:
         sides = []
-        for index in (bi, ai):
+        for index, dropped in ((bi, departing.get(module, {})), (ai, {})):
             if module not in index:
                 sides.append(None)
                 continue
-            body = index[module].tree.body
-            body = body[1:] if body and _is_docstring(body[0]) else body
-            sides.append(
-                [
-                    (
-                        f"statement {k}" if not isinstance(st, (ast.ClassDef, ast.FunctionDef)) else st.name,
-                        ast.dump(st, include_attributes=False),
-                    )
-                    for k, st in enumerate(body, 1)
-                    if not (isinstance(st, ast.ClassDef) and st.name in judged.get(module, set()))
-                    and not any(_imports_of(st, support) for support in supports)
-                ]
-            )
+            side: list[tuple[str, str]] = []
+            for k, st in enumerate(_written_body(index, module)):
+                if (isinstance(st, ast.ClassDef) and st.name in judged.get(module, set())) or any(
+                    _imports_of(st, support) for support in supports
+                ):
+                    continue
+                text = _dump_without(st, dropped[k]) if k in dropped else ast.dump(st, include_attributes=False)
+                if text is not None:
+                    label = st.name if isinstance(st, (ast.ClassDef, ast.FunctionDef)) else f"statement {k + 1}"
+                    side.append((label, text))
+            sides.append(side)
         old_side, new_side = sides
         statements += len(new_side or [])
         # the supports' imports are compared nowhere else
