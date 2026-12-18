@@ -37,7 +37,7 @@ func TestTokenRuleRenameIsOk(t *testing.T) {
 func TestTokenRuleRenamesNothingRefused(t *testing.T) {
 	t.Parallel()
 	runTokenCases(t, []tokenCase{
-		{"P-E4 space after a slash", "rows/lawdelta.py", "rows/ lawdelta.py", map[string][]string{"key": {"finding_key"}}, "renames nothing"},
+		{"space added after a slash, no run renamed", "rows/lawdelta.py", "rows/ lawdelta.py", map[string][]string{"key": {"finding_key"}}, "renames nothing"},
 		{"identical strings, no map", "same text: %d {x}", "same text: %d {x}", nil, "renames nothing"},
 		{"identical strings under a map", "old name", "old name", map[string][]string{"old": {"new"}}, "renames nothing"},
 		{"empty strings", "", "", nil, "renames nothing"},
@@ -76,7 +76,7 @@ func TestTokenRuleNotAPair(t *testing.T) {
 	t.Parallel()
 	runTokenCases(t, []tokenCase{
 		// A reworded message is no rename.
-		{"G6-23 message change", "not built yet", "not supported by this release", nil, "runs differ in number"},
+		{"message reworded in more words", "not built yet", "not supported by this release", nil, "runs differ in number"},
 		{"word swapped, empty map", "not built", "not supported", nil, "built → supported is not a pair of the map"},
 		{"old run maps elsewhere", "not built", "not supported", map[string][]string{"built": {"made"}}, "built → supported is not a pair of the map"},
 		{"pair in the other direction", "not built", "not supported", map[string][]string{"supported": {"built"}}, "built → supported is not a pair of the map"},
@@ -254,7 +254,7 @@ func TestTokenRuleSpacingPresenceRefused(t *testing.T) {
 		{"line break added", "Old a/b", "New a/\nb", oldNew, "text between runs differs"},
 		{"leading space added", "Old", " New", oldNew, "text between runs differs"},
 		{"trailing space removed", "Old ", "New", oldNew, "text between runs differs"},
-		{"P-E4 with a rename", "rows/lawdelta key", "rows/ lawdelta finding_key", map[string][]string{"key": {"finding_key"}}, "text between runs differs"},
+		{"space added after a slash, beside a rename", "rows/lawdelta key", "rows/ lawdelta finding_key", map[string][]string{"key": {"finding_key"}}, "text between runs differs"},
 	})
 }
 
