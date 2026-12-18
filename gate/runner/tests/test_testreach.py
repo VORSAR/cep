@@ -1634,8 +1634,9 @@ class SharedValues(Rule):
                 self.assertEqual(self.found({T: HEAD + "X = " + "[" * 150 + bottom + "]" * 150 + "\n"}), want)
 
     def test_a_change_to_what_a_function_gives_back_as_it_is_is_refused(self):
-        """support_b.use() gives back support_b's ROOT: every call gets the one value, whatever the rule takes it to
-        hold, so a change to it in place is a change to what the module's tests share."""
+        """support_b.use() gives back support_b's ROOT, and support_h.target() support_b.PATH: every call gets the one
+        value, whatever the rule takes it to hold, so a change to it in place is a change to what the module's tests
+        share. A product module's value is not the tests' to share."""
         self.assertEach(
             {
                 "a mutator": (B + method("support_b.use().append(1)"), 3, shared("use()")),
@@ -1643,6 +1644,18 @@ class SharedValues(Rule):
                 "an attribute set": (B + method("support_b.use().a = 1"), 3, shared("use()")),
                 "its own module's": (
                     "R = 'r'\ndef use():\n    return R\n" + method("use().append(1)"),
+                    5,
+                    shared("use()"),
+                ),
+                "a test module's attribute": (H + method("support_h.target().append(1)"), 3, shared("target()")),
+                "a test module's attribute set": (H + method("support_h.target().a = 1"), 3, shared("target()")),
+                "a test module's attribute, its own function": (
+                    B + "def use():\n    return support_b.PATH\n" + method("use()['a'] = 1"),
+                    5,
+                    shared("use()"),
+                ),
+                "a name it imports": (
+                    f"from {PACKAGE}.support_a import PATH\ndef use():\n    return PATH\n" + method("use().append(1)"),
                     5,
                     shared("use()"),
                 ),
@@ -1654,6 +1667,11 @@ class SharedValues(Rule):
                 "a new value in a local": "def make():\n    rows = []\n    return rows\n" + method("make().append(1)"),
                 "added to, which makes a new text": B + method("r = support_b.use()\nr += 'a'"),
                 "a slice of it, a new list": B + method("support_b.use()[:].append(1)"),
+                "a slice of an attribute, a new list": H + method("support_h.target()[:].append(1)"),
+                "an attribute added to, which makes a new text": H + method("r = support_h.target()\nr += 'a'"),
+                "a product module's attribute": (
+                    "from gate.x import prod\ndef use():\n    return prod.ROOT\n" + method("use().append(1)")
+                ),
             }
         )
 

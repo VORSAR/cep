@@ -464,8 +464,8 @@ class Values:
 
     def given_as_it_is(self, reach: Reach, node: ast.expr) -> str | None:
         """`f()` when an object is what a call gives, or a part of it, and f, a function of test code, gives back a
-        top-level name of a test module as it is: every call gets the one value, so the rule cannot hold it new for
-        each call, whatever it takes the value to be."""
+        value of test code as it is: a top-level name of its module, or an attribute of one (`support_b.PATH`). Every
+        call gets the one value, so the rule cannot hold it new for each call, whatever it takes the value to be."""
         node, _ = _stripped(node, ())
         if not isinstance(node, ast.Call):
             return None
@@ -474,8 +474,9 @@ class Values:
                 continue
             local = _locals(function)
             for n in (n for statement in function.body for n in _of_function(statement)):
-                name = n.value.id if isinstance(n, ast.Return) and isinstance(n.value, ast.Name) else ""
-                if name and name not in local and name in callee.file.top and self._is_test_value(callee, name, ()):
+                name, *steps = chain_of(n.value).split(".") if isinstance(n, ast.Return) and n.value else [""]
+                kept = name and name not in local and name in callee.file.top
+                if kept and self._is_test_value(callee, name, tuple(steps)):
                     return f"{function.name}()"
         return None
 
