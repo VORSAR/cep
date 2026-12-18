@@ -1090,7 +1090,9 @@ def moved_modules(rmap: rename_map.RenameMap) -> list[tuple[str, str]]:
 
 def _with_rows(repo: str, before: str, after: str, rmap: rename_map.RenameMap, verdict: Verdict) -> Verdict:
     """The verdict with §3.7 added: the rows that run each moved module (printed, and a difference when a side's
-    kinds differ or two rows of a kind run it), and the pytests and proofs floors the commit moves."""
+    kinds differ or two rows of a kind run it), and the pytests and proofs floors the commit moves. A side without
+    gate/registry.json has no rows to read, so the verdict comes back refused for it, whatever earlier check passed:
+    the rows and floors are never skipped under a verdict that reads as judged."""
     before_tracked = _git_paths(repo, "ls-tree", "-r", "-z", "--name-only", before)
     if after:
         after_tracked = _git_paths(repo, "ls-tree", "-r", "-z", "--name-only", after)
@@ -1099,10 +1101,16 @@ def _with_rows(repo: str, before: str, after: str, rmap: rename_map.RenameMap, v
             _git_paths(repo, "ls-files", "-z", "--others", "--exclude-standard")
         )
         after_tracked = sorted(p for p in listed if os.path.isfile(os.path.join(repo, *p.split("/"))))
-    reg_before, law_before = (_text_at(repo, before, f) for f in (rename_map.REGISTRY_FILE, rename_map.LAW_FILE))
+    reg_before = _text_at(repo, before, rename_map.REGISTRY_FILE)
     reg_after = _text_at(repo, after, rename_map.REGISTRY_FILE)
-    if not reg_before or not reg_after:
-        return verdict
+    missing = [
+        f"{rename_map.REGISTRY_FILE} is missing at {side} ({rev or 'the work tree'}); the rows are not judged"
+        for side, rev, text in (("before", before, reg_before), ("after", after, reg_after))
+        if text is None
+    ]
+    if reg_before is None or reg_after is None:
+        return dataclasses.replace(verdict, refused=(*verdict.refused, *missing))
+    law_before = _text_at(repo, before, rename_map.LAW_FILE) or ""
     printed: list[str] = []
     differ: list[str] = []
     for old, new in moved_modules(rmap):
@@ -1116,16 +1124,17 @@ def _with_rows(repo: str, before: str, after: str, rmap: rename_map.RenameMap, v
     return dataclasses.replace(verdict, differ=(*verdict.differ, *differ), rows=(*verdict.rows, *printed))
 
 
-def _text_at(repo: str, rev: str, path: str) -> str:
-    """A path's text at rev (the work tree when rev is ""); "" when the side has no such file."""
+def _text_at(repo: str, rev: str, path: str) -> str | None:
+    """A path's text at rev (the work tree when rev is ""); None when the side has no such file, so an absent file is
+    never read as an empty one."""
     if not rev:
         full = os.path.join(repo, *path.split("/"))
         if not os.path.isfile(full):
-            return ""
+            return None
         with open(full, "rb") as f:
             return f.read().decode("utf-8", errors="replace")
     if not _git_paths(repo, "ls-tree", "-z", "--name-only", rev, "--", path):
-        return ""
+        return None
     return _git(repo, "show", f"{rev}:{path}")
 
 

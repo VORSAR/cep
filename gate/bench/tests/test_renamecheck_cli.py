@@ -30,6 +30,8 @@ RENAME_MAP = {
     "commit": "refactor: names",
     "py": [{"module": "gate.canary.a", "object": "first", "to": "third"}],
 }
+# A registry of no rows: a schema-2 proof reads the rows and floors at both sides, so a tree it judges holds one.
+NO_ROWS_REGISTRY = {"gate/registry.json": '{"schema": 1, "rows": []}\n'}
 
 
 class RepoCase(unittest.TestCase):
@@ -126,7 +128,7 @@ class CommandLineTest(RepoCase):
             "commit": "test: a name",
             "py": [{"module": "gate.canary.tests.test_box", "object": "BoxTest.test_first", "to": "test_third"}],
         }
-        before = self.commit({test_box: case.format(m="test_first"), "gate/canary/shape.py": shape})
+        before = self.commit({test_box: case.format(m="test_first"), "gate/canary/shape.py": shape, **NO_ROWS_REGISTRY})
         after = self.commit({test_box: case.format(m="test_third"), map_path: json.dumps(rmap) + "\n"})
         result = self.run_tool(map_path, before, after)
         self.assertEqual((result.exit, result.stderr), (0, ""), result.stdout)
@@ -348,7 +350,14 @@ class ReanchorCommandLineTest(RepoCase):
     """A re-anchor map end to end: the pairs from the maps committed before it, the Python ids at its after side."""
 
     def reanchor(self, edits: list[dict[str, str]], nets_after: str) -> gorun.Result:
-        self.commit({**PACKAGES, TEST_A: TEST_A_TEXT, "gate/nets.json": NET.format(py=OLD_ID, go="TestA")})
+        self.commit(
+            {
+                **PACKAGES,
+                **NO_ROWS_REGISTRY,
+                TEST_A: TEST_A_TEXT,
+                "gate/nets.json": NET.format(py=OLD_ID, go="TestA"),
+            }
+        )
         renamed = TEST_A_TEXT.replace("test_old", "test_new")
         before = self.commit(
             {TEST_A: renamed, "docs/sprints/s1-1c-13-renames/TR-1.json": json.dumps(RENAMED_MAP) + "\n"}
@@ -610,3 +619,71 @@ class FloorEditCommandLineTest(RowsRepoCase):
             "gate/law.json\n",
             result.stdout,
         )
+
+
+REGISTRY = "gate/registry.json"
+MISSING_TO = "gate/other/test_x.py"
+MISSING_MAP_PATH = "docs/sprints/s1-1c-13-renames/TR-1.json"
+MISSING_MAP = {"schema": 2, "commit": "test: a move", "files": [{"from": MOVED_FROM, "to": MISSING_TO}]}
+UNPAIRED_REGISTRY = f"renamecheck: {REGISTRY} is added or deleted and no files or packages entry pairs it\n"
+
+
+def _missing(side: str, rev: str) -> str:
+    return f"{REGISTRY} is missing at {side} ({rev}); the rows are not judged"
+
+
+class MissingRegistryCommandLineTest(RowsRepoCase):
+    """A side without gate/registry.json: the rows that run a moved module and the floors cannot be read there, so the
+    proof refuses (exit 2) rather than pass with them unjudged."""
+
+    def sides(self, at_before: bool, at_after: bool) -> tuple[str, str]:
+        """The two commits of a schema-2 move of test_x.py out of every pytests row, the registry present at the sides
+        named."""
+        before = self.commit({p: t for p, t in ROWS_BASE.items() if at_before or p != REGISTRY})
+        self.git("rm", "-q", MOVED_FROM, *([REGISTRY] if at_before and not at_after else []))
+        added = {REGISTRY: ROWS_BASE[REGISTRY]} if at_after and not at_before else {}
+        after = self.commit({MISSING_TO: "X = 1\n", MISSING_MAP_PATH: json.dumps(MISSING_MAP) + "\n", **added})
+        return before, after
+
+    def moved(self, at_before: bool, at_after: bool) -> tuple[str, str, gorun.Result]:
+        """The move's commits and the tool run on them."""
+        before, after = self.sides(at_before, at_after)
+        return before, after, self.run_tool(MISSING_MAP_PATH, before, after)
+
+    def test_a_registry_the_commit_adds_is_refused_as_unpaired(self) -> None:
+        _, _, result = self.moved(at_before=False, at_after=True)
+        self.assertEqual(result.exit, 2, result.stdout + result.stderr)
+        self.assertIn(UNPAIRED_REGISTRY, result.stdout)
+        self.assertTrue(result.stdout.endswith("renamecheck: refused\n"), result.stdout)
+
+    def test_a_registry_the_commit_deletes_is_refused_as_unpaired(self) -> None:
+        _, _, result = self.moved(at_before=True, at_after=False)
+        self.assertEqual(result.exit, 2, result.stdout + result.stderr)
+        self.assertIn(UNPAIRED_REGISTRY, result.stdout)
+        self.assertTrue(result.stdout.endswith("renamecheck: refused\n"), result.stdout)
+
+    def test_a_registry_missing_at_both_sides_is_refused(self) -> None:
+        before, after, result = self.moved(at_before=False, at_after=False)
+        self.assertEqual((result.exit, result.stderr), (2, ""), result.stdout)
+        expected = [_missing("before", before), _missing("after", after), "refused"]
+        self.assertEqual(result.stdout, "".join(f"renamecheck: {line}\n" for line in expected))
+
+    def test_a_registry_missing_at_both_sides_with_the_work_tree_after_is_refused(self) -> None:
+        before = self.commit({p: t for p, t in ROWS_BASE.items() if p != REGISTRY})
+        self.git("rm", "-q", MOVED_FROM)
+        self.write({MISSING_TO: "X = 1\n", MISSING_MAP_PATH: json.dumps(MISSING_MAP) + "\n"})
+        result = self.run_tool(MISSING_MAP_PATH, before)
+        self.assertEqual((result.exit, result.stderr), (2, ""), result.stdout)
+        expected = [_missing("before", before), _missing("after", "the work tree"), "refused"]
+        self.assertEqual(result.stdout, "".join(f"renamecheck: {line}\n" for line in expected))
+
+    def test_the_rows_check_refuses_a_side_without_the_registry_whatever_ran_before_it(self) -> None:
+        """_with_rows itself fails closed: a verdict that passed every earlier check, with the registry at one side
+        only, comes back refused for the other side, never returned as it was."""
+        passed = renamecheck.Verdict((), (), (), (), 1, 0, 0)
+        rmap = renamecheck.rename_map.load_map(MISSING_MAP_PATH, json.dumps(MISSING_MAP).encode("utf-8"))
+        for at_before, side in ((False, "before"), (True, "after")):
+            with self.subTest(missing_at=side):
+                before, after = self.sides(at_before=at_before, at_after=not at_before)
+                verdict = renamecheck._with_rows(self.repo, before, after, rmap, passed)
+                self.assertEqual(verdict.refused, (_missing(side, before if side == "before" else after),))
