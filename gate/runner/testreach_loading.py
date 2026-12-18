@@ -94,9 +94,10 @@ PURE = words(
 # The clock, in each of its spellings: one rule for all. A read of it changes nothing another test sees, and no test can
 # change it before the modules load, so a test module may read it as it loads. time.sleep waits, and reads nothing.
 CLOCKS = words(
-    "datetime.date.today datetime.datetime.now datetime.datetime.today datetime.datetime.utcnow time.clock_gettime "
-    "time.clock_gettime_ns time.monotonic time.monotonic_ns time.perf_counter time.perf_counter_ns time.process_time "
-    "time.process_time_ns time.thread_time time.thread_time_ns time.time time.time_ns timeit.default_timer"
+    "datetime.date.today datetime.datetime.now datetime.datetime.today datetime.datetime.utcnow time.asctime "
+    "time.clock_gettime time.clock_gettime_ns time.ctime time.gmtime time.localtime time.monotonic time.monotonic_ns "
+    "time.perf_counter time.perf_counter_ns time.process_time time.process_time_ns time.strftime time.thread_time "
+    "time.thread_time_ns time.time time.time_ns timeit.default_timer"
 )
 # Callables that keep the function they are given and do not call it.
 KEEPS = frozenset(
