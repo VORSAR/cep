@@ -1315,6 +1315,28 @@ class RunSelection(unittest.TestCase):
             },
         )
 
+    def test_modules_naming_a_changed_file_or_its_directory_may_read_it(self) -> None:
+        sources = {
+            "gate.x.tests.support": 'REGISTRY = os.path.join(GATE, "registry.json")\n',
+            "gate.x.tests.test_name": 'CASES = "gate/x/cases.json"\n',
+            "gate.x.tests.test_folder": "ALLOW = f'tools/allowlists/{name}.json'\n",
+            "gate.x.tests.test_lists": 'for p in (ROOT / "docs").rglob("*.md"):\n    pass\n',
+            "gate.x.tests.test_names_docs": 'PLAN = os.path.join(ROOT, "docs", "plan.md")\n',
+            "gate.x.tests.test_law": 'LAW = os.path.join("gate", "law.json")\n',
+            "gate.x.tests.test_word": "registry = cases = allowlists = None  # registry.json is not in a string here\n",
+        }
+        data = {"gate/law.json": '{"files": [{"path": "go.mod", "kind": "mod"}]}'}
+        for changed, readers in (
+            (["gate/registry.json"], {"gate.x.tests.support", "gate.x.tests.test_name", "gate.x.tests.test_law"}),
+            (["gate/x/cases.json"], {"gate.x.tests.test_name"}),
+            (["tools/allowlists/smells.json"], {"gate.x.tests.test_folder"}),
+            (["docs/sprints/s9/m.json"], {"gate.x.tests.test_lists"}),
+            (["go.mod"], {"gate.x.tests.test_law", "gate.x.tests.test_name"}),
+            (["internal/expr/expr_test.go"], set()),
+        ):
+            with self.subTest(changed=changed):
+                self.assertEqual(testlist.py_readers(sources, data, changed), readers)
+
     def test_changed_packages_and_mapped_tests_are_run(self) -> None:
         m = _map(moves=[{"from": ".", "to": "conformance/scenario", "decls": ["cep_test.TestTwo"]}])
         idmap = testlist.id_map_of([("m.json", m)], [f"go:{CEP}.TestTwo"], before_rev="B")
@@ -1462,6 +1484,18 @@ class X(unittest.TestCase):
         for n in (1, 2):
             with self.subTest(n=n):
                 pass
+"""
+
+
+READS_PY = """import json
+import os
+import unittest
+
+
+class X(unittest.TestCase):
+    def test_one(self):
+        with open(os.path.join(os.path.dirname(__file__), "cases.json"), encoding="utf-8") as f:
+            self.assertTrue(json.load(f)["ok"])
 """
 
 
@@ -1676,6 +1710,30 @@ class MappedAdapter(unittest.TestCase):
         self.commit("rename")
         self.assertEqual(
             self.run_testlist(self.good, "HEAD", "--map", "m.json"), (0, "testlist: 2 Go and 2 Python tests equal\n")
+        )
+
+    def data_change(self, data: str, before: str, after: str) -> tuple[int, str]:
+        """testlist over a Go rename commit that also changes the data file data from before to after; test_x reads
+        gate/x/tests/cases.json and passes while its ok is true, and the commit leaves test_x and its imports alone."""
+        self.write("gate/x/tests/test_x.py", READS_PY)
+        self.write("gate/x/tests/cases.json", '{"ok": true}')
+        self.write(data, before)
+        self.commit("reads")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.write(data, after)
+        self.go_rename('"case one", "case two"')
+        return self.run_testlist(base, "HEAD", "--map", "m.json")
+
+    def test_adapter_a_data_file_the_commit_changes_runs_each_test_that_reads_it(self) -> None:
+        self.assertEqual(
+            self.data_change("gate/x/tests/cases.json", '{"ok": true}', '{"ok": false}'),
+            (2, "testlist: py:gate.x.tests.test_x.X.test_one did not pass at HEAD\n"),
+        )
+
+    def test_adapter_a_data_file_that_no_test_reads_leaves_the_lists_equal(self) -> None:
+        self.assertEqual(
+            self.data_change("gate/y/notes.json", '{"ok": true}', '{"ok": false}'),
+            (0, "testlist: 2 Go and 1 Python tests equal\n"),
         )
 
     def test_adapter_python_move_with_its_map_exits_0(self) -> None:
