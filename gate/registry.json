@@ -562,7 +562,7 @@
         ":(glob)gate/**/*.py",
         ":(glob,exclude)gate/**/testdata/**"
       ],
-      "min_wants": 1,
+      "min_wants": 350,
       "lands_in": "S1.1c-13",
       "exclusive": false,
       "command": [

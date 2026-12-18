@@ -4,7 +4,8 @@ The world holds the gate's code without its tests, the committed list of allowed
 small test package: two support modules, one of which imports the other, and a test module. Each red case adds one file
 that reaches test code, or sets up a module, in one form the rule refuses, and the row is red at T2 with that one line
 as its reason. The green twin reads both support modules by full name and patches a product module, and the row covers
-every file of the world.
+every file of the world. The row runs with a floor of one file, because the registered floor counts the real tree's
+files; with the registered floor the world's scope is red, naming its count.
 """
 
 import json
@@ -47,10 +48,16 @@ class TestReachPlanted(support.DriverTest):
     def exists(self, rel: str) -> bool:
         return os.path.exists(os.path.join(self.world.repo, rel))
 
-    def run_row(self, rel: str, text: str) -> support.Run:
+    def run_row(self, rel: str, text: str, **over: object) -> support.Run:
+        """The registered row, its floor one file unless `over` says otherwise: the registered floor counts the real
+        tree's files, and the world holds the gate's code without its tests."""
         self.world.track(rel, text)
         self.world.commit()
-        return self.world.run(registry=self.world.registry(support.registry_row(ROW)))
+        return self.world.run(registry=self.world.registry({**support.registry_row(ROW), "min_wants": 1, **over}))
+
+    def files(self) -> int:
+        """The world's tracked gate Python files: what the row covers."""
+        return len([p for p in self.world.git("ls-files", "gate").split("\n") if p.endswith(".py")])
 
     def assertNamed(self, text: str, line: int, want: str, rel: str = PLANT) -> None:
         """The row red with exactly one failure line: the plant's."""
@@ -193,5 +200,11 @@ class TestReachPlanted(support.DriverTest):
         )
         run = self.run_row(PLANT, imports + in_test(body))
         self.assertParityPassed(run, JOB)
-        files = len([p for p in self.world.git("ls-files", "gate").split("\n") if p.endswith(".py")])
+        files = self.files()
         self.assertRow(run, JOB, "testreach", True, f"covered {files}")  # the row id literal, as teeth reads a pass
+
+    def test_a_scope_listing_fewer_files_than_the_registered_floor_is_red(self):
+        floor = support.registry_row(ROW)["min_wants"]
+        run = self.run_row(PLANT, in_test("pass"), min_wants=floor)
+        self.assertParityPassed(run, JOB)
+        self.assertRed(run, JOB, ROW, f"covered {self.files()} < min_wants {floor}")
