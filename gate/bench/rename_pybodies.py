@@ -729,10 +729,14 @@ class _Judge:
 
     def _unused(self) -> set[str]:
         """The helpers of the before side's test code that the after side lacks and that nothing which stays, and no
-        listed test, refers to: they go with any map. A class that unittest runs is none."""
+        listed test, refers to: they go with any map. A class that unittest runs is none, nor a member of one that
+        unittest or Python uses by its name alone (a setUp runs for each of its tests though nothing names it)."""
         runs = self.sides.runs(0)
         gone = [e for e in self.sides.everyone[0] if rename_reach.is_judged(e.module) and e.key in self.keyed[0]]
         gone = [e for e in gone if e.names and e.kind != "test" and e.key not in self.keyed[1] and e.key not in runs]
+        gone = [
+            e for e in gone if not (e.owner in runs and any(_is_unittest_name(k.rpartition(".")[2]) for k in e.names))
+        ]
         gone = [e for e in gone if not any(self.sides.reach[1].nodes(name) for name in e.names)]
         if not gone:
             return set()
