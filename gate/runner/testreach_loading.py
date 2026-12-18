@@ -73,10 +73,10 @@ BUILTINS = words(
 ) | {n for n, v in vars(builtins).items() if isinstance(v, type) and issubclass(v, BaseException)}
 # Standard modules whose every function only makes a value, and single functions and classes of others. Each gives what
 # its arguments alone decide, the environment's content, or what the machine is (os.cpu_count, platform.system), the
-# same for every module that asks; and changes nothing. Left out, and so refused: what changes its argument
-# (struct.pack_into, base64.encode) or the process (decimal.setcontext), what asks the moment (uuid.uuid4, time.time),
-# which differs with when a module loads, what reads the file system (READS_FILES below), and what changes as it is
-# drawn from (random.Random), which the module's tests would share.
+# same for every module that asks; and changes nothing. The clock (CLOCKS below) passes too. Left out, and so refused:
+# what changes its argument (struct.pack_into, base64.encode) or the process (decimal.setcontext), what reads the file
+# system (READS_FILES below), and what draws at random (uuid.uuid4, random.random) or changes as it is drawn from
+# (random.Random), which the module's tests would share.
 PURE_MODULES = words(
     "binascii collections dataclasses datetime fractions ipaddress itertools math os.path re textwrap urllib.parse"
 )
@@ -90,6 +90,13 @@ PURE = words(
     "unicodedata.normalize unittest.expectedFailure unittest.mock.patch unittest.mock.patch.dict "
     "unittest.mock.patch.multiple unittest.mock.patch.object unittest.skip unittest.skipIf unittest.skipUnless "
     "uuid.UUID zlib.compress zlib.crc32 zlib.decompress"
+)
+# The clock, in each of its spellings: one rule for all. A read of it changes nothing another test sees, and no test can
+# change it before the modules load, so a test module may read it as it loads. time.sleep waits, and reads nothing.
+CLOCKS = words(
+    "datetime.date.today datetime.datetime.now datetime.datetime.today datetime.datetime.utcnow time.clock_gettime "
+    "time.clock_gettime_ns time.monotonic time.monotonic_ns time.perf_counter time.perf_counter_ns time.process_time "
+    "time.process_time_ns time.thread_time time.thread_time_ns time.time time.time_ns timeit.default_timer"
 )
 # Callables that keep the function they are given and do not call it.
 KEEPS = frozenset(
@@ -149,8 +156,9 @@ WALK_STEPS, WALK_DEPTH = 10_000, 100
 
 
 def _pure(name: str) -> bool:
-    """A standard callable with no effect: listed, of a listed module, or a method above of a class of either."""
-    if name in PURE:
+    """A standard callable with no effect: a clock, one listed, one of a listed module, or a method above of a class
+    listed or of a listed module."""
+    if name in PURE or name in CLOCKS:
         return True
     module = within(name, PURE_MODULES)
     rest = name[len(module) + 1 :] if module else name[len(within(name, PURE)) + 1 :]

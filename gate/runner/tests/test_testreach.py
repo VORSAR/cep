@@ -946,9 +946,8 @@ class Initialisers(Rule):
         self.assertAllowed({name: head + f"X = {call}\n" for name, call in calls.items()})
 
     def test_a_standard_call_that_does_more_than_compute_is_refused(self):
-        """It changes what it is given or what the process holds; its value is the moment's, which differs with when a
-        module loads, so a test moved to another module may read another; or the value changes as it is read, so the
-        tests that draw from it share it."""
+        """It changes what it is given or what the process holds; or the value changes as it is read, so the tests that
+        draw from it share it."""
         calls = (
             "base64.encode(open('a', 'rb'), self)",
             "decimal.getcontext()",
@@ -959,7 +958,6 @@ class Initialisers(Rule):
             "shlex.shlex('a')",
             "struct.Struct('>I').pack_into(X, 0, 1)",
             "struct.pack_into('>I', X, 0, 1)",
-            "time.time()",
             "uuid.uuid4()",
             "zlib.compressobj()",
         )
@@ -969,6 +967,58 @@ class Initialisers(Rule):
             with self.subTest(call):
                 text = f"import {name.partition('.')[0]}\nX = {call}\n"
                 self.assertEach({call: (text, 2, effect("X", why))})
+
+    def test_a_read_of_the_clock_as_the_module_loads_is_allowed(self):
+        """A clock read changes nothing another test sees, and no test can change the clock before modules load: every
+        spelling of it passes, at the top of a module and in a class's body."""
+        clocks = {
+            "datetime.date.today": "import datetime\nX = datetime.date.today()\n",
+            "datetime.datetime.now": "import datetime\nX = datetime.datetime.now(datetime.timezone.utc)\n",
+            "datetime.datetime.today": "import datetime\nX = datetime.datetime.today()\n",
+            "datetime.datetime.utcnow": "import datetime\nX = datetime.datetime.utcnow()\n",
+            "time.clock_gettime": "import time\nX = time.clock_gettime(time.CLOCK_MONOTONIC)\n",
+            "time.clock_gettime_ns": "import time\nX = time.clock_gettime_ns(time.CLOCK_MONOTONIC)\n",
+            "time.monotonic": "import time\nX = time.monotonic()\n",
+            "time.monotonic_ns": "import time\nX = time.monotonic_ns()\n",
+            "time.perf_counter": "import time\nX = time.perf_counter()\n",
+            "time.perf_counter_ns": "import time\nX = time.perf_counter_ns()\n",
+            "time.process_time": "import time\nX = time.process_time()\n",
+            "time.process_time_ns": "import time\nX = time.process_time_ns()\n",
+            "time.thread_time": "import time\nX = time.thread_time()\n",
+            "time.thread_time_ns": "import time\nX = time.thread_time_ns()\n",
+            "time.time": "import time\nX = time.time()\n",
+            "time.time_ns": "import time\nX = time.time_ns()\n",
+            "timeit.default_timer": "import timeit\nX = timeit.default_timer()\n",
+        }
+        spellings = {
+            "from time import time": "from time import time\nX = time()\n",
+            "from time import, aliased": "from time import perf_counter as now\nX = now()\n",
+            "import time, aliased": "import time as t\nX = t.monotonic_ns()\n",
+            "from datetime import datetime": "from datetime import datetime\nX = datetime.now()\n",
+            "from datetime import date, aliased": "from datetime import date as day\nX = day.today()\n",
+            "from timeit import default_timer": "from timeit import default_timer\nX = default_timer()\n",
+            "in an expression": "import time\nX = int(time.time() * 1000) % 7\n",
+        }
+        cases = {**clocks, **spellings}
+        in_class = {f"{name}, in a class": text.replace("X = ", "class K:\n    X = ") for name, text in cases.items()}
+        self.assertAllowed({**cases, **in_class})
+        self.assertEqual(sorted(clocks), sorted(testreach_loading.CLOCKS), "one case for each clock")
+
+    def test_what_draws_at_random_or_waits_as_the_module_loads_stays_refused(self):
+        """What draws at random stays refused, and so does a sleep, which reads no clock but waits."""
+        refused = {
+            "uuid.uuid4()": ("import uuid\nX = uuid.uuid4()\n", "uuid.uuid4"),
+            "random.random()": ("import random\nX = random.random()\n", "random.random"),
+            "random.Random()": ("import random\nX = random.Random()\n", "random.Random"),
+            "time.sleep(1)": ("import time\nX = time.sleep(1)\n", "time.sleep"),
+            "sleep(1), imported": ("from time import sleep\nX = sleep(1)\n", "time.sleep"),
+        }
+        self.assertEach({name: (text, 2, effect("X", why)) for name, (text, why) in refused.items()})
+        in_class = {
+            f"{name}, in a class": (text.replace("X = ", "class K:\n    X = "), 3, effect("X", why))
+            for name, (text, why) in refused.items()
+        }
+        self.assertEach(in_class)
 
     def test_a_read_of_the_file_system_as_the_module_loads_is_refused(self):
         """What files there are, and what they hold, may change with what runs before a module loads, so a test moved to
