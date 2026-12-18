@@ -1652,7 +1652,8 @@ class UnlistedReaderTest(unittest.TestCase):
             with self.subTest(call):
                 code, lines = self._given(call, box, tail)
                 self.assertEqual(code, 1, lines)
-                self.assertIn(f"{MA}.Box.get ({A}:9) may run it: it looks up a name it makes", lines[0])
+                why = "looks up a name it makes on self, which may be a test"
+                self.assertIn(f"{MA}.Box.get ({A}:9) may run it: it {why}", lines[0])
 
     def test_a_changed_helper_no_listed_test_reaches_is_unequal(self) -> None:
         before = PAIR.replace("class OneTest", "def spare():\n    return 1\n\n\nclass OneTest")
@@ -1999,14 +2000,14 @@ class LookUpTest(unittest.TestCase):
         for listed, want in (((one, two), 1), ((one, two, rest), 0)):
             code, lines = _verdict({A: before, **PRODUCT}, {A: after, **PRODUCT}, _changed(*listed))
             self.assertEqual(code, want, lines)
-            self.assertEqual(lines[0].endswith(f"on what may be a test; list {rest}"), bool(want), lines)
+            self.assertEqual(lines[0].endswith(f"on box, which may be a test; list {rest}"), bool(want), lines)
 
     def test_the_refusal_says_who_may_run_the_test_and_what_to_list(self) -> None:
         """A look-up is no use of the test: the line says what was looked up, where, and which tests run it."""
         helper = "    def look(self, name):\n        return getattr(self, name)()\n\n"
         two, set_up = "self.look('test_' + 'one')", "    def setUp(self):\n        getattr(self, 'n' + 'ame', None)\n\n"
         test_one, test_two = f"{MA}.OneTest.test_one", f"py:{MA}.OneTest.test_two"
-        makes = "looks up a name it makes on what may be a test"
+        makes = "looks up a name it makes on self, which may be a test"
         for unlisted, member, why in (
             (
                 "getattr(self, 'test_' + 'one')()",
@@ -2024,12 +2025,75 @@ class LookUpTest(unittest.TestCase):
             (
                 "type(self)('test_' + 'one').run()",
                 "",
-                f"{MA}.OneTest.test_two ({A}:12) may run it: it takes the class of what may be a test",
+                f"{MA}.OneTest.test_two ({A}:12) may run it: it takes the class of self, which may be a test",
             ),
         ):
             with self.subTest(unlisted):
                 code, lines = self._verdict(unlisted, "", member)
                 self.assertEqual((code, lines), (1, [f"renamecheck: {test_one} changes and {why}; list {test_two}"]))
+
+    def test_the_refusal_names_the_object_a_look_up_is_on(self) -> None:
+        """No look-up names the test it may run: the line names the code, the object it looks up on and the tests to
+        list, and the code itself where no unlisted test runs it."""
+        test_one, test_two = f"{MA}.OneTest.test_one", f"py:{MA}.OneTest.test_two"
+        two, set_up = (
+            f"{MA}.OneTest.test_two ({A}:12) may run it: it",
+            f"{MA}.OneTest.setUpClass ({A}:10) may run it: it",
+        )
+        on_self = "looks up a name it makes on self, which may be a test"
+        held = "    @classmethod\n    def setUpClass(cls):\n        {}\n\n"
+        fixture = "class Box:\n    def __init__(self, case):\n        self.kind = type(case)\n\n\n"
+        helper = "def look(case):\n    return getattr(case, 'test_' + 'one')\n\n\n"
+        for unlisted, top, member, why in (
+            ("vars(self)['test_' + 'one'](self)", "", "", f"{two} {on_self}"),
+            ("self.assertIn('x', dir(self))", "", "", f"{two} {on_self}"),
+            ("setattr(self, 'n' + 'ame', 1)", "", "", f"{two} {on_self}"),
+            ("self.__dict__['test_' + 'one'](self)", "", "", f"{two} {on_self}"),
+            (
+                "getattr(type(self), 'test_' + 'one')(self)",
+                "",
+                "",
+                f"{two} looks up a name it makes on type(self), which may be a test",
+            ),
+            ("self.__class__('test_' + 'one').run()", "", "", f"{two} takes the class of self, which may be a test"),
+            (
+                "self.fail()",
+                "",
+                held.format("cls.addClassCleanup(delattr, cls, 'n' + 'ame')"),
+                f"{set_up} looks up a name it makes on cls, which may be a test",
+            ),
+            (
+                "next(map(type, (self,)))('test_' + 'one').run()",
+                "",
+                "",
+                f"{two} takes type, which may give the class of a test",
+            ),
+            (
+                "self.fail()",
+                "",
+                held.format("cls('test_' + 'one').run()"),
+                f"{set_up} takes cls, which may give the class of a test",
+            ),
+            (
+                "self.assertTrue(Box(self))",
+                fixture,
+                "",
+                f"{MA}.Box.__init__ ({A}:9) may run it: it takes the class of case, which may be a test",
+            ),
+            (
+                "self.assertTrue(look(self))",
+                helper,
+                "",
+                f"{MA}.look ({A}:8) may run it: it looks up a name it makes on case, which may be a test",
+            ),
+        ):
+            with self.subTest(unlisted, member=member):
+                code, lines = self._verdict(unlisted, top, member)
+                self.assertEqual((code, lines), (1, [f"renamecheck: {test_one} changes and {why}; list {test_two}"]))
+        look = "    def look(self, name):\n        return getattr(self, name)\n\n"
+        code, lines = self._verdict("self.fail()", "", look)
+        why = f"{MA}.OneTest.look ({A}:9) may run it: it {on_self}; list the tests that run {MA}.OneTest.look"
+        self.assertEqual((code, lines), (1, [f"renamecheck: {test_one} changes and {why}"]))
 
 
 class ClassReadTest(unittest.TestCase):

@@ -1105,7 +1105,7 @@ class _Judge:
         if found.does:
             tests = self._tests_of(side, user)
             listed = ", ".join(tests[:3]) + (f" and {len(tests) - 3} more" if len(tests) > 3 else "")
-            return f"{place} may {does} it: it {found.does}; list {listed or 'every test it changes'}"
+            return f"{place} may {does} it: it {found.does}; list {listed or f'the tests that run {_dotted(user)}'}"
         run = self.sides.unlisted_run(side, user.rpartition(".")[0] if member in SET_UP else user, self.listed[side])
         runs = f", which {run} runs" if run else ""
         if (reader := self.users[side].followed.get(user)) and not run:
