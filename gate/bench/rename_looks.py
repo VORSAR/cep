@@ -37,8 +37,12 @@ LOOKS_UP = ("getattr", "hasattr", "setattr", "delattr")
 CLEANUPS = ("addCleanup", "addClassCleanup")
 STANDARD = frozenset(dir(unittest.TestCase))  # the members unittest gives every test, outside the repository
 
-MAKES = "looks up a name it makes on what may be a test"
-TAKES = "takes the class of what may be a test"
+# What a look-up does, with the source text of the object it looks up on: the look-up names no test, so the text
+# says what it is done on. One with no object to quote, `vars()`, says what that may be.
+MAKES = "looks up a name it makes on {on}, which may be a test"
+TAKES = "takes the class of {on}, which may be a test"
+GIVES = "takes {on}, which may give the class of a test"  # `type` or a class handed on as a value
+UNSEEN = "what may be a test"
 CALLS = "derives from {base}, which may call any member"
 
 
@@ -373,33 +377,38 @@ class Looks:
         looked_at.update(id(arguments[0]) for arguments in cleanups.values())
         for inner in ast.walk(node):
             names: list[str] = []
-            does = MAKES
+            does, on = MAKES, None  # the text of the look-up, and the object it is done on
             match inner:
                 case ast.Attribute(value=value, attr=attr):
                     is_kept = attr in ("__class__", "__init__") and id(inner) in looked_at
                     names = [any_name if attr in hands_out and not is_kept and is_open(value) else attr]
-                    does = TAKES if attr != "__dict__" else MAKES
+                    does, on = TAKES if attr != "__dict__" else MAKES, value
                 case ast.MatchClass(kwd_attrs=attributes):
                     names = attributes
                 case ast.Constant(value=str() as text):
                     names = [name for field in _FIELD.findall(text) for name in _ATTRIBUTE.findall(field)]
                 case ast.Call(func=ast.Name(id="vars" | "dir"), args=arguments):
                     names = [any_name] if not arguments or is_open(arguments[0]) else []
+                    on = arguments[0] if arguments else None
                 case ast.Call(func=ast.Attribute(attr=attr)) if id(inner) in cleanups:
                     arguments = cleanups[id(inner)]
                     spelled = str(arguments[1].value) if isinstance(arguments[1], ast.Constant) else any_name
                     names = [any_name if spelled in hands_out else spelled] if is_open(arguments[0]) else []
+                    on = arguments[0]
                 case ast.Call(func=ast.Name(id="getattr" | "hasattr" | "setattr" | "delattr"), args=arguments):
                     spelled = any_name
                     if len(arguments) > 1 and isinstance(arguments[1], ast.Constant):
                         spelled = str(arguments[1].value)
                     is_test_read = len(arguments) < 2 or is_open(arguments[0])  # fewer where a star fills them
                     names = [any_name if spelled in hands_out else spelled] if is_test_read else []
+                    on = arguments[0] if arguments else None
                 case ast.Call(func=ast.Name(id="type"), args=[value]) if is_test and id(inner) not in looked_at:
-                    names, does = [any_name] if is_open(value) else [], TAKES
+                    names, does, on = [any_name] if is_open(value) else [], TAKES, value
                 case ast.Name(id=name, ctx=ast.Load()) if is_test and id(inner) not in looked_at:
-                    names, does = [any_name] if name in ("type", "__class__", *classes) else [], TAKES
-            for name in names:
+                    names, does, on = [any_name] if name in ("type", "__class__", *classes) else [], GIVES, inner
+            for name in (n for n in names if n not in found):
                 line = getattr(inner, "lineno", getattr(node, "lineno", 1))
-                found.setdefault(name, Read(key, line, does if name in (ANY_NAME, ANY_IN_PRODUCT) else ""))
+                is_any = name in (ANY_NAME, ANY_IN_PRODUCT)  # a spelled name's read says nothing, and quotes nothing
+                said = does.format(on=UNSEEN if on is None else ast.unparse(on)) if is_any else ""
+                found[name] = Read(key, line, said)
         return found
