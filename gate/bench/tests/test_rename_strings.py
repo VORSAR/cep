@@ -21,7 +21,7 @@ RENAMES_NOTHING = (
     ("empty strings", "", "", {}, "renames nothing"),
     ("identical strings, a map", "Old field", "Old field", {"Old": ["New"]}, "renames nothing"),
     (
-        "P-E4: a space added in a path",
+        "a space added after a slash in a path",
         "gate/runner/rows/lawdelta.py",
         "gate/runner/rows/ lawdelta.py",
         {"key": ["finding_key"]},
@@ -41,7 +41,13 @@ REWRAPPED_IS_OK = (
 SPACING_PRESENCE_CHANGED = (
     ("a space removed", "old x, y", "new x,y", OLD_NEW, "text between runs differs"),
     ("a space added", "old x,y", "new x, y", OLD_NEW, "text between runs differs"),
-    ("P-E4 with a rename", "old rows/lawdelta.py", "new rows/ lawdelta.py", OLD_NEW, "text between runs differs"),
+    (
+        "a space added after a slash in a path, beside a rename",
+        "old rows/lawdelta.py",
+        "new rows/ lawdelta.py",
+        OLD_NEW,
+        "text between runs differs",
+    ),
     ("a line break removed", "old +\r\nx", "new +x", OLD_NEW, "text between runs differs"),
     ("a leading space added", "old", " new", OLD_NEW, "text between runs differs"),
     ("a trailing tab removed", "old\t", "new", OLD_NEW, "text between runs differs"),
