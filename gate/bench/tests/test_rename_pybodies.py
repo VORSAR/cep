@@ -2409,6 +2409,19 @@ class GoneClassTest(unittest.TestCase):
                     code, lines = _verdict({A: used}, {A: after.replace(UNLISTED, "self.assertTrue(1)")}, rmap)
                     self.assertEqual(code, 1, lines)
 
+    def test_a_set_up_unittest_ran_for_listed_tests_is_reached_by_them_not_unused(self) -> None:
+        """unittest runs a class's setUp for each of its tests by its name alone: where the setUp goes and only listed
+        tests ran it, they reach it, though nothing names it."""
+        set_up = "    def setUp(self):\n        self.n = 1\n\n"
+        test = "    def test_one(self):\n        self.assertEqual(self.n, 1)\n"
+        before = f"import unittest\n\n\nclass OneTest(unittest.TestCase):\n{set_up}{test}"
+        row = f"class Row(unittest.TestCase):\n{set_up}\n"
+        after = f"import unittest\n\n\n{row}class OneTest(Row):\n{test}"
+        code, lines = _verdict({A: before}, {A: after}, _changed(f"py:{MA}.OneTest.test_one"))
+        self.assertEqual(code, 0, lines)
+        self.assertIn(f"renamecheck: {MA}: OneTest.setUp removed; only listed tests reach it", lines)
+        self.assertNotIn(f"renamecheck: {MA}: OneTest.setUp removed; nothing uses it", lines)
+
 
 class NamedByTextTest(unittest.TestCase):
     """A text names a member of a test where a function that looks members up is given it, or a field of a format does,
