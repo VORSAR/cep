@@ -8,6 +8,7 @@ import ast
 import dataclasses
 import re
 import types
+import unittest
 from collections.abc import Callable, Collection, Container, Iterator, Mapping
 
 from gate.bench import rename_brings, rename_reach, rename_scopes
@@ -29,6 +30,12 @@ HANDS_OUT = frozenset(
 )
 ABOVE = frozenset({"__base__", "__bases__", "__mro__", "mro"})  # read on a class, each gives classes
 TAKES_A_CLASS = frozenset({"assertEqual", "assertIn", "assertIs", "assertIsInstance", "assertIsNot", "assertNotEqual"})
+# The builtins that look one attribute up on the object they are given, by the name they are given after it.
+LOOKS_UP = ("getattr", "hasattr", "setattr", "delattr")
+# What unittest calls later with the arguments it is given after the function: a cleanup that is a builtin of LOOKS_UP
+# looks up the one name it is given, and takes no class.
+CLEANUPS = ("addCleanup", "addClassCleanup")
+STANDARD = frozenset(dir(unittest.TestCase))  # the members unittest gives every test, outside the repository
 
 MAKES = "looks up a name it makes on what may be a test"
 TAKES = "takes the class of what may be a test"
@@ -116,6 +123,28 @@ def local_values(node: ast.AST) -> dict[str, list[ast.expr | None]]:
     return found
 
 
+def spellings(tree: ast.AST) -> dict[str, list[tuple[ast.AST, ast.AST | None]]]:
+    """Each name a module spells, as a name, an attribute, a def or a word of a text, with each place it does and the
+    function around that place (None at the module's or a class's level)."""
+    found: dict[str, list[tuple[ast.AST, ast.AST | None]]] = {}
+
+    def visit(node: ast.AST, around: ast.AST | None) -> None:
+        match node:
+            case ast.Name(id=name) | ast.Attribute(attr=name) | ast.FunctionDef(name=name):
+                found.setdefault(name, []).append((node, around))
+            case ast.AsyncFunctionDef(name=name) | ast.ClassDef(name=name):
+                found.setdefault(name, []).append((node, around))
+            case ast.Constant(value=str() as text):
+                for word in set(re.findall(r"\w+", text)):
+                    found.setdefault(word, []).append((node, around))
+        inner = node if isinstance(node, (*FUNCTIONS, ast.Lambda)) else around
+        for child in ast.iter_child_nodes(node):
+            visit(child, inner)
+
+    visit(tree, None)
+    return found
+
+
 @dataclasses.dataclass(frozen=True)
 class Read:
     """One look-up of a name: the key of the object that makes it, its line, and what it does when it may find any
@@ -165,6 +194,9 @@ class Looks:
                 return all(self.is_apart(module, node, part, seen) for part in parts)
             case ast.Call(func=func):
                 return self._makes_what_is_apart(module, func)
+            case ast.Attribute(value=ast.Attribute(attr=member), attr="__func__") if member in STANDARD:
+                # unittest's method, bound to whatever it is read on, holds a function of unittest's under __func__
+                return not self.is_spelled(member, read_only=True) and not self.is_spelled("__getattribute__")
             case ast.Name() | ast.Attribute():
                 pass
             case _:
@@ -179,6 +211,8 @@ class Looks:
             receiver = self.hierarchy.receiver_class(reference)
             if receiver is not None and values == [None]:
                 return value.id not in seen and self._is_fixture(receiver)
+            if values == [None] and isinstance(node, FUNCTIONS) and value.id not in seen:
+                return self._is_given_apart(node, value.id)
             return value.id not in seen and all(
                 v is not None and self.is_apart(module, node, v, seen | {value.id}) for v in values
             )
@@ -203,6 +237,65 @@ class Looks:
         return self.hierarchy.is_class(cls) and not any(
             f"{owner.module}:{'.'.join((*owner.scope, owner.name))}" in self.tests()
             for owner in self.hierarchy.mro(cls)
+        )
+
+    def _is_attribute_cleanup(self, module: str, call: ast.AST) -> bool:
+        """Whether a node is a call of unittest's cleanup, which no module binds anew, with a builtin of LOOKS_UP and
+        the object and the name that builtin takes, and no star or keyword: `cls.addClassCleanup(delattr, cls, "n")`."""
+        match call:
+            case ast.Call(func=ast.Attribute(attr=attr), args=[ast.Name(id=look) as builtin, _, _, *_], keywords=[]):
+                if attr not in CLEANUPS or look not in LOOKS_UP or any(isinstance(a, ast.Starred) for a in call.args):
+                    return False
+                reference = self.references(module).get(builtin)
+                is_builtin = isinstance(reference, rename_scopes.Unresolved) and reference.kind == "builtin"
+                return is_builtin and not self.is_spelled(attr, read_only=True)
+        return False
+
+    def spelled(self, name: str) -> list[tuple[str, ast.AST, ast.AST | None]]:
+        """Each place any module spells a name, with the module and the function around the place."""
+        modules = sorted(self.hierarchy.index.items())
+        return [(module, *place) for module, m in modules for place in self.cached(m.tree, spellings).get(name, [])]
+
+    def is_spelled(self, name: str, read_only: bool = False) -> bool:
+        """Whether any module spells a name; with read_only, other than as an attribute that is read: what binds it, a
+        name, a def or a text may give it another value."""
+        places = (node for _, node, _ in self.spelled(name))
+        if not read_only:
+            return any(True for _ in places)
+        return any(not (isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load)) for node in places)
+
+    def _is_given_apart(self, function: Function, name: str) -> bool:
+        """Whether a parameter of a function, and no other binding of its name, takes only what is apart: the function
+        is a plain def, without a default for it, that each place spelling its name calls, by its name or as a member
+        of whatever, and each call gives that parameter an argument known to be apart where the call is, every local
+        name there counting as one that may hold a test. A call of a member may give the instance first or not, so
+        both of its arguments that may fill the parameter are asked."""
+        if not isinstance(function, FUNCTIONS) or function.decorator_list:
+            return False
+        arguments = function.args
+        places = [a.arg for a in (*arguments.posonlyargs, *arguments.args)]
+        keyword = name in places[len(arguments.posonlyargs) :] or name in (a.arg for a in arguments.kwonlyargs)
+        defaults = [*zip(reversed(places), reversed(arguments.defaults), strict=False)]
+        defaults += [(a.arg, d) for a, d in zip(arguments.kwonlyargs, arguments.kw_defaults, strict=True) if d]
+        if name in (n for n, _ in defaults) or (name not in places and not keyword):
+            return False
+        place = places.index(name) if name in places else -1
+        calls: list[tuple[str, ast.expr, ast.AST]] = []
+        for module, node, around in self.spelled(function.name):
+            if node is function:
+                continue
+            call = next((c for c in ast.walk(around or ast.Module()) if getattr(c, "func", None) is node), None)
+            if not isinstance(call, ast.Call) or around is None:
+                return False
+            if any(isinstance(a, ast.Starred) for a in call.args) or any(k.arg is None for k in call.keywords):
+                return False
+            shifts = (0, 1) if isinstance(node, ast.Attribute) else (0,)
+            given = [call.args[place - shift] for shift in shifts if 0 <= place - shift < len(call.args)]
+            given += [k.value for k in call.keywords if k.arg == name and keyword]
+            calls += [(module, value, around) for value in given]
+        return all(
+            self.is_apart(module, around, value, frozenset(self.local_values(around)))
+            for module, value, around in calls
         )
 
     def functions(self, module: str, value: ast.expr) -> list[Function]:
@@ -275,6 +368,9 @@ class Looks:
         def is_open(value: ast.expr) -> bool:
             return not is_test or not self.is_apart(module, node, value, frozenset(held))
 
+        # unittest calls a cleanup with what it is given after it: getattr's family looks one name up on it, no class
+        cleanups = {id(c): c.args[1:] for c in ast.walk(node) if is_test and self._is_attribute_cleanup(module, c)}
+        looked_at.update(id(arguments[0]) for arguments in cleanups.values())
         for inner in ast.walk(node):
             names: list[str] = []
             does = MAKES
@@ -289,6 +385,10 @@ class Looks:
                     names = [name for field in _FIELD.findall(text) for name in _ATTRIBUTE.findall(field)]
                 case ast.Call(func=ast.Name(id="vars" | "dir"), args=arguments):
                     names = [any_name] if not arguments or is_open(arguments[0]) else []
+                case ast.Call(func=ast.Attribute(attr=attr)) if id(inner) in cleanups:
+                    arguments = cleanups[id(inner)]
+                    spelled = str(arguments[1].value) if isinstance(arguments[1], ast.Constant) else any_name
+                    names = [any_name if spelled in hands_out else spelled] if is_open(arguments[0]) else []
                 case ast.Call(func=ast.Name(id="getattr" | "hasattr" | "setattr" | "delattr"), args=arguments):
                     spelled = any_name
                     if len(arguments) > 1 and isinstance(arguments[1], ast.Constant):
