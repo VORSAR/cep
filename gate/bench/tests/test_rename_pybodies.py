@@ -2278,6 +2278,88 @@ class GoneClassTest(unittest.TestCase):
         code, lines = _verdict({A: before}, {A: before.replace(gone, "")}, _removed(f"py:{MA}.GoneTest.test_g"))
         self.assertNotEqual(code, 0, lines)
 
+    # what stands above OneTest and only the class that goes uses, with that class
+    GOES = "class GoneTest(unittest.TestCase):\n    def setUp(self):\n        self.n = made()\n\n"
+    TEST = "    def test_g(self):\n        self.assertTrue(self.n)\n"
+    MADE = "def made():\n    return 1\n\n\n"
+    WITH = {
+        "a helper its set-up calls": (MADE, GOES + TEST, ("made",)),
+        "a helper's helper": (
+            MADE.replace("1", "raw()") + "def raw():\n    return 1\n\n\n",
+            GOES + TEST,
+            ("made", "raw"),
+        ),
+        "a base without tests": (
+            "class Base(unittest.TestCase):\n    def setUp(self):\n        self.n = 1\n\n\n",
+            "class GoneTest(Base):\n" + TEST,
+            ("Base", "Base.setUp"),
+        ),
+        "a base and its helper": (
+            MADE + GOES.replace("GoneTest", "Base") + "\n",
+            "class GoneTest(Base):\n" + TEST,
+            ("Base", "Base.setUp", "made"),
+        ),
+        "a mixin": (
+            "class Mix:\n    n = 1\n\n    def ok(self):\n        return self.n\n\n\n",
+            "class GoneTest(Mix, unittest.TestCase):\n" + TEST.replace("self.n", "self.ok()"),
+            ("Mix", "Mix.n", "Mix.ok"),
+        ),
+        "a decorator's value": (
+            "LATER = False\n\n\n",
+            "@unittest.skipIf(LATER, 'later')\nclass GoneTest(unittest.TestCase):\n    n = 1\n\n" + TEST,
+            ("LATER",),
+        ),
+    }
+
+    def _going(self, above: str, gone: str, unlisted: str = UNLISTED) -> tuple[int, list[str]]:
+        """The verdict on the removal of a class with what stands above it, where an unlisted test stays."""
+        before = PAIR.replace("class OneTest", f"{above}class OneTest").replace(UNLISTED, unlisted) + f"\n\n{gone}"
+        after = PAIR.replace(UNLISTED, unlisted)
+        return _verdict({A: before}, {A: after}, _removed(f"py:{MA}.GoneTest.test_g"))
+
+    def test_a_class_goes_with_all_that_only_it_uses(self) -> None:
+        for what, (above, gone, names) in self.WITH.items():
+            with self.subTest(what):
+                code, lines = self._going(above, gone)
+                self.assertEqual(code, 0, lines)
+                for name in names:
+                    self.assertIn(f"renamecheck: removed with py:{MA}.GoneTest.test_g: {MA}.{name}", lines)
+
+    def test_what_a_kept_test_uses_does_not_go_with_the_class(self) -> None:
+        """The kept test would fail as it runs, or pass without the thing: `if "made" in dir(): …`."""
+        for what, (above, gone, names) in self.WITH.items():
+            with self.subTest(what):
+                code, lines = self._going(above, gone, f"self.assertTrue({names[0]})")
+                self.assertEqual(code, 1, lines)
+        heir = "class OtherTest(Base):\n    def test_o(self):\n        self.assertTrue(self.n)\n"
+        above, gone, _ = self.WITH["a base and its helper"]
+        before = f"{PAIR.replace('class OneTest', above + 'class OneTest')}\n\n{gone}\n\n{heir}"
+        after = f"{PAIR}\n\n{heir.replace('Base', 'unittest.TestCase')}"
+        code, lines = _verdict({A: before}, {A: after}, _removed(f"py:{MA}.GoneTest.test_g"))
+        self.assertNotEqual(code, 0, lines)
+
+    def test_a_helper_nothing_uses_goes_with_any_map(self) -> None:
+        """A class that went earlier left it behind, and no test changes as it goes."""
+        one = "    def test_one(self):\n        self.assertTrue(1)\n\n"
+        for above, names in (
+            (self.MADE, ("made",)),
+            (self.MADE.replace("1", "raw()") + "def raw():\n    return 1\n\n\n", ("made", "raw")),
+            ("class Box:\n    n = 1\n\n    def get(self):\n        return Box()\n\n\n", ("Box", "Box.n", "Box.get")),
+        ):
+            before = PAIR.replace("class OneTest", f"{above}class OneTest")
+            for after, rmap in (
+                (PAIR.replace(LISTED, "self.assertTrue(2)"), _changed(f"py:{MA}.OneTest.test_one")),
+                (_without(PAIR, one), _removed(f"py:{MA}.OneTest.test_one")),
+            ):
+                with self.subTest(above=above, after=after):
+                    code, lines = _verdict({A: before}, {A: after}, rmap)
+                    self.assertEqual(code, 0, lines)
+                    for name in names:
+                        self.assertIn(f"renamecheck: {MA}: {name} removed; nothing uses it", lines)
+                    used = before.replace(UNLISTED, f"self.assertTrue({names[-1].partition('.')[0]})")
+                    code, lines = _verdict({A: used}, {A: after.replace(UNLISTED, "self.assertTrue(1)")}, rmap)
+                    self.assertEqual(code, 1, lines)
+
 
 class NamedByTextTest(unittest.TestCase):
     """A text names a member of a test where a function that looks members up is given it, or a field of a format does,
