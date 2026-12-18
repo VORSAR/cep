@@ -235,11 +235,13 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | QC-10 | should-fix | fixed in #100: "a move is refused when the moved test, or a test beside it, sets the environment, the working directory or the standard logger for the whole process" |
 | QC-11 | later | fixed in #100: "the test-order row names the test that writes a file outside its package's directory, one git ignores too" |
 
-**#100, its last blind check** (2026-12-17; OPEN: its report is not in [docs/reviews](../reviews/) yet); no further check follows, by the evening's answer 3:
+**#100, its last blind check** ([QA](../reviews/s1-1c-13-pr100-last-check-qa.md), 2026-12-17); no further check follows, by the evening's answer 3:
 
 | Finding | Severity | End |
 |---|---|---|
-| QD-1 to -9 | not recorded here | OPEN: to be fixed in #100 (the evening's answer 2); waits for its merge. Five of them came with the last rewrite |
+| QD-1 to -5 | blocker | OPEN: to be fixed in #100 (the evening's answer 2); waits for its merge |
+| QD-6 to -8 | should-fix | OPEN: the same |
+| QD-9 | later | OPEN: the same. QD-1, -2, -6 and -9, and QD-3 in part, came with the last rewrite |
 
 **The Python proof and `testlist`** (gate/bench, gate/runner's reach rule; [PR1B](../reviews/s1-1c-13-pr1b-qa.md), [QA92](../reviews/s1-1c-13-pr92-qa.md)):
 
@@ -305,13 +307,15 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | QB99-9 | later | OPEN: to be fixed in #108 (the evening's answer 5); waits for its merge |
 | QB99-10 | later | OPEN: to be fixed in #108 (the evening's answer 4); waits for its merge |
 
-**#108, its blind check** (2026-12-17; OPEN: its report is not in [docs/reviews](../reviews/) yet); no further check follows, by the evening's answer 3:
+**#108, its blind check** ([QA](../reviews/s1-1c-13-pr108-qa.md), with [an addendum](../reviews/s1-1c-13-pr108-addendum-qa.md) run on the pinned Python build, 2026-12-17); no further check follows, by the evening's answer 3:
 
 | Finding | Severity | End |
 |---|---|---|
-| QE-1 to -7 | not recorded here | OPEN: to be fixed in #108 (the evening's answer 1); waits for its merge. Four of them can happen by accident or are new |
+| QE-1, QE-2 | blocker | OPEN: to be fixed in #108 (the evening's answer 1); waits for its merge |
+| QE-3, QE-4 | should-fix | OPEN: the same |
+| QE-5 to -7 | later | OPEN: the same. QE-1, -2, -4 and -5 can happen by accident or are new |
 
-**The last four merges, each blind-checked on 2026-12-17.** OPEN: their reports are not in [docs/reviews](../reviews/) yet. This is what the pull requests' descriptions say:
+**The last four merges, each blind-checked on 2026-12-17** (QA of [#102](../reviews/s1-1c-13-pr102-qa.md), [#106](../reviews/s1-1c-13-pr106-qa.md), [#105](../reviews/s1-1c-13-pr105-qa.md) and [#107](../reviews/s1-1c-13-pr107-qa.md)). This is what the pull requests' descriptions say; each report lists every finding with its severity:
 
 | PR | What the check found | End |
 |---|---|---|
