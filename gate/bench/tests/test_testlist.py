@@ -1265,6 +1265,18 @@ func Test{name}(t *testing.T) {{
 	}}
 }}
 """
+# A test file of package b that declares no test, only the TestMain that runs the package's tests.
+MAIN_ONLY = """package b_test
+
+import (
+	"os"
+	"testing"
+)
+
+func TestMain(m *testing.M) {
+	os.Exit(m.Run())
+}
+"""
 LEANS_ALONE = r"testlist: github\.com/vorsar/cep/a: Test{} fails when it runs alone: exit 1{}, at the {} revision {}"
 MORE = r" \(and [1-9] more above\)"  # the seeds whose order runs TestAaa after the test that needs it
 SUBTEST_PY = """import unittest
@@ -1418,6 +1430,38 @@ class MappedAdapter(unittest.TestCase):
         self.assertEqual(code, 2, out)
         self.assertEqual(out.splitlines()[0], left_out)
         self.assertEqual(out.splitlines()[-1], f"testlist: {left_out}, at the after revision HEAD")
+
+    def move_into_b(self, also: Mapping[str, str]) -> tuple[int, str]:
+        """testlist over a commit moving TestOld from package a to package b, whose test files at the base are
+        b/main_test.go, holding only a TestMain, and those of also."""
+        self.write("b/b.go", "package b\n")
+        self.write("b/main_test.go", MAIN_ONLY)
+        for path, text in also.items():
+            self.write(path, text)
+        self.commit("base")
+        base = self.git("rev-parse", "HEAD").strip()
+        os.remove(os.path.join(self.repo, "a", "a_test.go"))
+        cases = '"case one", "case two"'
+        self.write("b/b_test.go", CASES_TEST.replace("package a", "package b").format(name="Old", cases=cases))
+        move = {"from": "a", "to": "b", "decls": ["a/a.TestOld"]}
+        self.write("m.json", json.dumps({"schema": 2, "commit": "test(b): TestOld moves to b", "moves": [move]}))
+        self.commit("move")
+        return self.run_testlist(base, "HEAD", "--map", "m.json")
+
+    def test_adapter_a_test_file_that_holds_no_test_is_built_where_no_test_of_its_package_runs(self) -> None:
+        # At the base, package b runs no test, and the go tool builds its main_test.go all the same.
+        self.assertEqual(self.move_into_b({}), (0, "testlist: 2 Go and 1 Python tests equal\n"))
+
+    def test_adapter_a_test_file_the_build_leaves_out_is_refused_where_no_test_of_its_package_runs(self) -> None:
+        race = {
+            "b/race_test.go": '//go:build race\n\npackage b\n\nimport "testing"\n\nfunc TestRace(t *testing.T) {}\n'
+        }
+        code, out = self.move_into_b(race)
+        left_out = f"{CEP}/b: this build leaves out b/race_test.go: no test in it runs"
+        base = self.git("rev-parse", "HEAD~1").strip()
+        self.assertEqual(code, 2, out)
+        self.assertEqual(out.splitlines()[0], left_out)
+        self.assertEqual(out.splitlines()[-1], f"testlist: {left_out}, at the before revision {base}")
 
     def test_adapter_test_files_that_are_test_data_or_that_the_commit_leaves_alone_are_not_judged(self) -> None:
         self.write("b/b_test.go", "//go:build race\n\npackage b\n")  # in the base commit: the nightly row's to judge
