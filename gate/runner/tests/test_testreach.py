@@ -77,6 +77,11 @@ def shared(name: str) -> str:
 
 
 STATEMENT = "this statement runs as the module loads; move it into a test or a class's setUp"
+ITERATOR = "holds an iterator, which the first test that reads it uses up; make it a list or a tuple"
+TOO_DEEP = (
+    "the rule follows a changed value through 120 values at most, and this one lies further; it refuses what it "
+    "cannot follow: make the chain shorter"
+)
 
 
 class Rule(unittest.TestCase):
@@ -1588,6 +1593,27 @@ class SharedValues(Rule):
         chain = "".join(f"def f{n}():\n    return f{n + 1}() or f{n + 1}()\n" for n in range(40))
         text = "ROWS = [1]\n" + chain + "def f40():\n    return ROWS\n" + method("f0().append(1)")
         self.assertEqual(self.found({T: HEAD + text}), [f"{T}:87: {shared('ROWS')}"])
+
+    def test_a_chain_longer_than_the_walk_follows_is_refused_at_its_last_step(self):
+        """The walk follows 120 values deep, so a0 = [] is out of its sight: `a1880 or a1880` (`a180 or a180` in the
+        shorter chain) is the value it does not follow, and the rule refuses rather than judge what it cannot see. A
+        walk that went on would end in Python's recursion limit."""
+        faulthandler.dump_traceback_later(60, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        for count, line in ((300, 186), (2000, 1886)):
+            with self.subTest(count=count):
+                lines = ["a0 = []", *(f"a{n + 1} = a{n} or a{n}" for n in range(count)), f"a{count}.append(1)"]
+                found = self.found({T: HEAD + "ROWS = [1]\n" + method("\n".join(lines))})
+                self.assertEqual(found, [f"{T}:{line}: {TOO_DEEP}"])
+
+    def test_a_display_nested_to_the_parsers_limit_is_read_once(self):
+        """Each display holds the next: one that reads the items of each again for every display around it does not
+        end. The iterator at the bottom is the witness that the rule reads that deep."""
+        faulthandler.dump_traceback_later(60, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        for bottom, want in (("", []), ("(x for x in ())", [f"{T}:3: X {ITERATOR}"])):
+            with self.subTest(bottom=bottom):
+                self.assertEqual(self.found({T: HEAD + "X = " + "[" * 150 + bottom + "]" * 150 + "\n"}), want)
 
     def test_a_name_given_back_to_itself_is_still_followed(self):
         for body in ("b = ROWS\na = b\nb = a\n{}.append(1)", "a = ROWS\nb = a\na = b or a\n{}.append(1)"):
