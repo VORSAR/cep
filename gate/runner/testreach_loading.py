@@ -70,11 +70,11 @@ BUILTINS = words(
     "zip"
 ) | {n for n, v in vars(builtins).items() if isinstance(v, type) and issubclass(v, BaseException)}
 # Standard modules whose every function only makes a value, and single functions and classes of others. Each gives what
-# its arguments alone decide, a file's or the environment's content, or what the machine is (os.cpu_count,
-# platform.system), the same for every module that asks; and changes nothing. Left out, and so refused: what changes its
-# argument (struct.pack_into, base64.encode) or the process (decimal.setcontext), what asks the moment (uuid.uuid4,
-# time.time) or what files there are (os.listdir, shutil.which), which differ with when a module loads, and what changes
-# as it is drawn from (random.Random), which the module's tests would share.
+# its arguments alone decide, the environment's content, or what the machine is (os.cpu_count, platform.system), the
+# same for every module that asks; and changes nothing. Left out, and so refused: what changes its argument
+# (struct.pack_into, base64.encode) or the process (decimal.setcontext), what asks the moment (uuid.uuid4, time.time),
+# which differs with when a module loads, what reads the file system (READS_FILES below), and what changes as it is
+# drawn from (random.Random), which the module's tests would share.
 PURE_MODULES = words(
     "binascii collections dataclasses datetime fractions ipaddress itertools math os.path re textwrap urllib.parse"
 )
@@ -84,7 +84,7 @@ PURE = words(
     "hashlib.md5 hashlib.sha1 hashlib.sha256 hashlib.sha384 hashlib.sha512 html.escape html.unescape io.BytesIO "
     "io.StringIO json.dumps json.loads operator.itemgetter os.cpu_count os.environ.get pathlib.Path pathlib.PurePath "
     "pathlib.PurePosixPath platform.system shlex.join shlex.quote shlex.split string.Template struct.Struct "
-    "struct.calcsize struct.pack struct.unpack tomllib.load tomllib.loads types.SimpleNamespace unicodedata.category "
+    "struct.calcsize struct.pack struct.unpack tomllib.loads types.SimpleNamespace unicodedata.category "
     "unicodedata.normalize unittest.expectedFailure unittest.mock.patch unittest.mock.patch.dict "
     "unittest.mock.patch.multiple unittest.mock.patch.object unittest.skip unittest.skipIf unittest.skipUnless "
     "uuid.UUID zlib.compress zlib.crc32 zlib.decompress"
@@ -110,6 +110,20 @@ METHODS = words(
 # Methods that change their object: allowed on a value the same function made.
 ON_OWN = MUTATORS | frozenset({"close", "read", "readline", "readlines", "seek", "write", "writelines", "writestr"})
 OPENS = frozenset({"r", "rb", "rt", "tr", "br"})
+# What reads the file system: what files there are, and what they hold, may change with what runs before a module loads
+# (a product module's import, another process), so a test module may not read it as it loads. os.path's others, and a
+# path's own methods (`parent`, `with_suffix`, `absolute`), only make a path.
+READS_FILES = words(
+    "filecmp.cmp filecmp.dircmp glob.glob glob.iglob json.load linecache.getline os.access os.listdir os.lstat "
+    "os.path.exists os.path.getatime os.path.getctime os.path.getmtime os.path.getsize os.path.isdir os.path.isfile "
+    "os.path.isjunction os.path.islink os.path.ismount os.path.lexists os.path.realpath os.path.samefile os.readlink "
+    "os.scandir os.stat os.walk shutil.which tomllib.load"
+)
+FILE_METHODS = words(  # of a path: Path.resolve reads each link on the way
+    "exists glob group is_dir is_file is_symlink iterdir lstat owner read_bytes read_text readlink resolve rglob "
+    "samefile stat"
+)
+READ_FILES = "reads the file system; read it in a test, setUp or setUpClass, or a function a test calls"
 ARCHIVE = "zipfile.ZipFile"
 MAKERS = frozenset({"copy.deepcopy", "io.BytesIO", "io.StringIO", "json.loads", "tomllib.load", "tomllib.loads"})
 # Standard base classes whose instances are made without an effect.
@@ -324,7 +338,7 @@ class Effects:
                 mode = argument_of(call, 1, "mode")
                 reads = mode is None or (isinstance(mode, ast.Constant) and mode.value in OPENS)
                 reads = reads and not any(k.arg in (None, "opener") for k in call.keywords)
-                return "" if reads else "open for writing"
+                return f"open {READ_FILES}" if reads else "open for writing"
             if func.id not in BUILTINS or (func.id == "type" and len(call.args) != 1):
                 return func.id
             if func.id == "next" and call.args and self.own(scope, call.args[0]) == NOT_OWN:
@@ -340,6 +354,8 @@ class Effects:
             return self.follow(*found)
         if name == ARCHIVE and self._in_memory(scope, call):
             return ""
+        if name in READS_FILES:
+            return f"{name} {READ_FILES}"
         if _pure(name):
             return "" if name in KEEPS else self._given(scope, call, name)
         file, rest = self.tree.module_of(name)
@@ -384,6 +400,8 @@ class Effects:
             return self._given(scope, call, name)
         if name == "replace" and (plain or len(call.args) > 1 or (not call.args and call.keywords)):
             return ""
+        if name in FILE_METHODS:
+            return f"{ast.unparse(func)[:40]}() {READ_FILES}"
         return self._given(scope, call, name) if name in METHODS else f"{ast.unparse(func)[:40]}()"
 
     def _is_text(self, scope: Scope, node: ast.expr, depth: int = 0) -> bool:

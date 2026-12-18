@@ -77,6 +77,7 @@ def shared(name: str) -> str:
 
 
 STATEMENT = "this statement runs as the module loads; move it into a test or a class's setUp"
+READS_FILES = "reads the file system; read it in a test, setUp or setUpClass, or a function a test calls"
 ITERATOR = "holds an iterator, which the first test that reads it uses up; make it a list or a tuple"
 TOO_DEEP = (
     "the rule follows a changed value through 120 values at most, and this one lies further; it refuses what it "
@@ -896,7 +897,7 @@ class Initialisers(Rule):
             "operator.itemgetter": "sorted([(1, 2)], key=operator.itemgetter(1))",
             "os.cpu_count": "os.cpu_count() or 1",
             "os.environ.get": "os.environ.get('X')",
-            "pathlib.Path": "pathlib.Path('x').resolve()",
+            "pathlib.Path": "pathlib.Path('x').with_suffix('.y')",
             "pathlib.PurePath": "pathlib.PurePath('x') / 'y'",
             "pathlib.PurePosixPath": "pathlib.PurePosixPath('x').as_posix()",
             "platform.system": "platform.system() == 'Darwin'",
@@ -908,7 +909,6 @@ class Initialisers(Rule):
             "struct.calcsize": "struct.calcsize('>I')",
             "struct.pack": "struct.pack('>I', 1)",
             "struct.unpack": "struct.unpack('>I', b'abcd')",
-            "tomllib.load": "tomllib.load(open('x', 'rb'))",
             "tomllib.loads": "tomllib.loads('')",
             "types.SimpleNamespace": "types.SimpleNamespace(a=1)",
             "unicodedata.category": "unicodedata.category('a')",
@@ -946,19 +946,17 @@ class Initialisers(Rule):
         self.assertAllowed({name: head + f"X = {call}\n" for name, call in calls.items()})
 
     def test_a_standard_call_that_does_more_than_compute_is_refused(self):
-        """It changes what it is given or what the process holds; its value is the moment's, or the file system's, which
-        what runs before a module loads may change, so a test moved to another module may read another; or the value
-        changes as it is read, so the tests that draw from it share it."""
+        """It changes what it is given or what the process holds; its value is the moment's, which differs with when a
+        module loads, so a test moved to another module may read another; or the value changes as it is read, so the
+        tests that draw from it share it."""
         calls = (
             "base64.encode(open('a', 'rb'), self)",
             "decimal.getcontext()",
             "decimal.setcontext(X)",
             "hashlib.file_digest(open('a', 'rb'), 'md5')",
-            "os.listdir('.')",
             "random.Random(1)",
             "random.random()",
             "shlex.shlex('a')",
-            "shutil.which('go')",
             "struct.Struct('>I').pack_into(X, 0, 1)",
             "struct.pack_into('>I', X, 0, 1)",
             "time.time()",
@@ -972,6 +970,54 @@ class Initialisers(Rule):
                 text = f"import {name.partition('.')[0]}\nX = {call}\n"
                 self.assertEach({call: (text, 2, effect("X", why))})
 
+    def test_a_read_of_the_file_system_as_the_module_loads_is_refused(self):
+        """What files there are, and what they hold, may change with what runs before a module loads, so a test moved to
+        another module may read another; it reads them when it runs."""
+        reads = {  # what X is given -> the read the finding names
+            "open('a').read()": "open",
+            "open('a', 'rb').read()": "open",
+            "tomllib.load(F)": "tomllib.load",
+            "json.load(F)": "json.load",
+            "os.listdir('.')": "os.listdir",
+            "list(os.walk('.'))": "os.walk",
+            "list(os.scandir('.'))": "os.scandir",
+            "os.stat('a').st_size": "os.stat",
+            "os.path.exists('a')": "os.path.exists",
+            "os.path.isfile('a')": "os.path.isfile",
+            "os.path.isdir('a')": "os.path.isdir",
+            "os.path.getsize('a')": "os.path.getsize",
+            "os.path.realpath('a')": "os.path.realpath",
+            "shutil.which('go')": "shutil.which",
+            "glob.glob('*.py')": "glob.glob",
+            "pathlib.Path('a').read_text()": "pathlib.Path('a').read_text()",
+            "pathlib.Path('a').read_bytes()": "pathlib.Path('a').read_bytes()",
+            "pathlib.Path('a').exists()": "pathlib.Path('a').exists()",
+            "pathlib.Path('a').is_file()": "pathlib.Path('a').is_file()",
+            "pathlib.Path('a').resolve()": "pathlib.Path('a').resolve()",
+            "sorted(pathlib.Path('a').glob('*'))": "pathlib.Path('a').glob()",
+            "sorted(pathlib.Path('a').iterdir())": "pathlib.Path('a').iterdir()",
+        }
+        head = "import glob\nimport io\nimport json\nimport os\nimport pathlib\nimport shutil\nimport tomllib\n"
+        head += "F = io.BytesIO(b'')\n"
+        for read, why in reads.items():
+            with self.subTest(read):
+                self.assertEach({read: (head + f"X = {read}\n", 9, effect("X", f"{why} {READS_FILES}"))})
+        followed = "def rows():\n    return open('a').read()\nX = rows()\n"
+        self.assertEach(
+            {"in a function it calls": (followed, 3, effect("X", f"open {READS_FILES} in {PACKAGE}.test_t.rows"))}
+        )
+        self.assertAllowed(
+            {
+                "in a test": "import pathlib\n" + method("pathlib.Path('a').read_text()\nopen('a').read()"),
+                "in setUpClass": (
+                    "class K(unittest.TestCase):\n    @classmethod\n    def setUpClass(cls):\n"
+                    "        cls.text = open('a').read()\n"
+                ),
+                "a path made, not read": "import os\nimport pathlib\nP = pathlib.Path(__file__).parent / 'a'\n"
+                "Q = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'a')\n",
+            }
+        )
+
     def test_a_value_made_in_place_is_allowed(self):
         self.assertAllowed(
             {
@@ -982,8 +1028,8 @@ class Initialisers(Rule):
                     "import copy\ndef f(d):\n    new = copy.deepcopy(d)\n    new['a']['b'] = 1\n    return new\n"
                     "X = f({'a': {}})\n"
                 ),
-                "a file read": (
-                    "def f():\n    with open('x', encoding='utf-8') as h:\n        return h.read()\nX = f()\n"
+                "a stream read": (
+                    "import io\ndef f():\n    with io.StringIO('x') as h:\n        return h.read()\nX = f()\n"
                 ),
                 "an archive in memory": (
                     "import io, zipfile\ndef f():\n    b = io.BytesIO()\n    with zipfile.ZipFile(b, 'w') as z:\n"
@@ -1507,14 +1553,14 @@ class SharedValues(Rule):
         def used_up(name: str) -> str:
             return f"{name} holds an iterator, which the first test that reads it uses up; make it a list or a tuple"
 
-        head = "import itertools\nimport pathlib\ndef rows():\n    yield 1\n"
+        head = "import itertools\nimport re\ndef rows():\n    yield 1\n"
         values = (
             "iter([1])",
             "(n for n in 'ab')",
             "map(str, 'ab')",
             "zip('ab', 'cd')",
             "itertools.count()",
-            "pathlib.Path('x').glob('*.py')",
+            "re.finditer('a', 'ab')",
             "rows()",
             "[rows(), 1]",
             "{'a': reversed('ab')}",
@@ -2095,7 +2141,7 @@ class Allowed(Rule):
                 "a name deleted": "X = 1\ndel X\n",
                 "an imported module's name deleted": "import sys\ndel sys, unittest\n",
                 "the file's directory": "import os\nR = os.path.dirname(os.path.abspath(__file__))\n",
-                "the file's directory by pathlib": "import pathlib\nR = pathlib.Path(__file__).resolve().parents[2]\n",
+                "the file's directory by pathlib": "import pathlib\nR = pathlib.Path(__file__).absolute().parents[2]\n",
                 "constants": "A, B = 1, 2\nA += 1\nX: int = 3\nY: int\nR = frozenset({1})\ntype Z = int\n",
                 "a class body": (
                     'class K:\n    """Doc."""\n\n    X = 1\n    Y: int\n\n    class L:\n        pass\n\n'
