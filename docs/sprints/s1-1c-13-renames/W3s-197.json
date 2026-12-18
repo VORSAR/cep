@@ -1,0 +1,12 @@
+{
+  "schema": 2,
+  "commit": "test(inmemory): t0, a copy of fcT0 that nothing read, merges into fcT0",
+  "merges": [
+    {
+      "keep": "io/inmemory/inmemory_test.fcT0",
+      "drop": [
+        "io/inmemory/inmemory_test.t0"
+      ]
+    }
+  ]
+}
