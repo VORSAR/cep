@@ -843,9 +843,26 @@ class _Judge:
             return why
         if unittest_reads := sorted(n for n in bound if n in UNITTEST_NAMES or n.startswith("_")):
             return f"it binds {', '.join(unittest_reads)}, which unittest may read"
+        if why := self._binding_runs(element.owner, bound):
+            return why
         for side in (0, 1):
             if why := self._reader_of(side, element, set(bound)):
                 return why
+        return ""
+
+    def _binding_runs(self, owner: str, bound: list[str]) -> str:
+        """What may run as the set-up binds a name on an instance or the class, as a line; "" for nothing: a class of
+        the family that binds the name itself (a property, a descriptor) or a hook on binding, or is made by a
+        metaclass or with keywords."""
+        family = set(self.sides.bases(0, owner)) | self.sides.heirs(0).get(owner, set())
+        hooks = ("__setattr__", "__delattr__", "__getattr__", "__getattribute__", "__slots__")
+        for cls in sorted(family):
+            for name in (*sorted(set(bound)), *hooks):
+                if f"{cls}.{name}" in self.keyed[0]:
+                    return f"{_dotted(cls)}.{name} is bound by a class it binds on, and binding may run it"
+            for node in self.sides.reach[0].nodes(cls):
+                if isinstance(node, ast.ClassDef) and node.keywords:
+                    return f"{_dotted(cls)} is made with {ast.unparse(node.keywords[0])}"
         return ""
 
     def _binds_only(self, module: str, body: list[ast.stmt], me: str, bound: list[str], depth: int) -> str:
