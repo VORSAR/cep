@@ -28,6 +28,7 @@ FINDERS_ALLOWED = (
     "importlib.machinery.ModuleSpec",
     "importlib.util.module_from_spec",
     "importlib.util.spec_from_loader",
+    "timeit.default_timer",  # the clock time.perf_counter
 )
 # Modules with a lookup among ordinary names: refused as a value, and their private names refused.
 HOLDERS = frozenset({"builtins", "operator", "sys", "unittest", "unittest.mock"})
