@@ -963,6 +963,89 @@ def _occurs(node: ast.AST, name: str) -> bool:
     return any(getattr(node, field, None) == name for field in ("id", "arg", "name", "rest"))
 
 
+FUNCTION_SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+TYPE_PARAMS = (ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)
+
+
+def _function_parts(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda) -> tuple[list[ast.arg], list[ast.AST]]:
+    """What of a function is its own scope's: its parameters and its body, not its decorators, defaults or annotations,
+    which are read in the scope around it; (parameters, body)."""
+    params = [*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs, node.args.vararg, node.args.kwarg]
+    body = node.body if isinstance(node.body, list) else [node.body]
+    return [p for p in params if p is not None], body
+
+
+def _around(node: ast.AST) -> list[ast.AST]:
+    """What of a nested function, lambda or class runs in the scope around it: its decorators, defaults and bases. A
+    comprehension's variables are its own, so none of it is (a walrus in it would bind around it; leaving it out only
+    finds fewer bindings)."""
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+        defaults = [*node.args.defaults, *(d for d in node.args.kw_defaults if d is not None)]
+        return [*getattr(node, "decorator_list", []), *defaults]
+    if isinstance(node, ast.ClassDef):
+        return [*node.decorator_list, *node.bases, *node.keywords]
+    return []
+
+
+def _own_scope(parts: list[ast.AST]) -> Iterator[ast.AST]:
+    """The nodes of one scope's own code from its parts on: a nested function, lambda or class shows only its name
+    and what runs around it, a comprehension and a type parameter nothing."""
+    stack = list(parts)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, (*COMPREHENSIONS, *TYPE_PARAMS)):
+            continue
+        yield node
+        if isinstance(node, (*FUNCTION_SCOPES, ast.ClassDef)):
+            stack += _around(node)
+        else:
+            stack += ast.iter_child_nodes(node)
+
+
+def _declares(parts: list[ast.AST], name: str) -> bool:
+    return any(isinstance(n, (ast.Global, ast.Nonlocal)) and name in n.names for n in _own_scope(parts))
+
+
+def _binds(parts: list[ast.AST], name: str) -> bool:
+    """Whether a scope's own code binds name: an assignment, a def or class, an import, a loop's, a with's, an
+    except's or a pattern's target, or a del."""
+    for node in _own_scope(parts):
+        if isinstance(node, ast.alias) and (node.asname or node.name).partition(".")[0] == name:
+            return True
+        is_read = isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)
+        if _occurs(node, name) and not is_read and not isinstance(node, (ast.Global, ast.Nonlocal)):
+            return True
+    return False
+
+
+def _functions_own(tree: ast.Module, name: str) -> set[int]:
+    """The nodes (by id) where name is a function's own local, never the module's: the parameters and body of each
+    function or lambda that binds it and declares it neither global nor nonlocal, with what is nested in them, but a
+    nested function or class that declares it global."""
+    own: set[int] = set()
+    for function in ast.walk(tree):
+        if not isinstance(function, FUNCTION_SCOPES):
+            continue
+        params, body = _function_parts(function)
+        if _declares(body, name) or not (any(p.arg == name for p in params) or _binds(body, name)):
+            continue
+        own.update(id(p) for p in params)  # a parameter's annotation is read around the function
+        stack = list(body)
+        while stack:
+            node = stack.pop()
+            if isinstance(node, DEFINITIONS) and any(
+                isinstance(n, ast.Global) and name in n.names for n in _own_scope(node.body)
+            ):
+                # its body reads and binds the module's name; what runs around it is still the function's
+                stack += _around(node)
+                own.add(id(node))
+                continue
+            own.add(id(node))
+            stack += ast.iter_child_nodes(node)
+    return own
+
+
 def _changed_regions(sides: _Sides, module: str, changed: Collection[str]) -> set[int]:
     """The nodes (by id) of a module's after side that lie in a changed body: a listed test or a function the proof
     accepts as changed with them, or the header of an accepted class. A module-level or class-level statement is never
@@ -997,16 +1080,16 @@ def _added_imports(
     def only_changed_bodies_read(name: str, statement: ast.Import | ast.ImportFrom) -> bool:
         """Whether name is read, and only read, only in changed bodies: a body that binds it again (an assignment, a
         parameter, a def or class, an import, a comprehension or except target, a global) would read its own binding,
-        leaving the module's import unread."""
-        own = {id(alias) for alias in statement.names}
+        leaving the module's import unread. Where a function binds it as its own local, what that function
+        holds reads and binds the local, never the import, so it is no occurrence."""
+        own = {id(alias) for alias in statement.names} | _functions_own(tree, name)
         found = [
             node
             for node in ast.walk(tree)
-            if _occurs(node, name)
-            or (
-                isinstance(node, ast.alias)
-                and id(node) not in own
-                and (node.asname or node.name).partition(".")[0] == name
+            if id(node) not in own
+            and (
+                _occurs(node, name)
+                or (isinstance(node, ast.alias) and (node.asname or node.name).partition(".")[0] == name)
             )
         ]
         reads = [node for node in found if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)]

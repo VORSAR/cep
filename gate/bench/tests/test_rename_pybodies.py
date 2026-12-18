@@ -864,6 +864,55 @@ class AddedImportTest(unittest.TestCase):
         code, lines = _verdict({A: BODY}, {A: after}, _changed(f"py:{MA}.OneTest.test_two"))
         self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 1 differs"]))
 
+    # only_one, or Fake.write, binding os itself in an unchanged body: (what it was, what it is)
+    ONLY_ONE = "def only_one(x):\n    return x + 1\n"
+    OWN_OS = {
+        "an assignment": (ONLY_ONE, "def only_one(x):\n    os = x\n    return os + 1\n"),
+        "a parameter": (ONLY_ONE, "def only_one(os):\n    return os + 1\n"),
+        "an import": (ONLY_ONE, "def only_one(x):\n    import os\n\n    return x + 1 + 0 * len(os.sep)\n"),
+        "a loop's target": (ONLY_ONE, "def only_one(x):\n    for os in [x]:\n        return os + 1\n"),
+        "a method's local": ("        return x\n", "        os = x\n        return os\n"),
+        "a nested function reading it": (
+            ONLY_ONE,
+            "def only_one(x):\n    os = x\n\n    def inner():\n        return os + 1\n\n    return inner()\n",
+        ),
+    }
+    # the same function binding os too, where the module's os is still read outside every changed body (a global
+    # statement, which would bind the module's, the reach rule refuses before)
+    MODULE_OS = {
+        "a default value": "def only_one(x, sep=os.sep):\n    os = x\n    return os + 1\n",
+        "a return annotation": "def only_one(x) -> os.PathLike:\n    os = x\n    return os + 1\n",
+        "a parameter's annotation": "def only_one(x: os.PathLike):\n    os = x\n    return os + 1\n",
+        "a comprehension's target": "def only_one(x):\n    return [os for os in [x]][0] + len(os.sep)\n",
+    }
+
+    def test_body_change_adding_an_import_another_functions_own_local_shares_is_equal(self) -> None:
+        """A function that binds the name in its own body reads its own local there, and a function nested in it reads
+        that local too: neither reads the module's import."""
+        for what, (old, new) in self.OWN_OS.items():
+            with self.subTest(what):
+                before = BODY.replace(old, new)
+                after = before.replace("import unittest\n", "import os\nimport unittest\n").replace(
+                    TWO_READS, "self.assertTrue(os.sep)"
+                )
+                code, lines = _verdict({A: before}, {A: after}, _changed(f"py:{MA}.OneTest.test_two"))
+                self.assertEqual(code, 0, lines)
+                self.assertIn(OS_ADDED, lines)
+
+    def test_body_change_adding_an_import_an_unchanged_function_binding_it_also_reads_or_binds_is_unequal(
+        self,
+    ) -> None:
+        """A default value and an annotation are read outside the function's body, and a comprehension's target is the
+        comprehension's own, so the function reads the module's name."""
+        for what, new in self.MODULE_OS.items():
+            with self.subTest(what):
+                before = BODY.replace(self.ONLY_ONE, new)
+                after = before.replace("import unittest\n", "import os\nimport unittest\n").replace(
+                    TWO_READS, "self.assertTrue(os.sep)"
+                )
+                code, lines = _verdict({A: before}, {A: after}, _changed(f"py:{MA}.OneTest.test_two"))
+                self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 1 differs"]))
+
 
 SUPPORT = "def is_valid(x):\n    return x == 5\n"
 USES_A = (
