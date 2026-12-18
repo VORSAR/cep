@@ -2532,6 +2532,19 @@ class SetUpRemovalTest(unittest.TestCase):
         sub = "\n\nclass SubTest(OneTest):\n    def test_s(self):\n        self.assertTrue(self.x)\n"
         self._refused(_set_up_gone(SET_X, below=sub), "OneTest.setUp", f"{MA}.SubTest.test_s reads x")
 
+    def test_a_set_up_another_modules_test_runs_by_hand_and_reads_is_refused(self) -> None:
+        other = (
+            "import unittest\n\nfrom gate.zz.tests import test_a\n\n\nclass OtherTest(unittest.TestCase):\n"
+            "    def test_o(self):\n        t = test_a.OneTest('test_two')\n        t.setUp()\n"
+            "        self.assertEqual(t.x, 1)\n"
+        )
+        one = "    def test_one(self):\n        self.assertTrue(self.x)\n\n"
+        cls = f"class OneTest(unittest.TestCase):\n{SET_X}{one}    def test_two(self):\n        self.assertTrue(1)\n"
+        before = {A: f"import unittest\n\n\n{cls}", B: other}
+        after = {A: before[A].replace(SET_X, "").replace(one, ""), B: other}
+        got = _verdict(before, after, _removed(f"py:{MA}.OneTest.test_one"))
+        self._refused(got, "OneTest.setUp", f"{MB}.OtherTest.test_o reads x")
+
     def test_a_set_up_class_binding_what_a_class_method_reads_is_refused(self) -> None:
         kept = "    @classmethod\n    def value(cls):\n        return cls.x\n\n"
         set_up = f"    @classmethod\n    def setUpClass(cls):\n        cls.x = 1\n\n{kept}"

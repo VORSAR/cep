@@ -902,15 +902,19 @@ class _Judge:
         return ""
 
     def _reader_of(self, side: int, element: _Element, bound: set[str]) -> str:
-        """The first element of the class's bases and heirs, or of what they reach, that reads or deletes a name the
-        set-up bound, by an attribute of any value, with the line; "" for none. The removed set-up and listed tests do
-        not count: a listed test may change."""
+        """The first element of the class's bases and heirs, of what refers to one of them, or of what they reach,
+        that reads or deletes a name the set-up bound, by an attribute of any value, names it in a string or looks
+        names up, with the line; "" for none. The removed set-up and listed tests do not count: a listed test may
+        change."""
         family = set(self.sides.bases(side, element.owner)) | self.sides.heirs(side).get(element.owner, set())
         skip = {element.key} | self.listed[side]
         everyone = self.sides.everyone[side]
-        roots = [e for e in everyone if (e.key in family or e.owner in family) and e.key not in skip]
-        reached = self.sides.reach[side].from_keys((), [(e.module, part) for e in roots for part in e.parts()])
-        users = [e for e in everyone if e.key not in skip and (e in roots or reached.intersection(e.names))]
+        reach = self.sides.reach[side]
+        refers = {id(e) for e in everyone if any(t in family for p in e.parts() for t, _ in reach.direct(e.module, p))}
+        roots = [e for e in everyone if (e.key in family or e.owner in family or id(e) in refers) and e.key not in skip]
+        reached = reach.from_keys((), [(e.module, part) for e in roots for part in e.parts()])
+        rooted = {id(e) for e in roots}
+        users = [e for e in everyone if e.key not in skip and (id(e) in rooted or reached.intersection(e.names))]
         words = re.compile("|".join(rf"\b{re.escape(name)}\b" for name in sorted(bound))) if bound else None
         for user in sorted(users, key=lambda e: (e.module, e.node.lineno)):
             for part in user.parts():
