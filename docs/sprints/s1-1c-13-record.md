@@ -46,6 +46,8 @@ The full plan is [s1-1c-13-plan-check.md](s1-1c-13-plan-check.md) (v2), drafted 
 
 **The proof tools' last findings and where they stop — the owner, 2026-12-17, in the evening** ([decisions](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), the paragraph of that name; nine answers, four as recommended): **QE-1 to -7 fixed in #108, QD-1 to -9 in #100 (≠ R)**; after that no more blind checks of the two tools: each is finished when every case the checkers found is judged right and every real commit passes, 249 for Go and 187 for Python; **the about fifteen older findings on the tools are fixed now too, also those that only contrived code reaches (≠ R, two answers)**; QAL2-10 and ARCH-P-14 closed; R1 to R6, QA94-4 and QA92-11 go to S1.1c-15, with the lost stop (R6) a known issue until then; QA-L-4 fixed by calling every entry point in one order and in the reverse; ARCH-P-8 to -13 go to S1.1c-15; **QA-P-2's two plants reworked (≠ R)**.
 
+**The order after this sprint, the list of 106 and two last changes — the owner, 2026-12-17, later in the evening** ([decisions](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), the paragraph of that name; four answers, one as recommended): S1.1c-16, the CI sprint, runs before S4.1; **every later sprint picks from the list of 106 too, not only the S4.x sprints (≠ R)**; **`TestHandleReachesNoModel` is completed before this sprint closes (≠ R)**; **the 'P-E4' case labels are renamed in #100 and #108 (≠ R)**. Left for S1.1c-16's plan check: which Linux jobs stay on GitHub's `linux-amd64` machines (proposed: `test` and `determinism`).
+
 **Outside the sprint, at G1's close (2026-12-05):** the 15 `golangci-lint` entries of `tools/allowlists/vulns.json` (expiry 2026-12-14) are not renewed now; upstream's latest release is still v2.15.0.
 
 **At G0 — 2026-12-04:** the marker commit 579511a3; main's CI green on #81's merge 6072b817 (the owner's report).
@@ -409,12 +411,12 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 | ARCH-G-9: `TestFromPlanCarriesNoBlocks` belongs in runtime; the proof reads its `"."` as the package's directory | S1.1c-15 |
 | `fragment_test.go`'s split by topic and the merge of `incidentRe` into `arrowBeforeAbsencePattern`; `fragment_research_test.go`'s rename | S1.1c-15 |
 | The stale `t0` in `io/inmemory`: #100 lets the proof accept its removal | OPEN: waits for #100's merge |
-| `tools/astequal/tokenrule_test.go`'s case labels (`P-E4 …`); `docs/language/checks/test_semantics.py`'s were done in #102, 842bcf27 | OPEN: waits for a sprint to be named |
+| `tools/astequal/tokenrule_test.go`'s case labels (`P-E4 …`) and `gate/bench/tests/test_rename_strings.py`'s; `docs/language/checks/test_semantics.py`'s were done in #102, 842bcf27 | OPEN: renamed in #100 and #108, before the sprint closes (owner, 2026-12-17, later in the evening) |
 | ARCH-G-13 to -21, QA-G-7 to -10, QA-P-7 | S1.1c-15 |
 | ARCH-P-8 to -13, or what is left of them: weak names and copied helpers in the gate's Python tests | S1.1c-15 (owner, 2026-12-17) |
-| The summary job stays red when only a run's failed jobs are run again | the small sprint for the Linux jobs (owner, 2026-12-17) |
-| The 106 survey findings rated later that have no end ([list](s1-1c-13-findings.md)) | every S4.x sprint picks from them until the list is empty, those of the directories it touches first (owner, 2026-12-17) |
-| `TestHandleReachesNoModel`'s walk stops at the runtime's app list, behind an atomic pointer, so nothing in it is checked (#103's description; older than the sprint) | OPEN: waits for its backlog row |
+| The summary job stays red when only a run's failed jobs are run again | S1.1c-16, the small sprint for the Linux jobs, before S4.1 (owner, 2026-12-17) |
+| The 106 survey findings rated later that have no end ([list](s1-1c-13-findings.md)) | every sprint from S4.1 on picks from them until the list is empty, those of the directories it touches first (owner, 2026-12-17; after S4.2 too, by the answers later that evening) |
+| `TestHandleReachesNoModel`'s walk stops at the runtime's app list, behind an atomic pointer, so nothing in it is checked (#103's description; older than the sprint) | OPEN: completed before the sprint closes (owner, 2026-12-17, later in the evening) |
 | `PAST_SITES` in `gate/bench/rename_reach.py` (#99) | OPEN: deleted at this close-out, after the last Python commit is re-proven |
 
 **Names the proof refused, kept as they are** ([owner, 2026-12-07](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built): a refused rename goes to S1.1c-15). Each was looked up on `main` @ 9d299dbb. The owner changed this on [2026-12-16](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built) for the names that tell history: they are renamed by hand, and the naming rule finds none of the names below.
