@@ -12,7 +12,8 @@ its method's new name, an inherited run the new name of the method it inherits, 
 inherited runs are dropped, and a changed test's listed successors replace it (id_map_of, compare_ids,
 successor_findings). Then the
 touched tests run at both sides for their subtests (each Go package holding a changed test file or a mapped test,
-each Python test module that changed, holds a mapped test or imports a changed module): a test failing or skipped at
+each Python test module that changed, holds a mapped test, imports a changed module, or may read a changed file as data
+(py_readers), or imports a module that may): a test failing or skipped at
 either side is exit 2, a subtest lost or gained outside the changed tests is exit 1, and gate/timing.json's and
 gate/nets.json's ids are judged under the map. Each of those Go packages also runs as the nightly test-order row runs
 it (gate/runner/testorder.py), at both sides: every test alone, and the package shuffled with the row's seeds. A test
@@ -1165,21 +1166,63 @@ def ensure_order_free(wt: str, rev: str, side: str, dirs: Sequence[str], go_ids:
         )
 
 
+# A module that calls one of these lists a directory, so it reads files it never names.
+_LISTS_A_DIRECTORY = ("walk(", "listdir(", "scandir(", "glob(", "iterdir(", "ls-files", "ls-tree")
+# What stands on either side of a path's part inside a string: a quote or a path separator.
+_PART_EDGE = r"[\"'/\\]"
+
+
+def _named_in_a_string(name: str) -> re.Pattern[str]:
+    """name as a whole part of a path inside a string: a quote or a path separator on each side."""
+    return re.compile(_PART_EDGE + re.escape(name) + _PART_EDGE)
+
+
+def py_readers(sources: Mapping[str, str], data: Mapping[str, str], changed: Collection[str]) -> set[str]:
+    """The modules of sources (dotted name onto text) that may read one of the changed files as data: each that names,
+    inside a string, the file's name or its directory's (a path joined from parts, a name built at run time under a
+    named directory), and each that lists directories and names, inside a string, a directory on the file's path. A
+    changed file that one of the gate's data files names (data: path onto text) counts as that data file too, since
+    what reads a data file reads the files it names: gate/law.json lists the files the law row reads."""
+    paths, todo = set(changed), list(changed)
+    while todo:
+        named = _named_in_a_string(todo.pop())
+        for d in sorted(data.keys() - paths):
+            if named.search(data[d]):
+                paths.add(d)
+                todo.append(d)
+    lists = {m for m, text in sources.items() if any(call in text for call in _LISTS_A_DIRECTORY)}
+    readers: set[str] = set()
+    for p in sorted(paths):
+        *dirs, base = p.split("/")
+        near = [_named_in_a_string(n) for n in (base, *dirs[-1:])]
+        far = [_named_in_a_string(n) for n in dirs]
+        for module, text in sources.items():
+            if any(n.search(text) for n in near) or (module in lists and any(n.search(text) for n in far)):
+                readers.add(module)
+    return readers
+
+
 def py_elements_at(wt: str, rev: str, changed: Sequence[str], idmap: IdMap, py_ids: Collection[str]) -> list[Element]:
     """The elements of a run of each Python test module at this side that the commit changes, that imports a changed
-    module directly or through others, or that holds a mapped test; a failed test is a Failure."""
-    listed = gorun.run(["git", "ls-files", "-z", "--", "*.py"], cwd=wt, timeout_s=GIT_TIMEOUT_S)
+    module directly or through others, that holds a mapped test, or that may read a changed file (py_readers) or
+    imports a module that may; a failed test is a Failure."""
+    listed = gorun.run(["git", "ls-files", "-z", "--", "*.py", "gate/*.json"], cwd=wt, timeout_s=GIT_TIMEOUT_S)
     if listed.exit != 0 or listed.timed_out:
         raise Failure(f"git ls-files at {rev}: exit {listed.exit}: {_first_output_line(listed)}")
-    sources = {}
+    sources, data = {}, {}
     for path in (p for p in listed.stdout.split("\0") if p):
         with open(os.path.join(wt, path), "rb") as f:
-            sources[path.removesuffix(".py").replace("/", ".")] = f.read().decode("utf-8", errors="replace")
+            text = f.read().decode("utf-8", errors="replace")
+        if path.endswith(".py"):
+            sources[path.removesuffix(".py").replace("/", ".")] = text
+        elif path.count("/") == 1:  # the gate's own data files, gate/<name>.json
+            data[path] = text
     mapped = [*(i for pair in idmap.renamed.items() for i in pair), *idmap.removed, *idmap.changed]
     starts = {p.removesuffix(".py").replace("/", ".") for p in changed if p.endswith(".py")}
     starts |= {i.removeprefix("py:").rsplit(".", 2)[0] for i in mapped if i.startswith("py:")}
     tests = {i.removeprefix("py:").rsplit(".", 2)[0] for i in py_ids}
-    modules = sorted(py_importers(sources, starts & sources.keys()) | starts & tests)
+    reach = (starts & sources.keys()) | py_readers(sources, data, changed)
+    modules = sorted(py_importers(sources, reach) | starts & tests)
     modules = [m for m in modules if m in tests]
     if not modules:
         return []
