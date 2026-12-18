@@ -122,6 +122,11 @@ func (r *Runtime) appList() []*appState {
 	return nil
 }
 
+// AppListForTest is appList's snapshot as an opaque value, and exists only for the facade's test that walks everything
+// a runtime holds: the list sits behind an atomic pointer, which reflection reads only by unsafe means, so the test
+// reads it here instead. Nothing else calls it.
+func (r *Runtime) AppListForTest() any { return r.appList() }
+
 // write applies one table write in intake order, shared by the router and Sync.
 func (a *appState) write(tableID int, op TableOp, rows [][]event.Value) error {
 	if a.app.Tables == nil || tableID < 0 || tableID >= a.app.Tables.Len() {
