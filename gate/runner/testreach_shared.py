@@ -6,6 +6,7 @@ step into a value is an attribute's name, or ITEM for an item; what makes a new 
 `.copy()`) ends the walk for the collection and not for an item of it."""
 
 import ast
+import contextlib
 import dataclasses
 from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
@@ -79,6 +80,11 @@ ITEM = ""
 PUT = ("<",)  # in place of a way: the value is itself an item of the object, as an argument is of `*rows`
 INSIDE = (">",)  # at the end of a way through a collection: the item it leads to, or one inside that
 DEEPEST = 4  # steps kept of a way into a value; those beyond say nothing more
+WALK = 120  # calls of the walk one inside another at most: deeper, Python's own limit would end it
+TOO_FAR = (
+    f"the rule follows a changed value through {WALK} values at most, and this one lies further; it refuses what it "
+    "cannot follow: make the chain shorter"
+)
 CLASS_SET_UP = frozenset({"setUpClass", "tearDownClass"})  # run once, for the class: what they set is their work
 INSTANCE_SET_UP = frozenset({"__init__", "__post_init__", "asyncSetUp", "setUp"})  # run before each test, or first
 SET_UPS = INSTANCE_SET_UP | CLASS_SET_UP | {"asyncTearDown", "tearDown"}
@@ -206,6 +212,19 @@ def _past(way: Way) -> Way:
     return way if way[0] != ITEM else way[1:] or INSIDE
 
 
+def _stripped(node: ast.expr, way: Way) -> tuple[ast.expr | None, Way]:
+    """(the value an expression is a part of, the way from it to the part); None for `rows[:]`, a new list of the
+    same items."""
+    while isinstance(node, (ast.Attribute, ast.Subscript)) and not _is_class(node):
+        if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Slice):
+            if not way:
+                return None, way
+        else:
+            way = (node.attr if isinstance(node, ast.Attribute) else ITEM, *way)
+        node = node.value
+    return node, way
+
+
 def _names(node: ast.AST) -> list[ast.Name]:
     return [n for n in ast.walk(node) if isinstance(n, ast.Name)]
 
@@ -223,6 +242,8 @@ class Values:
         self.attributes: dict[tuple[ast.ClassDef, str], list[Attribute]] = defaultdict(list)
         self.heirs: dict[ast.ClassDef, set[ast.ClassDef]] = defaultdict(set)
         self.families: dict[ast.ClassDef, list[ast.ClassDef]] = {}
+        self.depth = 0  # calls of the walk under way, one inside another
+        self.unfollowed: dict[ast.AST, Reach] = {}  # each value the walk did not follow, as it lies too far
         for module, reach in reaches.items():
             for node in reach.file.nodes if reach.file.test else ():
                 parent = reach.file.parent.get(node)
@@ -311,13 +332,20 @@ class Values:
         if function in self.changes_of:
             return self.changes_of[function]
         self.changes_of[function] = set()  # a recursive call adds nothing of its own
-        found = {
-            (source.name, source.way, change.sets)
-            for node in ast.walk(function)
-            for change in self.changes(reach, node)
-            for source in self.sources(reach, change.node, change.way, change.sets, set())
-            if isinstance(source, Given) and source.function is function
-        }
+        if self.depth >= WALK:
+            self.unfollowed.setdefault(function, reach)
+            return set()
+        self.depth += 1
+        try:
+            found = {
+                (source.name, source.way, change.sets)
+                for node in ast.walk(function)
+                for change in self.changes(reach, node)
+                for source in self.sources(reach, change.node, change.way, change.sets, set())
+                if isinstance(source, Given) and source.function is function
+            }
+        finally:
+            self.depth -= 1
         self.changes_of[function] = found
         return found
 
@@ -382,40 +410,57 @@ class Values:
         self, reach: Reach, node: ast.expr, way: Way, sets: bool, seen: set[tuple[ast.AST, str, Way]]
     ) -> Iterator[str | Given]:
         """Each shared value, by the name the module has for it, and each parameter that `way` from an expression's
-        value may lead to. A name is followed once for each way: what it was given has been looked at whole."""
-        while isinstance(node, (ast.Attribute, ast.Subscript)) and not _is_class(node):
-            if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Slice):
-                if not way:
-                    return  # `rows[:]` is a new list, of the same items
-            else:
-                way = (node.attr if isinstance(node, ast.Attribute) else ITEM, *way)
-            node = node.value
-        way = way[:DEEPEST]
-        if _is_class(node):
-            yield from self._class(reach, node, way, sets)
+        value may lead to. A name is followed once for each way: what it was given has been looked at whole.
+
+        What only hands a value on (`a or b`, `a if c else b`, `(a := b)`, `*a`, `await a`) is followed in the one
+        call, so a long chain of such costs no depth. The walk goes WALK calls deep at most: a value further away is
+        kept in `unfollowed`, which the rule refuses, as Python's own limit on depth would end the walk."""
+        if self.depth >= WALK:
+            self.unfollowed.setdefault(node, reach)
             return
-        match node:
-            case ast.Name():
-                yield from self._name(reach, node, way, sets, seen)
-            case ast.List() | ast.Tuple() | ast.Set() | ast.Dict():
-                for item, spread in _items(node) if way else ():
-                    yield from self.sources(reach, item, way if spread else way[1:], sets, seen)
-            case ast.ListComp(elt=item) | ast.SetComp(elt=item) | ast.GeneratorExp(elt=item) | ast.DictComp(value=item):
-                if way:
-                    yield from self.sources(reach, item, way[1:], sets, seen)
-            case ast.BinOp(left=left, right=right) if way:  # a sum of lists holds the items of both
-                yield from self.sources(reach, left, way, sets, seen)
-                yield from self.sources(reach, right, way, sets, seen)
-            case ast.BoolOp(values=values):
-                for value in values:
-                    yield from self.sources(reach, value, way, sets, seen)
-            case ast.IfExp(body=body, orelse=orelse):
-                yield from self.sources(reach, body, way, sets, seen)
-                yield from self.sources(reach, orelse, way, sets, seen)
-            case ast.NamedExpr(value=value) | ast.Starred(value=value) | ast.Await(value=value):
-                yield from self.sources(reach, value, way, sets, seen)
-            case ast.Call():
-                yield from self._result(reach, node, way, sets, seen)
+        self.depth += 1
+        try:
+            pending = [(node, way)]
+            while pending:
+                node, way = _stripped(*pending.pop())
+                if node is None:
+                    continue
+                way = way[:DEEPEST]
+                if _is_class(node):
+                    yield from self._class(reach, node, way, sets)
+                    continue
+                match node:
+                    case ast.BoolOp(values=values):
+                        pending += [(value, way) for value in reversed(values)]
+                    case ast.IfExp(body=body, orelse=orelse):
+                        pending += [(orelse, way), (body, way)]
+                    case ast.NamedExpr(value=value) | ast.Starred(value=value) | ast.Await(value=value):
+                        pending.append((value, way))
+                    case ast.Name():
+                        yield from self._name(reach, node, way, sets, seen)
+                    case ast.List() | ast.Tuple() | ast.Set() | ast.Dict():
+                        for item, spread in _items(node) if way else ():
+                            yield from self.sources(reach, item, way if spread else way[1:], sets, seen)
+                    case (
+                        ast.ListComp(elt=item)
+                        | ast.SetComp(elt=item)
+                        | ast.GeneratorExp(elt=item)
+                        | ast.DictComp(value=item)
+                    ):
+                        if way:
+                            yield from self.sources(reach, item, way[1:], sets, seen)
+                    case ast.BinOp(left=left, right=right) if way:  # a sum of lists holds the items of both
+                        yield from self.sources(reach, left, way, sets, seen)
+                        yield from self.sources(reach, right, way, sets, seen)
+                    case ast.Call():
+                        yield from self._result(reach, node, way, sets, seen)
+        finally:
+            self.depth -= 1
+
+    def too_far(self) -> Iterator[Finding]:
+        """Each value the walk did not follow: what it would have found there is not known, so the rule refuses."""
+        for node, reach in self.unfollowed.items():
+            yield reach.finding(node, "7", TOO_FAR)
 
     def _class(self, reach: Reach, node: ast.expr, way: Way, sets: bool) -> Iterator[str]:
         """The class of an instance, by its name when the instance is the method's own and no function makes the class:
@@ -701,11 +746,16 @@ def _parts(target: ast.expr) -> Iterator[tuple[ast.expr, Way]]:
 def _items(node: ast.expr) -> list[tuple[ast.expr, bool]]:
     """(what a display holds, whether it is spread in it, `*a` or `**a`), at any depth of displays: which of them a
     name is given is not followed."""
-    if isinstance(node, ast.Dict):
-        held = [(value, key is None) for key, value in zip(node.keys, node.values, strict=True)]
-    else:
-        held = [(i.value, True) if isinstance(i, ast.Starred) else (i, False) for i in node.elts]
-    return held + [pair for item, _ in held if isinstance(item, DISPLAYS) for pair in _items(item)]
+    found, displays = [], [node]
+    while displays:  # each display's items, then those of each display among them, in order
+        display = displays.pop()
+        if isinstance(display, ast.Dict):
+            held = [(value, key is None) for key, value in zip(display.keys, display.values, strict=True)]
+        else:
+            held = [(i.value, True) if isinstance(i, ast.Starred) else (i, False) for i in display.elts]
+        found += held
+        displays += reversed([item for item, _ in held if isinstance(item, DISPLAYS)])
+    return found
 
 
 DISPLAYS = (ast.List, ast.Tuple, ast.Set, ast.Dict)
@@ -828,8 +878,12 @@ class Shared:
             for change in self.values.changes(self.reach, node):
                 if not _in_function(self.file, node) or (stream and not self._is_made_by_a_call(change.node)):
                     continue
-                sources = self.values.sources(self.reach, change.node, change.way, change.sets, set())
-                if (name := next((s for s in sources if isinstance(s, str)), None)) is not None:
+                # closed once read: the walk counts its depth while a call of it is open
+                with contextlib.closing(
+                    self.values.sources(self.reach, change.node, change.way, change.sets, set())
+                ) as walk:
+                    name = next((source for source in walk if isinstance(source, str)), None)
+                if name is not None:
                     yield self._shared(node, name)
         for name, value in self._kept_values():
             if self._iterates(value):
@@ -850,8 +904,11 @@ class Shared:
         match value:
             case ast.GeneratorExp():
                 return True
-            case ast.List() | ast.Tuple() | ast.Set() | ast.Dict():
-                return any(self._iterates(item) for item, spread in _items(value) if not spread)
+            case ast.List() | ast.Tuple() | ast.Set() | ast.Dict():  # what each display inside holds is among the items
+                held = _items(value)
+                return any(
+                    self._iterates(item) for item, spread in held if not spread and not isinstance(item, DISPLAYS)
+                )
             case ast.IfExp(body=body, orelse=orelse):
                 return self._iterates(body) or self._iterates(orelse)
             case ast.ListComp(elt=item) | ast.SetComp(elt=item) | ast.DictComp(value=item):

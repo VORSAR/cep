@@ -130,7 +130,7 @@ class Code:
                     *Shared(reach, values).shared(),
                 }
                 found |= set(effects.module(reach.file))
-        return sorted(found)
+        return sorted(found | set(values.too_far()))
 
     def _starters(self) -> Starters:
         """The functions of test code that put what they are given in a command that starts Python, themselves or
