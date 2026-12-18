@@ -2545,6 +2545,14 @@ class SetUpRemovalTest(unittest.TestCase):
         got = _verdict(before, after, _removed(f"py:{MA}.OneTest.test_one"))
         self._refused(got, "OneTest.setUp", f"{MB}.OtherTest.test_o reads x")
 
+    def test_a_set_up_binding_where_a_class_of_the_family_runs_code_as_it_binds_is_refused(self) -> None:
+        """A property without a setter fails as the set-up binds its name, and __setattr__ runs as anything binds (a
+        metaclass the testreach rule refuses before)."""
+        prop = "class Base(unittest.TestCase):\n    @property\n    def x(self):\n        return 2\n\n\n"
+        self._refused(_set_up_gone(SET_X, above=prop, base="Base"), "OneTest.setUp", f"{MA}.Base.x is bound")
+        hook = "class Base(unittest.TestCase):\n    def __setattr__(self, name, value):\n        pass\n\n\n"
+        self._refused(_set_up_gone(SET_X, above=hook, base="Base"), "OneTest.setUp", f"{MA}.Base.__setattr__ is bound")
+
     def test_a_set_up_class_binding_what_a_class_method_reads_is_refused(self) -> None:
         kept = "    @classmethod\n    def value(cls):\n        return cls.x\n\n"
         set_up = f"    @classmethod\n    def setUpClass(cls):\n        cls.x = 1\n\n{kept}"
