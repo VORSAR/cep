@@ -27,6 +27,7 @@ module that does not import, a git or worktree failure, an empty list at either 
 
 import ast
 import collections
+import contextlib
 import dataclasses
 import json
 import os
@@ -1121,22 +1122,31 @@ def go_elements_at(wt: str, rev: str, dirs: Sequence[str], go_ids: Collection[st
 
 
 def ensure_order_free(wt: str, rev: str, side: str, dirs: Sequence[str], go_ids: Collection[str]) -> None:
-    """A Failure naming the side when a test of a package in dirs that has tests there does not pass alone, or the
-    package does not pass shuffled with one of testorder's seeds, or a run leaves the tree other than it was, or the
+    """A Failure naming the side when a test of a package in dirs does not pass alone, or a package in dirs with test
+    files there does not pass shuffled with one of testorder's seeds, or a run leaves the tree other than it was, or the
     build leaves out a test file of one of dirs. Its details name every such run, with the command that repeats it in a
     checkout of rev and the end of its output."""
     present = {_go_id_parts(i)[0] for i in go_ids}
     patterns: dict[str, list[str]] = {}
+    runs_none: list[tuple[str, str]] = []
     for d in dirs:
+        module, pattern = _go_module_and_pattern(d)
         if _go_import_path(d) in present:
-            module, pattern = _go_module_and_pattern(d)
             patterns.setdefault(module, []).append(pattern)
+        elif os.path.isdir(os.path.join(wt, d)):
+            runs_none.append((module, pattern))
     go_env = {**os.environ, **env.PINNED}
     with tempfile.TemporaryDirectory(prefix="testlist-") as tmp:  # never in the worktree: git status would see it
         try:
             packages = [
                 p for module in patterns for p in testorder.list_packages(wt, module, patterns[module], go_env, tmp)
             ]
+            # A directory whose package runs no test at this side is listed too, so that a test file the go tool
+            # builds there, one holding only a TestMain, is not judged left out. A directory go cannot load builds
+            # none of its test files, so it stays unlisted and each of them is judged left out.
+            for module, pattern in runs_none:
+                with contextlib.suppress(testorder.ListFailed):
+                    packages += testorder.list_packages(wt, module, [pattern], go_env, tmp)
             report = testorder.check(
                 packages,
                 root=wt,
