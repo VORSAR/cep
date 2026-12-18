@@ -1937,8 +1937,8 @@ class LookUpTest(unittest.TestCase):
                 self.assertEqual(code, 0, lines)
 
     def test_the_refusal_lists_the_tests_whose_set_up_does_it(self) -> None:
-        """OneTest is listed whole, and another class's set-up reaches the helper the two share."""
-        base = "class Base(unittest.TestCase):\n    def setUp(self):\n        self.rows = self.fill(prod, ['one'])\n\n"
+        """OneTest is listed whole, and another class's set-up hands its test to the helper the two share."""
+        base = "class Base(unittest.TestCase):\n    def setUp(self):\n        self.rows = self.fill(self, ['id'])\n\n"
         base += "    def fill(self, box, names):\n        return [getattr(box, name) for name in names]\n\n\n"
         other = "\n\nclass OtherTest(Base):\n    def test_o(self):\n        self.assertTrue(self.rows)\n"
         before = PAIR.replace("import unittest\n", "import unittest\n\nfrom gate.zz import prod\n") + other
