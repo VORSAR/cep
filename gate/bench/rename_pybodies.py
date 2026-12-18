@@ -519,8 +519,10 @@ class _Users:
     """Who uses what at one side: what the listed tests and the set-up only they run reach, and what every other element
     does, by a reference or by a name it may look up."""
 
-    def __init__(self, sides: _Sides, side: int, listed: set[str], set_up: set[str]) -> None:
-        self.sides, self.side, self.listed, self.set_up = sides, side, listed, set_up
+    def __init__(
+        self, sides: _Sides, side: int, listed: set[str], set_up: set[str], unused: Collection[str] = ()
+    ) -> None:
+        self.sides, self.side, self.listed, self.set_up, self.unused = sides, side, listed, set_up, unused
         self.reach = sides.reach[side]
         everyone = sides.everyone[side]
         headers = [(e.module, part) for e in everyone if e.key in set_up and e.kind == "class" for part in e.parts()]
@@ -559,7 +561,7 @@ class _Users:
         """Whether an element runs without a listed test: one that no listed test reaches, and a test, a class or a
         member that unittest itself uses, whatever else uses it too. A test that is no def (`test_x = check`) is one:
         no map can list it."""
-        if element.key in self.listed | self.set_up:
+        if element.key in self.listed | self.set_up or element.key in self.unused:
             return False
         if element.kind == "test" or not self.of_listed.intersection(element.names):
             return True
@@ -714,15 +716,40 @@ class _Judge:
         self.sides, self.listed, self.exempt, self.kind = sides, listed, exempt, kind
         self.keyed = (sides.keyed(0), sides.keyed(1))
         self.is_change = kind == "body change"
-        # a removal prints each helper that goes with a removed test, so it takes none that only a set-up reaches
-        self.set_up = [sides.listed_set_up(side, listed[side]) if self.is_change else set() for side in (0, 1)]
-        self.users = [_Users(sides, side, listed[side], self.set_up[side]) for side in (0, 1)]
+        self.set_up = [sides.listed_set_up(side, listed[side]) for side in (0, 1)]
+        self.unused = self._unused()
+        unused: tuple[set[str], set[str]] = (self.unused, set())
+        self.users = [_Users(sides, side, listed[side], self.set_up[side], unused[side]) for side in (0, 1)]
         self.gone = self._gone_classes()
         self.refused: list[str] = []
         self.differ: list[str] = []
         self.accepted: dict[str, int] = {}  # each helper that may change -> the side it was judged at
         self.reported: set[str] = set()
         self._runs_it: dict[tuple[int, str], list[str]] = {}  # a side and a user -> _tests_of
+
+    def _unused(self) -> set[str]:
+        """The helpers of the before side's test code that the after side lacks and that nothing which stays, and no
+        listed test, refers to: they go with any map. A class that unittest runs is none."""
+        runs = self.sides.runs(0)
+        gone = [e for e in self.sides.everyone[0] if rename_reach.is_judged(e.module) and e.key in self.keyed[0]]
+        gone = [e for e in gone if e.names and e.kind != "test" and e.key not in self.keyed[1] and e.key not in runs]
+        gone = [e for e in gone if not any(self.sides.reach[1].nodes(name) for name in e.names)]
+        if not gone:
+            return set()
+        left = {id(e) for e in self.sides.everyone[0]} - {id(e) for e in gone}
+        stays = [(e.module, part) for e in self.sides.everyone[0] if id(e) in left for part in e.parts()]
+        used = self.sides.reach[0].from_keys((), stays)
+        return {e.key for e in gone if used.isdisjoint(e.names)}
+
+    def goes_with(self, test: str) -> set[str]:
+        """The helpers that may go with a removed test: what it reaches, and, where every test that runs its class's
+        set-up goes, what that set-up and the class's header reach, and the class with its members."""
+        reach, owner = self.sides.reach[0], test.rpartition(".")[0]
+        family = [cls for cls in self.sides.bases(0, owner) if cls in self.set_up[0]]
+        headers = [(cls.partition(":")[0], p) for cls in family for n in reach.nodes(cls) for p in _header(n)]
+        found = reach.from_keys({test, *(f"{cls}.{name}" for cls in family for name in SET_UP)}, headers)
+        own = {key for key in self.accepted if key.rpartition(".")[0] in self.gone.intersection(family)}
+        return found | own | self.gone.intersection(family)
 
     def _gone_classes(self) -> set[str]:
         """The classes of the before side that go with their tests: every test that runs their set-up is listed, and
@@ -754,13 +781,14 @@ class _Judge:
 
     def helpers(self) -> list[str]:
         """The line of each helper a body change takes with its listed tests, which a reviewer reads."""
-        lines = []
-        for key in sorted(self.accepted):
-            old, new = self.keyed[0].get(key), self.keyed[1].get(key)
-            element = (new or old)[-1]
-            verb = "changed" if old and new else "added" if new else "removed"
-            lines.append(f"{element.module}: {element.label} {verb}; only listed tests reach it")
-        return lines
+        return [self.helper_line(key, "listed") for key in sorted(self.accepted)]
+
+    def helper_line(self, key: str, tests: str) -> str:
+        old, new = self.keyed[0].get(key), self.keyed[1].get(key)
+        element = (new or old)[-1]
+        verb = "changed" if old and new else "added" if new else "removed"
+        why = "nothing uses it" if key in self.unused else f"only {tests} tests reach it"
+        return f"{element.module}: {element.label} {verb}; {why}"
 
     def _differs(self, key: str, line: str) -> None:
         self.reported.add(key)
@@ -833,7 +861,7 @@ class _Judge:
         for side in judged:
             if why := self._used_by(element, side):
                 return why if self.is_change else plain
-        if not any(self._is_of_listed(element, side) for side in judged):
+        if element.key not in self.unused and not any(self._is_of_listed(element, side) for side in judged):
             return f"{key} differs and no listed test reaches it" if self.is_change else plain
         return ""
 
@@ -1108,12 +1136,12 @@ def compare_removed(
     )
     differ += order_differ
     printed = []
+    alone = set(judge.accepted)  # the helpers that no removed test takes along
     for entry in rmap.removed:
-        own = keys[entry.id].rpartition(".")[0]
-        reached = sides.reach[0].from_keys({keys[entry.id]})
-        for helper in sorted(judge.accepted):
-            if helper in reached or (own in judge.gone and own in (helper, helper.rpartition(".")[0])):
-                printed.append(f"removed with {entry.id}: {_dotted(helper)}")
+        taken = judge.goes_with(keys[entry.id]).intersection(judge.accepted)
+        printed += [f"removed with {entry.id}: {_dotted(helper)}" for helper in sorted(taken)]
+        alone -= taken
+    printed += [judge.helper_line(key, "removed") for key in sorted(alone)]
     printed += dropped
     statements = sum(len(elements) for elements in sides.elements[1].values())
     return [], _unique(differ), _unique(printed), len(modules), statements, len(rmap.removed)
