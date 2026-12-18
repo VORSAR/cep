@@ -77,6 +77,12 @@ PINNED: dict[str, object] = {
                     {"pattern": "^panic$", "msg": "[panic]"},
                     {"pattern": "^reflect\\..*$", "msg": "[reflect]"},
                     {"pattern": "^unsafe\\..*$", "msg": "[unsafe]"},
+                    {"pattern": "^reflect\\.(NewAt|Value\\.(UnsafePointer|UnsafeAddr))$", "msg": "[unsafe]"},
+                    {
+                        "pattern": "^runtime\\.Runtime\\.AppListForTest$",
+                        "pkg": "^github\\.com/vorsar/cep/internal/runtime$",
+                        "msg": "[testonly]",
+                    },
                     {"pattern": "^os\\.(Getenv|LookupEnv|Environ)$", "msg": "[getenv]"},
                 ],
             },
@@ -112,6 +118,7 @@ PINNED: dict[str, object] = {
                 {"path": "_test\\.go$", "linters": ["funlen", "gocyclo", "lll", "revive"]},
                 {"path": "_test\\.go$", "linters": ["forbidigo"], "text": "\\[reflect\\]"},
                 {"path": "_test\\.go$", "linters": ["forbidigo"], "text": "\\[fmtprint\\]"},
+                {"path": "_test\\.go$", "linters": ["forbidigo"], "text": "\\[testonly\\]"},
                 {
                     "path-except": "^internal/(event|model|metrics|clock|pattern|window|expr|text|table|partition)/",
                     "linters": ["forbidigo"],
