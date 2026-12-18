@@ -5,8 +5,11 @@ Each group's commit proves equal beside a clean module; the same commit is refus
 in a module the commit does not touch. The lines are written from the rule's messages and the refusals' forms.
 """
 
+import contextlib
+import hashlib
 import json
 import unittest
+from collections.abc import Iterator, Mapping
 from unittest import mock
 
 from gate.bench import rename_map, rename_reach, renamecheck
@@ -79,6 +82,19 @@ COMMITS = {
 def _verdict(before: dict[str, str], after: dict[str, str], rmap: rename_map.RenameMap) -> tuple[int, list[str]]:
     changed = frozenset(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
     return renamecheck.verdict_lines(renamecheck.compare_group(before, after, rmap, changed))
+
+
+@contextlib.contextmanager
+def _past(
+    texts: Mapping[str, tuple[str, ...]], sites: Mapping[tuple[str, str, str], tuple[int, str]] | None = None
+) -> Iterator[None]:
+    """The proof's past sites as sites (its own table when None), each file's past texts those of texts."""
+    pinned = {path: frozenset(hashlib.sha256(t.encode()).hexdigest() for t in held) for path, held in texts.items()}
+    with contextlib.ExitStack() as stack:
+        if sites is not None:
+            stack.enter_context(mock.patch.object(rename_reach, "PAST_SITES", sites))
+        stack.enter_context(mock.patch.object(rename_reach, "PAST_TEXTS", pinned))
+        yield
 
 
 class GroundTest(unittest.TestCase):
@@ -192,7 +208,7 @@ class GroundTest(unittest.TestCase):
 
     def test_a_past_site_is_accepted_at_both_sides(self) -> None:
         for hides in ("", "gate.zz.tests.test_other"):
-            with self.subTest(hides=hides), mock.patch.object(rename_reach, "PAST_SITES", {self.SITE_C: (1, hides)}):
+            with self.subTest(hides=hides), _past({C: (BROKEN,)}, {self.SITE_C: (1, hides)}):
                 for group in COMMITS:
                     code, lines = self.judged(group, {C: BROKEN}, {C: BROKEN})
                     self.assertEqual(code, 0, lines)
@@ -200,7 +216,7 @@ class GroundTest(unittest.TestCase):
     def test_a_past_site_only_the_after_side_has_is_refused(self) -> None:
         """The table is for commits older than the rule: a commit may keep such a lookup, never add or change one."""
         more = BROKEN + "        self.assertTrue(5)\n"
-        with mock.patch.object(rename_reach, "PAST_SITES", {self.SITE_C: (1, "")}):
+        with _past({C: (BROKEN, more)}, {self.SITE_C: (1, "")}):
             for group in COMMITS:
                 for what, before in (("added", CLEAN), ("its function changed", more)):
                     with self.subTest(group=group, what=what):
@@ -211,7 +227,7 @@ class GroundTest(unittest.TestCase):
         twice = BROKEN + '        self.assertTrue(sys.modules["y"])\n'
         other = BROKEN.replace("test_c", "test_d")
         again = f"{C}:8: {self.SYS}"
-        with mock.patch.object(rename_reach, "PAST_SITES", {self.SITE_C: (1, "")}):
+        with _past({C: (twice, other)}, {self.SITE_C: (1, "")}):
             for what, text, found in (("twice", twice, (FOUND, again)), ("another function", other, (FOUND,))):
                 with self.subTest(what):
                     got = self.judged("move", {C: text}, {C: text})
@@ -242,7 +258,7 @@ class GroundTest(unittest.TestCase):
 
     def test_a_past_site_that_hides_a_changed_modules_readers_is_refused(self) -> None:
         """What a module had may not change while a reader of it is out of sight; what is added has no reader yet."""
-        with mock.patch.object(rename_reach, "PAST_SITES", {self.SITE_C: (1, MA)}):
+        with _past({C: (BROKEN,)}, {self.SITE_C: (1, MA)}):
             for group in COMMITS:
                 with self.subTest(group=group):
                     want = f"before: {C}:7 hides who reads {MA}, which this commit changes; {RELIES}"
@@ -252,6 +268,55 @@ class GroundTest(unittest.TestCase):
             rmap = _map(changed=[_entry(f"py:{MA}.MoreTest.test_two", finding="G8-1")])
             code, lines = _verdict({**before, C: BROKEN}, {**before, **added, C: BROKEN}, rmap)
             self.assertEqual(code, 0, lines)
+
+    # A commit whose own copy of test_renamecheck.py holds the listed function, which reads a constant the commit moves
+    # out of the module it looks up: the reader is out of sight, and the test it is in goes from failing to passing.
+    LISTED = "gate/bench/tests/test_renamecheck.py"
+    LISTED_TEXT = (
+        "import importlib\nimport unittest\n\n\nclass GroupDispatchTest(unittest.TestCase):\n"
+        "    def test_each_group_selects_its_compare(self):\n"
+        "        module = importlib.import_module('gate.bench.tests.' + 'test_' + 'a')\n"
+        "        self.assertNotEqual(getattr(module, 'WANT', None), 3)\n"
+    )
+    KEEP = "class KeepTest(unittest.TestCase):\n    def test_k(self):\n        self.assertTrue(1)\n"
+    BEE = KEEP.replace("KeepTest", "BeeTest")
+    MOVED = "class MoveTest(unittest.TestCase):\n    def test_m(self):\n        self.assertEqual(WANT, 3)\n"
+
+    def _hiding_a_moved_constant(self) -> tuple[int, list[str]]:
+        before = {
+            "gate/bench/tests/test_a.py": f"{HEAD}WANT = 3\n\n\n{self.KEEP}\n\n{self.MOVED}",
+            "gate/bench/tests/test_b.py": HEAD + self.BEE,
+            self.LISTED: self.LISTED_TEXT,
+        }
+        after = {
+            "gate/bench/tests/test_a.py": HEAD + self.KEEP,
+            "gate/bench/tests/test_b.py": f"{HEAD}{self.BEE}\n\nWANT = 3\n\n\n{self.MOVED}",
+            self.LISTED: self.LISTED_TEXT,
+        }
+        move = {"from": "gate.bench.tests.test_a", "to": "gate.bench.tests.test_b", "decls": ["WANT", "MoveTest"]}
+        return _verdict(before, after, _map(moves=[move]))
+
+    def test_a_past_site_in_a_text_its_file_never_had_is_refused(self) -> None:
+        """The table lists a function by its name, so a commit could write any body under it; a past site stands only
+        in its file as the commits older than the rule had it."""
+        imports = "importlib.import_module finds a module or its names at run time; import what is read"
+        want = f"{self.LISTED}:7: {imports}; {RELIES}"
+        self.assertRefused(self._hiding_a_moved_constant(), f"before: {want}", f"after: {want}")
+
+    def test_a_past_site_in_a_past_text_is_accepted(self) -> None:
+        """The witness that the text alone decides: the same commit, its file's text taken for a past one."""
+        with _past({self.LISTED: (self.LISTED_TEXT,)}):
+            code, lines = self._hiding_a_moved_constant()
+        self.assertEqual(code, 0, lines)
+
+    def test_each_file_of_a_past_site_has_its_past_texts(self) -> None:
+        files = {path for path, _, _ in rename_reach.PAST_SITES}
+        self.assertEqual(set(rename_reach.PAST_TEXTS), files)
+        for path in sorted(files):
+            with self.subTest(path=path):
+                held = rename_reach.PAST_TEXTS[path]
+                self.assertTrue(held)
+                self.assertTrue(all(len(digest) == 64 and int(digest, 16) >= 0 for digest in held))
 
     SUPPORT = "gate/bench/tests/support.py"
     SELF_READ = (
@@ -273,7 +338,7 @@ class GroundTest(unittest.TestCase):
             ("bound again by an import", text.replace("\n\nsupport", from_y + "\nsupport", 1)),
             ("bound again by a def", text + "\n\ndef want():\n    return 4\n"),
         ):
-            with self.subTest(what):
+            with self.subTest(what), _past({self.SUPPORT: (text, after)}):
                 got = self.judged(
                     "body change", {self.SUPPORT: text, **self.WORLD}, {self.SUPPORT: after, **self.WORLD}
                 )
@@ -288,7 +353,8 @@ class GroundTest(unittest.TestCase):
         after = self.SELF_READ.replace("import sys\n", "import sys\nfrom os import sep\n") + "\n\n" + helper
         copies = [{"from": f"{MA}:joined", "to": "gate.bench.tests.support:joined"}]
         rmap = _map(moves=[{"from": MA, "to": "gate.bench.tests.support", "decls": [], "copies": copies}])
-        code, lines = _verdict(before, {**before, self.SUPPORT: after}, rmap)
+        with _past({self.SUPPORT: (self.SELF_READ, after)}):
+            code, lines = _verdict(before, {**before, self.SUPPORT: after}, rmap)
         self.assertEqual(code, 0, lines)
 
     def test_the_rename_group_is_judged_as_before(self) -> None:
