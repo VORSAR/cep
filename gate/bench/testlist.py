@@ -18,7 +18,9 @@ either side is exit 2, a subtest lost or gained outside the changed tests is exi
 gate/nets.json's ids are judged under the map. Each of those Go packages also runs as the nightly test-order row runs
 it (gate/runner/testorder.py), at both sides: every test alone, and the package shuffled with the row's seeds. A test
 that leans on another test of its package may pass where it stands and change its result once a commit moves either, so
-any finding of those runs is exit 2, naming the side. --no-subtests leaves every run out.
+any finding of those runs is exit 2, naming the side. --no-subtests leaves every run out. The Python test modules run
+up to `--jobs <n>` at once (by default the gate's worker count: VORSAR_CEP_WORKERS, else the CPUs; `--jobs 1` runs one
+at a time), and their results are taken in the modules' order, so every verdict and line is that of one at a time.
 
 Exit 0: the lists are equal. Exit 1: one `testlist: - <id>` / `testlist: + <id>` line per id, removed first, then
 each changed test's finding. Exit 2: a listing could not be made (a go test -list that failed, an unparsable line, a
@@ -34,9 +36,11 @@ import json
 import os
 import re
 import signal
+import subprocess
 import sys
 import tempfile
-from collections.abc import Collection, Mapping, Sequence
+import time
+from collections.abc import Callable, Collection, Mapping, Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -46,10 +50,11 @@ from gate.runner import env, testorder, workers
 
 GO_TIMEOUT_S = 900.0  # a cold build of every test binary of a module
 PY_TIMEOUT_S = 300.0  # the Python listing: every test module imported, none run
-# The Python subtest run takes its modules one after another, each in a process of its own under a wall-clock cap of
-# its own: a base, the headroom of a slower CI runner, plus the budget of its kind (py_module_timeout_s). So a module
-# that hangs is named when its cap ends, whatever the number of modules. A gate test module runs in seconds; the
-# slowest that import testlist take 72 s (test_testlist) on a laptop. A proof driver runs whole nested gate runs:
+# The Python subtest run takes its modules up to --jobs at a time, each in a process of its own under a wall-clock cap
+# of its own, counted from its start: a base, the headroom of a slower CI runner, plus the budget of its kind
+# (py_module_timeout_s). So a module that hangs is named when its cap ends, whatever the number of modules. A gate test
+# module runs in seconds; the slowest that import testlist take 72 s (test_testlist) on a laptop. A proof driver runs
+# whole nested gate runs:
 # test_smells_planted takes 251 s, the API rows' driver 40 s on a laptop, and on CI each driver ends within its proofs
 # row's 600 s while sharing the runner with the row's other drivers. 900 s is a driver test's own ceiling
 # (gate/proofs/drivers/support.py).
@@ -362,7 +367,7 @@ def go_run_elements(output: str) -> tuple[list[Element], list[str]]:
 # subtest "(unexpected success)" of its own, a path no subTest can have: unittest counts the run as failed, and the test
 # no longer reads like one that fails as expected. The result is a file, as for the listing. It also holds every random
 # name tempfile drew in this process: tempfile's one generator is wrapped, so a name the tests spell themselves is never
-# taken for a random one. A name a child process draws is _run_with_names' to find.
+# taken for a random one. A name a child process draws is _with_names' to find.
 PY_SUBTEST_PROGRAM = """\
 import json, os, sys, tempfile, unittest
 sys.path.insert(0, os.getcwd())
@@ -456,61 +461,252 @@ def py_module_timeout_s(module: str) -> float:
     return PY_RUN_BASE_S + (PY_DRIVER_MODULE_S if module.startswith(PROOF_DRIVERS) else PY_MODULE_S)
 
 
+@dataclasses.dataclass(frozen=True)
+class Run:
+    """One child process for run_at_once: its argv, working directory, environment and wall-clock cap, and whether it
+    is heavy, a run that itself spreads over the machine's CPUs (a proof driver's nested gate runs)."""
+
+    argv: list[str]
+    cwd: str
+    env: Mapping[str, str]
+    timeout_s: float
+    heavy: bool = False
+
+
+def _signal_group(pgid: int, sig: int) -> None:
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(pgid, sig)
+
+
+def _kill_groups(pgids: Collection[int]) -> None:
+    """KILL to each group with SIGINT and SIGTERM held, so neither cuts it short; a stop held meanwhile is raised
+    once the mask is restored."""
+    held = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT, signal.SIGTERM})
+    try:
+        for pgid in pgids:
+            _signal_group(pgid, signal.SIGKILL)
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, held)
+
+
+def _stop_all(procs: Collection[subprocess.Popen[bytes]], grace_s: float, now_ns: Callable[[], int]) -> None:
+    """TERM to every group at once, one grace shared by all the leaders, then KILL to every group from a finally, so
+    a second interrupt in the grace cannot skip it; each leader is reaped."""
+    try:
+        for proc in procs:
+            _signal_group(proc.pid, signal.SIGTERM)
+        deadline_ns = now_ns() + round(grace_s * 1e9)
+        for proc in procs:
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                proc.wait(timeout=max(deadline_ns - now_ns(), 0) / 1e9)
+    finally:
+        _kill_groups([proc.pid for proc in procs])
+        for proc in procs:
+            proc.wait()
+
+
+def run_at_once(
+    runs: Sequence[Run],
+    at_once: int,
+    settles: Callable[[int, gorun.Result], bool] = lambda k, result: False,
+    *,
+    heavy_at_once: int | None = None,
+    grace_s: float = gorun.GRACE_S,
+    now_ns: Callable[[], int] = time.monotonic_ns,
+) -> list[gorun.Result | None]:
+    """Each run's Result, as gorun.run gives it, with up to at_once of them running together, started in order; of the
+    heavy runs, up to heavy_at_once (at_once when None) run together, and while one of them waits for another to end,
+    the later runs that are not heavy start in its place.
+
+    Every child starts in a session of its own, its output in files, stdin /dev/null; past its cap its group gets TERM,
+    the grace, then KILL, and a group its leader left is killed when the leader ends. When settles(k, result) says
+    run k decides the outcome, no later run starts and those running are stopped: their results are None. Everything
+    runs in the calling thread, so a stop (TERM, an interrupt) raises here, and every running group is stopped before
+    it goes on.
+    """
+    at_once = max(at_once, 1)
+    heavy_at_once = at_once if heavy_at_once is None else max(heavy_at_once, 1)
+    results: list[gorun.Result | None] = [None] * len(runs)
+    live: dict[int, tuple[subprocess.Popen[bytes], int]] = {}
+    waiting = list(range(len(runs)))  # the runs not started, in order
+    last = len(runs)  # runs from here on never start
+    with tempfile.TemporaryDirectory(prefix="testlist-runs-") as tmp:
+        try:
+            while live or any(k < last for k in waiting):
+                for k in [k for k in waiting if k < last]:
+                    if len(live) >= at_once:
+                        break
+                    if runs[k].heavy and sum(runs[i].heavy for i in live) >= heavy_at_once:
+                        continue
+                    with (
+                        open(os.path.join(tmp, f"{k}.stdout"), "wb") as out,
+                        open(os.path.join(tmp, f"{k}.stderr"), "wb") as err,
+                        term.critical(),
+                    ):  # a stop waits until the child is held in live
+                        proc = term.popen(
+                            list(runs[k].argv),
+                            cwd=runs[k].cwd,
+                            env=dict(runs[k].env),
+                            stdin=subprocess.DEVNULL,
+                            stdout=out,
+                            stderr=err,
+                        )
+                        live[k] = (proc, now_ns() + round(runs[k].timeout_s * 1e9))
+                    waiting.remove(k)
+                oldest = min(live)
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    term.wait_for_exit(live[oldest][0], term.STOP_CHECK_SLICE_S, now_ns=now_ns)
+                for j in sorted(live):
+                    if j not in live:  # stopped by an earlier run that settled the outcome
+                        continue
+                    proc, deadline_ns = live[j]
+                    timed_out = proc.poll() is None and now_ns() >= deadline_ns
+                    if proc.returncode is None and not timed_out:
+                        continue
+                    if timed_out:
+                        _stop_all([proc], grace_s, now_ns)
+                    _kill_groups([proc.pid])  # a grandchild its leader left behind
+                    del live[j]  # only once stopped: a stop meanwhile finds it in live
+                    results[j] = gorun.Result(
+                        exit=proc.returncode,
+                        stdout=_read_text(os.path.join(tmp, f"{j}.stdout")),
+                        stderr=_read_text(os.path.join(tmp, f"{j}.stderr")),
+                        timed_out=timed_out,
+                    )
+                    if j < last and settles(j, results[j]):
+                        last = j + 1
+                        later = sorted(i for i in live if i > j)
+                        _stop_all([live[i][0] for i in later], grace_s, now_ns)
+                        for i in later:
+                            del live[i]
+        finally:
+            _stop_all([proc for proc, _ in live.values()], grace_s, now_ns)
+    return results
+
+
+def _read_text(path: str) -> str:
+    with open(path, "rb") as f:
+        return f.read().decode("utf-8", errors="replace")
+
+
 def py_run_elements(
-    wt: str, modules: Sequence[str], rev: str, timeout_s: float | None = None
+    wt: str, modules: Sequence[str], rev: str, timeout_s: float | None = None, jobs: int | None = None
 ) -> tuple[list[Element], list[str]]:
     """The elements of a run of the Python test modules in wt, each module in a process of its own (PY_SUBTEST_PROGRAM),
     and each test or subtest that failed, errored, was skipped or passed though marked an expected failure. A subtest
     path's random names and worktree are unified (unify_run_paths): a test that puts a fresh temporary path into its
-    subTest parameters names the same subtest at both sides, whichever process drew the path's name (_run_with_names).
+    subTest parameters names the same subtest at both sides, whichever process drew the path's name (_with_names).
     Each run of a module is bounded by timeout_s, py_module_timeout_s of it when None; a run it kills is a Failure
-    naming the module."""
+    naming the module.
+
+    Up to jobs modules run at once (run_at_once), the gate's worker count (workers.parse) when None; the results are
+    taken in the modules' order, so they and the Failure raised are those of a run of one module at a time: the first
+    module, in order, whose run fails is the one named, and a module whose subtests name a word another process drew
+    runs once more before any later module is judged."""
+    at_once = workers.parse(os.environ) if jobs is None else jobs
     ran: list[Element] = []
     failed: list[Element] = []
     with tempfile.TemporaryDirectory(prefix="testlist-") as tmp:  # never in the worktree: git status would see it
-        for k, module in enumerate(modules):
-            tests_run, tests_failed, drawn = _run_with_names(
-                wt, module, rev, os.path.join(tmp, f"ran-{k}.json"), timeout_s
-            )
+        outs = [os.path.join(tmp, f"ran-{k}.json") for k in range(len(modules))]
+        firsts = _py_module_runs(wt, list(zip(modules, outs, strict=True)), timeout_s, at_once)
+        # Each module's first run, in order, up to the first that failed; the ones that need a second run take it
+        # together, and only then is the failed one judged, as a run of one module at a time would reach it.
+        datas: list[dict[str, list]] = []
+        stopped: Failure | None = None
+        for module, out, result in zip(modules, outs, firsts, strict=True):
+            try:
+                datas.append(_py_module_data(module, rev, out, result))
+            except Failure as e:
+                stopped = e
+                break
+        words = [_unexplained_words(wt, module, data) for module, data in zip(modules, datas, strict=False)]
+        again_at = [k for k, (found, _) in enumerate(words) if found]
+        agains = _py_module_runs(wt, [(modules[k], f"{outs[k]}.again") for k in again_at], timeout_s, at_once)
+        second = dict(zip(again_at, agains, strict=True))
+        for k, (module, data) in enumerate(zip(modules, datas, strict=False)):
+            again = _py_module_data(module, rev, f"{outs[k]}.again", second[k]) if k in second else None
+            tests_run, tests_failed, drawn = _with_names(data, again, *words[k])
             for found, tests in ((ran, tests_run), (failed, tests_failed)):
                 found += [
                     (f"py:{test}", unify_run_paths(py_sub_path(test, sub), drawn, wt) if sub else "")
                     for test, sub in tests
                 ]
+        if stopped is not None:
+            raise stopped
     return ran, [f"{test}/{sub}" if sub else test for test, sub in failed]
 
 
-def _run_with_names(
-    wt: str, module: str, rev: str, out: str, timeout_s: float | None
-) -> tuple[list[list[str]], list[list[str]], frozenset[str]]:
-    """What ran and what failed in a run of one test module, as PY_SUBTEST_PROGRAM writes both, and the run's random
-    names. Those the test process drew it recorded. One drawn by another process (a Python child, the mktemp command)
-    is known by what it is, a name that the same code does not give again: when a subtest's temporary path holds a word
-    that the module's source does not, the module runs once more, and a word the second run does not name is random.
-    When the second run fails, or runs other tests or subtests, it explains no word; its failures are the module's."""
-    data = _py_module_run(wt, module, rev, out, timeout_s)
-    ran, failed, drawn = data["ran"], data["failed"], frozenset(data["drawn"])
-    with open(os.path.join(wt, *module.split(".")) + ".py", "rb") as f:
-        source = f.read().decode("utf-8", errors="replace")
-    words = {w for _, sub in ran if sub for w in _temporary_words(unify_run_paths(sub, drawn, wt)) if w not in source}
-    if not words or failed:
-        return ran, failed, drawn
-    again = _py_module_run(wt, module, rev, f"{out}.again", timeout_s)
-    if again["failed"] or [test for test, _ in again["ran"]] != [test for test, _ in ran]:
-        return ran, again["failed"], drawn
-    named = "\n".join(sub for _, sub in again["ran"])
-    return ran, failed, drawn | {_child_name(w, source) for w in words if w not in named}
+def _py_module_runs(
+    wt: str, runs: Sequence[tuple[str, str]], timeout_s: float | None, at_once: int
+) -> list[gorun.Result | None]:
+    """The Result of a run of each (module, result file) pair, PY_SUBTEST_PROGRAM writing to the file, up to at_once
+    at a time; a run killed by its cap or that wrote no result settles the outcome (run_at_once).
+
+    A proof driver runs whole nested gate runs, each of which spreads over the CPUs, so the drivers share the at_once
+    workers as the gate's scheduler shares a run's workers among the rows that run side by side (workers.split): about
+    the square root of at_once drivers run together, each given its share as VORSAR_CEP_WORKERS, as a row of the gate
+    is given its own (env.row_env), and the other modules fill the rest of the pool. A driver's worlds hide that
+    setting from their nested runs (gate/proofs/drivers/support.py), as they do under the gate's proofs rows, so what
+    bounds those runs here is how many drivers run together: fewer than a proofs row, which runs at_once of them."""
+    env = {**os.environ, "PWD": wt}
+    drivers_at_once, share = workers.split(at_once, sum(module.startswith(PROOF_DRIVERS) for module, _ in runs))
+    driver_env = {**env, workers.NAME: str(share)}
+    return run_at_once(
+        [
+            Run(
+                argv=[mutate.PYTHON, "-I", "-B", "-c", PY_SUBTEST_PROGRAM, out, module],
+                cwd=wt,
+                env=driver_env if module.startswith(PROOF_DRIVERS) else env,
+                timeout_s=py_module_timeout_s(module) if timeout_s is None else timeout_s,
+                heavy=module.startswith(PROOF_DRIVERS),
+            )
+            for module, out in runs
+        ],
+        at_once,
+        lambda k, result: result.timed_out or not os.path.exists(runs[k][1]),
+        heavy_at_once=drivers_at_once,
+    )
 
 
-def _py_module_run(wt: str, module: str, rev: str, out: str, timeout_s: float | None) -> dict[str, list]:
-    """The result PY_SUBTEST_PROGRAM writes to out for one test module."""
-    argv = [mutate.PYTHON, "-I", "-B", "-c", PY_SUBTEST_PROGRAM, out, module]
-    cap = py_module_timeout_s(module) if timeout_s is None else timeout_s
-    result = gorun.run(argv, cwd=wt, env={**os.environ, "PWD": wt}, timeout_s=cap)
+def _py_module_data(module: str, rev: str, out: str, result: gorun.Result | None) -> dict[str, list]:
+    """The result PY_SUBTEST_PROGRAM wrote to out for one test module; a run killed by its cap, or that wrote none, is
+    a Failure naming the module. A run never started (None) stands only after a run that settled the outcome."""
+    if result is None:
+        raise Failure(f"the Python subtest run of {module} at {rev} did not start")
     if result.timed_out or not os.path.exists(out):
         raise Failure(f"the Python subtest run of {module} at {rev}: exit {result.exit}: {_first_output_line(result)}")
     with open(out, "rb") as f:
         return json.loads(f.read().decode("utf-8", errors="replace"))
+
+
+def _unexplained_words(wt: str, module: str, data: Mapping[str, list]) -> tuple[set[str], str]:
+    """The words of the run's subtest temporary paths that neither the run drew nor the module's source holds, and
+    that source. A run that failed explains none of them: it is taken as it is."""
+    drawn = frozenset(data["drawn"])
+    with open(os.path.join(wt, *module.split(".")) + ".py", "rb") as f:
+        source = f.read().decode("utf-8", errors="replace")
+    if data["failed"]:
+        return set(), source
+    paths = (unify_run_paths(sub, drawn, wt) for _, sub in data["ran"] if sub)
+    return {w for path in paths for w in _temporary_words(path) if w not in source}, source
+
+
+def _with_names(
+    data: Mapping[str, list], again: Mapping[str, list] | None, words: Collection[str], source: str
+) -> tuple[list[list[str]], list[list[str]], frozenset[str]]:
+    """What ran and what failed in a run of one test module, as PY_SUBTEST_PROGRAM writes both, and the run's random
+    names. Those the test process drew it recorded. One drawn by another process (a Python child, the mktemp command)
+    is known by what it is, a name that the same code does not give again: when a subtest's temporary path holds a word
+    that the module's source does not (_unexplained_words), the module runs once more (again), and a word the second
+    run does not name is random. When the second run fails, or runs other tests or subtests, it explains no word; its
+    failures are the module's."""
+    ran, failed, drawn = data["ran"], data["failed"], frozenset(data["drawn"])
+    if again is None:
+        return ran, failed, drawn
+    if again["failed"] or [test for test, _ in again["ran"]] != [test for test, _ in ran]:
+        return ran, again["failed"], drawn
+    named = "\n".join(sub for _, sub in again["ran"])
+    return ran, failed, drawn | {_child_name(w, source) for w in words if w not in named}
 
 
 def py_sub_path(test_id: str, subtest_id: str) -> str:
@@ -1202,10 +1398,12 @@ def py_readers(sources: Mapping[str, str], data: Mapping[str, str], changed: Col
     return readers
 
 
-def py_elements_at(wt: str, rev: str, changed: Sequence[str], idmap: IdMap, py_ids: Collection[str]) -> list[Element]:
+def py_elements_at(
+    wt: str, rev: str, changed: Sequence[str], idmap: IdMap, py_ids: Collection[str], jobs: int | None = None
+) -> list[Element]:
     """The elements of a run of each Python test module at this side that the commit changes, that imports a changed
     module directly or through others, that holds a mapped test, or that may read a changed file (py_readers) or
-    imports a module that may; a failed test is a Failure."""
+    imports a module that may, up to jobs at once (py_run_elements); a failed test is a Failure."""
     listed = gorun.run(["git", "ls-files", "-z", "--", "*.py", "gate/*.json"], cwd=wt, timeout_s=GIT_TIMEOUT_S)
     if listed.exit != 0 or listed.timed_out:
         raise Failure(f"git ls-files at {rev}: exit {listed.exit}: {_first_output_line(listed)}")
@@ -1226,14 +1424,14 @@ def py_elements_at(wt: str, rev: str, changed: Sequence[str], idmap: IdMap, py_i
     modules = [m for m in modules if m in tests]
     if not modules:
         return []
-    elements, failed = py_run_elements(wt, modules, rev)
+    elements, failed = py_run_elements(wt, modules, rev, jobs=jobs)
     if failed:
         raise Failure(f"{sorted(failed)[0]} did not pass at {rev}")
     return elements
 
 
 def compare_revisions(
-    before: str, after: str, maps: Sequence[str] = (), subtests: bool = True
+    before: str, after: str, maps: Sequence[str] = (), subtests: bool = True, jobs: int | None = None
 ) -> tuple[int, list[str]]:
     loaded = [(path, map_at(after, path)) for path in maps]
     changed = _changed_paths(before, after) if maps and subtests else []
@@ -1256,7 +1454,7 @@ def compare_revisions(
             elements = go_elements_at(wt, rev, dirs, go)
             # Clean again: a file that run left would be there for every test of the order runs.
             ensure_order_free(trees.at(rev, ()), rev, side, dirs, go)
-            elements += py_elements_at(wt, rev, changed, idmap, py)
+            elements += py_elements_at(wt, rev, changed, idmap, py, jobs)
             sides.append(elements)
             subs: dict[str, list[str]] = collections.defaultdict(list)
             for t, sub in elements:
@@ -1283,14 +1481,17 @@ def _tracked_text(wt: str, path: str) -> str:
         return "{}"
 
 
-USAGE = "usage: testlist.py <before-rev> <after-rev> [--map <map.json>]... [--no-subtests]"
+USAGE = "usage: testlist.py <before-rev> <after-rev> [--map <map.json>]... [--no-subtests] [--jobs <1-512>]"
 
 
-def parse_args(argv: Sequence[str]) -> tuple[str, str, list[str], bool]:
-    """The before and after revisions, the maps in order and whether subtests run; a Failure naming the usage."""
+def parse_args(argv: Sequence[str]) -> tuple[str, str, list[str], bool, int | None]:
+    """The before and after revisions, the maps in order, whether subtests run and how many Python test modules run
+    at once (--jobs, None for the gate's worker count); a Failure naming the usage. --jobs takes what
+    VORSAR_CEP_WORKERS takes, a decimal from 1 to 512."""
     revs: list[str] = []
     maps: list[str] = []
     subtests = True
+    jobs = None
     args = list(argv)
     while args:
         arg = args.pop(0)
@@ -1298,21 +1499,26 @@ def parse_args(argv: Sequence[str]) -> tuple[str, str, list[str], bool]:
             maps.append(args.pop(0))
         elif arg == "--no-subtests":
             subtests = False
+        elif arg == "--jobs" and args:
+            try:
+                jobs = workers.parse({workers.NAME: args.pop(0)})
+            except workers.WorkersError as e:
+                raise Failure(USAGE) from e
         elif arg.startswith("-"):
             raise Failure(USAGE)
         else:
             revs.append(arg)
     if len(revs) != 2:
         raise Failure(USAGE)
-    return revs[0], revs[1], maps, subtests
+    return revs[0], revs[1], maps, subtests, jobs
 
 
 def main(argv: Sequence[str]) -> int:
     signal.signal(signal.SIGCHLD, signal.SIG_DFL)
     term.install()
     try:
-        before, after, maps, subtests = parse_args(argv)
-        code, lines = compare_revisions(before, after, maps, subtests)
+        before, after, maps, subtests, jobs = parse_args(argv)
+        code, lines = compare_revisions(before, after, maps, subtests, jobs)
     except (Failure, mutate.Internal) as e:
         code, lines = 2, [*getattr(e, "details", ()), f"testlist: {e}"]
     except BaseException as e:  # every other failure, a stop included, is exit 2 with its reason
