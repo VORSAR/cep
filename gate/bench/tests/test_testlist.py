@@ -6,6 +6,7 @@ import faulthandler
 import io
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -13,8 +14,10 @@ import unittest
 from collections.abc import Mapping
 from unittest import mock
 
+from gate import wait
 from gate.bench import rename_map, testlist
-from gate.bench.tests.support import GIT_ENV, REPO, git_env
+from gate.bench.tests.support import GIT_ENV, REPO, alive, git_env
+from gate.runner import workers
 
 CAP_S = 300.0  # two cold `go test -list` builds of a two-package module, two worktrees, one Python listing each
 
@@ -494,12 +497,25 @@ class IdMapCompare(unittest.TestCase):
 
 class CommandLine(unittest.TestCase):
     def test_maps_and_flags_are_read_in_order(self) -> None:
-        self.assertEqual(testlist.parse_args(["a", "b"]), ("a", "b", [], True))
+        self.assertEqual(testlist.parse_args(["a", "b"]), ("a", "b", [], True, None))
         self.assertEqual(
             testlist.parse_args(["a", "--map", "x.json", "b", "--no-subtests", "--map", "y.json"]),
-            ("a", "b", ["x.json", "y.json"], False),
+            ("a", "b", ["x.json", "y.json"], False, None),
         )
-        for argv in (["a"], ["a", "b", "c"], ["a", "b", "--map"], ["a", "b", "--subtests"]):
+        self.assertEqual(testlist.parse_args(["a", "--jobs", "4", "b"]), ("a", "b", [], True, 4))
+        self.assertEqual(testlist.parse_args(["a", "b", "--jobs", "1"]), ("a", "b", [], True, 1))
+        for argv in (
+            ["a"],
+            ["a", "b", "c"],
+            ["a", "b", "--map"],
+            ["a", "b", "--subtests"],
+            ["a", "b", "--jobs"],
+            ["a", "b", "--jobs", "0"],
+            ["a", "b", "--jobs", "-2"],
+            ["a", "b", "--jobs", "two"],
+            ["a", "b", "--jobs", "04"],
+            ["a", "b", "--jobs", "513"],
+        ):
             with self.subTest(argv=argv), self.assertRaises(testlist.Failure) as caught:
                 testlist.parse_args(argv)
             self.assertEqual(str(caught.exception), testlist.USAGE)
@@ -854,10 +870,10 @@ class PythonSubtestRun(unittest.TestCase):
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(SUB_MODULE)
-            with mock.patch.object(testlist.gorun, "run", wraps=testlist.gorun.run) as run:
+            with mock.patch.object(testlist, "run_at_once", wraps=testlist.run_at_once) as pool:
                 elements, failed = testlist.py_run_elements(tmp, modules, "rev")
         # argv is the interpreter, its flags, the program, the result file and the modules
-        ran = [(call.args[0][6:], call.kwargs["timeout_s"]) for call in run.call_args_list]
+        ran = [(run.argv[6:], run.timeout_s) for call in pool.call_args_list for run in call.args[0]]
         self.assertEqual(ran, [([modules[0]], 420.0), ([modules[1]], 420.0), ([modules[2]], 1200.0)])
         self.assertEqual(len(elements), 3 * 5)
         self.assertEqual(failed, [f"py:{module}.X.test_b/[bad]" for module in modules])
@@ -873,6 +889,270 @@ class PythonRunCap(unittest.TestCase):
         ):
             with self.subTest(module=module):
                 self.assertEqual(testlist.py_module_timeout_s(module), cap)
+
+
+FAIL_MODULE = """import unittest
+
+
+class F(unittest.TestCase):
+    def test_f(self):
+        self.fail("planted")
+"""
+
+# A test that writes its process id beside itself, then never ends on its own.
+HANG_MODULE = """import os, unittest
+
+
+class H(unittest.TestCase):
+    def test_h(self):
+        with open(os.path.join(os.getcwd(), "pid-" + __name__), "w", encoding="utf-8") as f:
+            f.write(str(os.getpid()))
+        os.read(os.pipe()[0], 1)
+"""
+
+# A test whose process is killed, once the hanging module has started when the two run at once, so that it ends first.
+KILLED_MODULE = """import os, signal, time, unittest
+
+
+class K(unittest.TestCase):
+    def test_k(self):
+        deadline = time.monotonic() + {wait_s}
+        while not os.path.exists(os.path.join(os.getcwd(), "pid-test_hang")) and time.monotonic() < deadline:
+            os.sched_yield()
+        os.kill(os.getpid(), signal.SIGKILL)
+"""
+
+
+def _write_modules(directory: str, modules: Mapping[str, str]) -> list[str]:
+    for module, text in modules.items():
+        with open(os.path.join(directory, f"{module}.py"), "w", encoding="utf-8") as f:
+            f.write(text)
+    return list(modules)
+
+
+class PythonRunsAtOnce(unittest.TestCase):
+    def test_several_at_once_give_what_one_at_a_time_gives(self) -> None:
+        faulthandler.dump_traceback_later(CAP_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        runs = {}
+        with tempfile.TemporaryDirectory() as tmp:
+            modules = _write_modules(
+                tmp,
+                {
+                    "test_sub": SUB_MODULE,
+                    "test_fail": FAIL_MODULE,
+                    "test_tmp": TMP_MODULE,
+                    "test_child": CHILD_MODULE.format(drawer="mktemp()", files=["a", "b"]),
+                    "test_two": SUB_MODULE,
+                },
+            )
+            for jobs in (1, 4):
+                with mock.patch.object(testlist, "run_at_once", wraps=testlist.run_at_once) as pool:
+                    runs[jobs] = testlist.py_run_elements(tmp, modules, "rev", jobs=jobs)
+                self.assertEqual({call.args[1] for call in pool.call_args_list}, {jobs})
+                # Every module once, then test_child, whose subtests name a directory mktemp drew, once more.
+                self.assertEqual([len(call.args[0]) for call in pool.call_args_list], [5, 1])
+        elements, failed = runs[1]
+        # The witness that the runs had results to differ in: each module's tests and the two that fail.
+        self.assertEqual(
+            sorted({t.split(".")[0] for t, _ in elements}),
+            ["py:test_child", "py:test_fail", "py:test_sub", "py:test_tmp", "py:test_two"],
+        )
+        self.assertEqual(failed, ["py:test_sub.X.test_b/[bad]", "py:test_fail.F.test_f", "py:test_two.X.test_b/[bad]"])
+        self.assertEqual(runs[4], runs[1])
+
+    def test_a_module_killed_or_past_its_cap_fails_as_the_first_of_them_in_order(self) -> None:
+        faulthandler.dump_traceback_later(CAP_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        hang = "the Python subtest run of test_hang at rev: exit -15: killed by the wall clock"
+        killed = "the Python subtest run of test_killed at rev: exit -9: "
+        for order, expected in (
+            (["test_sub", "test_hang", "test_killed", "test_two"], hang),
+            (["test_sub", "test_killed", "test_hang", "test_two"], killed),
+        ):
+            for jobs in (1, 4):
+                with self.subTest(order=order, jobs=jobs), tempfile.TemporaryDirectory() as tmp:
+                    texts = {
+                        "test_hang": HANG_MODULE,
+                        "test_killed": KILLED_MODULE.format(wait_s=CAP_S if jobs > 1 else 0),
+                    }
+                    _write_modules(tmp, {m: texts.get(m, SUB_MODULE) for m in order})
+                    with self.assertRaises(testlist.Failure) as caught:
+                        testlist.py_run_elements(tmp, order, "rev", timeout_s=5.0, jobs=jobs)
+                    self.assertEqual(str(caught.exception), expected)
+                    pid_file = os.path.join(tmp, "pid-test_hang")
+                    # One at a time, the killed module ends the run before the hanging one starts; at once, the
+                    # hanging one has started, and it is gone, not left running.
+                    self.assertEqual(os.path.exists(pid_file), jobs > 1 or order.index("test_hang") == 1)
+                    if os.path.exists(pid_file):
+                        with open(pid_file, encoding="utf-8") as f:
+                            self.assertFalse(alive(int(f.read())))
+
+    def test_the_default_number_at_once_is_the_gates_workers(self) -> None:
+        faulthandler.dump_traceback_later(CAP_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        with tempfile.TemporaryDirectory() as tmp:
+            modules = _write_modules(tmp, {"test_sub": SUB_MODULE})
+            # The setting given, and the environment as it is: the count is workers.parse's either way.
+            for environ in ({workers.NAME: "3"}, {}):
+                with (
+                    self.subTest(environ=environ),
+                    mock.patch.dict(os.environ, environ),
+                    mock.patch.object(testlist, "run_at_once", wraps=testlist.run_at_once) as pool,
+                ):
+                    at_once = workers.parse(os.environ)
+                    testlist.py_run_elements(tmp, modules, "rev")
+                self.assertEqual(pool.call_args.args[1], 3 if environ else at_once)
+
+    def test_a_stop_kills_every_module_running(self) -> None:
+        faulthandler.dump_traceback_later(CAP_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        with tempfile.TemporaryDirectory() as tmp:
+            hung = ["test_h1", "test_h2", "test_h3"]
+            _write_modules(tmp, dict.fromkeys(hung, HANG_MODULE))
+            program = (
+                "import signal, sys; sys.path.insert(0, sys.argv[1]); from gate import term; "
+                "from gate.bench import testlist; signal.signal(signal.SIGCHLD, signal.SIG_DFL); term.install(); "
+                "testlist.py_run_elements(sys.argv[2], sys.argv[3:], 'rev', jobs=3)"
+            )
+            with open(os.path.join(tmp, "stdout"), "wb") as out:
+                proc = subprocess.Popen(
+                    [sys.executable, "-I", "-B", "-c", program, REPO, tmp, *hung],
+                    stdin=subprocess.DEVNULL,
+                    stdout=out,
+                    stderr=subprocess.STDOUT,
+                    start_new_session=True,
+                )
+            self.addCleanup(proc.wait)
+            self.addCleanup(_kill_group, proc.pid)
+            files = [os.path.join(tmp, f"pid-{m}") for m in hung]
+
+            def pids() -> list[int]:
+                if proc.poll() is not None:
+                    with open(os.path.join(tmp, "stdout"), "rb") as f:
+                        raise AssertionError(f"the run ended before its modules started: {f.read()!r}")
+                read = []
+                for name in files:
+                    with contextlib.suppress(FileNotFoundError, ValueError), open(name, encoding="utf-8") as f:
+                        read.append(int(f.read()))
+                return read if len(read) == len(files) else []
+
+            running = wait.until("every hung module to write its pid", pids, cap_s=CAP_S)
+            for pid in running:
+                self.addCleanup(_kill, pid)
+            self.assertTrue(all(alive(pid) for pid in running))
+            os.kill(proc.pid, signal.SIGTERM)
+            self.assertNotEqual(proc.wait(timeout=CAP_S), 0)
+            self.assertEqual([pid for pid in running if alive(pid)], [])
+
+    def test_proof_drivers_run_within_their_share_and_the_other_modules_fill_the_pool(self) -> None:
+        faulthandler.dump_traceback_later(CAP_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        heavy = [True, True, True, False, False]
+        for at_once, heavy_at_once, starts, most in ((4, 2, [0, 1, 3, 4, 2], (4, 2)), (1, 1, [0, 1, 2, 3, 4], (1, 1))):
+            with self.subTest(at_once=at_once), tempfile.TemporaryDirectory() as tmp:
+                runs = [
+                    testlist.Run(
+                        argv=[sys.executable, "-I", "-B", "-c", "pass", str(k)],
+                        cwd=tmp,
+                        env=dict(os.environ),
+                        timeout_s=CAP_S,
+                        heavy=h,
+                    )
+                    for k, h in enumerate(heavy)
+                ]
+                results, events = _timeline(runs, at_once, heavy_at_once)
+                self.assertEqual([None if r is None else r.exit for r in results], [0] * len(runs))
+                live: set[int] = set()
+                seen = (0, 0)
+                for event, k in events:
+                    if event == "start":
+                        live.add(k)
+                    else:
+                        live.discard(k)
+                    seen = (max(seen[0], len(live)), max(seen[1], sum(heavy[i] for i in live)))
+                # Four at once: the first two drivers and both other modules start together, and the third driver
+                # waits for a driver to end. One at a time: each in order.
+                self.assertEqual([k for event, k in events if event == "start"], starts)
+                self.assertEqual(seen, most)
+
+    def test_each_proof_driver_is_given_its_share_of_the_workers(self) -> None:
+        faulthandler.dump_traceback_later(CAP_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        drivers = [f"gate.proofs.drivers.test_d{n}" for n in (1, 2, 3)]
+        modules = [*drivers, "test_light"]
+        with tempfile.TemporaryDirectory() as tmp:
+            for module in modules:
+                path = os.path.join(tmp, *module.split(".")) + ".py"
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(WORKERS_MODULE)
+            # workers.split among 3 drivers: of 4 workers 2 drivers at once with 2 each; of 9, 3 with 3; of 1, 1 with 1.
+            for jobs, heavy_at_once, share in ((4, 2, "2"), (9, 3, "3"), (1, 1, "1")):
+                with (
+                    self.subTest(jobs=jobs),
+                    mock.patch.dict(os.environ, {workers.NAME: "7"}),
+                    mock.patch.object(testlist, "run_at_once", wraps=testlist.run_at_once) as pool,
+                ):
+                    elements, failed = testlist.py_run_elements(tmp, modules, "rev", jobs=jobs)
+                self.assertEqual(failed, [])
+                given = {module: share if module in drivers else "7" for module in modules}
+                self.assertEqual(
+                    sorted(elements),
+                    sorted(
+                        element
+                        for module in modules
+                        for element in (
+                            (f"py:{module}.W.test_w", ""),
+                            (f"py:{module}.W.test_w", f"(workers='{given[module]}')"),
+                        )
+                    ),
+                )
+                first = pool.call_args_list[0]  # each module's first run; no module runs a second time
+                self.assertEqual([run.heavy for run in first.args[0]], [True, True, True, False])
+                self.assertEqual((first.args[1], first.kwargs["heavy_at_once"]), (jobs, heavy_at_once))
+
+
+def _timeline(
+    runs: list[testlist.Run], at_once: int, heavy_at_once: int
+) -> tuple[list[testlist.gorun.Result | None], list[tuple[str, int]]]:
+    """run_at_once's results, and its starts and ends in the order it made them: ("start", k) as it starts run k (the
+    last word of its argv), ("end", k) as it takes run k's result."""
+    events: list[tuple[str, int]] = []
+    real = testlist.term.popen
+
+    def popen(argv: list[str], **kwargs: object) -> subprocess.Popen[bytes]:
+        events.append(("start", int(argv[-1])))
+        return real(argv, **kwargs)
+
+    def settles(k: int, result: testlist.gorun.Result) -> bool:
+        events.append(("end", k))
+        return False
+
+    with mock.patch.object(testlist.term, "popen", popen):
+        results = testlist.run_at_once(runs, at_once, settles, heavy_at_once=heavy_at_once)
+    return results, events
+
+
+# A test whose one subtest names the worker count its process was given.
+WORKERS_MODULE = """import os, unittest
+
+
+class W(unittest.TestCase):
+    def test_w(self):
+        with self.subTest(workers=os.environ.get("VORSAR_CEP_WORKERS")):
+            pass
+"""
+
+
+def _kill(pid: int) -> None:
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.kill(pid, signal.SIGKILL)
+
+
+def _kill_group(pgid: int) -> None:
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(pgid, signal.SIGKILL)
 
 
 # Subtests whose parameters hold a path in a directory tempfile makes afresh on every run, as gate tests do.
@@ -1711,6 +1991,33 @@ class MappedAdapter(unittest.TestCase):
         self.assertEqual(
             self.run_testlist(self.good, "HEAD", "--map", "m.json"), (0, "testlist: 2 Go and 2 Python tests equal\n")
         )
+
+    def test_adapter_several_python_modules_at_once_print_what_one_at_a_time_prints(self) -> None:
+        passing = "import unittest\n\n\nclass F(unittest.TestCase):\n    def test_f(self):\n        pass\n"
+        before = {
+            "gate/x/tests/test_x.py": INHERIT_PY.format(name="test_old"),
+            "gate/x/tests/test_a.py": SUBTEST_PY,
+            "gate/x/tests/test_b.py": PY_TEST,
+            "gate/x/tests/test_f.py": passing,
+        }
+        for name, text in before.items():
+            self.write(name, text)
+        self.commit("several")
+        base = self.git("rev-parse", "HEAD").strip()
+        # The commit renames test_old and changes every module, so each runs at both sides; test_f fails after it.
+        after = {
+            **{name: text + "\n# changed\n" for name, text in before.items()},
+            "gate/x/tests/test_f.py": FAIL_MODULE,
+        }
+        after["gate/x/tests/test_x.py"] = INHERIT_PY.format(name="test_new")
+        for name, text in after.items():
+            self.write(name, text)
+        entry = {"module": "gate.x.tests.test_x", "object": "Base.test_old", "to": "test_new"}
+        self.write("m.json", json.dumps({"schema": 2, "commit": "test(x): test_old is test_new", "py": [entry]}))
+        self.commit("rename")
+        printed = {jobs: self.run_testlist(base, "HEAD", "--map", "m.json", "--jobs", jobs) for jobs in ("1", "4")}
+        self.assertEqual(printed["1"], (2, "testlist: py:gate.x.tests.test_f.F.test_f did not pass at HEAD\n"))
+        self.assertEqual(printed["4"], printed["1"])
 
     def data_change(self, data: str, before: str, after: str) -> tuple[int, str]:
         """testlist over a Go rename commit that also changes the data file data from before to after; test_x reads
