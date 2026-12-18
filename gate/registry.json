@@ -941,7 +941,7 @@
         "git",
         ":(glob)gate/bench/**/test_*.py"
       ],
-      "min_wants": 39,
+      "min_wants": 41,
       "lands_in": "S1.1a-1",
       "exclusive": false,
       "command": [
