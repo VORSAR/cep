@@ -109,13 +109,6 @@ def registry_row(row_id: str) -> dict:
     return found[0]
 
 
-# The rows the coverage and proofs-row proofs run, read from gate/registry.json itself, so a driver can never run
-# a stale copy of a row.
-UNIT_ROW = registry_row("unit")
-COVERAGE_ROW = registry_row("coverage-inclusion")
-PROOFS_ROW = registry_row("proofs")
-
-
 def handoff() -> str | None:
     """The outer run's parity hand-off, `<GATE_RUN_DIR>/parity/handoff.json`, when this driver runs inside a full-tree
     gate row; None for a driver run on its own."""

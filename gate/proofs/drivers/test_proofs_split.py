@@ -42,7 +42,13 @@ def only(*named: str) -> list[str]:
 def proofs_row(row_id: str, expected_scope: list[str], covers: int) -> dict:
     """A row running the proofs wrapper as gate/registry.json registers the `proofs` row, under its own id, in a job
     of its own, over its own scope; its floor is the number of stand-in drivers its scope holds here."""
-    return {**support.PROOFS_ROW, "id": row_id, "job": row_id, "expected_scope": expected_scope, "min_wants": covers}
+    return {
+        **support.registry_row("proofs"),
+        "id": row_id,
+        "job": row_id,
+        "expected_scope": expected_scope,
+        "min_wants": covers,
+    }
 
 
 def failed(path: str) -> str:

@@ -1,7 +1,7 @@
 """The smells row's planted proofs.
 
 Each case is one world: the gate's real files, a go.mod with no requirement, the planted Go files, and a registry
-holding the `smells` row in the registry's shape (ROW_DEF, read from gate/registry.json). The world's
+holding the `smells` row in the registry's shape, read from gate/registry.json when the case runs. The world's
 tool cache links every pinned tool, so the row's lint cache (`<tool cache>/golangci-lint-cache`) is new per world.
 One real gate run per case at T2: the real pinned golangci-lint under linux and darwin. A red case names the plant
 past the bound by file and line (`smells: <file>:<line>:`) and does not name the one at the bound; a green part of a
@@ -15,7 +15,6 @@ from gate.proofs.drivers import support
 
 ROW = "smells"
 JOB = "lint"
-ROW_DEF = support.registry_row(ROW)  # the row as gate/registry.json registers it
 MODULE = "planted.example"
 GO_MOD = f"module {MODULE}\n\ngo 1.27.0\n"
 LIB = "internal/planted"
@@ -82,7 +81,7 @@ class SmellsPlanted(support.DriverTest):
 
     def run_row(self) -> support.Run:
         self.world.commit()
-        return self.world.run(registry=self.world.registry(ROW_DEF), cache_dir=self.cache)
+        return self.world.run(registry=self.world.registry(support.registry_row(ROW)), cache_dir=self.cache)
 
     # ----------------------------------------------------------------------------------------------- the verdicts
 

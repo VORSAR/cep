@@ -12,27 +12,28 @@ from gate.proofs.drivers import support
 
 GOOD = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertTrue(True)\n"
 BAD = GOOD.replace("assertTrue(True)", "fail('planted')")
-DRIVERS = support.PROOFS_ROW["min_wants"]  # the registry's own minimum, so this test follows it
 
 
 class ProofsRow(support.DriverTest):
     def setUp(self):
         super().setUp()
+        self.row = support.registry_row("proofs")
+        self.drivers = self.row["min_wants"]  # the registry's own minimum, so this test follows it
         self.world.copy_gate()
         self.world.copy("gate/proofs/__init__.py")
         self.world.copy("gate/proofs/row.py")
         self.world.write("gate/proofs/drivers/__init__.py", "")
-        for i in range(DRIVERS):
+        for i in range(self.drivers):
             self.world.write(f"gate/proofs/drivers/test_d{i:02}.py", GOOD)
         self.world.commit()
 
     def run_proofs(self) -> support.Run:
-        return self.world.run(registry=self.world.registry(support.PROOFS_ROW), tier="T4")
+        return self.world.run(registry=self.world.registry(self.row), tier="T4")
 
     def test_the_minimum_number_of_passing_drivers_passes(self):
         run = self.run_proofs()
         self.assertParityPassed(run, "proofs")
-        self.assertRow(run, "proofs", "proofs", True, f"covered {DRIVERS}")
+        self.assertRow(run, "proofs", "proofs", True, f"covered {self.drivers}")
         self.assertEqual((run.tail(), run.code), (["GATE PASSED", "exit: 0"], 0))
 
     def test_deleting_one_driver_is_red(self):
@@ -40,9 +41,9 @@ class ProofsRow(support.DriverTest):
         self.world.git("rm", "-q", "--", "gate/proofs/drivers/test_d07.py")
         run = self.run_proofs()
         self.assertParityPassed(run, "proofs")
-        self.assertRed(run, "proofs", "proofs", f"covered {DRIVERS - 1} < min_wants {DRIVERS}")
+        self.assertRed(run, "proofs", "proofs", f"covered {self.drivers - 1} < min_wants {self.drivers}")
         record = run.record("proofs", "proofs")
-        self.assertEqual((record["covered"], record["expected"]), (DRIVERS - 1, DRIVERS - 1))
+        self.assertEqual((record["covered"], record["expected"]), (self.drivers - 1, self.drivers - 1))
 
     def test_a_failing_driver_is_red_naming_it(self):
         self.world.track("gate/proofs/drivers/test_d03.py", BAD)
@@ -58,7 +59,7 @@ class ProofsRow(support.DriverTest):
         # The scope is :(glob)gate/proofs/drivers/test_*.py, and * never crosses a /.
         self.world.track("gate/proofs/drivers/deeper/__init__.py", "")
         self.world.track("gate/proofs/drivers/deeper/test_d10.py", GOOD)
-        self.assertRow(self.run_proofs(), "proofs", "proofs", True, f"covered {DRIVERS}")
+        self.assertRow(self.run_proofs(), "proofs", "proofs", True, f"covered {self.drivers}")
 
     def test_a_crash_in_the_wrapper_is_exit_2_never_exit_1(self):
         # Exit 1 reads as "a driver failed"; a broken wrapper must not pass for that.

@@ -872,7 +872,6 @@ class DynamicOwnerTest(unittest.TestCase):
         self.assertEqual(_member_refusals(source, ("Widget.zq_old", "zq_new")), ([], []))
 
 
-REPO = pathlib.Path(__file__).resolve().parents[3]
 WORK = "gate/pkg/work.py"
 USE = "gate/pkg/use.py"
 MAIN = "gate/pkg/main.py"
@@ -1083,7 +1082,7 @@ class StdlibImportTest(unittest.TestCase):
         a compare run there prints only its own verdict. The positive witness: a bare import there prints the line."""
         pen = 'import turtle\n\n\nclass Pen(turtle.Turtle):\n    """A pen."""\n\n\ndef draw_pen():\n    return 1\n'
         code = (
-            f"import sys; sys.path.insert(0, {str(REPO)!r})\n"
+            f"import sys; sys.path.insert(0, {str(pathlib.Path(__file__).resolve().parents[3])!r})\n"
             "from gate.bench import rename_map, renamecheck\n"
             f"before = {{'gate/zz/pen.py': {pen!r}}}\n"
             "after = {'gate/zz/pen.py': before['gate/zz/pen.py'].replace('draw_pen', 'draw_line')}\n"

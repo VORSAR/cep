@@ -24,7 +24,7 @@ class Row(support.DriverTest):
         return self.world.run(registry=self.world.registry(*rows))
 
     def test_the_count_equals_the_runners_own_expansion(self):
-        run = self.run_rows(support.UNIT_ROW, support.COVERAGE_ROW)
+        run = self.run_rows(support.registry_row("unit"), support.registry_row("coverage-inclusion"))
         self.assertParityPassed(run, "test")
         self.assertRow(run, "test", "unit", True, "covered 1")
         self.assertRow(run, "test", "coverage-inclusion", True, "covered 1")
@@ -34,7 +34,7 @@ class Row(support.DriverTest):
         self.assertEqual((record["covered"], record["expected"]), (1, 1))
 
     def test_needs_unit_starts_this_row_only_after_unit_ends(self):
-        trace = self.run_rows(support.UNIT_ROW, support.COVERAGE_ROW).trace()
+        trace = self.run_rows(support.registry_row("unit"), support.registry_row("coverage-inclusion")).trace()
         self.assertLess(trace.index(("end", "unit")), trace.index(("start", "coverage-inclusion")))
 
     def test_a_new_package_under_rule_joins_the_scope_with_no_edit(self):
@@ -44,14 +44,14 @@ class Row(support.DriverTest):
             "rule/x/x_test.go",
             'package x\n\nimport "testing"\n\nfunc TestOne(t *testing.T) {\n\tif One() != 1 {\n\t\tt.Fail()\n\t}\n}\n',
         )
-        run = self.run_rows(support.UNIT_ROW, support.COVERAGE_ROW)
+        run = self.run_rows(support.registry_row("unit"), support.registry_row("coverage-inclusion"))
         self.assertRow(run, "test", "coverage-inclusion", True, "covered 2")
         self.assertEqual(run.row_stdout("test", "coverage-inclusion").split("\n")[:2], [CONTROL, RULE_X])
 
     def test_a_unit_row_that_wrote_nothing_still_lets_this_row_run_and_it_names_unit(self):
         # unit dies before writing cover.prof.
-        unit = {**support.UNIT_ROW, "command": ["python3.15", "-I", "-B", "-c", "raise SystemExit(1)"]}
-        run = self.run_rows(unit, support.COVERAGE_ROW)
+        unit = {**support.registry_row("unit"), "command": ["python3.15", "-I", "-B", "-c", "raise SystemExit(1)"]}
+        run = self.run_rows(unit, support.registry_row("coverage-inclusion"))
         self.assertParityPassed(run, "test")
         self.assertRed(run, "test", "unit", "exit 1")
         unit_dir = os.path.join(run.run_dir, "rows", "test", "unit")
