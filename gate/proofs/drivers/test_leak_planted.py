@@ -16,7 +16,7 @@ class LeakPlanted(support.DriverTest):
         self.world.copy_proofs_module("leaky", "control")
         self.world.commit()
 
-        run = self.world.run(registry=self.world.registry(support.UNIT_ROW), tier="T4")
+        run = self.world.run(registry=self.world.registry(support.registry_row("unit")), tier="T4")
 
         record = run.record("test", "unit")
         self.assertEqual(record["verdict"], "fail", run.stdout)

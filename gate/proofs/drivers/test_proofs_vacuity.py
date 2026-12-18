@@ -24,7 +24,7 @@ class ProofsVacuity(support.DriverTest):
     def assertNamesOnly(self, rel: str, text: str, *, cause: str) -> None:
         self.world.track(rel, text)
         self.world.commit()
-        run = self.world.run(registry=self.world.registry(support.PROOFS_ROW), tier="T4")
+        run = self.world.run(registry=self.world.registry(support.registry_row("proofs")), tier="T4")
         self.assertParityPassed(run, "proofs")
         line = f"{rel}: pyshim: {rel.removesuffix('.py').replace('/', '.')}: {cause}"
         out = run.row_stdout("proofs", "proofs")

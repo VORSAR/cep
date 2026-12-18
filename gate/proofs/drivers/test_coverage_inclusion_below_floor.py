@@ -17,7 +17,9 @@ class CoverageBelow(support.DriverTest):
         self.world.copy_proofs_module("below", "control")
         self.world.commit()
 
-        run = self.world.run(registry=self.world.registry(support.UNIT_ROW, support.COVERAGE_ROW))
+        run = self.world.run(
+            registry=self.world.registry(support.registry_row("unit"), support.registry_row("coverage-inclusion"))
+        )
 
         self.assertParityPassed(run, "test")
         self.assertRow(run, "test", "unit", True, "covered 2")

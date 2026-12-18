@@ -28,7 +28,7 @@ class RacePlanted(support.DriverTest):
     def test_the_race_row_catches_a_planted_race_the_unit_row_passes(self):
         self.world.copy_gate()
         self.world.copy_proofs_module("racy", "control")
-        doc = {"schema": 1, "rows": [support.UNIT_ROW, whole_tree_race_row()]}
+        doc = {"schema": 1, "rows": [support.registry_row("unit"), whole_tree_race_row()]}
         text = json.dumps(doc, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + "\n"
         registry = self.world.write(REGISTRY, text)
         self.world.commit()

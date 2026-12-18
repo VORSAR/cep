@@ -14,7 +14,6 @@ from gate.proofs.drivers import support
 
 ROW = "testreach"
 JOB = "lint"
-ROW_SPEC = support.registry_row(ROW)
 LIST = "tools/allowlists/testreach.json"
 TESTS = "gate.x.tests"
 PACKAGE = "gate/x/tests"
@@ -51,7 +50,7 @@ class TestReachPlanted(support.DriverTest):
     def run_row(self, rel: str, text: str) -> support.Run:
         self.world.track(rel, text)
         self.world.commit()
-        return self.world.run(registry=self.world.registry(ROW_SPEC))
+        return self.world.run(registry=self.world.registry(support.registry_row(ROW)))
 
     def assertNamed(self, text: str, line: int, want: str, rel: str = PLANT) -> None:
         """The row red with exactly one failure line: the plant's."""
