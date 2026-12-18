@@ -1026,6 +1026,74 @@ class Initialisers(Rule):
             }
         )
 
+    def test_a_paths_read_named_through_its_class_is_refused(self):
+        """`Path.read_text(p)` reads the file `p.read_text()` reads, however the class is named or reached."""
+        head = "import os\nimport pathlib\nfrom pathlib import Path\n"
+        reads = {  # the case's text after the head -> the read the finding names
+            "X = pathlib.Path.read_text(pathlib.Path('gate/registry.json'))\n": "pathlib.Path.read_text",
+            "X = pathlib.Path.exists(pathlib.Path('x'))\n": "pathlib.Path.exists",
+            "X = pathlib.Path.group(pathlib.Path('x'))\n": "pathlib.Path.group",
+            "X = Path.read_text(Path('x'))\n": "pathlib.Path.read_text",
+            "X = Path.is_file(Path('x'))\n": "pathlib.Path.is_file",
+            "X = pathlib.PurePath.read_text(pathlib.Path('x'))\n": "pathlib.PurePath.read_text",
+            "X = pathlib.PurePosixPath.exists(pathlib.Path('x'))\n": "pathlib.PurePosixPath.exists",
+            "X = list(map(pathlib.Path.read_text, [pathlib.Path('x')]))\n": "pathlib.Path.read_text",
+            "X = sorted([pathlib.Path('x')], key=pathlib.Path.is_dir)\n": "pathlib.Path.is_dir",
+            "X = os.path.genericpath.exists('x')\n": "os.path.genericpath.exists",
+        }
+        for text, why in reads.items():
+            with self.subTest(text):
+                self.assertEach({text: (head + text, 4, effect("X", f"{why} {READS_FILES}"))})
+        named = {
+            "a name bound to the method": "F = pathlib.Path.read_text\nX = F(pathlib.Path('x'))\n",
+            "a path bound at the top": "P = pathlib.Path('x')\nX = pathlib.Path.read_text(P)\n",
+        }
+        for case, text in named.items():
+            with self.subTest(case):
+                self.assertEach({case: (head + text, 5, effect("X", f"pathlib.Path.read_text {READS_FILES}"))})
+        in_class = "class K(unittest.TestCase):\n    X = pathlib.Path.read_text(pathlib.Path('x'))\n"
+        self.assertEach({"in a class body": (head + in_class, 5, effect("X", f"pathlib.Path.read_text {READS_FILES}"))})
+        self.assertAllowed(
+            {
+                "a match's group named through its class": "import re\nX = re.Match.group(re.match('a', 'a'))\n",
+                "a path's read in a test": "import pathlib\n" + method("pathlib.Path.read_text(pathlib.Path('a'))"),
+            }
+        )
+
+    def test_each_paths_read_is_refused_however_it_is_called(self):
+        """A name in both METHODS and FILE_METHODS has no effect on a value that is no path and reads the file system
+        on a path; each name that reads on a path is refused on one in each spelling, so a name added to both lists
+        without the guard on a path fails here."""
+        both = testreach_loading.METHODS & testreach_loading.FILE_METHODS
+        self.assertIn("read_text", both, "the lists share names, so the guard has work to do")
+        head = "import pathlib\nfrom pathlib import Path\n"
+        for name in sorted(testreach_loading.FILE_METHODS):
+            spellings = {  # how the method is called, in a list so no iterator is held -> the read named
+                f"pathlib.Path('a').{name}()": f"pathlib.Path('a').{name}()",
+                f"pathlib.Path.{name}(pathlib.Path('a'))": f"pathlib.Path.{name}",
+                f"Path.{name}(Path('a'))": f"pathlib.Path.{name}",
+            }
+            for call, why in spellings.items():
+                with self.subTest(call):
+                    self.assertEach({call: (head + f"X = list({call})\n", 3, effect("X", f"{why} {READS_FILES}"))})
+
+    def test_a_refused_methods_call_is_named_whole(self):
+        """The finding names the method called, never a cut of its name; a long receiver's arguments are elided."""
+        head = "import pathlib\n"
+        cases = {
+            "X = pathlib.Path('gate/registry.json').read_text()\n": "pathlib.Path('gate/registry.json').read_text()",
+            "X = pathlib.Path('gate/runner/tests/a/long/name.json').read_text()\n": "pathlib.Path(...).read_text()",
+            "X = pathlib.Path('gate/runner/tests/a/long/name.json').parent.is_dir()\n": (
+                "pathlib.Path(...).parent.is_dir()"
+            ),
+            "X = pathlib.Path('gate/runner/tests/a/long/name.json').absolute().is_dir()\n": (
+                "pathlib.Path(...).absolute().is_dir()"
+            ),
+        }
+        for text, why in cases.items():
+            with self.subTest(text):
+                self.assertEach({text: (head + text, 2, effect("X", f"{why} {READS_FILES}"))})
+
     def test_a_value_made_in_place_is_allowed(self):
         self.assertAllowed(
             {
