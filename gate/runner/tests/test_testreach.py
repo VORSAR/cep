@@ -1615,6 +1615,30 @@ class SharedValues(Rule):
             with self.subTest(bottom=bottom):
                 self.assertEqual(self.found({T: HEAD + "X = " + "[" * 150 + bottom + "]" * 150 + "\n"}), want)
 
+    def test_a_change_to_what_a_function_gives_back_as_it_is_is_refused(self):
+        """support_b.use() gives back support_b's ROOT: every call gets the one value, whatever the rule takes it to
+        hold, so a change to it in place is a change to what the module's tests share."""
+        self.assertEach(
+            {
+                "a mutator": (B + method("support_b.use().append(1)"), 3, shared("use()")),
+                "an item set": (B + method("support_b.use()['a'] = 1"), 3, shared("use()")),
+                "an attribute set": (B + method("support_b.use().a = 1"), 3, shared("use()")),
+                "its own module's": (
+                    "R = 'r'\ndef use():\n    return R\n" + method("use().append(1)"),
+                    5,
+                    shared("use()"),
+                ),
+            }
+        )
+        self.assertAllowed(
+            {
+                "a new value": "def make():\n    return []\n" + method("make().append(1)"),
+                "a new value in a local": "def make():\n    rows = []\n    return rows\n" + method("make().append(1)"),
+                "added to, which makes a new text": B + method("r = support_b.use()\nr += 'a'"),
+                "a slice of it, a new list": B + method("support_b.use()[:].append(1)"),
+            }
+        )
+
     def test_a_name_given_back_to_itself_is_still_followed(self):
         for body in ("b = ROWS\na = b\nb = a\n{}.append(1)", "a = ROWS\nb = a\na = b or a\n{}.append(1)"):
             for name in ("a", "b"):

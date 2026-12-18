@@ -462,6 +462,23 @@ class Values:
         for node, reach in self.unfollowed.items():
             yield reach.finding(node, "7", TOO_FAR)
 
+    def given_as_it_is(self, reach: Reach, node: ast.expr) -> str | None:
+        """`f()` when an object is what a call gives, or a part of it, and f, a function of test code, gives back a
+        top-level name of a test module as it is: every call gets the one value, so the rule cannot hold it new for
+        each call, whatever it takes the value to be."""
+        node, _ = _stripped(node, ())
+        if not isinstance(node, ast.Call):
+            return None
+        for callee, function, _ in self.called(reach, node.func):
+            if not callee.file.test or not isinstance(function, FUNCTIONS):
+                continue
+            local = _locals(function)
+            for n in (n for statement in function.body for n in _of_function(statement)):
+                name = n.value.id if isinstance(n, ast.Return) and isinstance(n.value, ast.Name) else ""
+                if name and name not in local and name in callee.file.top and self._is_test_value(callee, name, ()):
+                    return f"{function.name}()"
+        return None
+
     def _class(self, reach: Reach, node: ast.expr, way: Way, sets: bool) -> Iterator[str]:
         """The class of an instance, by its name when the instance is the method's own and no function makes the class:
         every test shares it. The class of any other instance counts when an attribute is set on it, as the source
@@ -883,6 +900,9 @@ class Shared:
                     self.values.sources(self.reach, change.node, change.way, change.sets, set())
                 ) as walk:
                     name = next((source for source in walk if isinstance(source, str)), None)
+                in_place = change.sets or (isinstance(node, ast.Attribute) and node.attr in MUTATORS)
+                if name is None and in_place:
+                    name = self.values.given_as_it_is(self.reach, change.node)
                 if name is not None:
                     yield self._shared(node, name)
         for name, value in self._kept_values():
