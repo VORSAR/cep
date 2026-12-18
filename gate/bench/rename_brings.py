@@ -10,6 +10,7 @@ import collections
 import contextlib
 import os.path
 import re
+import sysconfig
 import unittest
 
 from gate.bench import rename_map, rename_scopes
@@ -374,6 +375,8 @@ class Brings:
         its import changes how the whole module compiles."""
         if source == "__future__" or rename_scopes.is_repo_module(self.index, source.partition(".")[0]):
             return None
+        if source in rename_scopes.STDLIB_RUNNING_ON_IMPORT:
+            return _source_constant(source, name)
         for module, attribute in ((source, name), (f"{source}.{name}", "")):
             if not rename_scopes.importable_stdlib(module):
                 return None
@@ -512,6 +515,25 @@ class Brings:
         outside = [b for b in node.bases if self.hierarchy.base_class(owner.module, b) is None]
         found = [self.named_outside(owner.module, b) for b in outside]
         return all(f is not None and isinstance(f[0], type) and not issubclass(f[0], type) for f in found)
+
+
+def _source_constant(module: str, name: str) -> tuple[object] | None:
+    """The value a standard module that runs code as it loads (rename_scopes.STDLIB_RUNNING_ON_IMPORT) gives name, read
+    from the pinned interpreter's source of it and never imported: a constant its top level binds name to once, by a
+    plain assignment, and never deletes. None for every other name, and for a package, whose source is not read."""
+    path = os.path.join(sysconfig.get_path("stdlib"), f"{module}.py")
+    if not name or not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        tree = ast.parse(f.read(), path)
+    if module_bindings(tree).count(name) != 1 or "*" in module_bindings(tree):
+        return None
+    for statement in tree.body:
+        if isinstance(statement, ast.Assign) and len(statement.targets) == 1:
+            value = _bound_value(statement.targets[0], statement.value, name)
+            if isinstance(value, ast.Constant):
+                return (value.value,)
+    return None
 
 
 def _path_function(name: str) -> object:
