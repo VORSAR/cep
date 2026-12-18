@@ -13,6 +13,7 @@ from collections.abc import Iterator, Mapping
 from unittest import mock
 
 from gate.bench import rename_map, rename_reach, renamecheck
+from gate.runner import testreach
 
 A = "gate/zz/tests/test_a.py"
 B = "gate/zz/tests/test_b.py"
@@ -29,6 +30,37 @@ CLEAN = HEAD + "class CTest(unittest.TestCase):\n    def test_c(self):\n        
 BROKEN = "import sys\n" + CLEAN.replace("self.assertTrue(4)", 'self.assertTrue(sys.modules["x"])')
 RELIES = "the proof relies on the testreach rule"
 FOUND = f"{C}:7: sys.modules finds a module or its names at run time; import what is read"
+
+# The reads of the file system as a test module loads that the sprint's commits hold, each a finding of the rule
+# in its module's top level: (path, the finding's text).
+READS = "reads the file system; read it in a test, setUp or setUpClass, or a function a test calls"
+REGISTRY_ROW = f"open {READS} in gate.proofs.drivers.support.registry_row"
+RUFF_TOML = f"open {READS} in gate.runner.tests.{{}}._pinned_ruff_toml"
+PAST_READS = (
+    (
+        "gate/bench/tests/test_rename_members.py",
+        f"REPO's value has an effect as the module loads: pathlib.Path(__file__).resolve() {READS}",
+    ),
+    *(
+        ("gate/proofs/drivers/support.py", f"{row}'s value has an effect as the module loads: {REGISTRY_ROW}")
+        for row in ("UNIT_ROW", "COVERAGE_ROW", "PROOFS_ROW")
+    ),
+    (
+        "gate/proofs/drivers/test_smells_planted.py",
+        f"ROW_DEF's value has an effect as the module loads: {REGISTRY_ROW}",
+    ),
+    (
+        "gate/proofs/drivers/test_testreach_planted.py",
+        f"ROW_SPEC's value has an effect as the module loads: {REGISTRY_ROW}",
+    ),
+    *(
+        (
+            f"gate/runner/tests/{module}.py",
+            f"SELECT's value has an effect as the module loads: {RUFF_TOML.format(module)}",
+        )
+        for module in ("test_breakit_s11c2", "test_suppressions")
+    ),
+)
 
 
 def _map(**keys: object) -> rename_map.RenameMap:
@@ -317,6 +349,28 @@ class GroundTest(unittest.TestCase):
                 held = rename_reach.PAST_TEXTS[path]
                 self.assertTrue(held)
                 self.assertTrue(all(len(digest) == 64 and int(digest, 16) >= 0 for digest in held))
+
+    READER = "X = 1\n"
+
+    def _reading(self, path: str, finding: str) -> tuple[int, list[str]]:
+        """The move commit with path at both sides holding READER, the rule's finding planted on its first line: the
+        table is judged on any build of the rule, one that does not look for such reads too."""
+        real = testreach.Code.findings
+        planted = testreach.Finding(path, 1, "4", finding)
+        with mock.patch.object(testreach.Code, "findings", lambda code: [*real(code), planted]):
+            return self.judged("move", {path: self.READER}, {path: self.READER})
+
+    def test_a_past_read_of_the_file_system_in_a_past_text_is_accepted(self) -> None:
+        for path, finding in PAST_READS:
+            with self.subTest(path=path, finding=finding), _past({path: (self.READER,)}):
+                code, lines = self._reading(path, finding)
+                self.assertEqual(code, 0, lines)
+
+    def test_a_past_read_of_the_file_system_in_another_text_is_refused(self) -> None:
+        for path, finding in PAST_READS:
+            with self.subTest(path=path, finding=finding):
+                want = f"{path}:1: {finding}; {RELIES}"
+                self.assertRefused(self._reading(path, finding), f"before: {want}", f"after: {want}")
 
     SUPPORT = "gate/bench/tests/support.py"
     SELF_READ = (
