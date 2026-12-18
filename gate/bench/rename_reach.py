@@ -8,6 +8,7 @@ cannot waive its own. A commit that changes a function holding one is refused, s
 
 import ast
 import collections
+import hashlib
 import io
 import os
 import tokenize
@@ -94,6 +95,25 @@ PAST_SITES: Mapping[tuple[str, str, str], tuple[int, str]] = {
     **{(TEETH, name, _FROM_DRIVERS): (1, "") for name in ONCE_IN_TEETH},
     **{(TEETH, name, _FROM_DRIVERS): (times, "") for name, times in OFTEN_IN_TEETH.items()},
 }
+# Each file PAST_SITES names -> the sha256 of its text in the commits older than the rule: the sprint's base held it
+# from the first of them until the rule came. The table names a site by its function, and what the site finds turns on
+# the whole file (a module-level table the function reads, a helper it calls), so a past site stands only in a file
+# as one of those commits had it. A commit may not write a new body under a listed name and hide a reader behind it.
+PAST_TEXTS: Mapping[str, frozenset[str]] = {
+    BENCH_SUPPORT: frozenset({"fd4ceb467f759d482e30be8497865a94d79c6f22facff0f944dcc8b8341505dd"}),
+    "gate/bench/tests/test_renamecheck.py": frozenset(
+        {"574dbd718b2da1d880a03d6949e3ece0ac3ad351834bbc4d443620a3143dc70d"}
+    ),
+    "gate/bench/tests/test_testledger.py": frozenset(
+        {"71bcf4e3a98f3f048044352e3983114521ff8318027ed0211498ddb311cfc18b"}
+    ),
+    "gate/runner/tests/test_breakit_s11c2.py": frozenset(
+        {"681e3ab3cb5902d0c0afd0ea5ac55e574f447a02fb294179a2474945aaee7134"}
+    ),
+    IMPORTS_ROW: frozenset({"2f0a164bf634ed3313217ca2580c296c388cf1cc03500e0b202fa23cd158767e"}),
+    STOPS: frozenset({"4fea01e45bf81e9506efbded5d2fe3fb592265bef635a59a2d213b511610bf5d"}),
+    TEETH: frozenset({"f097cd997810802b4498cc253eb2cbbaa0ffbb1bde3adb7a5b70acc7f78e96fe"}),
+}
 IMPORTS = (ast.Import, ast.ImportFrom)
 
 
@@ -146,7 +166,7 @@ class Ground:
             times = collections.Counter(site[:3] for site in found)
             now = collections.Counter(found)
             for finding, site in zip(live, found, strict=True):
-                listed, module = PAST_SITES.get(site[:3], (0, ""))
+                listed, module = PAST_SITES.get(site[:3], (0, "")) if _is_past_text(texts, site[0]) else (0, "")
                 if times[site[:3]] > listed or (had is not None and now[site] > had[site]):
                     refused.append(f"{side}: {finding}; {RELIES}")
                 elif module:
@@ -213,6 +233,11 @@ class Ground:
     def _text_of(self, side: int, path: str, qualname: str) -> str:
         node = self.code[side].function(path, qualname)
         return "" if node is None else ast.unparse(node)
+
+
+def _is_past_text(texts: Mapping[str, str], path: str) -> bool:
+    """Whether a side's file is one of the texts PAST_TEXTS holds for it."""
+    return hashlib.sha256(texts[path].encode()).hexdigest() in PAST_TEXTS.get(path, frozenset())
 
 
 def _binds(statement: ast.stmt) -> set[str]:
