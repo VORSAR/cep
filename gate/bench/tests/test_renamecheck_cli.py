@@ -304,6 +304,52 @@ class CommandLineTest(RepoCase):
         self.assertTrue(result.stderr.startswith("renamecheck: git rev-parse"), result.stderr)
 
 
+WORK = "gate/x/work.py"
+WORK_TEST = "gate/x/tests/test_work.py"
+WORK_TEXT = "def first():\n    return 1\n"
+WORK_TEST_TEXT = (
+    "import unittest\n\nfrom gate.x import work\n\n\nclass WorkTest(unittest.TestCase):\n"
+    "    def test_value(self):\n        self.assertEqual(work.first(), 1)\n"
+)
+WORK_MAP = {
+    "schema": 1,
+    "commit": "refactor: names",
+    "py": [{"module": "gate.x.work", "object": "first", "to": "third"}],
+}
+WORK_PACKAGES = {"gate/__init__.py": "", "gate/x/__init__.py": "", "gate/x/tests/__init__.py": ""}
+
+
+class FollowingTestCommandLineTest(RepoCase):
+    """A rename the test that calls it follows: gate.x.work's first becomes third, and test_work's call to it with it.
+    The commit passes when the test only follows the rename, and names the test's class when its expected value
+    changes too, a change the map does not list."""
+
+    def commit_rename(self, test_text: str) -> gorun.Result:
+        before = self.commit({**WORK_PACKAGES, WORK: WORK_TEXT, WORK_TEST: WORK_TEST_TEXT})
+        after = self.commit(
+            {
+                WORK: WORK_TEXT.replace("first", "third"),
+                WORK_TEST: test_text.replace("work.first", "work.third"),
+                RENAMECHECK_MAP_PATH: json.dumps(WORK_MAP) + "\n",
+            }
+        )
+        return self.run_tool(RENAMECHECK_MAP_PATH, before, after)
+
+    def test_cli_rename_its_test_follows_exit_0(self) -> None:
+        result = self.commit_rename(WORK_TEST_TEXT)
+        # two modules compared, the work module's one statement and the test module's three, one object renamed
+        want = (
+            "renamecheck: distinctive: first\n"
+            "renamecheck: 2 modules, 4 statements equal; 1 objects renamed (0 linked)\n"
+        )
+        self.assertEqual((result.exit, result.stdout, result.stderr), (0, want, ""))
+
+    def test_cli_test_changed_beside_the_rename_names_its_class_exit_1(self) -> None:
+        result = self.commit_rename(WORK_TEST_TEXT.replace("work.first(), 1)", "work.first(), 2)"))
+        want = "renamecheck: gate.x.tests.test_work: WorkTest differs\n"
+        self.assertEqual((result.exit, result.stdout, result.stderr), (1, want, ""))
+
+
 class PackageImportTest(unittest.TestCase):
     """The script's __main__ block hands the command line to the package module's main (gate.bench.renamecheck), never
     to the __main__ copy's own: the rule modules import the package module, so only its Binding class is theirs."""

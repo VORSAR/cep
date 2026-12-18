@@ -1143,7 +1143,7 @@
         "T4",
         "nightly"
       ],
-      "min_wants": 41,
+      "min_wants": 42,
       "expected_scope": [
         "git",
         ":(glob)gate/bench/**/test_*.py"
@@ -1541,7 +1541,6 @@
         ":(glob,exclude)gate/proofs/drivers/test_determinism_planted.py",
         ":(glob,exclude)gate/proofs/drivers/test_differential_swap.py",
         ":(glob,exclude)gate/proofs/drivers/test_fuzz_parser_planted.py",
-        ":(glob,exclude)gate/proofs/drivers/test_moveproofs_planted.py",
         ":(glob,exclude)gate/proofs/drivers/test_parity_path.py",
         ":(glob,exclude)gate/proofs/drivers/test_pytests_split.py",
         ":(glob,exclude)gate/proofs/drivers/test_race_split.py",
@@ -1679,7 +1678,7 @@
       "tiers": [
         "T4"
       ],
-      "min_wants": 12,
+      "min_wants": 11,
       "expected_scope": [
         "git",
         ":(glob)gate/proofs/drivers/test_cpu_planted.py",
@@ -1687,7 +1686,6 @@
         ":(glob)gate/proofs/drivers/test_determinism_planted.py",
         ":(glob)gate/proofs/drivers/test_differential_swap.py",
         ":(glob)gate/proofs/drivers/test_fuzz_parser_planted.py",
-        ":(glob)gate/proofs/drivers/test_moveproofs_planted.py",
         ":(glob)gate/proofs/drivers/test_parity_path.py",
         ":(glob)gate/proofs/drivers/test_pytests_split.py",
         ":(glob)gate/proofs/drivers/test_race_split.py",
