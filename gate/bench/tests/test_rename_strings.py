@@ -62,7 +62,7 @@ TEXT_BETWEEN_DIFFERS = (
     ("text changed beside a rename", "Old.f", "New:f", {"Old": ["New"]}, "text between runs differs"),
 )
 NOT_A_PAIR = (
-    ("G6-23 message change", "not built yet", "not supported by this release", {}, "runs differ in number"),
+    ("message reworded in more words", "not built yet", "not supported by this release", {}, "runs differ in number"),
     ("word swapped, empty map", "not built", "not supported", {}, "built → supported is not a pair of the map"),
     (
         "old run maps elsewhere",
