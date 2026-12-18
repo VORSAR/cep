@@ -4,6 +4,7 @@ know is an effect."""
 
 import ast
 import builtins
+import copy
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 
@@ -94,8 +95,9 @@ PURE = words(
 KEEPS = frozenset(
     {"classmethod", "functools.cache", "functools.lru_cache", "functools.partial", "property", "staticmethod"}
 )
-# Methods with no effect on any standard value that has them. `replace` renames a file when it has one argument (a
-# Path's), so it needs two, or a value known to be text.
+# Methods with no effect on any standard value that has them but a path. `replace` renames a file when it has one
+# argument (a Path's), so it needs two, or a value known to be text; a name also in FILE_METHODS below reads the file
+# system on a path, so it has no effect only on a value, or through a class, known to be no path.
 METHODS = words(
     "absolute as_posix astimezone bit_count casefold center combine copy count date decode difference digest "
     "encode endswith exists expandtabs expanduser find findall finditer format format_map from_bytes fromhex "
@@ -125,6 +127,9 @@ FILE_METHODS = words(  # of a path: Path.resolve reads each link on the way
     "samefile stat"
 )
 READ_FILES = "reads the file system; read it in a test, setUp or setUpClass, or a function a test calls"
+# Standard modules none of whose classes is a path, so a path's method name on one reads no file: a regular expression's
+# match has a `group`.
+NO_PATHS = words("re")
 # What makes a regular expression's match, whose `group` is no path's.
 MATCHES = frozenset({"re.match", "re.search", "re.fullmatch"})
 PATTERN_MATCHES = frozenset({"match", "search", "fullmatch"})
@@ -152,6 +157,31 @@ def _pure(name: str) -> bool:
     return bool(module and rest and "." not in rest) or (
         bool(module or within(name, PURE)) and name.rpartition(".")[2] in METHODS
     )
+
+
+def _path_method(name: str) -> bool:
+    """A path's method that reads the file system, named through a standard class or module rather than called on a
+    path: `pathlib.Path.read_text(p)` reads what `p.read_text()` reads. Any class may be a path but one of a module
+    known to have none."""
+    receiver, _, method = name.rpartition(".")
+    return method in FILE_METHODS and bool(within(receiver, PURE | PURE_MODULES)) and not within(receiver, NO_PATHS)
+
+
+# The length of an expression's text a message shows whole.
+SHOWN = 40
+
+
+def _shown(node: ast.expr) -> str:
+    """An expression's text for a message: whole when it is short; else with each call's arguments elided, so no name in
+    it is cut."""
+    text = ast.unparse(node)
+    if len(text) <= SHOWN:
+        return text
+    short = copy.deepcopy(node)  # the node is the file's own tree, which other checks read
+    for n in ast.walk(short):
+        if isinstance(n, ast.Call) and (n.args or n.keywords):
+            n.args, n.keywords = [ast.Constant(value=...)], []
+    return ast.unparse(short)
 
 
 # Where a standard callable takes a function it calls: the position by its name, and the keywords of any.
@@ -346,11 +376,11 @@ class Effects:
             if func.id not in BUILTINS or (func.id == "type" and len(call.args) != 1):
                 return func.id
             if func.id == "next" and call.args and self.own(scope, call.args[0]) == NOT_OWN:
-                return f"next({ast.unparse(call.args[0])[:40]}) changes a value made elsewhere"
+                return f"next({_shown(call.args[0])}) changes a value made elsewhere"
             return "" if func.id in KEEPS else self._given(scope, call, func.id)
         if isinstance(func, ast.Attribute):
             return self._method(scope, call, func)
-        return f"calls {ast.unparse(func)[:40]}"
+        return f"calls {_shown(func)}"
 
     def _named_call(self, scope: Scope, call: ast.Call, name: str) -> str:
         found = self.definition(name)
@@ -358,7 +388,7 @@ class Effects:
             return self.follow(*found)
         if name == ARCHIVE and self._in_memory(scope, call):
             return ""
-        if name in READS_FILES:
+        if name in READS_FILES or _path_method(name):
             return f"{name} {READ_FILES}"
         if _pure(name):
             return "" if name in KEEPS else self._given(scope, call, name)
@@ -390,11 +420,12 @@ class Effects:
 
     def _method(self, scope: Scope, call: ast.Call, func: ast.Attribute) -> str:
         name, plain = func.attr, self._is_text(scope, func.value)
+        called = f"{_shown(func.value)}.{name}"  # the method's name whole, after its value's text
         if is_dunder(name) and isinstance(func.value, ast.Call) and chain_of(func.value.func) == "super":
             return ""  # the base classes are followed with the class
         if name in ON_OWN and not (name in METHODS and plain):
             if self.own(scope, func.value) == NOT_OWN:
-                return f"{ast.unparse(func)[:40]} changes a value made elsewhere"
+                return f"{called} changes a value made elsewhere"
             return self._given(scope, call, name)
         if (
             not (plain or self._is_standard(scope, func.value)) and name in self.methods
@@ -405,8 +436,8 @@ class Effects:
         if name == "replace" and (plain or len(call.args) > 1 or (not call.args and call.keywords)):
             return ""
         if name in FILE_METHODS and not self._no_path(scope, func.value):
-            return f"{ast.unparse(func)[:40]}() {READ_FILES}"
-        return self._given(scope, call, name) if name in METHODS else f"{ast.unparse(func)[:40]}()"
+            return f"{called}() {READ_FILES}"
+        return self._given(scope, call, name) if name in METHODS else f"{called}()"
 
     def _no_path(self, scope: Scope, node: ast.expr, depth: int = 0) -> bool:
         """Known to be no path, so a path's method name on it reads no file: text, a display, or a match of a regular
@@ -668,13 +699,13 @@ class Effects:
                 ast.Attribute(value=value, ctx=ast.Store() | ast.Del())
                 | ast.Subscript(value=value, ctx=ast.Store() | ast.Del())
             ):
-                return "" if self.own(scope, value) != NOT_OWN else f"stores {ast.unparse(node)[:40]}"
+                return "" if self.own(scope, value) != NOT_OWN else f"stores {_shown(node)}"
             case ast.AugAssign(target=ast.Name(id=name)):
                 return "" if self.own(scope, ast.Name(id=name)) != NOT_OWN else f"changes {name} in place"
             case ast.With(items=items) | ast.AsyncWith(items=items):
                 for item in items:
                     if self.own(scope, item.context_expr) != DEEP:
-                        return f"with {ast.unparse(item.context_expr)[:40]}"
+                        return f"with {_shown(item.context_expr)}"
         return ""
 
 
