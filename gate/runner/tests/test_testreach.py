@@ -320,6 +320,23 @@ class Lookups(Rule):
                 text = HEAD + f"import {module} as m\n" + method("m.anything(1)")
                 self.assertEqual(self.found({T: text}), [f"{T}:5: {lookup(module + '.anything')}"])
 
+    def test_a_finder_module_s_function_that_finds_by_name_stays_refused(self):
+        """timeit.default_timer is the clock time.perf_counter, and passes; the rest of timeit runs program text.
+        inspect.signature reads a module's names out of sys.modules for a `__text_signature__`, and imports for
+        `eval_str=True`; pickle imports the module its bytes, or an object's `__module__`, name."""
+        self.assertEach(
+            {
+                "timeit.timeit": ("import timeit\n" + method("timeit.timeit('1')"), 3, lookup("timeit.timeit")),
+                "inspect.signature": (
+                    "import inspect\n" + method("inspect.signature(len)"),
+                    3,
+                    lookup("inspect.signature"),
+                ),
+                "pickle.loads": ("import pickle\n" + method("pickle.loads(b'')"), 3, lookup("pickle.loads")),
+                "pickle.dumps": ("import pickle\n" + method("pickle.dumps(1)"), 3, lookup("pickle.dumps")),
+            }
+        )
+
     def test_a_lookup_reached_through_another_module_is_refused(self):
         self.assertEach(
             {
@@ -877,10 +894,12 @@ class Initialisers(Rule):
             "json.dumps": "json.dumps({})",
             "json.loads": "json.loads('{}')",
             "operator.itemgetter": "sorted([(1, 2)], key=operator.itemgetter(1))",
+            "os.cpu_count": "os.cpu_count() or 1",
             "os.environ.get": "os.environ.get('X')",
             "pathlib.Path": "pathlib.Path('x').resolve()",
             "pathlib.PurePath": "pathlib.PurePath('x') / 'y'",
             "pathlib.PurePosixPath": "pathlib.PurePosixPath('x').as_posix()",
+            "platform.system": "platform.system() == 'Darwin'",
             "shlex.join": "shlex.join(['a b'])",
             "shlex.quote": "shlex.quote('a b')",
             "shlex.split": "shlex.split('a \"b c\"')",
@@ -927,16 +946,15 @@ class Initialisers(Rule):
         self.assertAllowed({name: head + f"X = {call}\n" for name, call in calls.items()})
 
     def test_a_standard_call_that_does_more_than_compute_is_refused(self):
-        """It changes what it is given or what the process holds, or its value is the machine's or the moment's; or the
-        value changes as it is read, so the tests that draw from it share it."""
+        """It changes what it is given or what the process holds; its value is the moment's, or the file system's, which
+        what runs before a module loads may change, so a test moved to another module may read another; or the value
+        changes as it is read, so the tests that draw from it share it."""
         calls = (
             "base64.encode(open('a', 'rb'), self)",
             "decimal.getcontext()",
             "decimal.setcontext(X)",
             "hashlib.file_digest(open('a', 'rb'), 'md5')",
-            "os.cpu_count()",
             "os.listdir('.')",
-            "platform.system()",
             "random.Random(1)",
             "random.random()",
             "shlex.shlex('a')",
@@ -2073,8 +2091,9 @@ class Allowed(Rule):
                 "a constant attribute of sys": "import sys\n"
                 + method('mock.patch.object(sys, "argv", [])\nsys.__stderr__'),
                 "the allowed finders": (
-                    "import gc\nimport importlib.abc\nimport importlib.util\n"
+                    "import gc\nimport importlib.abc\nimport importlib.util\nimport timeit\n"
                     + method("gc.collect()\nimportlib.util.module_from_spec(s)\nimportlib.util.spec_from_loader(n, l)")
+                    + method("timeit.default_timer()")
                     + "class F(importlib.abc.Loader):\n    pass\n"
                 ),
             }
