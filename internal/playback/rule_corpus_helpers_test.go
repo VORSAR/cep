@@ -155,6 +155,7 @@ var trackedMetrics = []string{"outbox", "sink-depth", "drained_pending", "partia
 // updateDeterminismGolden rewrites the determinism golden: go test ./internal/playback -run TestDeterminismGolden -args -update.
 var updateDeterminismGolden = flag.Bool("update", false, "rewrite testdata/determinism.golden from the corpus")
 
-// plantNondeterminism is the determinism proofs' anchor: their drivers rewrite this exact line to true in their world
-// (gate/proofs/drivers/test_determinism_planted.py, test_determinism_macos_planted.py).
+// plantNondeterminism is the determinism proofs' anchor: gate/proofs/drivers/support.py spells out this exact line,
+// and its plant_nondeterminism rewrites it to true in the world of each determinism driver
+// (test_determinism_planted.py, test_determinism_macos_planted.py).
 const plantNondeterminism = false
