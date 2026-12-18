@@ -1,8 +1,8 @@
 # S1.1c-13 — every survey finding and its end
 
-**What this is:** the close-out list [the owner asked for](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built) (2026-12-06, answer 8) and the evidence for the card's exit 7, "every finding id has one disposition". State of 2026-12-18: `main` @ 3bccc08e, with every pull request of the sprint merged but its close-out. **Exit 7 is met: each of the 878 findings has one end.**
+**What this is:** the close-out list [the owner asked for](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built) (2026-12-06, answer 8) and the evidence for the card's exit 7, "every finding id has one disposition". State of 2026-12-18: `main` @ 3bccc08e, with every pull request of the sprint merged but its close-out. **Exit 7 is met: each of the 878 survey findings has one end.** The ten findings of [the architecture review of the Python proof tools](#ar--the-python-proof-tools-architecture-review) are listed too: 8 are OPEN until their fixes merge, and 2 go to S1.1c-15.
 
-**What is counted,** from [the survey](../reviews/s1-1c-7-survey-findings.md), by [the card](s1-1c-13-plan-check.md#12-the-card) and [the design note](s1-1c-13-design.md) §5.2: every G3 and G4 finding; the G7 and G8 findings whose place is a test, a test helper or a proof driver; the 30 renames in [S1.1c-7's record](s1-1c-7-record.md); the test names in [S1.1c-12's table](s1-1c-12-renames.md) and its one forward to this sprint. The owner's answer of 2026-12-04 added the history ids in production comments: the 13 G7 findings there that quote one. The other G7 and G8 findings on production code are S1.1c-15's.
+**What is counted,** from [the survey](../reviews/s1-1c-7-survey-findings.md), by [the card](s1-1c-13-plan-check.md#12-the-card) and [the design note](s1-1c-13-design.md) §5.2: every G3 and G4 finding; the G7 and G8 findings whose place is a test, a test helper or a proof driver; the 30 renames in [S1.1c-7's record](s1-1c-7-record.md); the test names in [S1.1c-12's table](s1-1c-12-renames.md) and its one forward to this sprint. The owner's answer of 2026-12-04 added the history ids in production comments: the 13 G7 findings there that quote one. The other G7 and G8 findings on production code are S1.1c-15's. Also listed: the ten findings of [the blind architecture review of the Python proof tools](../reviews/s1-1c-13-python-proof-architecture.md), AR-1 to -10, whose ends the owner's answers of 2026-12-18, in the afternoon, set; they are no survey findings.
 
 **Where the sources differ:** the card counts 169 G7 findings in tests and the table's QA review 170; the one between them names test and production files alike and is counted here. The card counts 57 names from S1.1c-12; its table gives 50 and the one forward, and the card's own list was lost.
 
@@ -19,9 +19,10 @@
 | G8 — duplication and misplaced code in tests | 77 | 2 | 9 | 34 | 0 | 122 |
 | The renames S1.1c-7 carried | 28 | 0 | 0 | 2 | 0 | 30 |
 | The test names S1.1c-12 left here | 23 | 23 | 2 | 3 | 0 | 51 |
-| **All** | **710** | **50** | **12** | **106** | **0** | **878** |
+| AR — the Python proof tools' architecture review | 0 | 2 | 0 | 0 | 8 | 10 |
+| **All** | **710** | **52** | **12** | **106** | **8** | **888** |
 
-Every commit is on `main` and named by its sha there. [The last table](#the-commits) gives every subject.
+Every commit is on `main` and named by its sha there; the AR findings' fixes are not on `main` yet. [The last table](#the-commits) gives every subject.
 
 ## G3 — history names in tests
 
@@ -574,6 +575,30 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 **On the S4.x list (3):** [the list](#still-to-do-the-list-the-s4x-sprints-pick-from) has them.
 
 "With its production name" is S1.1c-12's forward of the production row; the test waits for it because [each test is named once, after the production names](decisions.md#owner-decisions-2026-11-27--the-names-before-the-pattern-engine) (7).
+
+## AR — the Python proof tools' architecture review
+
+[The blind architecture review](../reviews/s1-1c-13-python-proof-architecture.md) of `main` @ 3bccc08e, 2026-12-18: one blocker, four should-fix, five later. Their ends are the owner's answers of that afternoon ([decisions](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), "The Python proof tools after the architecture review": (1) the clock is accepted at load; (2) the tools stay live and guarded).
+
+**OPEN (8):**
+
+| Finding | Severity | What is left | How it ends |
+| --- | --- | --- | --- |
+| AR-1 | blocker | the load-time rule accepts the unbound `pathlib.Path` reads, such as `pathlib.Path.read_text(…)` and `pathlib.Path.exists(…)` | fixed on the branch `s1-1c-13/load-reads`, its pull request to come |
+| AR-2 | should-fix | the clock at load: `datetime.now` and `date.today` pass, `time.time` and `timeit.default_timer` are refused | fixed on the same branch by the clock rule of answer (1): every clock read is accepted at load; `uuid4` and `random` stay refused |
+| AR-3 | should-fix | the 2026-12-18 rulings that the code enforces are not in `main`'s decisions.md | ends when this close-out pull request, #114, merges and brings them to `main` |
+| AR-4 | should-fix | `testlist` does not re-run the tests that read a changed data file, such as `gate/registry.json`, or a test file read as text | a fix in this sprint (answer 2) |
+| AR-5 | should-fix | a side with no `gate/registry.json` skips the row and floor checks and still prints success | a fix in this sprint (answer 2): refused, with a message |
+| AR-6 | later | the past-site table, `PAST_SITES` and `PAST_TEXTS` in `gate/bench/rename_reach.py`, ties a live tool to history | dropped after the final proof, and the commit that proof used is tagged (answer 2) |
+| AR-9 | later | no gate row or workflow runs `renamecheck` or `testlist`; the `testreach` row's floor is 1 | in this sprint (answer 2): a planted T4 check runs each tool on one good and one bad commit, and the `testreach` floor is raised |
+| AR-10 | later | a message cut inside a name (`read_()`); one `git show` per file and side | the message fixed on `s1-1c-13/load-reads`; the cost, which `git cat-file --batch` would bring to one process, forwarded, S1.1c-15 |
+
+**Forwarded (2):**
+
+| Finding | What is left | To, and who decided | Done |
+| --- | --- | --- | --- |
+| AR-7 | the rename group judges a name's readers by guessing rules, not by the reach rule (`rename_reach.Ground`) the other groups run | S1.1c-15; owner, 2026-12-18, answer 2 | — |
+| AR-8 | eight modules over 1,000 lines, a positional 6-tuple, callbacks passed in, dead "not built" paths | S1.1c-15; owner, 2026-12-18, answer 2 | — |
 
 ## Still to do: the list the S4.x sprints pick from
 
