@@ -69,7 +69,7 @@ class TestOrderPlanted(support.DriverTest):
         # The real row, its floor set to the one package every world's root module holds: gate/registry.json's
         # min_wants counts the repository's.
         row = dict(support.registry_row(ROW), min_wants=1)
-        return self.world.run(registry=self.world.registry(support.UNIT_ROW, row), tier="nightly")
+        return self.world.run(registry=self.world.registry(support.registry_row("unit"), row), tier="nightly")
 
     def assertSuitePassed(self, run: support.Run, packages: int) -> None:
         """The root module's packages, the plant among them, pass go test in their own order."""
