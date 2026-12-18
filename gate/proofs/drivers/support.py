@@ -495,6 +495,8 @@ def commit_and_run(world: World, row_id: str) -> Run:
     return world.run(registry=world.registry(registry_row(row_id)))
 
 
+# The engine package whose tests the tripwire and determinism rows run, as go test names it in their reasons.
+PLAYBACK = "github.com/vorsar/cep/internal/playback"
 # The determinism rows' plant, shared by their two drivers: the one line of the engine's corpus test helpers they turn
 # on, so TestDeterminismGolden writes its 64 keys in map iteration order, which no golden can match.
 DETERMINISM_CORPUS_TEST = "internal/playback/rule_corpus_helpers_test.go"
@@ -502,17 +504,23 @@ DETERMINISM_PLANT_SWITCH = "const plantNondeterminism = false"
 DETERMINISM_PLANTED = "const plantNondeterminism = true"
 
 
-def plant_nondeterminism(test: DriverTest) -> None:
-    """The determinism rows' world, planted and committed. It holds the gate, the engine with its tests, the corpus's
-    example programs, gate/tripwire.json, SPEC.md and the conformance baseline, so the rows' other test, TestBaseline,
-    passes beside the plant. The plant turns the switch line on; the line must appear exactly once."""
-    world = test.world
+def copy_playback_world(world: World) -> None:
+    """The world of the rows that run PLAYBACK's tests (tripwire, determinism, determinism-macos): the gate, go.mod and
+    go.sum, the engine with its tests, the corpus's example programs, gate/tripwire.json, and SPEC.md with the
+    conformance baseline, which the determinism rows' other test, TestBaseline, reads."""
     world.copy_gate()
     for rel in ("go.mod", "go.sum", "gate/tripwire.json", "docs/language/SPEC.md"):
         world.copy(rel)
     for prefix in ("internal", "docs/language/examples", "conformance/baseline"):
         for rel in world.tracked(prefix):
             world.copy(rel)
+
+
+def plant_nondeterminism(test: DriverTest) -> None:
+    """The determinism rows' world (copy_playback_world), planted and committed: TestBaseline passes beside the plant.
+    The plant turns the switch line on; the line must appear exactly once."""
+    world = test.world
+    copy_playback_world(world)
     text = read_text(os.path.join(world.repo, DETERMINISM_CORPUS_TEST))
     test.assertEqual(text.count(DETERMINISM_PLANT_SWITCH), 1, "the plant's anchor moved")
     world.write(DETERMINISM_CORPUS_TEST, text.replace(DETERMINISM_PLANT_SWITCH, DETERMINISM_PLANTED))

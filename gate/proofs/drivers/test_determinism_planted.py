@@ -8,8 +8,6 @@ driver and the determinism-macos row's alike. The row fails naming the golden te
 
 from gate.proofs.drivers import support
 
-PLAYBACK = "github.com/vorsar/cep/internal/playback"
-
 
 class DeterminismPlanted(support.DriverTest):
     def test_a_map_order_nondeterminism_is_red_against_the_golden(self):
@@ -17,7 +15,7 @@ class DeterminismPlanted(support.DriverTest):
         run = self.world.run(registry=self.world.registry(support.registry_row("determinism")), tier="T4")
         # The exact reason: TestDeterminismGolden alone is red (a world without SPEC.md and the
         # conformance baseline made TestBaseline red as well, so a bare "fail" proved nothing about the plant).
-        self.assertRed(run, "determinism", "determinism", f"exit 1: {PLAYBACK}: TestDeterminismGolden")
+        self.assertRed(run, "determinism", "determinism", f"exit 1: {support.PLAYBACK}: TestDeterminismGolden")
         self.assertIn(
             "differs from testdata/determinism.golden", run.row_file("determinism", "determinism", "test.json")
         )
