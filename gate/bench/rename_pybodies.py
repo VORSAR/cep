@@ -182,6 +182,10 @@ UNITTEST_NAMES = frozenset(
     for name in dir(cls)
 )
 INHERITED_REFUSAL = "an inherited run is removed only by the split that causes it"
+# What unittest runs around a class's tests by the name alone, and the standard classes on which each is empty.
+SET_UP_NAMES = frozenset({*SET_UP, "asyncSetUp", "asyncTearDown"})
+EMPTY_SET_UPS = (unittest.TestCase, unittest.IsolatedAsyncioTestCase)
+VALUE_MAKERS = frozenset({"bool", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"})
 Result = tuple[list[str], list[str], list[str], int, int, int]
 
 
@@ -706,6 +710,61 @@ def _dotted(key: str) -> str:
     return key.replace(":", ".", 1)
 
 
+def _parameters(node: ast.FunctionDef | ast.AsyncFunctionDef) -> str | None:
+    """The name of a def's one parameter, None where it has any other."""
+    args = node.args
+    if args.posonlyargs or args.kwonlyargs or args.vararg or args.kwarg or args.defaults or len(args.args) != 1:
+        return None
+    return args.args[0].arg
+
+
+def _is_super_call(statement: ast.stmt, name: str) -> bool:
+    """Whether a statement is `super().<name>()`, awaited or not."""
+    value = statement.value if isinstance(statement, ast.Expr) else None
+    value = value.value if isinstance(value, ast.Await) else value
+    if not isinstance(value, ast.Call) or value.args or value.keywords or not isinstance(value.func, ast.Attribute):
+        return False
+    made = value.func.value
+    is_super = isinstance(made, ast.Call) and isinstance(made.func, ast.Name) and made.func.id == "super"
+    return is_super and not made.args and not made.keywords and value.func.attr == name
+
+
+def _looks_up(node: ast.AST) -> bool:
+    """Whether a node may find an attribute by a name it is not given as text: getattr, hasattr, setattr or delattr
+    with a name that is no string, vars, dir, a __dict__, or operator.attrgetter. A string one names the proof reads."""
+    if isinstance(node, ast.Attribute) and node.attr in ("__dict__", "__getattribute__", "attrgetter"):
+        return True
+    if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name):
+        return False
+    if node.func.id in ("vars", "dir", "attrgetter"):
+        return True
+    named = len(node.args) > 1 and isinstance(node.args[1], ast.Constant) and isinstance(node.args[1].value, str)
+    return node.func.id in ("getattr", "hasattr", "setattr", "delattr") and not named
+
+
+def _is_attribute_of(target: ast.expr, me: str) -> bool:
+    return isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name) and target.value.id == me
+
+
+def _is_plain_value(node: ast.expr) -> bool:
+    """Whether making a value does nothing else: a constant, a name read, a container or operation of constants, or
+    a builtin maker of constants. An operation on a name may run its class's code, and so may not."""
+    if isinstance(node, ast.Constant | ast.Name):
+        return True
+    if isinstance(node, ast.Tuple | ast.List | ast.Set):
+        return all(_is_plain_value(e) for e in node.elts)
+    if isinstance(node, ast.Dict):
+        return all(k is not None and _is_plain_value(k) for k in node.keys) and all(map(_is_plain_value, node.values))
+    if isinstance(node, ast.UnaryOp | ast.BinOp):
+        operands = [node.operand] if isinstance(node, ast.UnaryOp) else [node.left, node.right]
+        return all(
+            isinstance(o, ast.Constant) or (_is_plain_value(o) and not isinstance(o, ast.Name)) for o in operands
+        )
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in VALUE_MAKERS:
+        return not node.keywords and all(_is_plain_value(a) and not isinstance(a, ast.Name) for a in node.args)
+    return False
+
+
 class _Judge:
     """The compare both kinds share. listed are the listed tests' keys per side (blanked to pass), exempt the keys a
     side may lack."""
@@ -718,7 +777,9 @@ class _Judge:
         self.is_change = kind == "body change"
         self.set_up = [sides.listed_set_up(side, listed[side]) for side in (0, 1)]
         self.unused = self._unused()
-        unused: tuple[set[str], set[str]] = (self.unused, set())
+        self.set_ups_gone = self._set_ups_gone()
+        free = {key for key, why in self.set_ups_gone.items() if not why}
+        unused: tuple[set[str], set[str]] = (self.unused | free, set())
         self.users = [_Users(sides, side, listed[side], self.set_up[side], unused[side]) for side in (0, 1)]
         self.gone = self._gone_classes()
         self.refused: list[str] = []
@@ -744,6 +805,125 @@ class _Judge:
         stays = [(e.module, part) for e in self.sides.everyone[0] if id(e) in left for part in e.parts()]
         used = self.sides.reach[0].from_keys((), stays)
         return {e.key for e in gone if used.isdisjoint(e.names)}
+
+    def _set_ups_gone(self) -> dict[str, str]:
+        """Each set-up the before side's class that stays has and the after side's lacks -> why its removal may change
+        what an unlisted test of the class reads, "" where the proof shows it cannot."""
+        runs = self.sides.runs(0)
+        found: dict[str, str] = {}
+        for key, elements in self.keyed[0].items():
+            element = elements[-1]
+            name = key.rpartition(".")[2]
+            if key in self.keyed[1] or element.owner not in self.keyed[1] or element.owner not in runs:
+                continue
+            if key in self.set_up[0]:
+                continue  # only listed tests ran it, and it goes with them
+            if name in SET_UP_NAMES and element.kind == "member" and len(elements) == 1:
+                found[key] = self._set_up_effect(element, name)
+        return found
+
+    def _set_up_effect(self, element: _Element, name: str) -> str:
+        """Why a set-up's removal may change what an unlisted test reads, "" where it cannot: what runs in its place
+        is unittest's empty set-up, or the base's that it called first and that still runs; it only binds values made
+        with no effect on its first parameter, or runs another class's set-up that does so; it binds no name unittest
+        reads; and nothing its class, their bases and heirs, or what they reach reads a name it bound. A read through
+        getattr, vars, __dict__ or a name in a string the testreach rule refuses before the proof runs."""
+        node = element.node
+        method = isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+        class_method = method and [ast.unparse(d) for d in node.decorator_list] == ["classmethod"]
+        if not method or (node.decorator_list and not class_method) or _parameters(node) is None:
+            return "it is no plain method of one parameter"
+        me = _parameters(node)
+        body = _strip_docstring(node.body)
+        calls_base = bool(body) and _is_super_call(body[0], name)
+        bound: list[str] = []
+        if why := self._binds_only(element.module, body[1:] if calls_base else body, me, bound, 0):
+            return why
+        if not calls_base and (why := self._in_its_place(element.owner, name)):
+            return why
+        if unittest_reads := sorted(n for n in bound if n in UNITTEST_NAMES or n.startswith("_")):
+            return f"it binds {', '.join(unittest_reads)}, which unittest may read"
+        for side in (0, 1):
+            if why := self._reader_of(side, element, set(bound)):
+                return why
+        return ""
+
+    def _binds_only(self, module: str, body: list[ast.stmt], me: str, bound: list[str], depth: int) -> str:
+        """Why a body does more than bind values made with no effect as attributes of me, or run another repository
+        class's method of one parameter, given me, that does only so; "" where it does no more. bound gets each name."""
+        for statement in body:
+            if isinstance(statement, ast.Pass):
+                continue
+            if isinstance(statement, ast.Assign | ast.AnnAssign) and statement.value is not None:
+                targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
+                if not all(_is_attribute_of(target, me) for target in targets):
+                    return f"it runs `{ast.unparse(statement)}`"
+                if not _is_plain_value(statement.value):
+                    return f"it binds a value that may do something: `{ast.unparse(statement.value)}`"
+                bound += [target.attr for target in targets if isinstance(target, ast.Attribute)]
+                continue
+            call = statement.value if isinstance(statement, ast.Expr) else None
+            callee = self._called_method(module, call, me) if isinstance(call, ast.Call) and depth < 3 else None
+            if callee is None:
+                return f"it runs `{ast.unparse(statement)}`"
+            target, node = callee
+            if why := self._binds_only(target, _strip_docstring(node.body), _parameters(node) or "", bound, depth + 1):
+                return f"it runs {ast.unparse(call.func)}, and {why}"
+        return ""
+
+    def _called_method(self, module: str, call: ast.Call, me: str) -> tuple[str, ast.FunctionDef] | None:
+        """The module and def of `Class.method(me)` where Class is a repository class whose body defines method as a
+        plain def of one parameter; None for any other call."""
+        if call.keywords or len(call.args) != 1 or not (isinstance(call.args[0], ast.Name) and call.args[0].id == me):
+            return None
+        if not isinstance(call.func, ast.Attribute) or not isinstance(call.func.value, ast.Name):
+            return None
+        # the class the name resolves to, and the member of it the attribute names
+        targets = {target for target, _ in self.sides.reach[0].direct(module, call.func)}
+        members = [t for t in targets if t.rpartition(".")[2] == call.func.attr and t.rpartition(".")[0] in targets]
+        nodes = [n for member in members for n in self.sides.reach[0].nodes(member)]
+        if len(members) != 1 or len(nodes) != 1:
+            return None
+        node = nodes[0]
+        if not isinstance(node, ast.FunctionDef) or node.decorator_list or _parameters(node) is None:
+            return None
+        return members[0].partition(":")[0], node
+
+    def _in_its_place(self, owner: str, name: str) -> str:
+        """What runs in a removed set-up's place that it did not run first, as a line; "" where that is unittest's
+        empty one."""
+        for cls in self.sides.bases(0, owner)[1:]:
+            if f"{cls}.{name}" in self.keyed[0]:
+                return f"it does not call super().{name}() first, and {_dotted(cls)}.{name} runs in its place"
+        module, _, cls_name = owner.partition(":")
+        for base, found in self.sides.outside_bases(0, rename_scopes.Binding(module, (), cls_name)):
+            if found not in EMPTY_SET_UPS:
+                return f"it does not call super().{name}() first, and {ast.unparse(base)}'s may run in its place"
+        return ""
+
+    def _reader_of(self, side: int, element: _Element, bound: set[str]) -> str:
+        """The first element of the class's bases and heirs, or of what they reach, that reads or deletes a name the
+        set-up bound, by an attribute of any value, with the line; "" for none. The removed set-up and listed tests do
+        not count: a listed test may change."""
+        family = set(self.sides.bases(side, element.owner)) | self.sides.heirs(side).get(element.owner, set())
+        skip = {element.key} | self.listed[side]
+        everyone = self.sides.everyone[side]
+        roots = [e for e in everyone if (e.key in family or e.owner in family) and e.key not in skip]
+        reached = self.sides.reach[side].from_keys((), [(e.module, part) for e in roots for part in e.parts()])
+        users = [e for e in everyone if e.key not in skip and (e in roots or reached.intersection(e.names))]
+        words = re.compile("|".join(rf"\b{re.escape(name)}\b" for name in sorted(bound))) if bound else None
+        for user in sorted(users, key=lambda e: (e.module, e.node.lineno)):
+            for part in user.parts():
+                for node in ast.walk(part):
+                    place = f"({self.sides.paths[user.module]}:{getattr(node, 'lineno', 0)})"
+                    if isinstance(node, ast.Attribute) and node.attr in bound and not isinstance(node.ctx, ast.Store):
+                        return f"{_dotted(user.key)} reads {node.attr} {place}"
+                    is_text = isinstance(node, ast.Constant) and isinstance(node.value, str)
+                    if is_text and words is not None and (found := words.search(node.value)):
+                        return f"{_dotted(user.key)} names {found.group()} in a string {place}"
+                    if _looks_up(node):
+                        return f"{_dotted(user.key)} looks a name up {place}"
+        return ""
 
     def goes_with(self, test: str) -> set[str]:
         """The helpers that may go with a removed test: what it reaches, and, where every test that runs its class's
@@ -791,6 +971,8 @@ class _Judge:
         old, new = self.keyed[0].get(key), self.keyed[1].get(key)
         element = (new or old)[-1]
         verb = "changed" if old and new else "added" if new else "removed"
+        if key in self.set_ups_gone:
+            return f"{element.module}: {element.label} {verb}; no unlisted test reads what it set"
         why = "nothing uses it" if key in self.unused else f"only {tests} tests reach it"
         return f"{element.module}: {element.label} {verb}; {why}"
 
@@ -828,7 +1010,15 @@ class _Judge:
                 self.differ.append(f"{module}: {element.label} differs")
             return
         judged = [side for side, at in ((0, old), (1, new)) if at]
-        if self._is_harness(element, judged):
+        if self._is_harness(element, judged) and self.set_ups_gone.get(key) == "":
+            self.accepted[key] = 0
+        elif self._is_harness(element, judged) and key in self.set_ups_gone:
+            why = self.set_ups_gone[key]
+            self.refused.append(
+                f"{module}: {element.label} is harness; a {self.kind} takes it only where nothing an unlisted test "
+                f"reads changes, and {why}"
+            )
+        elif self._is_harness(element, judged):
             self.refused.append(f"{module}: {element.label} is harness; a {self.kind} does not change it")
         elif why := self._objection(element, judged):
             self._differs(key, why)
@@ -1225,7 +1415,7 @@ def compare_removed(
     printed = []
     alone = set(judge.accepted)  # the helpers that no removed test takes along
     for entry in rmap.removed:
-        taken = judge.goes_with(keys[entry.id]).intersection(judge.accepted)
+        taken = judge.goes_with(keys[entry.id]).intersection(judge.accepted) - judge.set_ups_gone.keys()
         printed += [f"removed with {entry.id}: {_dotted(helper)}" for helper in sorted(taken)]
         alone -= taken
     printed += [judge.helper_line(key, "removed") for key in sorted(alone)]
