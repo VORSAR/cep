@@ -2,9 +2,10 @@
 module may bind it in. The proof's own cases (an import added, dropped, or moved with a test) are in
 test_rename_pymoves.py and test_rename_pybodies.py."""
 
+import json
 import unittest
 
-from gate.bench import rename_brings, rename_scopes
+from gate.bench import rename_brings, rename_map, rename_scopes, renamecheck
 
 S = "gate/zz/tests/support_a.py"
 MS = "gate.zz.tests.support_a"
@@ -105,6 +106,53 @@ class NamesTest(unittest.TestCase):
         ):
             with self.subTest(text):
                 self.assertFalse(self.free(text))
+
+
+class RunsOnImportTest(unittest.TestCase):
+    """A standard module whose import runs code (this prints, antigravity opens a browser) is never imported: what one
+    of its names is comes from the pinned interpreter's own source of it, a name bound once there to a constant."""
+
+    free = NamesTest.free
+
+    def test_a_constant_such_a_module_binds_once_is_free(self) -> None:
+        self.assertTrue(self.free("from this import s as X\n"))
+
+    def test_any_other_name_of_such_a_module_is_not(self) -> None:
+        for text in (
+            "from this import d as X\n",  # a dict its loop fills
+            "from this import c as X\n",  # a loop's variable, bound again by a comprehension
+            "from this import nothing as X\n",
+            "from antigravity import geohash as X\n",  # a def: no constant
+            "from antigravity import webbrowser as X\n",
+            "from turtledemo import X\n",  # a package: no source read
+        ):
+            with self.subTest(text):
+                self.assertFalse(self.free(text))
+
+    PLANT = "docs/sprints/s1-1c-13-plants/TR-1.json"
+    BEFORE = (
+        "import unittest\n\n\nclass OneTest(unittest.TestCase):\n    def test_one(self):\n"
+        "        self.assertEqual(1, 1)\n\n    def test_two(self):\n        self.assertTrue(2)\n"
+    )
+
+    def _reading(self, name: str) -> tuple[int, list[str]]:
+        """The verdict on a body change of test_two that reads name, imported from this for it."""
+        path = "gate/zz/tests/test_a.py"
+        after = self.BEFORE.replace("import unittest\n", f"import unittest\nfrom this import {name}\n").replace(
+            "self.assertTrue(2)", f"self.assertTrue({name})"
+        )
+        entry = {"id": "py:gate.zz.tests.test_a.OneTest.test_two", "finding": "G8-1", "proof": {"plants": [self.PLANT]}}
+        rmap = rename_map.load_map(
+            "test", json.dumps({"schema": 2, "commit": "test: a body", "changed": [entry]}).encode()
+        )
+        verdict = renamecheck.compare_group({path: self.BEFORE}, {path: after}, rmap, frozenset({path}))
+        return renamecheck.verdict_lines(verdict)
+
+    def test_a_body_change_may_import_such_a_constant_for_itself(self) -> None:
+        code, lines = self._reading("s")
+        self.assertEqual(code, 0, lines)
+        self.assertIn("gate.zz.tests.test_a: import s added; only changed bodies read it", "\n".join(lines))
+        self.assertEqual(self._reading("d"), (1, ["renamecheck: gate.zz.tests.test_a: statement 2 differs"]))
 
 
 class TextTest(unittest.TestCase):
