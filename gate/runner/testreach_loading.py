@@ -8,6 +8,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 
 from gate.runner.testreach_files import (
+    COMPREHENSIONS,
     DEFINITIONS,
     FUNCTIONS,
     MUTATORS,
@@ -124,6 +125,9 @@ FILE_METHODS = words(  # of a path: Path.resolve reads each link on the way
     "samefile stat"
 )
 READ_FILES = "reads the file system; read it in a test, setUp or setUpClass, or a function a test calls"
+# What makes a regular expression's match, whose `group` is no path's.
+MATCHES = frozenset({"re.match", "re.search", "re.fullmatch"})
+PATTERN_MATCHES = frozenset({"match", "search", "fullmatch"})
 ARCHIVE = "zipfile.ZipFile"
 MAKERS = frozenset({"copy.deepcopy", "io.BytesIO", "io.StringIO", "json.loads", "tomllib.load", "tomllib.loads"})
 # Standard base classes whose instances are made without an effect.
@@ -400,9 +404,46 @@ class Effects:
             return self._given(scope, call, name)
         if name == "replace" and (plain or len(call.args) > 1 or (not call.args and call.keywords)):
             return ""
-        if name in FILE_METHODS:
+        if name in FILE_METHODS and not self._no_path(scope, func.value):
             return f"{ast.unparse(func)[:40]}() {READ_FILES}"
         return self._given(scope, call, name) if name in METHODS else f"{ast.unparse(func)[:40]}()"
+
+    def _no_path(self, scope: Scope, node: ast.expr, depth: int = 0) -> bool:
+        """Known to be no path, so a path's method name on it reads no file: text, a display, or a match of a regular
+        expression; a name bound to one at the top of the module, or to each match of re.finditer in a comprehension."""
+        if depth > 8:  # names given each other: not known
+            return False
+        if self._is_text(scope, node):
+            return True
+        match node:
+            case ast.Dict() | ast.List() | ast.Set() | ast.Tuple() | ast.ListComp() | ast.SetComp() | ast.DictComp():
+                return True
+            case ast.Call(func=ast.Attribute(value=ast.Call() as pattern, attr=attr)) if attr in PATTERN_MATCHES:
+                return self.named(scope, pattern.func) == {"re.compile"}
+            case ast.Call(func=func):
+                named = self.named(scope, func)
+                return bool(named) and named <= MATCHES
+            case ast.Name(id=name):
+                if self._each_match(scope, node):
+                    return True
+                values = scope.file.values.get(name, []) if scope.function is None else []
+                return bool(values) and all(v is not None and self._no_path(scope, v, depth + 1) for v in values)
+        return False
+
+    def _each_match(self, scope: Scope, node: ast.Name) -> bool:
+        """The name a comprehension gives each match that re.finditer, or a compiled pattern's finditer, finds."""
+        here: ast.AST | None = node
+        while (here := scope.file.parent.get(here)) is not None:
+            if isinstance(here, COMPREHENSIONS):
+                for generator in here.generators:
+                    if isinstance(generator.target, ast.Name) and generator.target.id == node.id:
+                        match generator.iter:
+                            case ast.Call(func=ast.Attribute(value=ast.Call() as pattern, attr="finditer")):
+                                return self.named(scope, pattern.func) == {"re.compile"}
+                            case ast.Call(func=func):
+                                return self.named(scope, func) == {"re.finditer"}
+                        return False
+        return False
 
     def _is_text(self, scope: Scope, node: ast.expr, depth: int = 0) -> bool:
         """Known to be a string, bytes or number: a constant, text made from one, or a name bound to one."""

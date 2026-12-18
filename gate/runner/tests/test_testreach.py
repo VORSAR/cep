@@ -1002,6 +1002,8 @@ class Initialisers(Rule):
         for read, why in reads.items():
             with self.subTest(read):
                 self.assertEach({read: (head + f"X = {read}\n", 9, effect("X", f"{why} {READS_FILES}"))})
+        unknown = "def f(x):\n    return x\nX = f(1).group()\n"  # what f gives may be a path
+        self.assertEach({"a method of an unknown value": (unknown, 3, effect("X", f"f(1).group() {READS_FILES}"))})
         followed = "def rows():\n    return open('a').read()\nX = rows()\n"
         self.assertEach(
             {"in a function it calls": (followed, 3, effect("X", f"open {READS_FILES} in {PACKAGE}.test_t.rows"))}
@@ -1015,6 +1017,12 @@ class Initialisers(Rule):
                 ),
                 "a path made, not read": "import os\nimport pathlib\nP = pathlib.Path(__file__).parent / 'a'\n"
                 "Q = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'a')\n",
+                "a match's group": "import re\nX = re.match('a', 'a').group()\n",
+                "a search's group": "import re\nX = re.search('a', 'ba').group(0)\n",
+                "a full match's group": "import re\nX = re.fullmatch('a', 'a').group()\n",
+                "a compiled pattern's match": "import re\nX = re.compile('a').match('a').group()\n",
+                "finditer's items": "import re\nX = [m.group() for m in re.finditer('a', 'aa')]\n",
+                "a name bound to a match": "import re\nM = re.match('a', 'a')\nX = M.group()\n",
             }
         )
 
