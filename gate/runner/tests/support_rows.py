@@ -101,6 +101,8 @@ forbid = [
   { pattern = '^reflect\..*$', msg = "[reflect]" },
   { pattern = '^unsafe\..*$', msg = "[unsafe]" },
   { pattern = '^os\.(Getenv|LookupEnv|Environ)$', msg = "[getenv]" },
+  { pattern = '^reflect\.(NewAt|Value\.(UnsafePointer|UnsafeAddr))$', msg = "[unsafe]" },
+  { pattern = '^runtime\.Runtime\.AppListForTest$', msg = "[testonly]" },
 ]
 
 [linters.settings.funlen]
@@ -159,6 +161,10 @@ text = '\[reflect\]'
 path = '^(cmd|io)/'
 linters = ["forbidigo"]
 text = '\[getenv\]'
+[[linters.exclusions.rules]]
+path = '_test\.go$'
+linters = ["forbidigo"]
+text = '\[testonly\]'
 """
 
 

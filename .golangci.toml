@@ -51,11 +51,11 @@ forbid = [
   { pattern = '^panic$', msg = "[panic]" },
   { pattern = '^reflect\..*$', msg = "[reflect]" },
   { pattern = '^unsafe\..*$', msg = "[unsafe]" },
+  { pattern = '^os\.(Getenv|LookupEnv|Environ)$', msg = "[getenv]" },
   # reflect's back doors to unsafe: test files too
   { pattern = '^reflect\.(NewAt|Value\.(UnsafePointer|UnsafeAddr))$', msg = "[unsafe]" },
   # a test-only accessor, which reads the runtime's state without its locks: test files only
-  { pattern = '^runtime\.Runtime\.AppListForTest$', pkg = '^github\.com/vorsar/cep/internal/runtime$', msg = "[testonly]" },
-  { pattern = '^os\.(Getenv|LookupEnv|Environ)$', msg = "[getenv]" },
+  { pattern = '^runtime\.Runtime\.AppListForTest$', msg = "[testonly]" },
 ]
 
 [linters.settings.funlen]
@@ -106,10 +106,6 @@ text = '\[reflect\]'
 path = '_test\.go$'
 linters = ["forbidigo"]
 text = '\[fmtprint\]'
-[[linters.exclusions.rules]]   # a test-only accessor is called from test files alone
-path = '_test\.go$'
-linters = ["forbidigo"]
-text = '\[testonly\]'
 [[linters.exclusions.rules]]   # ADR §2 smells: reflect only in L0–L2 (ARCHITECTURE's layer charter)
 path-except = '^internal/(event|model|metrics|clock|pattern|window|expr|text|table|partition)/'
 linters = ["forbidigo"]
@@ -118,3 +114,7 @@ text = '\[reflect\]'
 path = '^(cmd|io)/'
 linters = ["forbidigo"]
 text = '\[getenv\]'
+[[linters.exclusions.rules]]   # a test-only accessor is called from test files alone
+path = '_test\.go$'
+linters = ["forbidigo"]
+text = '\[testonly\]'
