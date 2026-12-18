@@ -12,6 +12,7 @@ import (
 	"math"
 	"reflect"
 	goruntime "runtime"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -267,7 +268,9 @@ func fcModelValue(t *testing.T) any {
 }
 
 // TestModelWalkSeesInsideTheAppList: a model value reachable only through the runtime's list of apps, which sits
-// behind an atomic pointer and is read through cep.AppListOf, is found, by a path through that list.
+// behind an atomic pointer and is read through cep.AppListOf, is found, by a path through that list. The recording
+// leaves one blind spot and no other: the app's recording queue, an unexported channel the walk may not receive from,
+// still holds the header the deploy queued first.
 func TestModelWalkSeesInsideTheAppList(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -286,6 +289,11 @@ func TestModelWalkSeesInsideTheAppList(t *testing.T) {
 	}
 	if f := w.found[0]; f.ty != reflect.TypeOf(planted) || !strings.Contains(f.path, ".apps") {
 		t.Errorf("the walk found a %s at %s; want the planted %T, by a path through the runtime's apps", f.ty, f.path, planted)
+	}
+	recQueue := "Runtime→*cep.Runtime.rt→*runtime.Runtime.apps(through its accessor)[]→*runtime.appState.rec→" +
+		"*runtime.recQ.q: a channel whose buffer reflection may not receive from and send back to"
+	if !slices.Equal(w.blind, []string{recQueue}) {
+		t.Errorf("the walk reported blind spots %v; want only the recording queue: %s", w.blind, recQueue)
 	}
 }
 
@@ -343,6 +351,7 @@ func TestModelWalkReportsAnUnsafePointerItCannotRead(t *testing.T) {
 	if len(w.blind) != 1 {
 		t.Errorf("the walk reported blind spots %v (found %v); want the weak pointer's unsafe pointer", w.blind, w.found)
 	}
+	goruntime.KeepAlive(planted) // the weak pointer's target lives through the walk
 }
 
 // TestModelWalkSeesASyncMapsEntries: a model value stored in a sync.Map, as a value or as a key, is found. The map
