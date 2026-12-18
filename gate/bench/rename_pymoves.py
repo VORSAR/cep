@@ -47,8 +47,8 @@ def _is_docstring(statement: ast.stmt) -> bool:
 
 @dataclasses.dataclass(frozen=True)
 class _Plan:
-    """The map's moves read as objects: (from module, name) → to module for what leaves its module (a re-point's and a
-    test move's decls), and for what is copied (copies); the names each module gains."""
+    """The map's moves read as objects: (from module, name) → to module for what leaves its module (a re-point's, a
+    support move's and a test move's decls), and for what is copied (copies); the names each module gains."""
 
     leaves: dict[tuple[str, str], str]
     copied: dict[tuple[str, str], str]
@@ -59,14 +59,19 @@ class _Plan:
         return {f"{a}:{x}": f"{to}:{x}" for (a, x), to in sorted(pairs.items())}
 
 
-def _plan(rmap: rename_map.RenameMap) -> _Plan:
+def _plan(rmap: rename_map.RenameMap, before: dict[str, rename_scopes.PyModule]) -> _Plan:
+    """The plan of a map over the before side's modules: a decls entry's to gains each name it does not declare there,
+    a test module's always. A re-point's to declared the copy at the before side, so it holds the name at both sides;
+    a support module that gains the name takes it as a test module takes a moved test, compared with the one that
+    left by the copy check."""
     leaves: dict[tuple[str, str], str] = {}
     copied: dict[tuple[str, str], str] = {}
     gains: dict[str, set[str]] = {}
     for move in rmap.moves:
+        held = _declared(before, move.to)
         for name in move.decls:
             leaves[(move.from_, name)] = move.to
-            if rename_map.is_test_module(move.to):  # a re-point's to holds its name at both sides
+            if rename_map.is_test_module(move.to) or name not in held:
                 gains.setdefault(move.to, set()).add(name)
         for copy in move.copies:
             copied[(move.from_, copy.from_.partition(":")[2])] = move.to
@@ -701,8 +706,8 @@ def compare_moves(
     """The move group's verdict (the design note's §3.3, §3.3a): each entry routed by its form (a test move when its to
     is a test module, else its copies and its re-pointed decls), every other statement of the compared modules compared
     as in a rename. Returns (refused, differ, printed, modules, statements, objects)."""
-    plan = _plan(rmap)
     before_index, after_index = rename_scopes.index_modules(before), rename_scopes.index_modules(after)
+    plan = _plan(rmap, before_index)
     brings = rename_brings.Brings(before_index), rename_brings.Brings(after_index)
     refused: list[str] = []
     for i, move in enumerate(rmap.moves):
@@ -993,7 +998,7 @@ def compare_split(
     del paths
     bi, ai = rename_scopes.index_modules(before), rename_scopes.index_modules(after)
     changed_modules = {rename_scopes.module_of_path(p) for p in changed if p.endswith(".py")}
-    plan, hierarchy = _plan(rmap), rename_scopes.Hierarchy(bi)
+    plan, hierarchy = _plan(rmap, bi), rename_scopes.Hierarchy(bi)
     refused: list[str] = []
     for i, move in enumerate(rmap.moves):
         refused += _entry_refusals(i, move, bi, ai) or [

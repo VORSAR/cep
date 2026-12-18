@@ -1098,6 +1098,58 @@ CASES_TEST = (
 )
 
 
+SB = "gate/zz/tests/support_b.py"
+MSB = "gate.zz.tests.support_b"
+T = "gate/zz/tests/test_t.py"
+
+
+class SupportMoveTest(unittest.TestCase):
+    """A helper moved from one support module to another in one commit: the module it reaches gains it, as a test module
+    gains a moved test, and the helper there compares with the one that left."""
+
+    def _moving(
+        self, name: str, reads: str = "", head: str = "", moved: str = "    return 1\n"
+    ) -> tuple[int, list[str]]:
+        """The verdict on name moved from support_b to support_a, a test reading it and keep through its imports, with
+        reads more lines of the test and head more imports of its module."""
+        test = (
+            "import unittest\n{head}\n{imports}\n\n\nclass T(unittest.TestCase):\n    def test_t(self):\n"
+            f"        self.assertEqual(keep() + {name}(), 2)\n{reads}"
+        )
+        before = {
+            S: "A = 1\n",
+            SB: f"def {name}():\n    return 1\n\n\ndef keep():\n    return 1\n",
+            T: test.format(head=head, imports=f"from {MSB} import keep, {name}\n"),
+        }
+        after = {
+            S: f"A = 1\n\n\ndef {name}():\n{moved}",
+            SB: "def keep():\n    return 1\n",
+            T: test.format(head=head, imports=f"from {MSB} import keep\nfrom {MS} import {name}\n"),
+        }
+        move = {"from": MSB, "to": MS, "decls": [name], "qualifiers": {}, "copies": []}
+        return _verdict(before, after, _moves(move))
+
+    def test_a_helper_moved_between_support_modules_is_equal(self) -> None:
+        for name, reads, head in (
+            ("helper", "", ""),
+            ("git", "        import types\n        self.assertEqual(types.SimpleNamespace(git=1).git, 1)\n", ""),
+            ("git", "        self.assertEqual(['git', 'status'][0], 'git')\n", ""),
+            (
+                "output",
+                "        err = subprocess.CalledProcessError(1, 'x', output=b'')\n"
+                "        self.assertEqual(err.output, b'')\n",
+                "import subprocess\n",
+            ),
+        ):
+            with self.subTest(name=name, reads=reads):
+                code, lines = self._moving(name, reads, head)
+                self.assertEqual((code, lines[-1].endswith("; move: 1 objects")), (0, True), lines)
+
+    def test_a_helper_that_changes_as_it_moves_between_support_modules_is_named(self) -> None:
+        got = self._moving("helper", moved="    return 2\n")
+        self.assertEqual(got, (1, [f"renamecheck: moves[0]: {MS}:helper is not a copy of {MSB}:helper: statement 1"]))
+
+
 class BoundOnceTest(unittest.TestCase):
     """A moved or copied name is compared by the one statement that binds it, so a module that binds it again, in any
     form and at either side, is refused: the other binding is the one its readers get."""
