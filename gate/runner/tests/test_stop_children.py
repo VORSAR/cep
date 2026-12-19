@@ -267,6 +267,8 @@ class RowModules(StopTest):
         proc.send_signal(signal.SIGTERM)
         self.assertNotEqual(self.exit_code(proc), 0)
         self.assertGone(w)
+        # The handler's wait ended with the worker idle, not with an error: otherwise nothing was forced.
+        self.assertIn("gate.term.Terminated: stopped by SIGTERM", self.output())
         with open(started, encoding="utf-8") as f:
             self.assertEqual(f.read(), "gate.x.tests.test_first\n", self.output())
 
