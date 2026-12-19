@@ -220,6 +220,10 @@ def _go(pkg: str, obj: str, to: str) -> dict[str, str]:
     return {"pkg": f"{CEP}/{pkg}", "object": obj, "to": to}
 
 
+def _removed(tid: str) -> dict[str, object]:
+    return {"id": tid, "what": "test", "proof": {"covered": "unchanged"}}
+
+
 def _changed(tid: str, into: list[str] | None = None) -> dict[str, object]:
     return {"id": tid, "finding": "G8-41", "proof": PLANTS} | ({"into": into} if into else {})
 
@@ -791,6 +795,71 @@ class Subtests(unittest.TestCase):
         removed = {"id": f"{GT}.TestGone", "what": "test", "proof": {"covered": "unchanged"}}
         before = [(f"{GT}.TestGone", ""), (f"{GT}.TestGone", "a"), (f"{GT}.TestX", "b")]
         self.assertEqual(_subtests([_map(removed=[removed])], before, [(f"{GT}.TestX", "b")]), ([], []))
+
+    def test_python_subtest_naming_a_removed_go_test_of_its_package_goes_with_it(self) -> None:
+        gone, root = f"go:{CEP}/internal/playback.TestGone", f"go:{CEP}.TestRootGone"
+        m = _map(removed=[_removed(gone), _removed(root)])
+        py = f"py:{LOAD}.LoadBudget.test_each_timing_entry_cap"
+        before = [
+            (gone, ""),
+            (root, ""),
+            (py, ""),
+            (py, "(pkg='internal/playback', test='TestGone')"),
+            (py, f"(pkg='{CEP}/internal/playback', test='TestGone')"),
+            (py, "(pkg='.', test='TestRootGone')"),
+            (py, f"[entry] (id='{gone}', n=1)"),
+            (py, "(pkg='internal/playback', test='TestKept')"),
+        ]
+        after = [(py, ""), (py, "(pkg='internal/playback', test='TestKept')")]
+        self.assertEqual(_subtests([m], before, after), ([], []))
+
+    def test_python_subtest_naming_a_removed_python_test_goes_with_it(self) -> None:
+        old = f"{LOAD}.BreakIt2.test_entries_of"
+        m = _map(removed=[_removed(f"py:{old}")])
+        py = "py:gate.bench.tests.test_nets.Nets.test_each_net"
+        before = [(f"py:{old}", ""), (py, ""), (py, f"(py='{old}')"), (py, f"(id='py:{old}')"), (py, "(py='kept')")]
+        self.assertEqual(_subtests([m], before, [(py, ""), (py, "(py='kept')")]), ([], []))
+
+    def test_python_subtest_naming_a_test_renamed_then_removed_goes_with_it(self) -> None:
+        renamed = _map(go=[_go("internal/playback", "TestOld", "TestNew")])
+        removed = _map(removed=[_removed(f"go:{CEP}/internal/playback.TestNew")])
+        py = f"py:{LOAD}.LoadBudget.test_each_timing_entry_cap"
+        before = [(f"go:{CEP}/internal/playback.TestOld", ""), (py, "(pkg='internal/playback', test='TestOld')")]
+        self.assertEqual(_subtests([renamed, removed], before, []), ([], []))
+
+    def test_python_subtest_naming_no_removed_test_exactly_is_still_named(self) -> None:
+        gone = f"go:{CEP}/internal/playback.TestX"
+        m = _map(removed=[_removed(gone)])
+        py = f"py:{LOAD}.LoadBudget.test_each_timing_entry_cap"
+        lost = [
+            "(pkg='internal/playback', test='TestXYZ')",  # the removed name is a prefix of the value
+            "(pkg='internal/playback', test='TestKept')",  # a test the map keeps
+            "(pkg='internal/runtime', test='TestX')",  # the same name in a package the map leaves alone
+            "(pkg='internal/playback/sub', test='TestX')",  # a package under the removed test's package
+            "(test='TestX')",  # no package named beside it
+            "(pkg='internal/playback', name=\"pkg='internal/playback', test='TestX'\")",  # one value holding both
+            f"(id='{gone}/case')",  # a subtest of the removed test, not the test
+            f"(id='x{gone}')",
+            f"[{gone}]",  # a message, not a parameter
+            "(pkg='internal/playback', test='TestX', at=<X object at 0x10>)",  # parameters that cannot be read
+            f"[a] (id='{gone}')] (n=1)",  # the id in the message, the parameters after it
+        ]
+        before = [(gone, ""), (py, ""), *((py, sub) for sub in lost)]
+        self.assertEqual(
+            _subtests([m], before, [(py, "")]),
+            ([f"testlist: - {py}/{sub}" for sub in sorted(lost)], []),
+        )
+
+    def test_python_subtest_naming_no_removed_python_test_exactly_is_still_named(self) -> None:
+        old = f"{LOAD}.BreakIt2.test_entries_of"
+        m = _map(removed=[_removed(f"py:{old}")])
+        py = "py:gate.bench.tests.test_nets.Nets.test_each_net"
+        lost = [f"(py='{old}_a_bomb')", f"(id='py:{old}x')", f"(py='{LOAD}.BreakIt2')", f"(py='x{old}')", f"[{old}]"]
+        before = [(f"py:{old}", ""), (py, ""), *((py, sub) for sub in lost)]
+        self.assertEqual(
+            _subtests([m], before, [(py, "")]),
+            ([f"testlist: - {py}/{sub}" for sub in sorted(lost)], []),
+        )
 
 
 SUB_MODULE = """import unittest
