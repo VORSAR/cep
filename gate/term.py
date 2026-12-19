@@ -98,6 +98,18 @@ def wait_for_futures(futures: Iterable[concurrent.futures.Future[Any]]) -> None:
         _, pending = concurrent.futures.wait(pending, timeout=STOP_CHECK_SLICE_S)
 
 
+def wait_for_any[T](
+    futures: Iterable[concurrent.futures.Future[T]], *, wait: Callable[..., Any] = concurrent.futures.wait
+) -> set[concurrent.futures.Future[T]]:
+    """The futures that are done, once at least one is: `concurrent.futures.wait` for the first to complete, in slices
+    of at most STOP_CHECK_SLICE_S, for wait_for_futures' reason."""
+    pending = set(futures)
+    while True:
+        done, _ = wait(pending, timeout=STOP_CHECK_SLICE_S, return_when=concurrent.futures.FIRST_COMPLETED)
+        if done:
+            return done
+
+
 def popen(argv: list[str], **kwargs: Any) -> subprocess.Popen[bytes]:
     """subprocess.Popen in a session of its own, whose child is never lost to a TERM.
 
