@@ -14,7 +14,8 @@ successor_findings). Then the
 touched tests run at both sides for their subtests (each Go package holding a changed test file or a mapped test,
 each Python test module that changed, holds a mapped test, imports a changed module, or may read a changed file as data
 (py_readers), or imports a module that may): a test failing or skipped at
-either side is exit 2, a subtest lost or gained outside the changed tests is exit 1, and gate/timing.json's and
+either side is exit 2, a subtest lost or gained outside the changed tests is exit 1 (a Python subtest whose parameters
+name a test the map removes may go with it), and gate/timing.json's and
 gate/nets.json's ids are judged under the map. Each of those Go packages also runs as the nightly test-order row runs
 it (gate/runner/testorder.py), at both sides: every test alone, and the package shuffled with the row's seeds. A test
 that leans on another test of its package may pass where it stands and change its result once a commit moves either, so
@@ -782,6 +783,26 @@ def _renamed_params(sub: str, idmap: IdMap) -> str:
     return sub[:start] + source.decode("utf-8")[1:]
 
 
+def _names_removed(sub: str, idmap: IdMap) -> bool:
+    """Whether a Python subtest path's parameters name a test the map removes, so the subtest may go with it: a string
+    value equal to the removed test's id (go: or py:), or to a Python one's id without its "py:"; or a Go test name with
+    another value of the same parameters naming its package (a directory, as gate/timing.json's pkg, or an import
+    path), when the map removed that test of that package. Values are compared whole, never as part of other text; a
+    path whose parameters do not read as one call (_param_call) names nothing."""
+    if not idmap.removed or (found := _param_call(sub)) is None:
+        return False
+    values = [k.value.value for k in found[1].keywords if isinstance(k.value, ast.Constant)]
+    texts = [v for v in values if isinstance(v, str)]
+    if any(v in idmap.removed or f"py:{v}" in idmap.removed for v in texts):
+        return True
+    for i, given in enumerate(texts):
+        package = given if given == GO_MODULE or given.startswith(f"{GO_MODULE}/") else _go_import_path(given)
+        for j, name in enumerate(texts):
+            if i != j and _go_test_name(name) and f"go:{package}.{name}" in idmap.removed:
+                return True
+    return False
+
+
 def _relabelled(sub: str, pairs: Sequence[tuple[str, str]]) -> str:
     """A Python subtest path with each [msg] and k=<repr> naming a pair's from taking its to, in one pass: a text one
     pair gives is never another's from."""
@@ -843,7 +864,8 @@ def _groups_of(idmap: IdMap) -> dict[str, str]:
 
 def subtest_lines(before: Sequence[Element], after: Sequence[Element], idmap: IdMap) -> tuple[list[str], list[str]]:
     """The subtest verdict: the mapped before subtests (removed tests' dropped) against the after ones outside the
-    changed tests, each difference a "-" or "+" line (exit 1); within each split group of changed tests, the sub
+    changed tests, each difference a "-" or "+" line (exit 1), save a lost Python subtest whose parameters name a test
+    the map removes (_names_removed), which goes with that test; within each split group of changed tests, the sub
     paths of its old tests against those of its successors, a "lost" or "gained" line each (printed, exit 0). A lost
     subtest is shown by the name it had before; a "-" line adds the name the map makes of it, when that is another.
     The tests themselves are the id comparison's."""
@@ -857,6 +879,8 @@ def subtest_lines(before: Sequence[Element], after: Sequence[Element], idmap: Id
     plain_a = collections.Counter(e for e in after if e[1] and e[0] not in groups)
     differences: list[str] = []
     for e, n in sorted((plain_b - plain_a).items()):
+        if e[0].startswith("py:") and _names_removed(e[1], idmap):
+            continue  # a data-driven subtest keyed by a test the map removes goes with that test
         for name in had[e][:n]:
             made = "" if name == e else f" (the map makes it {e[0]}/{e[1]})"
             differences.append(f"testlist: - {name[0]}/{name[1]}{made}")
