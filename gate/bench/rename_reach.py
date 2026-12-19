@@ -7,8 +7,6 @@ cannot waive its own. A commit that changes a function holding one is refused, s
 """
 
 import ast
-import collections
-import hashlib
 import io
 import os
 import tokenize
@@ -20,163 +18,6 @@ from gate.runner import testreach
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 RELIES = "the proof relies on the testreach rule"
 SIDES = ("before", "after")
-
-LOOKUP = "{} finds a module or its names at run time; import what is read"
-PROGRAM = "{!r} imports the test module {}; a moved name would break the program it holds"
-BENCH, DRIVERS, RUNNER = "gate.bench.tests.support", "gate.proofs.drivers.support", "gate.runner.tests.support"
-_FROM_BENCH = PROGRAM.format("from gate.bench.tests import support", BENCH)
-_FROM_DRIVERS = PROGRAM.format("from gate.proofs.drivers import support", DRIVERS)
-_FROM_RUNNER = PROGRAM.format("from gate.runner.tests import support", RUNNER)
-_FROM_RUNNER_TOO = PROGRAM.format("from gate.runner.tests import support, test_y as ty", RUNNER)
-SELF = "__name__ is the module's own name; a moved test would read another"
-BENCH_SUPPORT, TEETH = "gate/bench/tests/support.py", "gate/runner/tests/test_teeth.py"
-IMPORTS_ROW, STOPS = "gate/runner/tests/test_rows_testimports.py", "gate/runner/tests/test_stop_children.py"
-BREAKIT, SUPPRESSIONS = "gate/runner/tests/test_breakit_s11c2.py", "gate/runner/tests/test_suppressions.py"
-MEMBERS, DRIVERS_SUPPORT = "gate/bench/tests/test_rename_members.py", "gate/proofs/drivers/support.py"
-SMELLS_PLANTED = "gate/proofs/drivers/test_smells_planted.py"
-TESTREACH_PLANTED = "gate/proofs/drivers/test_testreach_planted.py"
-ON_LOAD = "{}'s value has an effect as the module loads: {}"
-READS = "reads the file system; read it in a test, setUp or setUpClass, or a function a test calls"
-_REGISTRY_ROW = f"open {READS} in gate.proofs.drivers.support.registry_row"
-
-
-def _in(test_class: str, names: str) -> list[str]:
-    return [f"{test_class}.{name}" for name in names.split()]
-
-
-# The functions of test_teeth.py that hold the driver sources the teeth check counts, once each but for the last four.
-ONCE_IN_TEETH = [
-    "",
-    *_in(
-        "PythonCases",
-        "test_a_driver_with_only_green_cases_plants_nothing_red test_a_helper_that_is_not_a_test_is_not_counted "
-        "test_a_nested_def_that_is_called_counts test_a_pass_on_parity_is_no_pass_on_the_row "
-        "test_a_pass_on_the_row_under_test_counts_beside_a_red_case test_a_verdict_after_return_is_dead "
-        "test_a_verdict_in_a_nested_def_never_called_is_dead test_a_verdict_under_if_false_is_dead "
-        "test_assert_parity_passed_alone_never_counts test_assert_row_false_positional_is_red "
-        "test_assert_row_ok_false_by_keyword_is_red test_each_red_helper_is_a_red_case "
-        "test_three_helper_levels_are_too_deep test_two_helper_levels_count test_zero_cases_is_a_fault",
-    ),
-    *(
-        name
-        for test_class in ("RedCaseCounting", "StrengthRuleTightened")
-        for name in _in(
-            test_class,
-            "assertCaseFaulted assertCounted test_a_class_level_test_flag_is_a_fault "
-            "test_a_module_shape_that_changes_what_unittest_loads_is_a_fault test_the_real_driver_shapes_stay_legal",
-        )
-    ),
-]
-OFTEN_IN_TEETH = {
-    "RedCaseCounting.test_a_driver_may_not_define_a_verdict_helpers_name": 6,
-    "StrengthRuleTightened.test_a_driver_may_not_define_a_verdict_helpers_name": 6,
-    "RedRows.test_a_red_case_lands_on_the_literal_or_constant_row": 8,
-    "RedRows.test_where_the_row_comes_from": 8,
-}
-STOPPED = _in(
-    "DriverRunProcess",
-    "test_a_driver_whose_term_is_handled_outside_its_wait_still_passes_it_on "
-    "test_a_stop_while_the_child_starts_still_stops_it "
-    "test_a_stopped_driver_passes_the_term_to_its_nested_gate_before_any_kill",
-)
-# The findings of commits older than the rule: (path, the function, "" at the top level, the finding's text) -> (how
-# often the function has it, the module a reader of which it hides, "" for none). Most of the strings are sample
-# sources a tool parses, and only test_stop_children's are programs that run. The sprint proves each of its commits
-# again at its end, and those before the rule carry what was rewritten when it came. The reads of the file system as a
-# test module loads came to the rule after the sprint's commits that hold them, which keep them at both sides; they
-# hide no reader of a module. A side may hold such a site only in a text its file had in those commits (PAST_TEXTS),
-# whether or not the other side holds it there: a move among them carries one from file to file. A commit that changes
-# what a hidden module holds is refused. The sprint's close-out deletes this table.
-PAST_SITES: Mapping[tuple[str, str, str], tuple[int, str]] = {
-    (BENCH_SUPPORT, "", LOOKUP.format("sys.modules")): (1, BENCH),
-    (BENCH_SUPPORT, "", SELF): (1, ""),
-    (
-        "gate/bench/tests/test_renamecheck.py",
-        "GroupDispatchTest.test_each_group_selects_its_compare",
-        LOOKUP.format("importlib.import_module"),
-    ): (1, ""),
-    ("gate/bench/tests/test_testledger.py", "", _FROM_BENCH): (1, ""),
-    (BREAKIT, "", _FROM_DRIVERS): (1, ""),
-    (IMPORTS_ROW, "Wrapper.test_the_row_reads_every_file_of_its_scope", _FROM_DRIVERS): (1, ""),
-    (IMPORTS_ROW, "Forms.test_import_from_a_support_module_passes", _FROM_RUNNER): (1, ""),
-    (IMPORTS_ROW, "Forms.test_from_a_tests_package_import_a_test_module_is_named", _FROM_RUNNER_TOO): (1, ""),
-    **{(STOPS, name, _FROM_DRIVERS): (1, DRIVERS) for name in STOPPED},
-    **{(TEETH, name, _FROM_DRIVERS): (1, "") for name in ONCE_IN_TEETH},
-    **{(TEETH, name, _FROM_DRIVERS): (times, "") for name, times in OFTEN_IN_TEETH.items()},
-    (MEMBERS, "", ON_LOAD.format("REPO", f"pathlib.Path(__file__).resolve() {READS}")): (1, ""),
-    **{
-        (DRIVERS_SUPPORT, "", ON_LOAD.format(row, _REGISTRY_ROW)): (1, "")
-        for row in ("UNIT_ROW", "COVERAGE_ROW", "PROOFS_ROW")
-    },
-    (SMELLS_PLANTED, "", ON_LOAD.format("ROW_DEF", _REGISTRY_ROW)): (1, ""),
-    (TESTREACH_PLANTED, "", ON_LOAD.format("ROW_SPEC", _REGISTRY_ROW)): (1, ""),
-    **{
-        (path, "", ON_LOAD.format("SELECT", f"open {READS} in {module}._pinned_ruff_toml")): (1, "")
-        for path, module in (
-            (BREAKIT, "gate.runner.tests.test_breakit_s11c2"),
-            (SUPPRESSIONS, "gate.runner.tests.test_suppressions"),
-        )
-    },
-}
-# Each file PAST_SITES names -> the sha256 of each text it had at a side, holding such a site, of a commit the sprint
-# proves: the sprint's base, which every commit older than the rule held, and each text the reads of the file system
-# stand in at the sides of the sprint's Python commits. The table names a site by its function, and what the site finds
-# turns on the whole file (a module-level table the function reads, a helper it calls), so a past site stands only in a
-# file as one of those commits had it. A commit may not write a new body under a listed name and hide a reader behind
-# it.
-PAST_TEXTS: Mapping[str, frozenset[str]] = {
-    BENCH_SUPPORT: frozenset({"fd4ceb467f759d482e30be8497865a94d79c6f22facff0f944dcc8b8341505dd"}),
-    "gate/bench/tests/test_renamecheck.py": frozenset(
-        {"574dbd718b2da1d880a03d6949e3ece0ac3ad351834bbc4d443620a3143dc70d"}
-    ),
-    "gate/bench/tests/test_testledger.py": frozenset(
-        {"71bcf4e3a98f3f048044352e3983114521ff8318027ed0211498ddb311cfc18b"}
-    ),
-    BREAKIT: frozenset(
-        {
-            "047be18306b3b314394dd6b47c4ad1c248f882c9e53bb1aeca67e2fa02ede642",
-            "3e6aed8c5e68cc23ab99cd10796af270013469f9e644a160e1cad1fe404a79f4",
-            "681e3ab3cb5902d0c0afd0ea5ac55e574f447a02fb294179a2474945aaee7134",
-            "a591f9c26f7fa20ab35e378b9b337f28048ba8daccfffafd00c4df364f348799",
-            "b6154add4517d83be18a3bbd0d7060da5a75839872d4ffa4db259f0553b0e293",
-        }
-    ),
-    IMPORTS_ROW: frozenset({"2f0a164bf634ed3313217ca2580c296c388cf1cc03500e0b202fa23cd158767e"}),
-    STOPS: frozenset({"4fea01e45bf81e9506efbded5d2fe3fb592265bef635a59a2d213b511610bf5d"}),
-    TEETH: frozenset({"f097cd997810802b4498cc253eb2cbbaa0ffbb1bde3adb7a5b70acc7f78e96fe"}),
-    MEMBERS: frozenset(
-        {
-            "5723dd3adec9c213a433955e9dcc71a8cb83e70d849ccfcc4cfa048cd20cfa7f",
-        }
-    ),
-    DRIVERS_SUPPORT: frozenset(
-        {
-            "00168b2232389dc3ba990fd30a1e4b17f942c12c1fd2a5e994f796a59ae02e3e",
-            "658ee64397be644ee5013a5fe431d5f823d420ded0cb0e9bc7bc79582106fb37",
-            "8294637a0e73adf14517169ceef4bcfd675dc68eb4555365f381c892449be5ee",
-            "db0e988bc1af3b942c078e463cf49e014e25d0454cb31167cc5cafe669ee4d29",
-            "e47f07afffb78ccabd3e23754483d1610c6dcf6c6cd774607600e4b47d0fe441",
-        }
-    ),
-    SMELLS_PLANTED: frozenset(
-        {
-            "c680ced1af55e74692076b92fcf67075f83df309988170435fbc75664644160d",
-            "f78f1d6d7e27ff82cafc4037dba8d8f8c2c52e87f593d823f4cc92174ef0bd5a",
-        }
-    ),
-    TESTREACH_PLANTED: frozenset(
-        {
-            "83d44ecee128c05e0bdece728d0a3288b767dc0c1d64dc228931d4a1d628d4c1",
-        }
-    ),
-    SUPPRESSIONS: frozenset(
-        {
-            "8efedb6ed47613c5b031a8016abe11836a21cf0e199c8f4e5b4bb5d327c22f0c",
-            "a174fee7cd97ad3c13af0d859425b3e6482dcd468f8a030b89c69e9ccbe3372f",
-        }
-    ),
-}
-IMPORTS = (ast.Import, ast.ImportFrom)
 
 
 def module_of(path: str) -> str:
@@ -218,20 +59,9 @@ class Ground:
             return self.unparsed
         sites = _allowed_sites()
         refused = self._out_of_scope(rmap, changed)
-        hidden: dict[str, str] = {}
-        files = {path for path, _, _ in PAST_SITES}
-        for side, code, texts in zip(SIDES, self.code, self.texts, strict=True):
+        for side, code in zip(SIDES, self.code, strict=True):
             live, _ = testreach.waived(code.findings(), sites)
-            found = [(f.path, _holder(texts[f.path], f.line) if f.path in files else "", f.text) for f in live]
-            times = collections.Counter(found)
-            for finding, site in zip(live, found, strict=True):
-                listed, module = PAST_SITES.get(site, (0, "")) if _is_past_text(texts, site[0]) else (0, "")
-                if times[site] > listed:
-                    refused.append(f"{side}: {finding}; {RELIES}")
-                elif module:
-                    hidden.setdefault(module, f"{side}: {finding.path}:{finding.line}")
-        for module in sorted(filter(self._changes, hidden)):
-            refused.append(f"{hidden[module]} hides who reads {module}, which this commit changes; {RELIES}")
+            refused += [f"{side}: {finding}; {RELIES}" for finding in live]
         refused += [
             line for side, texts in zip(SIDES, self.texts, strict=True) for line in _readers_outside(side, texts)
         ]
@@ -266,52 +96,9 @@ class Ground:
                 return [".".join(parts[:cut])]
         return []
 
-    def _changes(self, module: str) -> bool:
-        """Whether a reader out of sight may find another object under a name the module held before: a statement or an
-        imported name it had is gone, its statements stand in another order, or what it gained binds such a name."""
-        path = module.replace(".", "/") + ".py"
-        bodies = [ast.parse(texts.get(path, "")).body for texts in self.texts]
-        held = {name for statement in bodies[0] for name in _binds(statement)}
-        old, new = ([(ast.dump(s), s) for s in body if not isinstance(s, IMPORTS)] for body in bodies)
-        was, now = (
-            {
-                (getattr(s, "module", None), getattr(s, "level", 0), alias.name, alias.asname)
-                for s in body
-                if isinstance(s, IMPORTS)
-                for alias in s.names
-            }
-            for body in bodies
-        )
-        before = [text for text, _ in old]
-        kept = [text for text, _ in new if text in before]
-        gained = {name for text, statement in new if text not in before for name in _binds(statement)}
-        gained |= {asname or name.partition(".")[0] for _, _, name, asname in now - was}
-        return kept != before or not was <= now or bool(gained & held)
-
     def _text_of(self, side: int, path: str, qualname: str) -> str:
         node = self.code[side].function(path, qualname)
         return "" if node is None else ast.unparse(node)
-
-
-def _is_past_text(texts: Mapping[str, str], path: str) -> bool:
-    """Whether a side's file is one of the texts PAST_TEXTS holds for it."""
-    return hashlib.sha256(texts[path].encode()).hexdigest() in PAST_TEXTS.get(path, frozenset())
-
-
-def _binds(statement: ast.stmt) -> set[str]:
-    """The names a top-level statement may bind in its module, a comprehension's variables too: of a def or class its
-    name, what a := outside its body binds, and what a global statement in it names."""
-    names = {name for node in ast.walk(statement) if isinstance(node, ast.Global) for name in node.names}
-    parts: list[ast.AST] = [statement]
-    if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-        names.add(statement.name)
-        parts = [part for part in ast.iter_child_nodes(statement) if part not in statement.body]
-    for node in (node for part in parts for node in ast.walk(part)):
-        if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
-            names.add(node.id)
-        elif isinstance(node, ast.alias):
-            names.add(node.asname or node.name.partition(".")[0])
-    return names
 
 
 def _not_utf_8(side: str, texts: Mapping[str, str], changed: Collection[str]) -> list[str]:
@@ -329,21 +116,6 @@ def _not_utf_8(side: str, texts: Mapping[str, str], changed: Collection[str]) ->
         if encoding not in ("utf-8", "utf-8-sig"):
             found.append(f"{side}: {path} names an encoding that is not UTF-8")
     return found
-
-
-def _holder(text: str, line: int) -> str:
-    """The qualified name of the innermost function or class a line of a module lies in, "" at its top level."""
-    names: list[str] = []
-    body: list[ast.AST] = list(ast.parse(text).body)
-    while body:
-        node = body.pop()
-        first = min([getattr(node, "lineno", line + 1), *(d.lineno for d in getattr(node, "decorator_list", []))])
-        if not first <= line <= (getattr(node, "end_lineno", None) or 0):
-            continue
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            names.append(node.name)
-        body = list(ast.iter_child_nodes(node))
-    return ".".join(names)
 
 
 def _readers_outside(side: str, texts: Mapping[str, str]) -> list[str]:
