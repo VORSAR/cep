@@ -273,6 +273,55 @@ class RowModules(StopTest):
             self.assertEqual(f.read(), "gate.x.tests.test_first\n", self.output())
 
 
+class TestOrderRuns(StopTest):
+    def test_a_run_that_ends_while_the_check_handles_its_stop_lets_no_queued_run_start(self):
+        # testorder.Runs.map's stop handler runs in its main thread, and a run can end while it runs. Its pool worker,
+        # if a run were queued for it, started that run before the main thread reached Runs' stop: a run started after
+        # the TERM. Forced here, not left to timing: the handler itself ends the first run and returns only once the
+        # pool's one worker has finished it and found its queue empty (it starts any queued run before that).
+        w = self.witness("start")
+        started = os.path.join(self.root, "started")
+        stand_in = self.script(
+            "stand-in",
+            os.path.join(self.root, "bin"),
+            "import os, sys\n"
+            f"open({started!r}, 'a').write(sys.argv[1] + '\\n')\n"
+            "if sys.argv[1] == 'first':\n"
+            f"    open({self.pidfile!r}, 'w').write(str(os.getpid()))\n"
+            f"    os.write(os.open({w.path!r}, os.O_WRONLY), b's')\n"
+            "    os.read(os.pipe()[0], 1)  # held until the check's stop handler kills it\n",
+        )
+        proc = self.program(
+            "import concurrent.futures\n"
+            "from gate import term, wait\n"
+            "from gate.runner import testorder\n"
+            "pools = []\n"
+            "class Pool(concurrent.futures.ThreadPoolExecutor):\n"
+            "    def __init__(self, *args, **kwargs):\n"
+            "        super().__init__(*args, **kwargs)\n"
+            "        pools.append(self)\n"
+            "concurrent.futures.ThreadPoolExecutor = Pool\n"
+            "def on_term():\n"
+            f"    os.kill(int(open({self.pidfile!r}).read()), signal.SIGKILL)\n"
+            "    idle = lambda: pools[0]._idle_semaphore.acquire(timeout=0)  # released when its queue is found empty\n"
+            f"    wait.until('the worker to end the first run and find its queue empty', idle, cap_s={CAP_S})\n"
+            "term.install(on_term)\n"
+            "out, tmp = os.path.join(ROOT, 'out'), os.path.join(ROOT, 'tmp')\n"
+            "os.mkdir(out)\n"
+            "os.mkdir(tmp)\n"
+            "runs = testorder.Runs(1, os.environ, out, tmp)\n"
+            f"runs.map(lambda name: runs.run([{stand_in!r}, name], ROOT, 600), ['first', 'second'])\n"
+        )
+        w.started(1)
+        proc.send_signal(signal.SIGTERM)
+        self.assertNotEqual(self.exit_code(proc), 0)
+        self.assertGone(w)
+        # The handler's wait ended with the worker idle, not with an error: otherwise nothing was forced.
+        self.assertIn("gate.term.Terminated: stopped by SIGTERM", self.output())
+        with open(started, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "first\n", self.output())
+
+
 class StressHarness(StopTest):
     def test_a_stopped_harness_kills_its_hogs_and_starts_no_further_run(self):
         w = self.witness("start")
