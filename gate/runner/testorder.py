@@ -273,12 +273,20 @@ class Runs:
     def map[T, R](self, work: Callable[[T], R], items: Iterable[T], at_once: int | None = None) -> list[R]:
         """work(item) for each item in threads, at_once of them at a time when it is given, in the items' order. The
         runs go on in threads, so a SIGTERM, which raises in the main thread, never loses a child between its start
-        and its group being held."""
-        pool = concurrent.futures.ThreadPoolExecutor(max_workers=at_once or self._at_once)
+        and its group being held. The main thread, the one a stop raises in, hands an item to the pool only once a
+        running one has ended, so no worker ever holds a queued item: an item that ends while the stop is being
+        handled lets none start before _stop forbids every run."""
+        limit = at_once or self._at_once
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=limit)
         futures: list[concurrent.futures.Future[R]] = []
+        running: set[concurrent.futures.Future[R]] = set()
         try:
-            futures += [pool.submit(work, item) for item in items]
-            term.wait_for_futures(futures)
+            for item in items:
+                if len(running) == limit:
+                    running -= term.wait_for_any(running)  # in slices: a long wait slept through a pending stop
+                futures.append(pool.submit(work, item))
+                running.add(futures[-1])
+            term.wait_for_futures(running)
             return [future.result() for future in futures]
         except BaseException:
             self._stop(futures)
