@@ -1,5 +1,6 @@
 """gate/term.py: the first SIGTERM raises Terminated, so cleanups run; a later one changes nothing."""
 
+import concurrent.futures
 import os
 import signal
 import subprocess
@@ -144,6 +145,30 @@ class WaitForExit(unittest.TestCase):
         child = SlicedChild(ends_in=1, code=0)
         self.assertEqual(term.wait_for_exit(child, 600, now_ns=child.now_ns), 0)
         self.assertEqual(child.waits, [0.1])
+
+
+class WaitForAny(unittest.TestCase):
+    """A wait for the first of several futures sleeps at most STOP_CHECK_SLICE_S at a time, for WaitForExit's reason,
+    and gives the futures done once one is."""
+
+    def test_the_futures_done_are_given_after_the_slice_in_which_the_first_ends(self):
+        ended, running = concurrent.futures.Future(), concurrent.futures.Future()
+        calls = []
+
+        def sliced(futures, timeout, return_when):
+            calls.append((sorted(map(id, futures)), timeout, return_when))
+            if len(calls) == 3:
+                ended.set_result(None)
+            return {f for f in futures if f.done()}, {f for f in futures if not f.done()}
+
+        self.assertEqual(term.wait_for_any([ended, running], wait=sliced), {ended})
+        self.assertEqual(calls, [(sorted(map(id, [ended, running])), 0.1, concurrent.futures.FIRST_COMPLETED)] * 3)
+        self.assertFalse(running.done())
+
+    def test_a_future_already_done_is_given_on_the_first_wait(self):
+        ended = concurrent.futures.Future()
+        ended.set_result(None)
+        self.assertEqual(term.wait_for_any([ended, concurrent.futures.Future()]), {ended})
 
 
 if __name__ == "__main__":

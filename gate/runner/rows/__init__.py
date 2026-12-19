@@ -131,18 +131,29 @@ def _run_module(python: str, path: str, out_dir: str) -> str:
 def run_modules(python: str, paths: Sequence[str], row_dir: str) -> tuple[int, list[str]]:
     """Run each module in its own process: (modules that passed, one line per module that did not).
 
-    A listing in which one module would run in another's place is refused before any module runs.
+    A listing in which one module would run in another's place is refused before any module runs. The main thread,
+    the one a stop raises in, hands each module to the pool only once a running one has ended, so no worker ever holds
+    a queued module: a module that ends while the stop is being handled lets none start, however late the main thread
+    then reaches the pool's shutdown.
     """
     refused = collisions(paths)
     if refused:
         return 0, refused
     out_dir = os.path.join(row_dir, "py")
     os.makedirs(out_dir, exist_ok=True)
-    pool = concurrent.futures.ThreadPoolExecutor(max_workers=workers.parse(os.environ))
+    at_once = workers.parse(os.environ)
+    problems = [""] * len(paths)
+    running: dict[concurrent.futures.Future[str], int] = {}
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=at_once)
     try:
-        futures = [pool.submit(_run_module, python, path, out_dir) for path in paths]
-        term.wait_for_futures(futures)  # in slices: one long wait slept through a stop, and modules kept starting
-        problems = [future.result() for future in futures]
+        for index, path in enumerate(paths):
+            if len(running) == at_once:
+                for future in term.wait_for_any(running):  # in slices: a long wait slept through a pending stop
+                    problems[running.pop(future)] = future.result()
+            running[pool.submit(_run_module, python, path, out_dir)] = index
+        term.wait_for_futures(running)
+        for future, index in running.items():
+            problems[index] = future.result()
     finally:
         pool.shutdown(wait=True, cancel_futures=True)  # stopped: the running modules finish, no other starts
     failed = [f"{path}: {problem}" for path, problem in zip(paths, problems, strict=True) if problem]
