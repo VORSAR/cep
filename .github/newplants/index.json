@@ -1,0 +1,92 @@
+{
+  "G5-43#17": {
+    "map": "G5-43",
+    "commit": "0051e1978d212b6c977eae5fbeac327d92d4400b",
+    "caught_at": "internal/validate/units_test.go:332"
+  },
+  "P2-22#6": {
+    "map": "P2-22",
+    "commit": "2bffe2683617e1958bb2886286e13f561df4d03b",
+    "caught_at": "gate/runner/tests/test_vulns_row.py:107"
+  },
+  "P2-24#19": {
+    "map": "P2-24",
+    "commit": "4c6f7ad8f551c7dd0cde69328e9082d65f3ba7ef",
+    "caught_at": "gate/runner/tests/test_suppressions.py:229"
+  },
+  "P2-24#20": {
+    "map": "P2-24",
+    "commit": "4c6f7ad8f551c7dd0cde69328e9082d65f3ba7ef",
+    "caught_at": "gate/runner/tests/test_suppressions.py:229"
+  },
+  "P2-24#21": {
+    "map": "P2-24",
+    "commit": "4c6f7ad8f551c7dd0cde69328e9082d65f3ba7ef",
+    "caught_at": "gate/runner/tests/test_suppressions.py:229"
+  },
+  "P2-24#22": {
+    "map": "P2-24",
+    "commit": "4c6f7ad8f551c7dd0cde69328e9082d65f3ba7ef",
+    "caught_at": "gate/runner/tests/test_suppressions.py:229"
+  },
+  "P2-24#23": {
+    "map": "P2-24",
+    "commit": "4c6f7ad8f551c7dd0cde69328e9082d65f3ba7ef",
+    "caught_at": "gate/runner/tests/test_suppressions.py:277"
+  },
+  "P2-24#24": {
+    "map": "P2-24",
+    "commit": "4c6f7ad8f551c7dd0cde69328e9082d65f3ba7ef",
+    "caught_at": "gate/runner/tests/test_suppressions.py:283"
+  },
+  "P2-24#25": {
+    "map": "P2-24",
+    "commit": "4c6f7ad8f551c7dd0cde69328e9082d65f3ba7ef",
+    "caught_at": "gate/runner/tests/test_suppressions.py:291"
+  },
+  "P5-4#18": {
+    "map": "P5-4",
+    "commit": "19bd8a02310ec0c2f1d8fd8f611b06ebe1f172f6",
+    "caught_at": "gate/proofs/drivers/support.py:475"
+  },
+  "P5-4#19": {
+    "map": "P5-4",
+    "commit": "19bd8a02310ec0c2f1d8fd8f611b06ebe1f172f6",
+    "caught_at": "gate/proofs/drivers/support.py:475"
+  },
+  "P5-4#20": {
+    "map": "P5-4",
+    "commit": "19bd8a02310ec0c2f1d8fd8f611b06ebe1f172f6",
+    "caught_at": "gate/proofs/drivers/support.py:475"
+  },
+  "P5-5#10": {
+    "map": "P5-5",
+    "commit": "5e26bdd3eddbec4acbc0c47f3fb783989a54c431",
+    "caught_at": "gate/proofs/drivers/test_api_planted.py:95"
+  },
+  "P5-5#11": {
+    "map": "P5-5",
+    "commit": "5e26bdd3eddbec4acbc0c47f3fb783989a54c431",
+    "caught_at": "gate/proofs/drivers/test_api_planted.py:97"
+  },
+  "W2s-47#9": {
+    "map": "W2s-47",
+    "commit": "052e2a6ba01e21f95a84e408f5c6fa0cad9f00f6",
+    "caught_at": "internal/plan/body_test.go:347"
+  },
+  "W3s-103#1": {
+    "map": "W3s-103",
+    "commit": "180d12d7a8b0356ce72438cc0d7887283f44b70e",
+    "caught_at": "gate/proofs/drivers/test_differential_swap.py:86"
+  },
+  "W3s-103#2": {
+    "map": "W3s-103",
+    "commit": "180d12d7a8b0356ce72438cc0d7887283f44b70e",
+    "caught_at": "gate/proofs/drivers/test_differential_swap.py:91"
+  },
+  "W3s-150#19": {
+    "map": "W3s-150",
+    "commit": "529c4ff368ff4846d598abc3535b934ec20999f7",
+    "caught_at": "internal/validate/operands_test.go:261"
+  }
+}

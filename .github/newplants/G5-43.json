@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G5-43#17",
+      "assertion": "internal/validate/operands_test.go:352",
+      "file": "internal/validate/graph.go",
+      "find": "for _, s := range read(&rules[r]) {",
+      "replace": "for _, s := range []string{rules[r].Body.Source.Stream} {",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestCycle"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

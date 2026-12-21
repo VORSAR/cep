@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W2s-47#9",
+      "assertion": "internal/plan/helpers_test.go:93",
+      "file": "internal/plan/plan.go",
+      "find": "if attrs[p] < 0 || slices.Index(attrs[:p], attrs[p]) >= 0 {",
+      "replace": "if attrs[p] <= 0 || slices.Index(attrs[:p], attrs[p]) >= 0 {",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestAPurgeClearsTheRateLimitAnchor"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestAPurgeClearsTheRateLimitAnchor"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

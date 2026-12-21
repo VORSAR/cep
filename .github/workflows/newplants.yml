@@ -1,0 +1,43 @@
+# Runs each new plant against its historical commit (.github/newplants/run.py). Lives only on the throw-away
+# s1-1c-13/reproof-newplants branch; never merged.
+name: newplants
+on:
+  push:
+    branches: ['s1-1c-13/reproof-newplants']
+permissions:
+  contents: read
+concurrency:
+  group: newplants-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CGO_ENABLED: '0'
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        map: [G5-43, P2-22, P2-24, P5-4, P5-5, W2s-47, W3s-103, W3s-150]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        if: runner.environment == 'github-hosted'
+        with:
+          path: ~/.cache/vorsar/cep/tools
+          key: tools-${{ runner.os }}-${{ hashFiles('tools.json') }}
+      - run: make tools
+      - run: go mod download all
+      - run: go mod download all
+        working-directory: gate/proofs
+      - run: git checkout -- go.sum gate/proofs/go.sum
+      - run: python3 -I -B .github/newplants/run.py --map ${{ matrix.map }} --logs ${{ runner.temp }}/logs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: newplants-${{ matrix.map }}
+          path: ${{ runner.temp }}/logs/
+          if-no-files-found: ignore
