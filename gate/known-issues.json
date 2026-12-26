@@ -113,6 +113,14 @@
       "decision": "docs/sprints/decisions.md#owner-decisions-2026-12-03--s11c-12s-close-out",
       "correctness": false,
       "opened": "2026-12-03"
+    },
+    {
+      "id": "S1.1c-13-1",
+      "first_seen": "S1.1c-13",
+      "forward": "S1.1c-15",
+      "decision": "docs/sprints/decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built",
+      "correctness": false,
+      "opened": "2026-12-17"
     }
   ]
 }
