@@ -1,6 +1,6 @@
 """The installer: download, digest, extraction, publication by rename, exec and clean-tools.
 
-Runs under the pinned 3.15.2 and the pinned 3.12.16, in-process with the two seams a test cannot reach otherwise
+Runs under the pinned 3.15.3 and the pinned 3.12.16, in-process with the two seams a test cannot reach otherwise
 injected: the download and the rename.
 """
 

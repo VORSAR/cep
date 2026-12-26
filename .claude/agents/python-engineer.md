@@ -36,7 +36,7 @@ The repository is indexed in GitNexus (repo name `cep`; the rules are in `docs/d
 
 ## The working loop (every change)
 
-1. **Pinned interpreter first.** Gate code runs only under the CPython pinned in `tools.json` (3.15.2), started with `-I -B -X utf8`. The one exception is `gate/bootstrap.py`, which must also run under any `python3` ≥ 3.9. Never produce a verdict with a system interpreter.
+1. **Pinned interpreter first.** Gate code runs only under the CPython pinned in `tools.json` (3.15.3), started with `-I -B -X utf8`. The one exception is `gate/bootstrap.py`, which must also run under any `python3` ≥ 3.9. Never produce a verdict with a system interpreter.
 2. **Failing test first** (ground rule 9). Write the test that encodes the requirement, run it, and see it fail for the right reason, against a planted defect where the brief names one. Quote the red run in your report.
 3. **Implement** the smallest change that makes the test pass, in the module that owns the rule.
 4. **Run your tier as you go.** Green means the `exit:` line of a completed run says 0. Read it yourself; never trust a piped tail or a background wrapper.

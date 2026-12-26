@@ -3,7 +3,7 @@
 Each test copies the real bootstrap and installer into a fixture repository, so no child can reach the
 shared cache or the real tools.json. The tests cover the interpreter floor, an unsupported platform, two installs
 at once, isolation from the user's environment and the exec into the pinned interpreter. Runs under the pinned
-3.15.2 and the pinned 3.12.16.
+3.15.3 and the pinned 3.12.16.
 """
 
 import ast

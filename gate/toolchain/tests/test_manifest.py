@@ -1,6 +1,6 @@
 """tools.json loading, validation and locating, and the tree digests it pins.
 
-Runs under the pinned 3.15.2 and the pinned 3.12.16.
+Runs under the pinned 3.15.3 and the pinned 3.12.16.
 """
 
 import copy
@@ -121,7 +121,7 @@ class Load(support.ToolchainTest):
     def test_the_committed_tools_json_loads_in_file_order_for_both_platforms(self):
         # The expected table is typed by hand.
         want = [
-            ("python", "3.15.2", "python3.15", "bin", "python-3.15.2"),
+            ("python", "3.15.3", "python3.15", "bin", "python-3.15.3"),
             ("python-floor", "3.12.16", "python3.12", "bin", "python-floor-3.12.16"),
             ("go", "go1.27.5", "go", "bin", "go-go1.27.5"),
             ("golangci-lint", "v2.16.0", "golangci-lint", ".", "golangci-lint-v2.16.0"),
@@ -129,16 +129,16 @@ class Load(support.ToolchainTest):
             ("lark", "1.3.1", "", ".", "lark-1.3.1"),  # a python-package: one sdist for both platforms
         ]
         darwin_archives = (
-            "f29fe3f13c4f",
-            "0e261d16dc69",
+            "9c1903c3ab5b",
+            "8f49cf65aeaf",
             "fc3e42ad2533",
             "8f3104e0d219",
             "72a886253072",
             "b426a7a6d6d5",
         )
         linux_archives = (
-            "cf8924290244",
-            "ed82eead6b80",
+            "77d546b24ce1",
+            "bcf13b51a5db",
             "174b28eaedab",
             "9bb2f6f4a1d5",
             "94b33791f48c",

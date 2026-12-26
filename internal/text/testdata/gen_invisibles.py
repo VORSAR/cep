@@ -4,7 +4,7 @@ The oracle is docs/language/checks/executor.py's own _strip_invisibles, imported
 is listed when _strip_invisibles(chr(cp)) flags it. The fixture records the Unicode version of the interpreter's
 unicodedata, which internal/text's cross-check asserts equals text.UnicodeTables.
 
-Run from anywhere with the pinned interpreter (CPython 3.15.2, Unicode 17.0.0):
+Run from anywhere with the pinned interpreter (CPython 3.15.3, Unicode 17.0.0):
 
     python3.15 -I internal/text/testdata/gen_invisibles.py
 """

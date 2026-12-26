@@ -1,4 +1,4 @@
-"""Shared fixtures of the toolchain tests. Runs under the pinned 3.15.2 and the pinned 3.12.16.
+"""Shared fixtures of the toolchain tests. Runs under the pinned 3.15.3 and the pinned 3.12.16.
 
 Each test owns a temporary world; fixture archives are built at test time and served as file:// URLs.
 Expected values come from the fixtures' literal bytes through hashlib, never from the code under test.

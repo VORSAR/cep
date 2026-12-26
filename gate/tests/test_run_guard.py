@@ -1,7 +1,7 @@
 """gate/run.py's guard (only the pinned interpreter, started with -I -B -X utf8, reaches the runner) and the exit
 codes it passes on.
 
-Runs under the pinned 3.15.2 in `pytests` and under the pinned 3.12.16 in `pyfloor`, so it holds to Python 3.12 and
+Runs under the pinned 3.15.3 in `pytests` and under the pinned 3.12.16 in `pyfloor`, so it holds to Python 3.12 and
 imports nothing from gate/. Both interpreters are named explicitly, whichever one runs this file.
 """
 
