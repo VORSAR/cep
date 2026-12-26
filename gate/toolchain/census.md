@@ -16,14 +16,16 @@ S1.1a-1 Lane B's first commit (design note [s1-1a-gate-design.md](../../docs/spr
 
 *(Annotated 2026-12-13, the Go 1.27.4 → 1.27.5 bump: the two go rows re-taken the same way, each archive's sha256 first checked against go.dev's published listing. go1.27.5 holds 15 more regular files and one more directory than go1.27.4, every new file 0o644 and the directory 0o755; nothing else changes: no link, no special bit, no collision (none by case either), the same two non-ASCII names and the same ten executables; §2–§6 hold as written.)*
 
+*(Annotated 2026-12-27, CPython 3.15.2 → 3.15.3 and python-build-standalone 20261201 → 20261215 for it and for CPython 3.12.16: the four Python rows re-taken the same way, from the archives' members with nothing extracted, each archive's sha256 first checked against `tools.json`, the method first reproducing the four rows as they stood, on 20261201's archives. **The builds changed shape:** from 20261208 upstream ships most of the standard library's C extension modules as shared libraries in `lib-dynload/`, where they were linked into the interpreter. Each archive gains them, all 0o775: 61 in both darwin archives, 60 in 3.15.3's linux archive and 62 in 3.12.16's; the interpreters shrink by 27 to 33 %. Each linux archive also gains `lib/libncursesw.so.6` (0o775), each darwin archive `lib/libpython3.x.tbd.in` (0o664). Four bundled parts move one for one, with the same number of files: pip 26.3 → 26.3.1 (30 files), itcl 4.3.8 → 4.3.9, thread 3.0.6 → 3.0.7 and four Tcl modules (`http`, `msgcat`, `platform`, `tcltest`). Of the files both builds hold, 154 change in each 3.15 archive (the release's own changes among them), 59 in 3.12.16's darwin archive and 57 in its linux one. Both Linux interpreters lose `librt.so.1` from their `DT_NEEDED`; the `RPATH` stays `$ORIGIN/../lib` and neither needs `libpython3.x.so`. Nothing else changes: the same links and targets, each on the same side of its target, the same 1038 terminfo links and the same 33 case collisions in both Linux Pythons, the same parents created on demand, no special bit, no non-ASCII name, no hard link, device or FIFO; §2–§4 and §6 hold as written, with the version named in §2 updated, and §5's Python entry is re-taken.)*
+
 ## 1. Counts
 
 | Tool | Platform | Members | Regular | Dir | Symlink | Hard link | Device, FIFO, other | `strip` | Member equal to `strip` | Parents created on demand | Modes (non-symlink) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| python 3.15.2 | darwin-arm64 | 1805 | 1796 | 0 | 9 | 0 | 0 | `python/` | none | 175 | reg 0o664 ×1776, 0o775 ×20 |
-| python 3.15.2 | linux-amd64 | 4676 | 3628 | 0 | 1048 | 0 | 0 | `python/` | none | 218 | reg 0o664 ×3607, 0o775 ×21 |
-| python-floor 3.12.16 | darwin-arm64 | 1700 | 1690 | 0 | 10 | 0 | 0 | `python/` | none | 155 | reg 0o664 ×1639, 0o775 ×51 |
-| python-floor 3.12.16 | linux-amd64 | 4571 | 3522 | 0 | 1049 | 0 | 0 | `python/` | none | 198 | reg 0o664 ×3470, 0o775 ×52 |
+| python 3.15.3 | darwin-arm64 | 1867 | 1858 | 0 | 9 | 0 | 0 | `python/` | none | 175 | reg 0o664 ×1777, 0o775 ×81 |
+| python 3.15.3 | linux-amd64 | 4737 | 3689 | 0 | 1048 | 0 | 0 | `python/` | none | 218 | reg 0o664 ×3607, 0o775 ×82 |
+| python-floor 3.12.16 | darwin-arm64 | 1762 | 1752 | 0 | 10 | 0 | 0 | `python/` | none | 155 | reg 0o664 ×1640, 0o775 ×112 |
+| python-floor 3.12.16 | linux-amd64 | 4634 | 3585 | 0 | 1049 | 0 | 0 | `python/` | none | 198 | reg 0o664 ×3470, 0o775 ×115 |
 | go go1.27.5 | darwin-arm64 | 17391 | 15674 | 1717 | 0 | 0 | 0 | `go/` | `go` (dir 0o755, member #0) | 0 | dir 0o755 ×1717; reg 0o644 ×15620, 0o755 ×54 |
 | go go1.27.5 | linux-amd64 | 17391 | 15674 | 1717 | 0 | 0 | 0 | `go/` | `go` (dir 0o755, member #0) | 0 | dir 0o755 ×1717; reg 0o644 ×15620, 0o755 ×54 |
 | golangci-lint v2.16.0 | darwin-arm64 | 3 | 3 | 0 | 0 | 0 | 0 | `golangci-lint-2.16.0-darwin-arm64/` | none | 0 | reg 0o644 ×2, 0o755 ×1 |
@@ -41,7 +43,7 @@ S1.1a-1 Lane B's first commit (design note [s1-1a-gate-design.md](../../docs/spr
 
 Every link is a symlink. Every target is relative, resolves lexically inside the tree, and names a **regular file** member: no target is a directory, a symlink or absent, and no target path passes through a symlink.
 
-**python 3.15.2, darwin-arm64** (9; 7 before their target):
+**python 3.15.3, darwin-arm64** (9; 7 before their target):
 - `bin/idle3 -> idle3.15` (before target)
 - `bin/pydoc3 -> pydoc3.15` (before target)
 - `bin/python -> python3.15` (before target)
@@ -52,7 +54,7 @@ Every link is a symlink. Every target is relative, resolves lexically inside the
 - `share/man/man1/python.1 -> python3.15.1` (before target)
 - `share/man/man1/python3.1 -> python3.15.1` (before target)
 
-**python 3.15.2, linux-amd64** (1048; 417 before their target): the nine darwin links above (same names and targets, each on the same side of its target), plus
+**python 3.15.3, linux-amd64** (1048; 417 before their target): the nine darwin links above (same names and targets, each on the same side of its target), plus
 - `lib/libpython3.15.so -> libpython3.15.so.1.0` (before target),
 - and the 1038 `share/terminfo/` links listed in §6.
 
@@ -70,7 +72,7 @@ Every link is a symlink. Every target is relative, resolves lexically inside the
 
 **python-floor 3.12.16, linux-amd64** (1049; 418 before their target): the ten darwin links above, plus
 - `lib/libpython3.12.so -> libpython3.12.so.1.0` (before target),
-- and the same 1038 `share/terminfo/` links as 3.15.2 (verified identical: same names, same targets), listed in §6.
+- and the same 1038 `share/terminfo/` links as 3.15.3 (verified identical: same names, same targets), listed in §6.
 
 Of the 1038 terminfo links, 409 come before their target. 738 point into their own directory (`name -> other`), and 300 point into a sibling directory (`share/terminfo/1/1178 -> ../a/adm1178`). Each of those 300 carries a `..` component in its **target** and resolves lexically to `share/terminfo/<x>/<name>`, inside the tree.
 
@@ -138,7 +140,7 @@ None in the darwin archives, go, golangci-lint or ruff. These matter only when a
 ## 5. `exec_sha256` against the census
 
 - **go** (both platforms): the ten regular files `bin/go`, `bin/gofmt` and `pkg/tool/<os>_<arch>/{asm,cgo,compile,cover,fix,link,preprofile,vet}` are members, as `tools.json` lists. `bin/go` on Linux is a static ELF (no `PT_INTERP`, no `DT_NEEDED`).
-- **python, python-floor, linux-amd64:** `bin/python3.15` and `bin/python3.12` are dynamic ELF executables. Their `DT_NEEDED` lists only system libraries (`libpthread.so.0`, `libdl.so.2`, `libutil.so.1`, `libm.so.6`, `librt.so.1`, `libc.so.6`, plus `libgcc_s.so.1` for 3.15.2), with `RPATH $ORIGIN/../lib`. **Neither needs `libpython3.x.so`**, so, as on darwin, the interpreter is the one executable, and `lib/libpython3.x.so*` ships but is not loaded. The only extension modules shipped are `_dbm` and `_tkinter` (plus `_crypt` in 3.12) under `lib-dynload/`; the rest of the standard library's C code is built into the executable (inferred from the listing). The standard library itself is covered only by `tree_sha256` at T2 and above (design note §3).
+- **python, python-floor, linux-amd64:** `bin/python3.15` and `bin/python3.12` are dynamic ELF executables. Their `DT_NEEDED` lists only system libraries (`libpthread.so.0`, `libdl.so.2`, `libutil.so.1`, `libm.so.6`, `libc.so.6`, plus `libgcc_s.so.1` for 3.15.3), with `RPATH $ORIGIN/../lib`. **Neither needs `libpython3.x.so`**, so, as on darwin, the interpreter is the one executable, and `lib/libpython3.x.so*` ships but is not loaded. Most of the standard library's C code ships as shared extension modules under `lib-dynload/`, loaded when imported: 62 in 3.15.3 and 65 in 3.12.16 (63 and 64 on darwin-arm64). They need only system libraries and the tree's own: `lib/libncursesw.so.6` for `_curses`, `_curses_panel` and `readline`, Tcl and Tk for `_tkinter`. The rest, `_ssl` and `_hashlib` among it, is built into the executable. `exec_sha256` covers the interpreter and none of these modules: they and the rest of the standard library are covered only by `tree_sha256` at T2 and above (design note §3).
 - **golangci-lint, ruff:** their single binaries. golangci-lint on Linux is a static ELF; ruff on Linux is dynamic against system libraries only.
 
 ## 6. The 1038 `share/terminfo/` links of both linux-amd64 Pythons

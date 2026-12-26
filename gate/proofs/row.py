@@ -2,7 +2,7 @@
 
     python3.15 -I -B -X utf8 gate/proofs/row.py {files}
 
-The drivers run as the pytests row runs its modules: under the pinned 3.15.2 with -I -B -X dev -W error, through
+The drivers run as the pytests row runs its modules: under the pinned 3.15.3 with -I -B -X dev -W error, through
 gate/runner/pyshim.py, which fails a skip, an expected failure, an unexpected success, zero tests, an import error
 and a leak. GATE_COVERED counts the drivers that passed; the row's min_wants pins how many there must be, so a
 deleted driver is red even though the live scope shrinks with it.

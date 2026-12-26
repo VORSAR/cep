@@ -3,7 +3,7 @@
 Planted, one run each, into the copied gate/toolchain/install.py: an `except ValueError, TypeError:` (3.14 syntax),
 and a call to `copy.replace` (a 3.13 API) on a path its tests run. The fixture registry holds only parity and
 pyfloor: ruff would flag the plant too. As the witness that only the interpreter differs, the same planted tests pass
-under the pinned 3.15.2.
+under the pinned 3.15.3.
 """
 
 import os
@@ -46,7 +46,7 @@ class Pyfloor(support.DriverTest):
         self.assertTrue([line for line in failed if line.startswith(prefix)], failed)
         self.assertRed(run, "lint", "pyfloor", f"exit 1: {failed[0].removeprefix('failed: ')}")  # the first one
         self.assertIn(why, run.row_file("lint", "pyfloor", "py", f"{MODULE}.stderr"))
-        # The witness: the same planted tree passes under the pinned 3.15.2, so the floor alone made it red.
+        # The witness: the same planted tree passes under the pinned 3.15.3, so the floor alone made it red.
         cache = support.real_cache()
         env = runner_env.clean_env(self.world.env, manifest.path_dirs(cache, list(support.tools())))
         shim = os.path.join(self.world.repo, "gate", "runner", "pyshim.py")
