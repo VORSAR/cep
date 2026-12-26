@@ -1,6 +1,6 @@
 # Roadmap — complex-events-engine
 
-**Status:** v1.0 · 2026-10-31 (amended 2026-11-01) · derived from [01-objectives.md](01-objectives.md)
+**Status:** v1.0 · 2026-10-31 (amended 2026-11-01, 2026-11-19, 2026-12-15) · derived from [01-objectives.md](01-objectives.md)
 **Ordering:** by dependency, not by date (quality-driven, decision #13). Phases ship when their exit criteria pass, executed as coding-agent waves gated by tests.
 **MVP strategy (owner, 2026-10-31):** pick one real use case where the CEP engine detects a problem and emits a response event that disables an agent (IAM webhook + escalation email), and build *everything required to ship that use case* — a vertical slice through every layer.
 
@@ -90,9 +90,31 @@ Canonical agent-event schemas (agent/session/user/tenant/delegation chain); OTel
 
 `llm:` scalar functions; two-stage judge over matched chains with verdict-gated sinks; async semantics (timeouts, fail-open/closed, provisional-then-confirmed); budgets/caching/sampling; replayable judge fixtures in CI; provider extension type (OpenAI-compatible, gateway-routed, local). Optional by construction throughout.
 
+**Small classification models in detection** *(added 2026-11-19, owner)*: small, self-hostable classifier models as a detection step, cheaper and faster than a general LLM judge — for example Mistral's [Shieldstral 1.0](https://docs.mistral.ai/models/shieldstral-1-0) (3.8B parameters, Apache-2 open weights, text and image input, a yes/no verdict against a policy written in plain language, 32k context; public preview since 2026-08-04), which moderates prompts, responses and prompt–response pairs and detects refusals. A classifier's verdict is usable in filters and pattern conditions and as the judge over a matched chain. The rest of FA14's contract holds: opt-in per rule, never blocking the hot path, verdicts recorded and replayed in playback so rules stay CI-testable. The model is served outside the engine process (the engine builds with `CGO_ENABLED=0`) and plugs in through the provider extension type, local first, so air-gapped deployments can use it.
+
 ## Phase 5 — OSS launch & extensibility *(unblocked by: SPI stability from Phases 2–4)*
 
 Docs site with generated language reference; extension SPI frozen + contribution guide; hot rule reload; management API; REPL; adoption ping (opt-in); WASM UDFs (fast-follow decision #7); k8s posture polish. "Launch" = announcing what already works.
+
+## Proposed — MCP control surface *(added 2026-12-15, owner request)*
+
+CEP must be controllable through the Model Context Protocol (MCP), so an AI agent or MCP client can operate a running engine. Not in the MVP exit criteria unless the owner moves it in.
+
+**Owner decisions (2026-12-15):**
+- **v0.1.0 first cut: read-only.** Write operations are not in the first cut.
+- **Placement: inside the binary** (one process, one deploy).
+- **Write safety (authentication, approval step): open.** The owner will decide later. No write capability ships until that decision is recorded.
+
+| Capability | Risk | Status |
+|---|---|---|
+| Read: list rules, engine status, health, metrics | Read-only | In first cut (v0.1.0) |
+| Validate a rule and dry-run it against a sample event timeline (playback) | No side effects | Open: later phase, not in first cut |
+| Load, update or remove a rule | Changes live detection | Open: waits for the write-safety decision and hot reload (Phase 5) |
+| Start, stop or pause a rule or the engine | Can disable detection | Open: waits for the write-safety decision |
+| Feed events or replay a fixture into a running engine | Injects data | Open: playback/test mode only, later |
+| Read pattern state and evidence chains for a key | May expose sensitive data | Open: needs access control before it ships |
+
+Natural home for the write capabilities: the Phase 5 management API.
 
 ---
 
