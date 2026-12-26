@@ -11,13 +11,26 @@
 
 **The scope and the plan check — the owner, 2026-12-26** ([decisions](decisions.md#owner-decisions-2026-12-26--s11c-16s-scope-before-its-plan-check)): the Linux jobs on the Mac are not taken up now; the runners switch off when the lid shuts; the canary's summary is fixed too; the plan is approved.
 
+**During the build — the owner, 2026-12-27:** ruff moves to 0.17.8 with Python 3.15.3 ([decisions](decisions.md#owner-decisions-2026-12-27--s11c-16s-build), 1). The canary is red while any pinned tool has a newer release, so Python alone could not meet acceptance line 6.
+
 ## Measured results
 
 *(filled as each acceptance line of [the plan check, §4](s1-1c-16-plan-check.md#4-acceptance) is met)*
 
+**The trial run** (51989888795, three attempts, each after the first by "Re-run failed jobs"; a scratch branch, deleted). It answers §0's point 4 and the question on the variable:
+
+| Question | What the run showed |
+|---|---|
+| Can a later attempt download an earlier one's artifacts? | Yes. Attempt 3 read one job's records from attempt 1 and another's from attempt 2, each by the attempt the job's own output names |
+| What does a job that ran again leave when it does not finish? | Stopped by its time limit: result `cancelled`, its output names the new attempt. Its runner killed: result `cancelled` and no output at all |
+| Does a re-run read the repository variable again? | Yes. The variable was deleted between attempts 1 and 2, and the job moved from the machine it named to the fallback |
+| Can GitHub's list of jobs tell which attempt a job ran in? | No. It gives attempt 3 for a job that ran only in attempt 1; the job's output keeps 1 |
+
+**The lid watcher** (item B) is in `~/github-runner/runnerctl.py` and running since 2026-12-27. Eight tests against a pretend lid pass, and its call that sets and deletes a variable was tried on a throwaway one. The real lid is the owner's check.
+
 ## Scope changes
 
-None.
+- 2026-12-27: ruff 0.17.6 → 0.17.8 joins item C ([owner](decisions.md#owner-decisions-2026-12-27--s11c-16s-build), 1). Nothing moves out; the size stays 3 SP.
 
 ## Findings
 
