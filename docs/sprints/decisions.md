@@ -2395,3 +2395,16 @@ Two answers, given outside S1.1c-13, and two more the next day, 2026-12-13.
 5. **The macOS jobs run on the project's own Mac while its runners are up** (2026-12-17; changes answer 2). GitHub again gave no macOS machine to `main`'s nightly, #107 and #108. The gate's `determinism-macos` job and the nightly's macOS jobs use the runners that the repository variable `CEP_MACOS_RUNNER` names, and GitHub's machines otherwise. A pull request from a fork and the weekly canary always stay on GitHub's machines. The owner: "yes, use my mac runners".
 6. **Proof runs go to the same Mac now; Linux jobs there wait until S1.1c-13 is closed** (2026-12-17), as a small sprint of their own that adds a Linux arm64 toolchain. That sprint also fixes the summary job, which never turns green when only a run's failed jobs are re-run, because it reads the records of its own attempt only. *(Placed on 2026-12-17, later in the evening: the sprint is S1.1c-16 and runs before S4.1, the owner's answers "The order after this sprint, the list of 106 and two last changes" ([S1.1c-13's decisions](#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built)), (1).)*
    - Rejected: starting the Linux work now; fixing the summary job now.
+
+### Owner decisions, 2026-12-26 — S1.1c-13's close-out
+
+Four answers to multiple-choice questions, all as recommended.
+
+1. **The four whole green nightlies on `main` @ a9fb0318 count as the sprint's green nightly.** They ran from 2026-12-20 to 2026-12-23 on the commit that holds all of the sprint's code. The three nightlies after them, on the same commit, are red in the macOS jobs only, and the project's Mac had its lid shut in all three ([the record](s1-1c-13-record.md#the-red-nightlies-of-2026-12-24-to-2026-12-26)).
+   - Rejected: one more nightly on GitHub's macOS machines; one more on the project's Mac.
+2. **Acceptance line 8, a green nightly on each branch before its merge, closes as missed.** It was met for #102 and #106 and missed for 18 other pull requests. It cannot be repaired after the merges, and the merged code has passed the whole nightly four times.
+   - Rejected: keeping the sprint open for more proof.
+3. **Three more rules from the retro join the sprint model's quality bar** (§10), beside the one the retro already had as agreed (a proof tool passes its blind review before the work that relies on it starts): a gap that a second review finds in new forms is banned by a gate rule; a pull request lists the card's rigs with each run's id before the owner is asked to merge; a pull request that changes a proof or the gate merges only after its blind review has reported.
+   - Rejected: none of the three.
+4. **Both open CI faults go to S1.1c-16**, which grows a little for them: the macOS jobs that fail while the project's Mac has its lid shut, and the weekly canary, red since Python 3.15.3 came out because the gate pins 3.15.2.
+   - Rejected: the Python upgrade in a small pull request of its own; both in the backlog.
