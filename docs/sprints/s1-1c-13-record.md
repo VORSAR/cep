@@ -5,7 +5,7 @@
 
 *This record holds the plan check, the owner's decisions at the gates, every proof as it is made, the done-done checklist and the retro. Status stays in code and git.*
 
-***Close-out draft, first written on 2026-12-16 on `main` @ e1c7b2e2, brought up to date on 2026-12-20 on `main` @ a9fb0318, after #119, with [the plant check](#the-plant-check) on 2026-12-25, and with `main`'s own runs on 2026-12-26; every pull request of the sprint is merged but this close-out.** "OPEN:" marks a fact not known yet or an answer not given yet; no OPEN may be left at G5.*
+*Close-out, first written on 2026-12-16 on `main` @ e1c7b2e2, brought up to date on 2026-12-20 on `main` @ a9fb0318, after #119, with [the plant check](#the-plant-check) on 2026-12-25, and with `main`'s own runs on 2026-12-26; every pull request of the sprint is merged but this close-out.*
 
 ---
 
@@ -560,15 +560,15 @@ Entry (G0)   ☑ card complete and approved (the plan check §12; decisions 2026
              ☑ test material exists, or making it is an item (the table and the tools are W0/W1 items)
              ☑ `gate/current-sprint` set, the first commit (579511a3)
 Design (G1)  ☑ architecture + the-fool findings resolved ☑ QA testability findings resolved
-             ☑ owner decisions recorded ☐ ADRs written for lasting decisions (none written: the lasting rules are naming.md and testing.md; OPEN: the owner confirms)
+             ☑ owner decisions recorded ☑ ADRs written for lasting decisions (none needed: the lasting rules are in naming.md and testing.md; owner, 2026-12-26, 6)
 Build (G2)   ☑ every lane at T2 ☑ T3 combine-check exit 0 (T4, which holds T3's rows, ran green in CI on every pull request's last head; line 6)
              ☑ conformance cases for every construct shipped or changed — n/a (no construct)
              ☑ tests on the real code (the sprint moves and renames cep's own tests, and each keeps what it checks: line 4) ☑ every breaker's red test committed (#100's and #108's with their merges)
 Review (G3)  ☑ architecture review of the combined diff: no drift (Go lanes: done, ARCH-G and ARCH-L; Python lanes: done, ARCH-P; the combined Python proof tools: done, AR in docs/reviews/s1-1c-13-python-proof-architecture.md, its fixes merged in #116, #115 and #119; AR-3 ends with this close-out)
              ☑ QA break-it run (the tools' own went out at the scope-down, owner, 2026-12-06, 4; the blind QA break-it reviews of #90, #93, #99 and #100 took the two proofs)
              ☑ every finding fixed, forwarded (owner consent for blockers) or rejected with reason
-Verify (G4)  ☑ T4 strict-gate / CI exit 0, run complete (#98 49751641655, #85 49756800048, #86 49761891461, #87 49762942139, #88 49991126042, #102 50063970706, #106 50063323455, #105 50071466451, #107 50073324808, #100 50210886802, #110 50211797223, #111 50213691538, #112 50217609277, #108 50245633601, #113 50245677790, #116 50313501076, #115 50325837090, #117 50435367321, #118 50435369300, #119 50481075272; main @ 9d299dbb 50074543749 and @ a9fb0318 50532139217; the nightly on a9fb0318 51300947190; this close-out at b49437a1 51965932902)
-             ☐ owner's check passed (OPEN)
+Verify (G4)  ☑ T4 strict-gate / CI exit 0, run complete (#98 49751641655, #85 49756800048, #86 49761891461, #87 49762942139, #88 49991126042, #102 50063970706, #106 50063323455, #105 50071466451, #107 50073324808, #100 50210886802, #110 50211797223, #111 50213691538, #112 50217609277, #108 50245633601, #113 50245677790, #116 50313501076, #115 50325837090, #117 50435367321, #118 50435369300, #119 50481075272; main @ 9d299dbb 50074543749 and @ a9fb0318 50532139217; the nightly on a9fb0318 51300947190; this close-out at a7e78dc9 51968673561)
+             ☑ owner's check passed (owner, 2026-12-26, 5: the move proof accepts the real commit ec28e9c8 and refuses it with one assertion flipped, run by the coordinator, the result accepted by the owner; the rule-file changes confirmed as intended)
              ☑ every acceptance line met by its named proof, but for 8 (met: 1 for the names, 2 to 7, 9 and 10, 4 with 18 checks without a plant forwarded; 8 for #102 and #106, closed as missed for the eighteen other merges, owner, 2026-12-26)
 Exit (G5)    ☑ the pull requests above, ≤ 100 commits each, merged by the owner (#114, this close-out, last)
              ☑ main CI green on the merge commits (9d299dbb green, 50074543749, and every merge since, to a9fb0318, 50532139217; on #114's own merge, the owner reports it)

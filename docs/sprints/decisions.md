@@ -2398,7 +2398,7 @@ Two answers, given outside S1.1c-13, and two more the next day, 2026-12-13.
 
 ### Owner decisions, 2026-12-26 — S1.1c-13's close-out
 
-Four answers to multiple-choice questions, all as recommended.
+Six answers to multiple-choice questions, all as recommended.
 
 1. **The four whole green nightlies on `main` @ a9fb0318 count as the sprint's green nightly.** They ran from 2026-12-20 to 2026-12-23 on the commit that holds all of the sprint's code. The three nightlies after them, on the same commit, are red in the macOS jobs only, and the project's Mac had its lid shut in all three ([the record](s1-1c-13-record.md#the-red-nightlies-of-2026-12-24-to-2026-12-26)).
    - Rejected: one more nightly on GitHub's macOS machines; one more on the project's Mac.
@@ -2408,3 +2408,7 @@ Four answers to multiple-choice questions, all as recommended.
    - Rejected: none of the three.
 4. **Both open CI faults go to S1.1c-16**, which grows a little for them: the macOS jobs that fail while the project's Mac has its lid shut, and the weekly canary, red since Python 3.15.3 came out because the gate pins 3.15.2.
    - Rejected: the Python upgrade in a small pull request of its own; both in the backlog.
+5. **The owner's check passes.** The coordinator ran the move proof on the real commit ec28e9c8, which it accepts, and on the same commit with one assertion flipped, which it refuses; the owner accepted that result. The close-out's rule-file changes are intended: the notes in ADR-0013 and ADR-0015, known issue S1.1c-13-1, and `gate/sprints.json` with S1.1c-13 closed and S1.1c-16 open.
+   - Rejected: the owner running the script first.
+6. **No new ADR for the sprint.** Its lasting rules, where a test lives and what it is called, are in naming.md and testing.md.
+   - Rejected: a short ADR on the test layout, which would hold the same rules a second time.
