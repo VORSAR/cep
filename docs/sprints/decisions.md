@@ -2425,3 +2425,8 @@ Four answers to multiple-choice questions, and the plan's approval.
 4. **The roadmap's additions of 2026-11-19 and 2026-12-15 are committed on this sprint's branch,** as a commit of their own.
    - Rejected: a small pull request of their own; leaving them uncommitted.
 5. **The plan check is approved as written** (the same day): three items, about 3 points, the lighter routine with one blind review.
+
+### Owner decisions, 2026-12-27 — S1.1c-16's build
+
+1. **ruff moves to 0.17.8 together with Python 3.15.3,** as recommended, each in its own commit. The canary is red while any pinned tool has a newer release; its run 50816169477 tested the pair and found no break.
+   - Rejected: Python only, with the canary's part of acceptance line 6 dropped.

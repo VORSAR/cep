@@ -16,7 +16,7 @@ SP as sized: A, the summaries after a re-run, 2 · B, the lid switch, 0.5 · C, 
 1. **Three Linux runners on the Mac would probably make the gate slower, not faster.** On #114's last run (51983229468) the 14 Linux jobs took 36.2 machine-minutes, side by side at GitHub, and the whole gate 6.0 minutes. Three runners need at least 12.3 minutes for that work at the same speed; the speed of the Mac's cores against GitHub's is not measured. In the three red nightlies of 2026-12-24 to 2026-12-26 every Linux job passed. → The owner does not take the Linux part up now; it is in the [backlog](../product/backlog.md).
 2. **A record's run id holds the attempt.** `RUN_ID` is `<run>-<attempt>` (`gate/ci/generate.py:42`), and `_judge` in `gate/runner/summarize.py` calls a record of another run id stale. So downloading an earlier attempt's records is not enough: each job's records must be judged against that job's own attempt. → §1.
 3. **GitHub gives the attempt for free.** "Jobs that aren't included keep their outputs from the previous attempt, which the newly run jobs can use" ([GitHub's page on re-runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs), read 2026-12-26). A job that reports its attempt as an output therefore tells the summary where its records are. → §1.
-4. **GitHub's pages do not say whether an earlier attempt's artifacts can be downloaded in a later one,** nor what a job that lost its runner leaves as its output. → The trial run, first in §5's order.
+4. **GitHub's pages do not say whether an earlier attempt's artifacts can be downloaded in a later one,** nor what a job that lost its runner leaves as its output. → The trial run, first in §5's order. *(Answered, 2026-12-27: they can, and a killed job leaves no output; [the record](s1-1c-16-record.md#measured-results).)*
 5. **The footer's wall time would span the pause between two attempts,** because it runs from the first record's start to the last one's end (`build_summary`). → §1.
 6. **The canary has the same fault in code of its own:** `canary_summary` and `_job_records` in `gate/runner/main.py` read one attempt for every job. → item A covers both (owner).
 
@@ -61,7 +61,9 @@ The owner's choice. It lives in `~/github-runner/runnerctl.py`, on the Mac and o
 
 **The risk:** macOS may sleep before the variable is deleted. The trial measures it with the lid shut by hand. If sleep wins, the watcher asks macOS for its short delay before sleep; if that fails too, the owner is asked again.
 
-## 3. Item C — Python 3.15.3
+## 3. Item C — Python 3.15.3, and ruff 0.17.8
+
+*(ruff added on 2026-12-27, [the owner](decisions.md#owner-decisions-2026-12-27--s11c-16s-build), 1: a commit of its own, from the same candidate.)*
 
 One commit, as [DEVELOPMENT.md](../development/DEVELOPMENT.md) asks for a bump, made from the canary's own candidate. Both interpreters move to one python-build-standalone release, 3.15.2 → 3.15.3 and a newer build of 3.12.16; the newest release seen on 2026-12-26 is 20261215, for all the platforms the gate uses.
 
