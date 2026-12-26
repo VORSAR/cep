@@ -1,12 +1,12 @@
-# S1.1c-16 — plan check (draft, 2026-12-26)
+# S1.1c-16 — plan check (approved by the owner, 2026-12-26)
 
-*Step 0 of [the lighter routine](00-sprint-model.md#7-the-lighter-routine). Drafted read-only against `main` @ 18fc30b2. Every code claim cites `file:line` on that commit; "inferred" marks a reading not proven by a run. The owner's answers so far are in [the decisions](decisions.md#owner-decisions-2026-12-26--s11c-16s-scope-before-its-plan-check). Nothing else here is an owner decision until the owner approves the plan.*
+*Step 0 of [the lighter routine](00-sprint-model.md#7-the-lighter-routine). Drafted read-only against `main` @ 18fc30b2. Every code claim cites `file:line` on that commit; "inferred" marks a reading not proven by a run. The owner's answers so far are in [the decisions](decisions.md#owner-decisions-2026-12-26--s11c-16s-scope-before-its-plan-check). The owner approved the plan as written (answer 5).*
 
 ```
 Sprint S1.1c-16 — a green summary after a re-run, the Mac's lid, and Python 3.15.3 · routine: lighter, one blind review · SP ≈ 3 as sized · cap 2 weeks
-Entry (G0)   ☐ card complete and approved ☐ dependencies merged (S1.1c-13, #114), main green on 18fc30b2 (the owner reports it)
+Entry (G0)   ☑ card complete and approved ☑ dependencies merged (S1.1c-13, #114), main green on 18fc30b2 (51984770064)
              ☑ fits the cap, one lane ☑ test material exists, or making it is an item
-             ☑ `gate/current-sprint` set to S1.1c-16 as the first commit ☐ answered by the owner (§7)
+             ☑ `gate/current-sprint` set to S1.1c-16 as the first commit ☑ answered by the owner (§7)
 ```
 
 SP as sized: A, the summaries after a re-run, 2 · B, the lid switch, 0.5 · C, Python 3.15.3, 0.5. All inferred.
@@ -94,4 +94,4 @@ One lane, one agent at a time. **0. The trial run** (time box: one hour; a scrat
 
 Answered on 2026-12-26: the Linux jobs are not taken up now; the runners switch off when the lid shuts; the canary's summary is fixed too.
 
-- **Q1: Is this plan approved?** Three items, about 3 points, the lighter routine with one blind review. → **Approve.**
+- **Q1: Is this plan approved?** Three items, about 3 points, the lighter routine with one blind review. → **Approve.** *Answered: approved, 2026-12-26.*

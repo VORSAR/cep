@@ -2415,7 +2415,7 @@ Six answers to multiple-choice questions, all as recommended.
 
 ### Owner decisions, 2026-12-26 — S1.1c-16's scope, before its plan check
 
-Three answers to multiple-choice questions, and one word on the sprint's branch.
+Four answers to multiple-choice questions, and the plan's approval.
 
 1. **The Linux jobs on the project's Mac are not taken up now.** The question gave the measurement ([the plan check](s1-1c-16-plan-check.md), §0, 1) and three options: drop the part, measure first, keep it as planned. The owner chose none of them: "This is not something I want to deal now." The part goes to the [backlog](../product/backlog.md) as it was planned, neither rejected nor given a sprint. *(Changes answer 6 of [2026-12-17](#owner-decisions-2026-12-12--outside-the-sprint-the-linters-advisory-and-the-macos-runners) for the Linux jobs; its summary job stays in the sprint.)*
 2. **The runners switch off when the Mac's lid shuts** (not as recommended): a small watcher sends new jobs to GitHub's machines. A job already running still fails, as the question said.
@@ -2424,3 +2424,4 @@ Three answers to multiple-choice questions, and one word on the sprint's branch.
    - Rejected: only the gate and the nightly.
 4. **The roadmap's additions of 2026-11-19 and 2026-12-15 are committed on this sprint's branch,** as a commit of their own.
    - Rejected: a small pull request of their own; leaving them uncommitted.
+5. **The plan check is approved as written** (the same day): three items, about 3 points, the lighter routine with one blind review.
