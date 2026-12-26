@@ -420,7 +420,7 @@ Parts of these stand on the S4.x list too: the copies of `IDENTITY` (G8-83, in A
 
 ### Status
 
-**Phase 1 in progress: S1.1a-1 to S3.3-2, S1.1c-1 to S1.1c-7 and S1.1c-11 to S1.1c-13 merged (PRs #1–OPEN: the last number), with the re-cut of 2026-11-27 (#62): every name and every test's home before the pattern engine. S1.1c-13 is closed — the tests' level, home and name ([its record](s1-1c-13-record.md)): each Go and Python test in the home the level rule gives it and named for what it asserts, every commit proven to keep what each test checks (#82 to #90 and #92 to OPEN), end-to-end scenarios in `conformance/scenario`, cep's Go code free of start-up side effects by a gate rule; the names the proofs refused forwarded to S1.1c-15 → next: S1.1c-16, the Linux jobs on the project's Mac and a green summary after a re-run; then S4.1, the pattern engine.**
+**Phase 1 in progress: S1.1a-1 to S3.3-2, S1.1c-1 to S1.1c-7 and S1.1c-11 to S1.1c-13 merged (PRs #1–#119), with the re-cut of 2026-11-27 (#62): every name and every test's home before the pattern engine. S1.1c-13 is closed — the tests' level, home and name ([its record](s1-1c-13-record.md)): each Go and Python test in the home the level rule gives it and named for what it asserts, every commit proven to keep what each test checks (#82 to #90 and #92 to #119, but for #109), end-to-end scenarios in `conformance/scenario`, cep's Go code free of start-up side effects by a gate rule; the names the proofs refused forwarded to S1.1c-15 → next: S1.1c-16, the Linux jobs on the project's Mac and a green summary after a re-run; then S4.1, the pattern engine.**
 
 
 
