@@ -51,7 +51,7 @@ Every sprint is defined by a **sprint card** in [sprint-plan.md](sprint-plan.md)
 **The shape:**
 - **A 2-week cap.** A card that does not fit is split before entry (S3 → S3.1, S3.2), never mid-sprint.
 - **Lanes of at most 8 days**, sized at the plan check.
-- **One sprint = one PR**, linear history (cherry-picks, no merge commits) so "rebase and merge" works, and **at most 100 commits** (GitHub's rebase-and-merge limit). *(The owner may choose two PRs for one sprint at its plan check.)*
+- **A sprint is a sequence of small PRs** ([owner, 2026-12-27](decisions.md#owner-decisions-2026-12-27--s41s-plan-check), 1): the plan check lists them; each is green and mergeable on its own and is offered for merge as soon as it is ready; never one large PR at the end. Linear history (cherry-picks, no merge commits) so "rebase and merge" works, and **at most 100 commits** each (GitHub's rebase-and-merge limit).
 - **No standalone refactor waves.** Restructuring ships only with the feature that needs it, or when its trigger fires.
 - **Velocity:** the sprint record notes points planned, points done, actual duration and surprises: the only velocity data kept.
 
@@ -278,7 +278,7 @@ Review (G3)  ☐ architecture review of the combined diff: no drift
              ☐ QA break-it run ☐ every finding fixed, forwarded (owner consent for blockers) or rejected with reason
 Verify (G4)  ☐ T4 strict-gate / CI exit 0, run complete ☐ owner's check passed
              ☐ every acceptance line met by its named proof
-Exit (G5)    ☐ one PR (or the two the owner chose), ≤ 100 commits each, merged by the owner
+Exit (G5)    ☐ every PR of the plan check's list, ≤ 100 commits each, merged by the owner
              ☐ main CI green on the merge commit
              ☐ sprint record + five-line retro ☐ known issues ☐ sprint-plan §Status line
              ☐ documents reconciled (plan + reasons only) ☐ memory updated
