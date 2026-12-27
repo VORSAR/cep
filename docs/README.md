@@ -26,6 +26,7 @@ Current, kept true. Read what the task needs.
 Point-in-time documents, kept for their decisions, measurements and reasons. Read one only when you need the why behind something. Each opens with a "Historical" line that names what supersedes it and links the documents around it.
 
 - **Closed sprints:** the [records index](sprints/README.md#records) links each sprint's plan check, design note, record and reviews; [sprints/history.md](sprints/history.md) holds their cards and the old status lines.
+- **Releases:** [releases/](releases/): the notes of each tagged version; the first is [v0.1.0-alpha.1](releases/v0.1.0-alpha.1.md).
 - **Reviews:** [reviews/](reviews/): each sprint's design, build and break-it reviews, and the Phase 1 decomposition reviews.
 - **The architecture baseline's reviews and research** (2026-11-01): [architecture/review/](architecture/review/), [architecture/research/](architecture/research/).
 - **The language workstream** L0–L6 (2026-10-31 to 2026-11-01): [PLAN](language/PLAN.md), [PRIOR-ART](language/PRIOR-ART.md), [SYNTAX](language/SYNTAX.md), [EVAL](language/EVAL.md), [REVIEW](language/REVIEW.md), and [research/](language/research/), [review/](language/review/), [eval/](language/eval/).
