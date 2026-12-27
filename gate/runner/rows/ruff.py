@@ -4,7 +4,7 @@ Per batch: `ruff format --check`, then `ruff check --ignore-noqa`, each with `--
 ruff.toml's per-file-ignores are the only waivers and nothing lands in the worktree. The explicit file list keeps
 ruff from finding untracked files. `--` comes before the list: a top-level `-x.py` is a file.
 
-GATE_COVERED is the sum over batches of the files in `ruff format --check`'s summary line, in ruff 0.17.6's exact
+GATE_COVERED is the sum over batches of the files in `ruff format --check`'s summary line, in ruff 0.17.8's exact
 forms. Any other summary is a failure: a count we cannot read is not a count. `ruff check` prints no count of the
 files it read, so its half of the row is not counted (a known gap). Ruff's output is echoed under a prefix, so the
 row's stdout names every finding but no line of it can pass for the row's own GATE_COVERED.
@@ -30,7 +30,7 @@ _LOCATION = re.compile(rb" *--> (.+):\d+:\d+")
 
 
 def summary_count(line: bytes) -> int | None:
-    """The files a summary line accounts for, or None if it is not one of ruff 0.17.6's forms."""
+    """The files a summary line accounts for, or None if it is not one of ruff 0.17.8's forms."""
     match = _FORMAT_SUMMARY.fullmatch(line)
     if match is not None:
         return int(match.group(1) or b"0") + int(match.group(2))
