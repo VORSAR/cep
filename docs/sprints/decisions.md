@@ -184,6 +184,10 @@
 | 2026-12-04 | [S1.1c-13's design re-review and the sprint's size](#owner-decisions-2026-12-04--s11c-13s-design-re-review-and-the-sprints-size) |
 | 2026-12-04 | [S1.1c-13's G1 questions, the first batch](#owner-decisions-2026-12-04--s11c-13s-g1-questions-the-first-batch) |
 | 2026-12-12 | [outside the sprint: the linter's advisory and the macOS runners](#owner-decisions-2026-12-12--outside-the-sprint-the-linters-advisory-and-the-macos-runners) |
+| 2026-12-26 | [S1.1c-13's close-out](#owner-decisions-2026-12-26--s11c-13s-close-out) |
+| 2026-12-26 | [S1.1c-16's scope, before its plan check](#owner-decisions-2026-12-26--s11c-16s-scope-before-its-plan-check) |
+| 2026-12-27 | [S1.1c-16's build](#owner-decisions-2026-12-27--s11c-16s-build) |
+| 2026-12-27 | [S4.1's plan check](#owner-decisions-2026-12-27--s41s-plan-check) |
 
 ## The decisions
 
@@ -2432,3 +2436,18 @@ Four answers to multiple-choice questions, and the plan's approval.
    - Rejected: Python only, with the canary's part of acceptance line 6 dropped.
 2. **The sprint ends here, and the engine is next.** The owner: "lets not worry too much about my machine and its macos runners and CI configurations. lets work on the cep". What is built stays: Python 3.15.3 and ruff 0.17.8, and the lid watcher as it is. The summaries after a re-run (item A), of which no code was written, go to the [backlog](../product/backlog.md). S4.1 follows at once.
 3. **The state before the pattern engine is tagged and released on GitHub,** by the SemVer scheme (the owner: "do a tag/release in git hub for this milestone", "use semver scheme"). The coordinator chose `v0.1.0-alpha.1`, a pre-release that sorts before `v0.1.0`, which stays Phase 1's exit. It is on `main` @ 18fc30b2 (gate 51984770064; the engine's code is that of a9fb0318, with four green nightlies), with [notes](../releases/v0.1.0-alpha.1.md), without binaries.
+
+### Owner decisions, 2026-12-27 — S4.1's plan check
+
+*Before the plan's approval; the questions, with their timelines, came from [the plan check](s4-1-plan-check.md) and its two blind reviews.*
+
+1. **S4.1 is split into two sprints, and every sprint sends small pull requests early.** The owner: "two sprints, but keep sending PRs early+small incremental changes always. no big bag PR at the end. heavy testing off loads to CI." S4.1-1 is the matching, the evidence and live = replay; S4.1-2 is the reuse of memory, the remaining checks and the measurements. Ground rule 19 and the sprint model's §3 say so now.
+   - Rejected: one sprint over the 13-point cap; the extras moved into S4.2, which is full.
+2. **A rule is refused at deploy when a condition names a step that may not have happened yet:** a step may name itself and earlier steps, an absence its own event and the first step. The message names the step and suggests a table (E-PAT-007). An absence that names a later step goes to the [backlog](../product/backlog.md).
+   - Rejected: supporting it in this sprint, by keeping every such event and checking again.
+3. **A calculation that fails affects its own match only,** and is counted: in a step's condition, in an absence's (that event then does not defeat, so the alert fires) and in the alert's own output (the next match gets its turn, and `once` stays armed). SEMANTICS §10 gets the sentence for patterns.
+   - Rejected: the whole rule skips the event, as SEMANTICS §10 reads today, since one bad value would blind the rule for that key until its match expires.
+4. **With `once`, a second match may start while the first is open;** the first to complete raises the one alert. ADR-0013 §5 and the reference executor change.
+   - Rejected: no second match, as ADR-0013 has it, since an unfinished first match would hide a real one.
+5. **The evidence is a list in step order,** each entry with its step, its stream and all original values.
+   - Rejected: a list of the values alone; one object with a key per step.

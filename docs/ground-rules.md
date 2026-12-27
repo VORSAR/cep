@@ -30,7 +30,7 @@ Binding on the owner, the coordinator and every agent. They override other proce
 **Agents and git**
 17. Verify agent claims; never relay them. Fresh agent per job, one owner per file, ≤ 2 agents at once.
 18. Agents never push, merge or tag. Only the owner merges to `main`; `main` is never rewritten.
-19. One sprint = one PR, linear history, ≤ 100 commits.
+19. A sprint is a sequence of small PRs, each green and mergeable on its own and offered for merge as soon as it is ready; never one large PR at the end. Linear history, ≤ 100 commits each.
 19a. A branch's PR opens when the branch starts, as a normal PR, and every commit that passed its hook is pushed to it without asking, so CI runs all along and the PR is ready when the work is. Long runs (the full tier, nightly jobs) run in CI, not locally; a red run is fixed at its root. A branch catches up with `main` by rebase and a push with lease.
 20. No AI attribution in git. No secrets or real telemetry in the repo. New dependencies are few, pinned and Apache-2-compatible.
 
