@@ -290,7 +290,7 @@ Exit (G5)    ☐ one PR (or the two the owner chose), ≤ 100 commits each, merg
 
 ## 14. Releases
 
-- The owner decides when a release is due. A release is a **`v*` tag**: CI builds it from the tag and attaches build provenance; the release notes live in `docs/releases/<tag>.md`. The first is `v0.1.0`, Phase 1's exit ([roadmap](../product/02-roadmap.md#exit-criteria-definition-of-shipped)).
+- The owner decides when a release is due. A release is a **`v*` tag**: CI builds it from the tag and attaches build provenance; the release notes live in `docs/releases/<tag>.md`. The first is `v0.1.0`, Phase 1's exit ([roadmap](../product/02-roadmap.md#exit-criteria-definition-of-shipped)). *(Annotated 2026-12-27: a milestone before it is a SemVer pre-release, `v0.1.0-alpha.N`, tagged on a green `main` when the owner asks, with notes and no binaries — [owner](decisions.md#owner-decisions-2026-12-27--s11c-16s-build), 3.)*
 - **Every release close-out gets a whole-engine break-it.** The last sprint before a release carries it.
 - Docs ship with the release and cover only what it contains.
 

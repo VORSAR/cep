@@ -157,7 +157,8 @@ that can say "A followed by B within T, and no C", which is why cep exists.
 
 ## Where it stands
 
-Early. Phase 1 is under way and nothing has been released yet.
+Early. Phase 1 is under way. The only version so far is a preview,
+[v0.1.0-alpha.1](docs/releases/v0.1.0-alpha.1.md).
 
 Working today: the Go library and version 0.1 of the rule language, covering
 rules that filter and reshape single events, table lookups, per-key partitions,
