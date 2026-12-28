@@ -18,6 +18,9 @@ SPRINTS = "gate/sprints.json"
 FILES_LISTED_FOR_THE_FIRST_DUE_SPRINT = {
     "01-agent-kill-switch.cep": "a pattern body",
     "08-session-flow.cep": "a pattern body",
+}
+FILES_LISTED_BEFORE_THE_ROW_AFTER = {
+    **FILES_LISTED_FOR_THE_FIRST_DUE_SPRINT,
     "torture/comments.cep": "a pattern body",
 }
 
@@ -71,8 +74,8 @@ class NotBuiltExpired(support.DriverTest):
             self.assertEqual([line for line in failed if name in line], [], failed)
 
     def test_a_marker_at_the_listed_sprint_expires_its_files(self):
-        self.marker("S4.1\n")
-        self.assertExpired(self.run_row(), "S4.1", FILES_LISTED_FOR_THE_FIRST_DUE_SPRINT)
+        self.marker("S4.1b\n")
+        self.assertExpired(self.run_row(), "S4.1b", FILES_LISTED_FOR_THE_FIRST_DUE_SPRINT)
 
     def test_a_marker_before_every_listed_sprint_passes(self):
         self.marker("S1.1c-1\n")
@@ -82,7 +85,7 @@ class NotBuiltExpired(support.DriverTest):
 
     def test_a_marker_past_the_listed_sprint_expires_its_files(self):
         self.marker("S4.2\n")
-        self.assertExpired(self.run_row(), "S4.2", FILES_LISTED_FOR_THE_FIRST_DUE_SPRINT)
+        self.assertExpired(self.run_row(), "S4.2", FILES_LISTED_BEFORE_THE_ROW_AFTER)
 
     def test_no_marker_is_a_fail(self):
         os.remove(os.path.join(self.world.repo, MARKER))
