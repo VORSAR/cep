@@ -491,10 +491,10 @@ class _PatternEngine:
                     self._emit(k, p)
         s0 = self.pos[0]
         if not consumed and ev["type"] == s0.etype and s0.pred(ev, {}):
-            # 6.5 restart: for-each opens a partial per qualifying event; unmarked
-            # opens one only when none is pending and the key instance has not
-            # matched yet.
-            if spec.for_each or (not self.partials.get(k) and k not in self.done):
+            # 6.5 restart: for-each opens a partial per qualifying event; `once` does
+            # too, also while an earlier partial is open, until the key instance has
+            # matched.
+            if spec.for_each or k not in self.done:
                 self._spawn += 1
                 self.partials.setdefault(k, []).append(
                     _Partial({s0.name: ev}, ev["ts"], ev["ts"], 1, self._spawn, ordk, ordk))
