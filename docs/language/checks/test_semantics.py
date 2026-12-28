@@ -52,6 +52,16 @@ def _killswitch(wm_delay=0, ttl=None):
         within=5 * MIN, key=lambda e: e["agent"], wm_delay=wm_delay, ttl=ttl)
 
 
+def _rule(*steps, for_each=True):
+    """A pattern over one key, `within 5 min`."""
+    return PatternSpec(steps=list(steps), within=5 * MIN, key=lambda e: "k", for_each=for_each)
+
+
+def _found(ms):
+    """Each match, in the order they came out, as (the ids of its captured events, its end)."""
+    return [([e["id"] for e in m["chain"]], m["match_end"]) for m in ms]
+
+
 # ----------------------------------------------------------- 2 time, watermarks
 
 @check("2.1", "watermark firing: absence due 10:01:30 fires only when wm reaches 10:02")
@@ -409,6 +419,35 @@ def _():
     assert len(run_pattern(fe, events)[0]) == 2          # restarts after the match
     m1 = run_pattern(once, events)[0]
     assert len(m1) == 1 and m1[0]["e1"]["id"] == 1, m1   # then stops
+
+
+@check("6.5 · once", "a start while an earlier match is still open: when the earlier one runs out of "
+                     "time, the later one takes the B and waits out its own absence")
+def _():
+    # A1's limit is 5; it leaves then without a B. A2 (at 4) takes the B at 6, 2 min after its start, and its
+    # absence ends at 4 + 5 = 9.
+    spec = _rule(Step("a", "A"), Step("b", "B"), Step("h", "H", negated=True, bound=5 * MIN), for_each=False)
+    ms, _ = run_pattern(spec, [ev("A", 0, id="a1"), ev("A", 4 * MIN, id="a2"), ev("B", 6 * MIN, id="b")])
+    assert _found(ms) == [(["a2", "b"], 9 * MIN)], _found(ms)
+
+
+@check("6.5 · once", "starts at the earlier match's limit and 1 ms past it: both open a match, and "
+                     "the B goes to the earlier of the two")
+def _():
+    # A1's limit is 5, end included, so A1 is still open when A2 starts at exactly 5. The B at 6 finds A2 and A3
+    # open: the earliest-started wins.
+    spec = _rule(Step("a", "A"), Step("b", "B"), for_each=False)
+    ms, _ = run_pattern(spec, [ev("A", 0, id="a1"), ev("A", 5 * MIN, id="a2"),
+                               ev("A", 5 * MIN + 1, id="a3"), ev("B", 6 * MIN, id="b")])
+    assert _found(ms) == [(["a2", "b"], 6 * MIN)], _found(ms)
+
+
+@check("6.5 · once", "a B 1 ms past the earlier match's limit completes the match that started "
+                     "while the earlier one was open")
+def _():
+    spec = _rule(Step("a", "A"), Step("b", "B"), for_each=False)
+    ms, _ = run_pattern(spec, [ev("A", 0, id="a1"), ev("A", 4 * MIN, id="a2"), ev("B", 5 * MIN + 1, id="b")])
+    assert _found(ms) == [(["a2", "b"], 5 * MIN + 1)], _found(ms)
 
 
 # ------------------------------------------------------------------ 7 windows
