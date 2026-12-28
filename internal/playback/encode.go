@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"strconv"
-	"time"
 	"unicode/utf8"
 
 	"github.com/vorsar/cep/internal/event"
@@ -17,9 +16,6 @@ const (
 	minTimestamp int64 = -62167219200000
 	maxTimestamp int64 = 253402300799999
 )
-
-// timestampLayout is RFC 3339 in UTC with exactly three fraction digits (ADR-0003's form).
-const timestampLayout = "2006-01-02T15:04:05.000Z"
 
 var (
 	errNonFinite = errors.New("a NaN or infinite float is not encodable")
@@ -80,11 +76,64 @@ func objectError(obj any) error {
 	return fmt.Errorf("an object value is not its JSON text (%T)", obj)
 }
 
-// appendTime writes ms as a quoted RFC 3339 UTC timestamp with exactly three fraction digits.
+// appendTime appends ms, in Unix milliseconds, as a quoted RFC 3339 UTC timestamp with exactly three fraction digits.
+// It refuses nothing: a year outside 0000-9999 is written with its sign or its fifth digit, which RFC 3339 has no form
+// for, so a caller checks the range first.
 func appendTime(dst []byte, ms int64) []byte {
-	dst = append(dst, '"')
-	dst = time.UnixMilli(ms).UTC().AppendFormat(dst, timestampLayout)
-	return append(dst, '"')
+	days, rest := ms/msPerDay, ms%msPerDay
+	if rest < 0 { // before 1970 the division rounds up: the day is the one before
+		days--
+		rest += msPerDay
+	}
+	year, month, day := civilFromDays(days)
+	dst = appendYear(append(dst, '"'), year)
+	dst = appendTwoDigits(append(dst, '-'), month)
+	dst = appendTwoDigits(append(dst, '-'), day)
+	dst = appendTwoDigits(append(dst, 'T'), rest/(60*60*1000))
+	dst = appendTwoDigits(append(dst, ':'), rest/(60*1000)%60)
+	dst = appendTwoDigits(append(dst, ':'), rest/1000%60)
+	dst = append(dst, '.', byte('0'+rest/100%10))
+	dst = appendTwoDigits(dst, rest%100)
+	return append(dst, 'Z', '"')
+}
+
+const msPerDay = 24 * 60 * 60 * 1000
+
+// appendYear appends year in at least four digits, a negative year's sign before them.
+func appendYear(dst []byte, year int64) []byte {
+	if year < 0 {
+		dst = append(dst, '-')
+		year = -year
+	}
+	for unit := int64(1000); unit > 1 && year < unit; unit /= 10 {
+		dst = append(dst, '0')
+	}
+	return strconv.AppendInt(dst, year, 10)
+}
+
+// appendTwoDigits appends n, from 0 to 99, in two digits.
+func appendTwoDigits(dst []byte, n int64) []byte {
+	return append(dst, byte('0'+n/10), byte('0'+n%10))
+}
+
+// civilFromDays is the proleptic Gregorian date that is days days after 1970-01-01 (H. Hinnant's algorithm). It counts
+// years from March, so a leap day is its year's last, in eras of 400 years, which all have the same 146097 days.
+func civilFromDays(days int64) (year, month, day int64) {
+	days += 719468 // from 0000-03-01
+	era := days / 146097
+	if days%146097 < 0 {
+		era--
+	}
+	doe := days - era*146097                                 // the day of the era, 0 to 146096
+	yoe := (doe - doe/1460 + doe/36524 - doe/146096) / 365   // the year of the era, 0 to 399
+	doy := doe - (365*yoe + yoe/4 - yoe/100)                 // the day of the year from March 1, 0 to 365
+	mp := (5*doy + 2) / 153                                  // the month, March = 0
+	year, month, day = era*400+yoe, mp+3, doy-(153*mp+2)/5+1 // the month from January, 3 to 14
+	if month > 12 {
+		year++
+		month -= 12
+	}
+	return year, month, day
 }
 
 const hexDigits = "0123456789abcdef"
