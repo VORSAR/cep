@@ -33,6 +33,10 @@ func (s *scope) Attr(qualifier, name string) (int, int, event.Type, bool) {
 
 func (s *scope) Capture(string) (int, bool) { return 0, false }
 
+func (s *scope) Schema(int) event.Schema { return s.schema }
+
+func (s *scope) Bare() (int, bool) { return 0, true }
+
 func (s *scope) Table(name string) (int, event.Type, bool) {
 	for id, t := range s.app.Tables {
 		if t.Name != name || len(t.PrimaryKey) != 1 {
@@ -144,6 +148,7 @@ type row struct {
 
 func (r *row) Value(_, attr int) event.Value { return r.ev.Values[attr] }
 func (r *row) Invisibles(int) bool           { return r.ev.Invisibles }
+func (r *row) Event(int) event.Event         { return r.ev }
 func (r *row) Table(id int) *table.Version   { return r.tables.Table(id) }
 
 // body is a plain rule on one shard: filter, project, then the emission stage.

@@ -48,6 +48,20 @@ func (mScope) Attr(q, n string) (int, int, event.Type, bool) {
 
 func (mScope) Capture(string) (int, bool) { return 0, false }
 
+func (mScope) Schema(int) event.Schema {
+	attrs := make([]event.Attr, len(mAttrs))
+	for i, a := range mAttrs {
+		attrs[i] = event.Attr{Name: a.name, Type: a.typ, Optional: a.name == "hn"}
+	}
+	sch, err := event.NewSchema("Connections", attrs, event.ArrivalTime)
+	if err != nil {
+		return event.Schema{}
+	}
+	return sch
+}
+
+func (mScope) Bare() (int, bool) { return 0, true }
+
 func (mScope) Table(name string) (int, event.Type, bool) {
 	for id, tb := range mTables {
 		if tb.name == name {
@@ -73,6 +87,8 @@ func (r *pinned) Value(slot, attr int) event.Value {
 }
 
 func (r *pinned) Invisibles(int) bool { return false }
+
+func (r *pinned) Event(int) event.Event { return event.Event{Values: r.vals} }
 
 func (r *pinned) Table(id int) *table.Version {
 	if id < 0 || id >= len(r.tables) {

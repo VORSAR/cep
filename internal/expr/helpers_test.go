@@ -23,6 +23,8 @@ type scope struct {
 	attrs    map[string]attrInfo
 	captures map[string]int
 	tables   map[string]event.Type
+	schemas  []event.Schema // by slot
+	bare     int            // the slot a bare name reads; -1: none
 }
 
 func (s scope) Attr(q, n string) (int, int, event.Type, bool) {
@@ -31,6 +33,10 @@ func (s scope) Attr(q, n string) (int, int, event.Type, bool) {
 }
 
 func (s scope) Capture(n string) (int, bool) { slot, ok := s.captures[n]; return slot, ok }
+
+func (s scope) Schema(slot int) event.Schema { return s.schemas[slot] }
+
+func (s scope) Bare() (int, bool) { return s.bare, s.bare >= 0 }
 
 func (s scope) Table(t string) (int, event.Type, bool) {
 	for i, name := range []string{"Hosts", "Ports"} {
@@ -43,12 +49,17 @@ func (s scope) Table(t string) (int, event.Type, bool) {
 }
 
 type row struct {
-	slots  [][]event.Value
-	tables func() []*table.Version // the snapshots the row reads, by table id; nil: none (a wiring fault)
+	slots   [][]event.Value
+	flagged map[int]bool            // the slots whose event holds an invisible character
+	tables  func() []*table.Version // the snapshots the row reads, by table id; nil: none (a wiring fault)
 }
 
 func (r row) Value(slot, index int) event.Value { return r.slots[slot][index] }
-func (r row) Invisibles(int) bool               { return false }
+func (r row) Invisibles(slot int) bool          { return r.flagged[slot] }
+func (r row) Event(slot int) event.Event {
+	return event.Event{StreamID: slot, Values: r.slots[slot], Invisibles: r.flagged[slot]}
+}
+
 func (r row) Table(id int) *table.Version {
 	if r.tables == nil {
 		return nil
