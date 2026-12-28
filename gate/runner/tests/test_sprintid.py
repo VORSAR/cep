@@ -125,9 +125,9 @@ class TheOrder(unittest.TestCase):
         self.assertTrue(o.reached("S3.3-2", "S1.1c-1"))  # row S3.3 precedes row S1.1c in the table
         self.assertFalse(o.reached("S10", "S9.2"))  # a string compare says the opposite
         self.assertTrue(o.reached("S9.2", "S10"))
-        self.assertTrue(o.reached("S4.1", "S4.2"))
-        self.assertFalse(o.reached("S4.2", "S4.1"))
-        self.assertTrue(o.reached("S4.1", "S4.1"))
+        self.assertTrue(o.reached("S4.2", "S5.1"))
+        self.assertFalse(o.reached("S5.1", "S4.2"))
+        self.assertTrue(o.reached("S4.2", "S4.2"))
         self.assertTrue(o.reached("S1.1c-2", "S1.1c-1"))  # by row: an entry must name a row, never a part
 
     def test_first_open_is_the_first_row_not_closed(self):
