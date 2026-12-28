@@ -1,15 +1,15 @@
-# S4.1 — plan check (2026-12-28, draft 5: four sprints, S4.1a to S4.1d; after two blind reviews of draft 3 and an independent one of draft 4; the approval open)
+# S4.1 — plan check (2026-12-28, draft 5: four sprints, S4.1a to S4.1d; after two blind reviews of draft 3 and an independent one of draft 4; approved by the owner on 2026-12-28)
 
-*Step 0 of the full loop ([00-sprint-model.md §6](00-sprint-model.md#6-the-full-loop)). Drafted read-only against `main` @ `18fc30b2` (tag v0.1.0-alpha.1). Every code claim cites `file:line` on that commit (main has moved to `080412b3` since, #120: documents, `tools.json` and comments only); "inferred" marks a reading not proven by a run. The owner's answers are in the decisions of [2026-12-27](decisions.md#owner-decisions-2026-12-27--s41s-plan-check) and [2026-12-28](decisions.md#owner-decisions-2026-12-28--s41s-plan-after-an-independent-review); §11 marks what is still open.*
+*Step 0 of the full loop ([00-sprint-model.md §6](00-sprint-model.md#6-the-full-loop)). Drafted read-only against `main` @ `18fc30b2` (tag v0.1.0-alpha.1). Every code claim cites `file:line` on that commit (main has moved to `080412b3` since, #120: documents, `tools.json` and comments only); "inferred" marks a reading not proven by a run. The owner's answers are in the decisions of [2026-12-27](decisions.md#owner-decisions-2026-12-27--s41s-plan-check) and [2026-12-28](decisions.md#owner-decisions-2026-12-28--s41s-plan-after-an-independent-review); nothing in §11 is open.*
 
 ***Draft 3** worked in an independent review of the plan and the design that came out of it, [s4-1-design.md](s4-1-design.md) ([§0a](#0a-what-the-independent-review-of-2026-12-28-changed)). **Draft 4** works in the architecture and QA reviews of draft 3 ([§10](#10-reviews-of-this-plan-check)) and the owner's cut into four sprints (decisions 13 and 14 of 2026-12-28). **Draft 5** works in an independent review of draft 4. Where §2 below and the design differ, the design holds. In this file and in the design a sprint is always named S4.1a, S4.1b, S4.1c or S4.1d; "part n" is a part of the design note.*
 
 ```
 Sprints S4.1a–S4.1d — The pattern engine · routine: full · SP ≈ 29.25 as sized (card: 13, items 11; draft 2: 16.5; draft 3: 24.25) · cap 13 points and 2 weeks each
-Entry (G0)   ☐ card complete and approved (Q8) ☑ dependencies merged (S1.1c-16 closed by #120, 2026-12-27)
+Entry (G0)   ☑ card complete and approved (Q8; decision 16 of 2026-12-28) ☑ dependencies merged (S1.1c-16 closed by #120, 2026-12-27)
              ☑ fits the cap, lanes ≤ 8 days (four sprints, decision 14) ☑ test material: making it is an item of each sprint
              ☐ `gate/current-sprint`: S4.1a with the opening pull request; S4.1b and S4.1c with the pull request that switches their rules on (§1)
-             ☑ draft 3 reviewed by the architect (§10) ☑ draft 3 reviewed by QA (§10) ☐ answered by the owner (§11)
+             ☑ draft 3 reviewed by the architect (§10) ☑ draft 3 reviewed by QA (§10) ☑ answered by the owner (§11)
 ```
 *At each sprint's G0 the full done-done block ([§13](00-sprint-model.md#13-done-done-the-exit-checklist)) is copied into its record.*
 
@@ -120,7 +120,7 @@ The review ran in three steps (the market for the feature, the feature, the desi
 - **W0, coordinator:** the opening pull request: the four rows, the marker, the record, the not-built entries (below).
 - **W1:** lane B (the writer's move) + lane V (the new methods of `Row` and `Scope` on every implementer, `text_invisibles`; then E-IDLE-001).
 - **W2:** lane C (the emission stage as a type; a key per input stream) + lane Q (the reference's corrections and the named Python checks).
-- **After W2, read-only:** the blind panel on the design note, in two waves so that no more than two agents run at once (ground rule 17): the breaker and the challenger, then the architect, who does not see their reports. Then the design review and **G1**.
+- **Beside W1 and W2, read-only:** the blind panel on the design note: the breaker, the challenger and the architect, none of whom sees another's report. Then the design review and **G1**.
 - **W3, after G1:** lane B (`AppendCapture`, then `chain`).
 - *Built before G1 although the design describes it, and why:* the writer's move, the emission stage and the key per input (moves with unchanged bytes and results, §5); the new methods and `text_invisibles` (a wrong read in today's code, §0.21); E-IDLE-001 (decision 3 of 2026-12-28 fixes it); the reference's three corrections (each follows from a recorded decision: 4 of 2026-12-27, "at most once per partition instance", and D4). Everything else in the design waits for G1.
 
@@ -178,7 +178,7 @@ S4.1d has four: the 25 ports · the reuse of matches and timers with their pins 
 | 14 (12), 18 (11) | the corpus counts, 12 files today: `conformance/corpus_test.go:22`, `gate/proofs/drivers/test_conformance_planted.py:38`, `internal/validate/corpus_test.go:16-20`, `internal/parser/corpus_helpers_test.go:8-11`, `internal/playback/baseline_test.go:37-40`; a parser golden each |
 | S4.1d | net `G2-65` (`internal/clock/rule.go`); `gate/tripwire.json` (`partial-count`) |
 
-*Agents:* two at once everywhere, the reviewers included (ground rule 17; the owner's decision that the S4.x sprints run under it as written is of 2026-11-27). The break-its take two angles at a time.
+*Agents:* in S4.1a every job that touches no other job's files runs at the same time, the reviewers included (decision 16 of 2026-12-28). From S4.1b on two at once (ground rule 17; the owner's decision that the S4.x sprints run under it as written is of 2026-11-27), unless the owner says otherwise. The waves above and §4 say what waits for what.
 
 *Changes from the card:* the cut into four; the examples (decisions 1 and 2 of 2026-12-28); items 2a's exports, 3b, 3c's public count, 3e, 4a, 5b, 5c, 5d, 6b, 7, 8 and 11 added; 25 ports and their home; line 4 proven by Go tests, in S4.1d.
 
@@ -548,7 +548,7 @@ The reviewers' questions to the owner: the parts' names and the cut of the middl
 
 - **Q9 — S4.1 is cut into four sprints,** S4.1a to S4.1d, sequences before missing events (decisions 13 and 14).
 
-**Open: Q8 — the approval of the plan (G0), with these changes to the card and the records:**
+**Q8 — the plan is approved (G0), 2026-12-28** (decision 16: "approved, start S4.1a. go parallel"), **with these changes to the card and the records:**
 - *The card:* four rows, S4.1a (5.5 points), S4.1b (10.5), S4.1c (6.0) and S4.1d (7.25), 29.25 in all against the card's 11; S4.2 depends on S4.1d. The examples (01 as the kill switch stamped at the send; 11 and 12 new; the timed rule a test rule); `idle after` required of every pattern rule; 25 ported checks, not 18, in `internal/playback/semantics_patterns_test.go`, in S4.1d; line 4 (no allocation) proven by Go tests in the `unit` row, in S4.1d; one live `Stop` case taken from S4.2 (line 7); the acceptance lines of §7.1.
 - *The marker and the not-built list:* as §1 says. The sprint model's G0, item 7, moves the marker with the first commit; for S4.1b and S4.1c it moves with the pull request that switches their rules on.
 - *The records:* ADR-0013 annotated (§1 one program per rule and shard; §2 every waiting match gets the event; §4 `once` releases every match; §5 by decision 4 of 2026-12-27); ADR-0011 (`chain` is JSON text, `Row` grows); SEMANTICS and SPEC by the decisions of both days (SPEC §6.4 also says that an absence starts after its first event in event order, so a later event at the same instant counts), with two new error codes, E-PAT-007 and E-PAT-008, and E-IDLE-001 extended; the reference executor corrected; a public field `FailedOutputs`.
