@@ -188,6 +188,7 @@
 | 2026-12-26 | [S1.1c-16's scope, before its plan check](#owner-decisions-2026-12-26--s11c-16s-scope-before-its-plan-check) |
 | 2026-12-27 | [S1.1c-16's build](#owner-decisions-2026-12-27--s11c-16s-build) |
 | 2026-12-27 | [S4.1's plan check](#owner-decisions-2026-12-27--s41s-plan-check) |
+| 2026-12-28 | [S4.1's plan after an independent review](#owner-decisions-2026-12-28--s41s-plan-after-an-independent-review) |
 
 ## The decisions
 
@@ -2451,3 +2452,31 @@ Four answers to multiple-choice questions, and the plan's approval.
    - Rejected: no second match, as ADR-0013 has it, since an unfinished first match would hide a real one.
 5. **The evidence is a list in step order,** each entry with its step, its stream and all original values.
    - Rejected: a list of the values alone; one object with a key per step.
+
+### Owner decisions, 2026-12-28 — S4.1's plan after an independent review
+
+*Before the plan's approval. On the owner's instruction the plan was reviewed a second time, independently, in three steps: the market for the feature, the feature, and the design. The review found two faults in example 01's rule and four in the design as planned, each reproduced on the reference executor or read in the code. The eleven questions were asked as multiple-choice questions with timelines. The design that follows from the answers is [s4-1-design.md](s4-1-design.md); the plan check's [§0a](s4-1-plan-check.md#0a-what-the-independent-review-of-2026-12-28-changed) says what changed in the plan.*
+
+1. **Example 01's rule is fixed.** Its second step must be a send. In the timed rule that is kept, an approval cancels the alert only when it approves a send, still per session. As published, the second step tested no action: an agent that read the vault at 10:00 and a wiki page at 10:01, and sent nothing, matched at 10:05, and with a real send afterwards the evidence named the second read.
+   - Rejected: leave the example and document its limits.
+2. **Two examples in place of one flagship.** (i) The kill switch: a sensitive read, then a send that is out of policy, stamped at the send. (ii) A request with no matching acknowledgment by its deadline, which fires in silence and escalates. The timed behaviour of the old rule stays as conformance cases. The roadmap's use-case text, S5.1's demo and the Go twin follow. With the old rule, read 10:00, send 10:03, approval 10:04 gave no alert, and without the approval the alert was stamped 10:05, after the data had left.
+   - Rejected: one flagship with the fix of decision 1 and a text that says an approval up to five minutes after the read cancels the alert, also after the send.
+3. **A pattern rule that reads a stream with no `idle after` is refused at deploy** (E-IDLE-001, extended to every pattern rule). A one-stream pattern without an absence passes the check today; once patterns run, its last event would wait for the next event of the stream, possibly for ever.
+   - Rejected: a warning; leaving it.
+4. **Capacity: measure, then decide.** The second part of S4.1 measures more (the build-up, a mass defeat, memory kept, the delay of other keys on the shard), and the owner chooses the behaviour at a limit with those numbers, before v0.1.0.
+   - Rejected: a hard limit per key now; no limit with a documented load figure.
+5. **Each correctness fix and its test stay in the sprint that makes the fix.** The parts are re-estimated before they start; independent work moves to a later part if that is needed to stay within 13 points.
+   - Rejected: everything in the first part, over the limit.
+6. **Two document lines are corrected:** the brainstorm's claim that no embeddable, real-time temporal correlation engine exists at the AI-gateway layer, and S5.1's owner check that expects the webhook "about one minute later".
+   - Rejected: one of the two; neither.
+7. **To the backlog, none of it in v0.1:** an absence between two steps; an alert that says which inputs were silent when it fired; holding a call before it runs, as a product question; a full comparison of the two examples against hand-written Go and one other product.
+8. **An alert that cannot be produced is counted on its own,** as `FailedOutputs` in a rule's public statistics: a named API change.
+   - Rejected: counting it inside `Errored`, which would then mix events and matches.
+9. **A send whose record has no approval field is refused at intake** and counted as rejected; it raises no alert, and the application watches that counter. The field is required.
+   - Rejected: an optional field where a missing value counts as "not approved", which would ask to disable an agent on a fact the gateway could not establish.
+10. **The kill switch's policy lives in the rule:** a table of approved destinations, plus an approval on the send itself for an exception.
+    - Rejected: one yes-or-no field set by the gateway.
+11. **Evidence is kept whole.** The engine keeps every original value; each sink states what it accepts; where the evidence text cannot be produced, the output fails visibly and is counted.
+    - Rejected: a stated size limit checked when the alert is made, under which an alert can be lost although every input was legal.
+12. **Example 08 stays as published** (question 5 of [2026-12-27](#owner-decisions-2026-12-27--s41s-plan-check), answered that day and written here): its near-miss is the right events in the wrong order plus another session's write, and the "different session" condition is proven where a key holds several sessions, in example 01 and the timed rule.
+    - Rejected: 08 partitioned by agent.

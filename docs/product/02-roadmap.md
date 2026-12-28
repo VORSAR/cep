@@ -10,6 +10,8 @@
 
 ### The use case (chosen)
 
+*(Amended 2026-12-28, [owner](../sprints/decisions.md#owner-decisions-2026-12-28--s41s-plan-after-an-independent-review), decisions 1, 2, 9 and 10: the use case is shown by two examples. **The kill switch** is a sensitive read followed, in the same session, by a send that is out of policy; it is stamped at the send, reads its approval from a trusted field of the send event, and asks to disable the agent. **The overdue example** is a request with no matching acknowledgment by its deadline; it fires in silence and escalates. The sentence and the illustrative rule below show the first form, in which the alert waited five minutes from the read and any approval in the session cancelled it, also after the send; that timed behaviour stays as conformance cases. The engine reports and responds after a call has run; it does not hold a call.)*
+
 > **Sensitive read → unapproved egress → kill switch.**
 > An enterprise AI agent reads from a sensitivity-labeled resource, then within 5 minutes makes an outbound tool call to a destination not on the approved list, **and no human-approval event arrives in between** → the engine emits a `AgentKillSwitch` event carrying the full evidence chain, which (a) calls an IAM system's webhook to disable the agent identity, and (b) sends an escalation email to the security team.
 
