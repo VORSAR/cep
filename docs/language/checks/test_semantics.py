@@ -450,6 +450,28 @@ def _():
     assert _found(ms) == [(["a2", "b"], 5 * MIN + 1)], _found(ms)
 
 
+@check("6.5 · once", "two pairs wait out their absences, the second begun after the first was captured: the "
+                     "first alert ends both, so nothing comes at the second one's deadline")
+def _():
+    # Pair 1 is due at 0 + 5, pair 2 at 2 + 5 = 7. A2 starts after B1, so the skip alone would leave pair 2.
+    spec = _rule(Step("a", "A"), Step("b", "B"), Step("h", "H", negated=True, bound=5 * MIN), for_each=False)
+    ms, _ = run_pattern(spec, [ev("A", 0, id="a1"), ev("B", 1 * MIN, id="b1"),
+                               ev("A", 2 * MIN, id="a2"), ev("B", 3 * MIN, id="b2")])
+    assert _found(ms) == [(["a1", "b1"], 5 * MIN)], _found(ms)
+
+
+@check("6.5 · once and every", "two pairs in one millisecond, due together: once gives the first pair only, "
+                               "every gives both in order")
+def _():
+    # A2 is ordered after B1 (2.2), so the skip of the first alert leaves the second pair to `every`.
+    events = [ev("A", 0, id="a1"), ev("B", 0, id="b1"), ev("A", 0, id="a2"), ev("B", 0, id="b2")]
+    steps = [Step("a", "A"), Step("b", "B"), Step("h", "H", negated=True, bound=5 * MIN)]
+    ms, _ = run_pattern(_rule(*steps, for_each=False), events)
+    assert _found(ms) == [(["a1", "b1"], 5 * MIN)], _found(ms)
+    ms, _ = run_pattern(_rule(*steps), events)
+    assert _found(ms) == [(["a1", "b1"], 5 * MIN), (["a2", "b2"], 5 * MIN)], _found(ms)
+
+
 # ------------------------------------------------------------------ 7 windows
 
 @check("7", "cron half-open buckets: events 1 ms apart fall on either side of a boundary")

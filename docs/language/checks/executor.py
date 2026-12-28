@@ -383,15 +383,18 @@ class _PatternEngine:
         m["key"], m["match_start"], m["match_end"] = k, p.first_ts, end
         m["chain"] = [p.caps[s.name] for s in self.pos]   # 6.6
         self.matches.append(m)
-        if self.spec.skip_past_last:
+        if not self.spec.for_each:
+            # 6.5: `once` = at most one match per key INSTANCE. The first one ends every
+            # partial of the key, pending ones and those begun after its last event too.
+            self.done.add(k)
+            self.partials[k] = []
+        elif self.spec.skip_past_last:
             # 6.5 skip-past-last: discard EVERY partial whose first event is
             # at or before the completed match's last event, captured or not — in 2.2
             # order, so a partial begun after that event at the same instant survives
             # however the match completed.
             self.partials[k] = [q for q in self.partials.get(k, [])
                                 if q.first_ord > p.last_pos_ord]
-        if not self.spec.for_each:    # 6.5: unmarked = at most once per key INSTANCE
-            self.done.add(k)
 
     # -- the walk: timers in event-time order (6.4 / 9) ---------------------------
 
