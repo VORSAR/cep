@@ -27,6 +27,9 @@ type Row interface {
 	// Invisibles is the engine's invisible-character flag of the event in slot (SEMANTICS §5.1): computed once, at
 	// ingest, over every string attribute; the one value `text_invisibles` reads, declared or not.
 	Invisibles(slot int) bool
+	// Event is the whole event in slot: its values, its time, its batch and its flag. Its Values are the ones Value
+	// reads, not a copy, so they are never written.
+	Event(slot int) event.Event
 	// Table is table id as it was at the ingest position of the event being evaluated (SEMANTICS §4): the runtime
 	// takes one snapshot of every table of the app per event, when the event is ingested, and every rule and shard
 	// that evaluates the event reads that snapshot, however late the evaluation runs. Only the runtime layer takes
@@ -46,6 +49,12 @@ type Scope interface {
 	Attr(qualifier, name string) (slot, index int, typ event.Type, ok bool)
 	// Capture resolves a capture name to its slot (chain's arguments); ok false when unknown.
 	Capture(name string) (slot int, ok bool)
+	// Schema is the stream of the event in slot, with its attributes in the order Row.Value indexes them. slot is one
+	// that Attr, Capture or Bare returned.
+	Schema(slot int) event.Schema
+	// Bare is the slot whose event a bare name reads: the plain event, or the pattern step or absence whose filter this
+	// is. ok is false where no bare name resolves, a pattern's select.
+	Bare() (slot int, ok bool)
 	// Table resolves a table name: its id, the table's index in the app's declaration order (the index Row.Table
 	// takes), and its single-column key's type. ok is false when the table is unknown or its key is composite; the
 	// validator reports E-TBL-001 for a composite key before Build runs, so false reads as unknown only there.

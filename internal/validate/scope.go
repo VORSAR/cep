@@ -69,6 +69,30 @@ func (s *scope) Capture(name string) (int, bool) {
 	return slot, ok
 }
 
+// Bare is the slot a bare name reads; ok is false in a pattern's select, where none resolves.
+func (s *scope) Bare() (int, bool) { return s.bare, s.bare >= 0 }
+
+// Schema is slot's stream as the model declares it, for typing only: no event is read or written through it. A time
+// attribute the stream does not have, or not as a timestamp, is a finding of its own (E-NAME-001, E-TIME-003); it is
+// left out here, so the attributes still type. A declaration event.NewSchema refuses, such as an attribute declared
+// twice, gives the zero Schema: the app cannot be built with it.
+func (s *scope) Schema(slot int) event.Schema {
+	st := s.slots[slot]
+	attrs := make([]event.Attr, len(st.Attrs))
+	timeAttr := event.ArrivalTime
+	for i, a := range st.Attrs {
+		attrs[i] = event.Attr{Name: a.Name, Type: a.Type, Optional: a.Optional}
+		if a.Name == st.Time.Attr && a.Type == event.TTimestamp {
+			timeAttr = i
+		}
+	}
+	sch, err := event.NewSchema(st.Name, attrs, timeAttr)
+	if err != nil {
+		return event.Schema{}
+	}
+	return sch
+}
+
 // Table resolves a table to its index in the app's declaration order and its single-column key's type; a composite
 // key never reaches Build (E-TBL-001 comes first).
 func (s *scope) Table(name string) (int, event.Type, bool) {
