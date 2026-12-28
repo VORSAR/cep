@@ -31,7 +31,7 @@ stream AgentKillSwitch (agentId string, sessionId string,
                         reason string, evidence object);
 ```
 
-- `stream` (no `define` — modernized): nominal schema; **`time <attr> watermark bounded <duration>` is mandatory** (`watermark ascending` for ordered sources; `time arrival` for ingestion stamping); `idle after <duration>` mandatory on any stream a multi-stream rule consumes (SEMANTICS §2). Derived streams (outputs of rules) declare none of these — deploy error if they try. *"Events of this shape; their clock is `ts`; trust it to be at most 2 minutes out of order; call the stream idle after 1 quiet minute."*
+- `stream` (no `define` — modernized): nominal schema; **`time <attr> watermark bounded <duration>` is mandatory** (`watermark ascending` for ordered sources; `time arrival` for ingestion stamping); `idle after <duration>` mandatory on any stream that a pattern, a window rule or a multi-stream rule consumes (SEMANTICS §2). Derived streams (outputs of rules) declare none of these — deploy error if they try. *"Events of this shape; their clock is `ts`; trust it to be at most 2 minutes out of order; call the stream idle after 1 quiet minute."*
 - Nullable attributes are marked `optional` (`destination string optional`); unmarked = non-null at ingestion. Feeds the §1.1/§11.12 null checks.
 - `table`: primary key mandatory. *"A keyed reference set."*
 - Sources/sinks stay **typed annotations** (`@source`, `@sink`, `@map`) with closed, validated vocabularies and typed values (strings quoted, numbers/booleans bare).
