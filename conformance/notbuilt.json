@@ -5,12 +5,12 @@
     {
       "file": "01-agent-kill-switch.cep",
       "construct": "a pattern body",
-      "sprint": "S4.1"
+      "sprint": "S4.1b"
     },
     {
       "file": "08-session-flow.cep",
       "construct": "a pattern body",
-      "sprint": "S4.1"
+      "sprint": "S4.1b"
     },
     {
       "file": "05-text-operators.cep",
@@ -40,7 +40,7 @@
     {
       "file": "torture/comments.cep",
       "construct": "a pattern body",
-      "sprint": "S4.1"
+      "sprint": "S4.1c"
     },
     {
       "file": "torture/lexical.cep",

@@ -149,20 +149,20 @@ class ThePlanTable(unittest.TestCase):
 
     def test_a_fourth_mark_is_an_error_naming_the_line(self):
         text = read(PLAN)
-        anchor = "| S4.1 | The pattern engine"
+        anchor = "| S4.2 | The pattern engine"
         self.assertEqual(text.count(anchor), 1, "the row anchor moved")
         with self.assertRaises(ValueError) as caught:
-            sprintid.plan_rows(text.replace(anchor, f"| S4.1 {CROSS} | The pattern engine"))
-        self.assertIn("S4.1", str(caught.exception))
+            sprintid.plan_rows(text.replace(anchor, f"| S4.2 {CROSS} | The pattern engine"))
+        self.assertIn("S4.2", str(caught.exception))
 
     def test_a_tick_outside_the_id_cell_is_an_error_naming_the_line(self):
         # A tick anywhere but a plan row's id cell is an error.
         text = read(PLAN)
-        anchor = "| S4.1 | The pattern engine"
+        anchor = "| S4.2 | The pattern engine"
         self.assertEqual(text.count(anchor), 1, "the row anchor moved")
         line = next(n for n, row in enumerate(text.splitlines(), 1) if row.startswith(anchor))
         with self.assertRaises(ValueError) as caught:
-            sprintid.plan_rows(text.replace(anchor, f"| S4.1 | The pattern engine {TICK}"))
+            sprintid.plan_rows(text.replace(anchor, f"| S4.2 | The pattern engine {TICK}"))
         self.assertEqual(str(caught.exception), f"sprint-plan.md line {line}: {TICK} outside the id cell")
 
     def test_a_missing_header_is_an_error(self):
