@@ -1,0 +1,17 @@
+-- expect: E-IDLE-001 (a stream feeding a pattern with no absence declares idle after) @ 5:3
+language cep/0.1;
+
+stream S (k string, kind string, ts timestamp)
+  time ts watermark bounded 1 min;
+
+stream Out (k string, ts timestamp);
+
+rule R
+  intent 'A denied call, then a send on the same key.'
+  partition by k of S ttl 1 hour
+  from every d = S[kind == 'denied'] -> s = S[kind == 'send']
+  within 5 min
+  after match skip past last
+  late events drop
+  select s.k
+  insert into Out;
