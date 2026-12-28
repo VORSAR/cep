@@ -55,7 +55,7 @@ type Table struct {
 type Rule struct {
 	Name      string
 	Target    int          // the stream id it inserts into (the sandbox prints then-records by it)
-	Inputs    []int        // the stream ids it reads; exactly one when OnArrival
+	Inputs    []int        // the stream ids it reads, each once, in declaration order; exactly one when OnArrival
 	KeyAttrs  [][]int      // per input, the key attributes' indexes in part order; nil: key-less (the pseudo-key "")
 	KeyTypes  []event.Type // per part, the one type of that position; a key-less rule: {TString}
 	TTL       int64        // ms; 0 for a key-less rule
@@ -213,40 +213,71 @@ func rule(app *model.App, p *App, ids map[string]int, r *model.Rule) (Rule, erro
 	if _, err := spec.compile(); err != nil { // fail at deploy, not per event
 		return Rule{}, err
 	}
-	pr := Rule{Name: r.Name, Target: target, Inputs: []int{src}, KeyTypes: []event.Type{event.TString}, OnArrival: true}
-	if err := pr.key(r, sc); err != nil {
+	pr := Rule{Name: r.Name, Target: target, OnArrival: true}
+	if err := pr.key(p.Streams, []int{src}, &r.Partition); err != nil {
 		return Rule{}, err
 	}
 	pr.NewBody = newBody(spec, r)
 	return pr, nil
 }
 
-// key sets pr's partition key from rule r's key of its source stream, read in sc's schema: the key attributes, their
-// types and the TTL; a rule with no key of that stream stays key-less.
-func (pr *Rule) key(r *model.Rule, sc *scope) error {
-	for _, k := range r.Partition.Keys {
-		if k.Stream != r.Body.Source.Stream {
-			continue
-		}
-		if pr.KeyAttrs != nil { // a second key of one stream is E-PART-004: never drop a declared key
-			return fmt.Errorf("stream %s is keyed twice (E-PART-004; Build is given only a checked model)", k.Stream)
-		}
-		attrs, types, err := keyAttrs(k, sc)
+// key sets pr's inputs and their partition key. sources is the stream id each element of the rule's body reads, in
+// written order: a plain body has one. A stream is one input however many elements read it, and the inputs stand in the
+// order the app declares its streams, which is the order of their ids: neither the body nor the partition clause orders
+// them. Each input's key attributes are read in that stream's own schema; the parts' types and the ttl are one for all
+// inputs (SPEC §4.4: parts correspond by position). With no key for any input the rule is key-less.
+func (pr *Rule) key(streams []Stream, sources []int, part *model.Partition) error {
+	pr.Inputs = slices.Compact(slices.Sorted(slices.Values(sources)))
+	pr.KeyTypes = []event.Type{event.TString} // the pseudo-key's
+	for _, sid := range pr.Inputs {
+		attrs, types, err := streamKey(part.Keys, streams[sid].Schema)
 		if err != nil {
 			return err
 		}
-		pr.KeyAttrs, pr.KeyTypes, pr.TTL = [][]int{attrs}, types, r.Partition.TTL.Ms
+		switch {
+		case attrs == nil:
+			continue
+		case pr.KeyAttrs == nil:
+			pr.KeyTypes, pr.TTL = types, part.TTL.Ms
+		case !slices.Equal(types, pr.KeyTypes):
+			return fmt.Errorf("stream %s: key parts of types %v, but %v on the streams before it (E-PART-003, E-PART-007; "+
+				"Build is given only a checked model)", streams[sid].Schema.Stream(), types, pr.KeyTypes)
+		}
+		pr.KeyAttrs = append(pr.KeyAttrs, attrs)
+	}
+	if pr.KeyAttrs != nil && len(pr.KeyAttrs) != len(pr.Inputs) {
+		return fmt.Errorf("%d of the rule's %d streams have a partition key (E-PART-002; Build is given only a checked "+
+			"model)", len(pr.KeyAttrs), len(pr.Inputs))
 	}
 	return nil
 }
 
-// keyAttrs is key k's attributes as indexes into sc's schema, in part order, and their types.
-func keyAttrs(k model.PartitionKey, sc *scope) ([]int, []event.Type, error) {
+// streamKey is the key keys gives sch's stream, as keyAttrs reads it; nil when no key names the stream.
+func streamKey(keys []model.PartitionKey, sch event.Schema) ([]int, []event.Type, error) {
+	var attrs []int
+	var types []event.Type
+	for _, k := range keys {
+		if k.Stream != sch.Stream() {
+			continue
+		}
+		if attrs != nil { // a second key of one stream is E-PART-004: never drop a declared key
+			return nil, nil, fmt.Errorf("stream %s is keyed twice (E-PART-004; Build is given only a checked model)", k.Stream)
+		}
+		var err error
+		if attrs, types, err = keyAttrs(k, sch); err != nil {
+			return nil, nil, err
+		}
+	}
+	return attrs, types, nil
+}
+
+// keyAttrs is key k's attributes as indexes into sch, in part order, and their types.
+func keyAttrs(k model.PartitionKey, sch event.Schema) ([]int, []event.Type, error) {
 	attrs, types := make([]int, len(k.Attrs)), make([]event.Type, len(k.Attrs))
 	for p, ka := range k.Attrs {
 		attrs[p] = -1
-		for i := range sc.schema.NumAttrs() {
-			if a := sc.schema.Attr(i); a.Name == ka.Name {
+		for i := range sch.NumAttrs() {
+			if a := sch.Attr(i); a.Name == ka.Name {
 				attrs[p], types[p] = i, a.Type
 			}
 		}
