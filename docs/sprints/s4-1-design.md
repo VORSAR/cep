@@ -9,9 +9,11 @@
 | 1. Matching | the state of one key; the rules for one event (E0 to E5) and one group of timers (T1 to T3), in order; what is counted |
 | 2. Seams | packages and signatures; conditions compiled per shard; the output and its row; the writer; what is refused at deploy; the clock's timer reuse |
 | 3. Examples | the rule files: K (the kill switch, replaces example 01), K-D (destination policy only, new 12), M (the missing acknowledgment, new 11), T (the timed approval, kept as a test rule) |
-| 4. Traces | 52 logs for K, K-D, M and T with their results derived by hand; ten cases of clock progress and of validation |
+| 4. Traces | 57 logs for K, K-D, M and T with their results derived by hand; ten cases of clock progress and of validation |
 | 5. Tests | the other tests: `once`, failed outputs, the invariants, order between keys, table copies, isolation of shards, the writer, the refusals; and which sprint each belongs to |
 | 6. Capacity | what is measured, so the owner can choose the behaviour at a limit |
+
+**Which sprint builds what** (decisions 13 and 14 of 2026-12-28). S4.1a: the writer, the interfaces, the emission stage, the idle rule; after G1 `AppendCapture` and `chain`. S4.1b: part 1 without E1 and T1, part 2's body, output and refusals, K and K-D. S4.1c: E1, T1, waiting matches and their timers, M and T. S4.1d: reuse and part 6.
 
 ## What changes against the Plan
 
@@ -31,7 +33,7 @@ Considered and dropped: two timers per key in place of one per match. A fired ti
 
 ## How it was checked before the panel
 
-- **By hand, twice, separately:** all 52 traces of part 4, and the eleven cases F8 to F12 and R1 to R6 of part 5. No difference.
+- **By hand, twice, separately:** 52 of the 57 traces of part 4 (K25, K26, T16, T17 and M14 came from the review of the plan's third draft, and were run on the reference twice, separately), and the eleven cases F8 to F12 and R1 to R6 of part 5. No difference.
 - **On the Python reference** (`docs/language/checks/executor.py`, by throw-away scripts): the 52 traces, the rate-limited T10, and the progress cases L1 to L4 and L10.
 - **Through the Go parser and validator on `main`:** the four rule files of part 3 parse, print back unchanged and validate without a finding.
 - **In Go, with made-up callbacks and without the application or a matcher:** the drain cases L5 to L8 on the real stream registry and rule clock; the decoder refuses a send whose grant field is missing or null; K's evidence text equals today's event writer with the step's name put in.
@@ -175,7 +177,7 @@ The first event never defeats its own match: E1 ran before the match existed. *(
 
 The clock hands over one key's timers of one instant and one callback together, and it has already taken them all off its list before the call (`internal/clock/rule.go:194-209`). So cancelling a later timer of the same group from inside the callback has no effect, and the callback must check each `ref` itself.
 
-**T1 — completions.** `func (p *Program) OnTimers(s *State, ck *clock.Instance, fires []clock.Timer, tables expr.Row, out Out)`. A kind other than `clock.Completion` panics (partition turns a body's panic into a reset of the key, `internal/partition/partition.go:380`). `fires` is in `ref` order, and `live` is in `spawn` order, so both are walked forward together, once. For each fire:
+**T1 — completions.** `func (p *Program) OnTimers(s *State, ck *clock.Instance, fires []clock.Timer, out Out)`. A kind other than `clock.Completion` panics (partition turns a body's panic into a reset of the key, `internal/partition/partition.go:380`). `fires` is in `ref` order, and `live` is in `spawn` order, so both are walked forward together, once. For each fire:
 - no unmarked match in `live` has `spawn == fire.Ref` → **do nothing**. (It was released by an earlier fire of this group, by the skip, or by `once`.) A match that now sits at the same place in memory is a different match: the test is on `spawn`.
 - found → call `out`:
   - **false** → mark it alone; **go on to the next fire**;
@@ -195,7 +197,7 @@ Then release the marked matches in one pass. *(K3, V9, V12, V13, E6, F8, F9, F11
 - **The skip moves forward only.** Within one call, each accepted match's `last` is later than the one before it (it survived the earlier skip, so it started after that `last`). The skip therefore keeps a cursor into `live` and marks from where the previous skip stopped; it never starts again from the first match.
 - **The ready list is the call's own.** It is emptied on every return, a panic included, in the same deferred call that clears the row.
 - A release sets every element of the match's `caps` to the zero event and cancels the one timer the match holds by I2: `Discard` if collecting, `Completion` if waiting, none if ready. A timer that is firing in this group needs no cancel.
-- Part 1 (S4.1-1) drops a released match. Part 2 (S4.1-2) keeps it on a list **of that key** for reuse, up to a stated number; a second release of the same match panics.
+- S4.1b and S4.1c drop a released match. S4.1d keeps it on a list **of that key** for reuse, up to a stated number; a second release of the same match panics.
 - `Captures` in a `Match` are lent to `out` until it returns. `out` copies what it keeps.
 - A panic anywhere leaves partition to reset the key (§5 T3); the program's one row is cleared on every return, the panic path included (part 2 §4).
 
@@ -274,7 +276,7 @@ Times in minutes. Unless said otherwise: one key, `A -> B and not H for 5 min`, 
 | `internal/expr` | `chain`; `Row.Event`; `Scope.Schema`, `Scope.Bare`; a bare `text_invisibles` reads its own element | event, model, clock, text, table, metrics |
 | `internal/event` | the canonical JSON writer, moved from playback (§6) | nothing |
 | `internal/validate` | three refusals (§7) | event, model, expr, window, metrics |
-| `internal/clock` | part 2 only: fired and cancelled timers reused (§8) | event, metrics |
+| `internal/clock` | S4.1d only: fired and cancelled timers reused (§8) | event, metrics |
 
 ### 2. The pattern package's surface
 
@@ -300,7 +302,7 @@ type Match struct {
 type Out func(m Match) bool
 
 func (p *Program) OnEvent(s *State, ck *clock.Instance, e event.Event, tables expr.Row, out Out)
-func (p *Program) OnTimers(s *State, ck *clock.Instance, fires []clock.Timer, tables expr.Row, out Out)
+func (p *Program) OnTimers(s *State, ck *clock.Instance, fires []clock.Timer, out Out)
 func (p *Program) OnDiscard(s *State, ck *clock.Instance, refs []uint64)
 func (p *Program) Stats() Stats // failed conditions; events with a failed condition
 
@@ -314,7 +316,7 @@ func (s *State) Timers(dst []clock.Timer) []clock.Timer
 |---|---|---|
 | `New(cfg) (*Program, error)` | `Check(cfg) error`, called inside `compile` at `Build`; `New(cfg) *Program` | `NewBody` has no error result (`internal/plan/plan.go:63`); an error must be a deploy error |
 | `OnEvent(...) (errored bool)` | counters read through `Stats()` | one boolean cannot say what failed, or count a failure at a timer |
-| `OnCompletion(s, ck, ref, out)` called by plan per timer | `OnTimers(s, ck, fires, tables, out)`, which checks the kind itself | plan may not name `clock.Completion` (`internal/clock/clock.go:221`) |
+| `OnCompletion(s, ck, ref, out)` called by plan per timer | `OnTimers(s, ck, fires, out)`, which checks the kind itself | plan may not name `clock.Completion` (`internal/clock/clock.go:221`) |
 | "set the once mark" | `once` releases every match (part 1 E3, T1) | a second waiting match alerted again |
 
 ### 3. Nothing is shared between shards, and every error is a deploy error
@@ -360,7 +362,7 @@ func (r *row) Invisibles(slot int) bool         // the same choice
 func (r *row) Event(slot int) event.Event       // the same choice (new method of expr.Row, §6)
 ```
 
-- The `tables` argument is made by plan: for an event from `e.Tables` (`internal/event/event.go:193`), for a timer group from the `tables` argument of `Body.OnTimers` (`internal/partition/partition.go:58-60`).
+- The `tables` argument of `OnEvent` is made by plan: its body's own output row (§5.1), filled from `e.Tables` (`internal/event/event.go:193`). A timer group runs no condition, so `OnTimers` takes no tables: plan fills the same output row from the `tables` argument of `Body.OnTimers` (`internal/partition/partition.go:58-60`) before the call.
 - The program keeps one `row` and clears `caps`, `cur` and the embedded `Row` on every return, a panic included (a deferred clear, as `internal/plan/body.go:170`).
 - This row is used for conditions only. The output has its own (§5.1).
 
@@ -458,10 +460,12 @@ func AppendCapture(dst []byte, s Schema, e Event, step string) ([]byte, error)  
 ```
 
 - `AppendCapture` writes the event's form with `"step":<escaped name>` after the optional batch and before `stream`, so the names stay sorted: `attrs`, `batch`, `step`, `stream`, `ts`.
-- The move is its own commit with no behaviour change: the string, time and range helpers move or are forwarded; playback calls the new functions; the same errors are returned (the tests of `internal/playback/encode_refusals_internal_test.go:46-128` still pass unchanged); the old byte and allocation tests run before anything new is added.
-- `chain(a, b, …)` writes a JSON list in step order with one `AppendCapture` per argument (D-2026-12-27 5). The finished text is copied before the scratch buffer is used again.
+- **Exported with them:** `AppendString`, `AppendTime` and `ErrTimeRange`. A recording writes its own envelope with today's `appendString` and `appendTime` (`internal/playback/recorder.go:57-214`), and `trace.go:48`, `:63` and `verdict.go:237` use them too; without the exports playback would keep a second copy of the escaping.
+- **Error texts stay as they are.** Today's texts begin with `playback: stream "S":`, and tests pin them with `errors.Is(err, errTimeRange)` (`internal/playback/encode_refusals_internal_test.go:47`, `:119`, `:122`). The functions of `event` return the text without `playback: `. `playback.AppendEvent` and `playback.AppendValue` stay as forwards that add it, so their callers do not change, the root's `sink.go:23` among them.
+- The move is its own pull request with no behaviour change: the byte, allocation and refusal tests pass unchanged before anything new is added.
+- `chain(a, b, …)` writes a JSON list in step order with one `AppendCapture` per argument, separated by a comma and no space (D-2026-12-27 5). Objects are compared as text, so the separator is part of the contract. The finished text is copied before the scratch buffer is used again.
 
-**Interfaces.** `expr.Row` gains `Event(slot int) event.Event`. `expr.Scope` gains `Schema(slot int) event.Schema` and `Bare() (slot int, ok bool)`. The validator's scope has only the model's stream at hand, not a runnable schema: it builds the `event.Schema` from the model for type checking and never makes a writer. Every implementer of `Row` and `Scope` gets the new methods in one first commit, so the tree compiles while the lanes work: plan, validate, and expr's two test helpers.
+**Interfaces.** `expr.Row` gains `Event(slot int) event.Event`. `expr.Scope` gains `Schema(slot int) event.Schema` and `Bare() (slot int, ok bool)`. The validator's scope has only the model's stream at hand, not a runnable schema: it builds the `event.Schema` from the model for type checking and never makes a writer. Every implementer of `Row` and `Scope` gets the new methods, with their real bodies, in the pull request that adds them: `internal/plan/body.go`, `internal/validate/scope.go`, and expr's two test helpers (`helpers_test.go`, `member_test.go`). There is no other implementer.
 
 **The flag.** A bare `text_invisibles` reads `Bare()`'s slot, not slot 0 (`internal/expr/expr.go:155-164`). In a pattern's `select`, `Bare()` is not ok and the bare name is E-NAME-001.
 
@@ -473,12 +477,13 @@ func AppendCapture(dst []byte, s Schema, e Event, step string) ([]byte, error)  
 | E-PAT-008 | `chain` with its arguments out of step order, or a step named twice | Plan §0.12 |
 | E-IDLE-001, extended | **any pattern rule** that reads a stream with no `idle after` | Answer Q3 |
 | `ErrUnsupported`, "a logical and group" | `(a and b)`, until S4.2 | Plan §0.12 |
+| `ErrUnsupported`, "a timed absence" | `and not … for`, until S4.1c | decision 14 of 2026-12-28 |
 
 **E-PAT-007.** The walk covers every expression of the element, a qualified `capture.text_invisibles` and a name inside a function call included. An unknown name stays E-NAME-001. "Later" and "order" are judged on capture slots, so an absence written between two steps does not shift them (`internal/validate/scope.go:26-38` gives a slot to each step and each absence).
 
-**E-IDLE-001.** Today `timerReason` (`internal/validate/graph.go:285-298`) answers, in this order: a window; two or more streams; a pattern with an absence. **Add a last case:** any other `model.BodyPattern` rule, with the reason `"a pattern"`. The earlier cases keep their words and their order. Kept as they are: one report per stream, however many rules read it, and no report when the stream's `idle after` is itself invalid (`graph.go:271-277`). With the change go: `docs/language/errors.md`; `SPEC.md` §4.2's sentence that lists who needs `idle after`; `SEMANTICS.md`'s idleness paragraph (line 55); one new file under `docs/language/invalid/`; and the pinned counts of corpus files. A plain rule is not covered: it sees each event on arrival (`OnArrival`, `internal/partition/partition.go:104-106`). Why it is a correctness rule: a pattern's events wait in the rule's clock until the clock passes them, and without `idle after` a quiet stream never moves it.
+**E-IDLE-001.** Today `timerReason` (`internal/validate/graph.go:285-298`) answers, in this order: a window; two or more streams; a pattern with an absence. **Add a last case:** any other `model.BodyPattern` rule, with the reason `"a pattern"`. The earlier cases keep their words and their order. Kept as they are: one report per stream, however many rules read it, and no report when the stream's `idle after` is itself invalid (`graph.go:271-277`). With the change go: `docs/language/errors.md`; `SPEC.md` §4.2's sentence that lists who needs `idle after`; `SEMANTICS.md`'s idleness paragraph (line 55); and one new file, `internal/validate/testdata/e-idle-001-pattern-no-absence.cep`. It does not go under `docs/language/invalid/`, where every file must fail in the parser (`internal/parser/corpus_test.go:26-37`). The row `pattern_without_absence` of `internal/validate/operands_test.go:186` expects no finding today and is the test that turns red first. A plain rule is not covered: it sees each event on arrival (`OnArrival`, `internal/partition/partition.go:104-106`). Why it is a correctness rule: a pattern's events wait in the rule's clock until the clock passes them, and without `idle after` a quiet stream never moves it.
 
-### 8. The clock, part 2 only
+### 8. The clock, S4.1d only
 
 No exported change. `RuleClock` keeps fired and cancelled timers on a capped list, and `Schedule` takes one before it allocates (`internal/clock/rule.go:359`). One timer per match stays (two per key was dropped: a fired timer is deleted from the key's map, `rule.go:300`, so scheduling under the same reference allocates again).
 
@@ -497,7 +502,7 @@ The same order holds in `Cancel`, `CancelAll`, the TTL timer and a key's reset. 
 |---|---|---|---|
 | `Errored` | events on which at least one condition failed (for a plain rule: events an expression error dropped) | `plan.Stats` (`internal/plan/plan.go:66-70`) | `internal/runtime/stats.go:71` and `internal/runtime/sync.go:148` → `RuleStats.Errored` (`stats.go:17`, `:48`) |
 | `Suppressed` | accepted outputs the rate limit held back | `plan.Stats` | the same two paths → `RuleStats.Suppressed` |
-| failed outputs | matches lost because their output could not be made | new; where it shows is decision 8 of 2026-12-28 | to be added on both paths if the owner chooses A |
+| `FailedOutputs` | matches lost because their output could not be made | `plan.Stats`, new (decision 8 of 2026-12-28) | the runtime's `RuleStats` (`internal/runtime/runtime.go:128`), then the same two paths → `RuleStats.FailedOutputs`, new; `api/exports.golden:62` |
 | failed conditions | single evaluations that failed | `pattern.Stats`; not public | read in tests and in the body's own statistics |
 
 Playback counts and explains errors too (`internal/playback/expect.go:134`, `internal/playback/verdict.go:185-186`); both are updated so that a pattern's event with a failed condition is not called "dropped".
@@ -576,16 +581,16 @@ rule AgentKillSwitch
          given AgentActions [
            {agentId: 'a1', sessionId: 's1', eventId: 'r1', action: 'read', resource: 'vault', hasSendGrant: false, ts: timestamp '2026-01-01T10:00:00Z'},
            {agentId: 'a1', sessionId: 's2', eventId: 'r2', action: 'read', resource: 'vault', hasSendGrant: false, ts: timestamp '2026-01-01T10:01:00Z'},
-           {agentId: 'a1', sessionId: 's1', eventId: 'e1', action: 'send', resource: 'vault', destination: 'outside', hasSendGrant: false, ts: timestamp '2026-01-01T10:02:00Z'},
-           {agentId: 'a1', sessionId: 's2', eventId: 'e2', action: 'send', resource: 'vault', destination: 'outside', hasSendGrant: false, ts: timestamp '2026-01-01T10:03:00Z'} ]
-         then AgentKillSwitch [ {agentId: 'a1', sessionId: 's1', reason: 'sensitive-read-then-unapproved-egress', ts: timestamp '2026-01-01T10:02:00Z'} ]
+           {agentId: 'a1', sessionId: 's2', eventId: 'e1', action: 'send', resource: 'vault', destination: 'outside', hasSendGrant: false, ts: timestamp '2026-01-01T10:02:00Z'},
+           {agentId: 'a1', sessionId: 's1', eventId: 'e2', action: 'send', resource: 'vault', destination: 'outside', hasSendGrant: false, ts: timestamp '2026-01-01T10:03:00Z'} ]
+         then AgentKillSwitch [ {agentId: 'a1', sessionId: 's2', reason: 'sensitive-read-then-unapproved-egress', ts: timestamp '2026-01-01T10:02:00Z'} ]
   select read.agentId, read.sessionId, 'sensitive-read-then-unapproved-egress' as reason,
          chain(read, egress) as evidence
   output first every 10 min
   insert into AgentKillSwitch;
 ```
 
-**Refused input.** If `hasSendGrant` is missing or null the required field fails decoding. A live payload enters the rejection path, never the matcher. That send cannot alert. Check `Stats.Streams["AgentActions"].Rejected`, including a test with one omitted field and a positive control with explicit false. Successful enqueue alone cannot verify admission (`internal/event/decode.go:187–208`, `internal/runtime/boundary.go:91–118`, `internal/runtime/ingest.go:90`, `stats.go:13–14,41–42`). Monitor rejections at the gateway and route missing decisions for investigation.
+**Refused input.** If `hasSendGrant` is missing or null the required field fails decoding. A live payload enters the rejection path, never the matcher. That send cannot alert. Check `Stats.Streams["AgentActions"].Rejected`, including a test with one omitted field and a positive control with explicit false. The test is `TestPatternMissingGrantIsRejected`; it must fail when the field is declared `optional`, where the alert is just as silent and only the counter tells. Successful enqueue alone cannot verify admission (`internal/event/decode.go:187–208`, `internal/runtime/boundary.go:91–118`, `internal/runtime/ingest.go:90`, `stats.go:13–14,41–42`). Monitor rejections at the gateway and route missing decisions for investigation.
 
 Use the default parameter values in the expectations. Spec:183 requires exact JSON text when asserting object fields. The expected chain uses the step names in written order, sorted attribute names, explicit nulls and the timestamp attribute only (Q:2452, `internal/playback/encode.go:152–184,214–230`). Preserve originals. The planned evidence shape is illustrated in `docs/sprints/s4-1-plan-check.md:392–393` on the plan worktree. A rate-limited burst supplies a single triggering example, so retain source records for investigation. A second independently qualifying session may lose its partial to the agent's skip or its output to suppression (Sem:135,180,184).
 
@@ -624,6 +629,13 @@ rule DestinationViolation
            {agentId: 'a1', sessionId: 's1', eventId: 'r1', action: 'read', resource: 'vault', ts: timestamp '2026-01-01T10:00:00Z'},
            {agentId: 'a1', sessionId: 's1', eventId: 'e1', action: 'send', resource: 'vault', destination: 'inside', ts: timestamp '2026-01-01T10:03:00Z'} ]
          then DestinationAlerts [ ]
+  expect given table SensitiveResources [ {resource: 'vault'} ]
+         given AgentActions [
+           {agentId: 'a1', sessionId: 's1', eventId: 'r1', action: 'read', resource: 'vault', ts: timestamp '2026-01-01T10:00:00Z'},
+           {agentId: 'a1', sessionId: 's2', eventId: 'r2', action: 'read', resource: 'vault', ts: timestamp '2026-01-01T10:01:00Z'},
+           {agentId: 'a1', sessionId: 's2', eventId: 'e1', action: 'send', resource: 'vault', destination: 'outside', ts: timestamp '2026-01-01T10:02:00Z'},
+           {agentId: 'a1', sessionId: 's1', eventId: 'e2', action: 'send', resource: 'vault', destination: 'outside', ts: timestamp '2026-01-01T10:03:00Z'} ]
+         then DestinationAlerts [ {agentId: 'a1', sessionId: 's2', reason: 'destination-outside-policy', ts: timestamp '2026-01-01T10:02:00Z'} ]
   select read.agentId, read.sessionId, 'destination-outside-policy' as reason, chain(read, egress) as evidence
   output first every 10 min
   insert into DestinationAlerts;
@@ -656,6 +668,11 @@ rule MissingAcknowledgment
   expect given Requests [ {agentId: 'a1', requestId: 'q1', ts: timestamp '2026-01-01T10:00:00Z'} ]
          given Acknowledgments [ {agentId: 'a1', requestId: 'q1', ts: timestamp '2026-01-01T10:05:00Z'} ]
          then Escalations [ ]
+  expect given Requests [ {agentId: 'a1', requestId: 'q1', ts: timestamp '2026-01-01T10:00:00Z'},
+                          {agentId: 'a1', requestId: 'q2', ts: timestamp '2026-01-01T10:01:00Z'} ]
+         given Acknowledgments [ {agentId: 'a1', requestId: 'q2', ts: timestamp '2026-01-01T10:02:00Z'} ]
+         then Escalations [ {agentId: 'a1', requestId: 'q1',
+           reason: 'no matching acknowledgment observed by the deadline', ts: timestamp '2026-01-01T10:05:00Z'} ]
   select req.agentId, req.requestId, 'no matching acknowledgment observed by the deadline' as reason,
          chain(req) as evidence
   insert into Escalations;
@@ -714,7 +731,7 @@ The producer's contract is confirmed before a real response is wired. None of th
 
 ### Test contract
 
-Use one registry in `internal/playback/pattern_cases_test.go` for the plan's section 6 and the additions in part 4 and part 5. Pin one count and the unique ID set. Use namespace prefixes `plan/`, `examples/` and `restart/` so IDs such as K1 and L1 stay unambiguous. Give each row its rule or variation, log, expected observations and control. Run `TestPatternExamples` over the example rows. Direct tests for progress are separate. Start a fresh app each time. Load `SensitiveResources = {vault}` and `ApprovedDestinations = {inside}` where declared, then submit the rows in the **listed arrival order**. Use part 3's default declarations. End each ordinary fixture at infinity. Compare count, exact output order, target, identity, reason where present, timestamp and original evidence bytes. Check zero panic, key error, expression error, unexpected late and suppressed counters. Assert explicit exceptions in the table. Requirements come from the owner's decisions of 2026-12-28, `docs/language/SPEC.md:98,127,175–183`, `docs/language/SEMANTICS.md:43–61,69,110–144,180–188` and the plan's cases (`s4-1/plan@7f04c4ce1 docs/sprints/s4-1-plan-check.md:248–267`).
+Use one registry in `internal/playback/pattern_cases_test.go` for the plan's section 6 and the additions in part 4 and part 5. Pin, per namespace, the unique ID set, the number of rows that expect output, the number that expect none and the total of expected outputs. A row that expects none names the records that keep it silent, and the harness removes them and requires an output. Use namespace prefixes `plan/`, `examples/` and `restart/` so IDs such as K1 and L1 stay unambiguous. Give each row its rule or variation, log, expected observations and control. Run `TestPatternExamples` over the example rows. Direct tests for progress are separate. Start a fresh app each time. Load `SensitiveResources = {vault}` and `ApprovedDestinations = {inside}` where declared, then submit the rows in the **listed arrival order**. Use part 3's default declarations. End each ordinary fixture at infinity. Compare count, exact output order, target, identity, reason where present, timestamp and original evidence bytes. Check zero panic, key error, expression error, unexpected late and suppressed counters. Assert explicit exceptions in the table. Requirements come from the owner's decisions of 2026-12-28, `docs/language/SPEC.md:98,127,175–183`, `docs/language/SEMANTICS.md:43–61,69,110–144,180–188` and the plan's cases (`s4-1/plan@7f04c4ce1 docs/sprints/s4-1-plan-check.md:248–267`).
 
 **Notation.** Each token is kind plus time. Colon-separated suffixes override the defaults on that record only. Unless overridden the agent is a1 and the session s1. `a2` or `s2` changes that field. For K and K-D event IDs are lowercase kind and occurrence number, e.g. the first R is r1 and the second E is e2. A second read marked U is u1. Times and IDs in the inline expects in part 3 take precedence for those literal fixtures.
 
@@ -753,6 +770,8 @@ In K require a successful send in the read's agent and session, within five minu
 | K22 | K | R0 R4 E6 | r2,e1@6 | First start expires at 5. The second is still eligible |
 | K23 | K | E3 R2+30000ms | r1,e1@3 | Gateway profile, exactly 30 seconds behind the send, admitted |
 | K24 | K | E3 R2+29999ms | none | Gateway profile, one stream-late read, zero construct-late. Compare K23 |
+| K25 | K | R0 R1:a2 E2:a2 E3 | r2,e1@2 r1,e2@3 | Two agents inside one suppression interval. Zero suppressed. One mark for all keys would lose the second |
+| K26 | K | R0 R1:s2 E2:s2 E3 | r2,e1@2 | The second session sends first. An engine blind to the session names r1. Skip removes the other start |
 
 K23 and K24 alone use part 3's 30-second gateway profile in this table. K14 uses the two-minute comparison. K20 and K21 are repeated actions with distinct IDs. Also retain plan I1 and I2 with an exact duplicate at the matcher boundary, bypassing host deduplication. K13 checks the anchor. R1 in part 5 checks the skip after suppression.
 
@@ -777,6 +796,7 @@ One capture per start. The absence is active after that capture in total order t
 | M11 | M | Q0 Q0:q2 | q1@5 q2@5 | Same deadline in one group. Second start follows first in event order |
 | M12 | M | Q0 Q2 J3 | none | Duplicate ID outside the producer contract. J defeats both. Compare M13 |
 | M13 | M | Q0 Q2 | q1@5 q1@7 | Same duplicate ID, no acknowledgment. Verify both original request times |
+| M14 | M | Q0 Q8:q2 J5 | q1@5 q2@13 | The requests ran ahead, so J is construct-late, counted once, and cannot defeat |
 
 Exact evidence for M01 is `[{"attrs":{"agentId":"a1","requestId":"q1","ts":"2026-01-01T10:00:00.000Z"},"step":"req","stream":"Requests"}]`. For other rows use their request attributes and times. Do not invent evidence for a missing event.
 
@@ -801,12 +821,14 @@ Run the plan's old timed “01's shape” cases against T with `approvedAction: 
 | T13 | T | R0 E3 H4:s2 | r1,e1@5 | Other session cannot defeat |
 | T14 | T | R0 E3 X7 H5 | none | At the watermark H remains admissible, compare T15 |
 | T15 | T | R0 E3 X7+1ms H5 | r1,e1@5 | Exactly one construct-late H, zero stream-late. The virtual floor has passed 5 |
+| T16 | T | R0 H9:other E3 | none | The approvals ran ahead, so the send itself is construct-late, counted once, zero stream-late |
+| T17 | T | R0 E3 H9:other | r1,e1@5 | Control for T16, the send arrives first |
 
 Run T10 again with ten-minute suppression. Expect one result at 5 and one suppressed at 9. Compare C2, C3, V1, V7 and V8 in the plan check:254,266. Keep the one-step L1 suppression case separately.
 
 ### Live simulation, finite input and stop
 
-The direct fixture and tick checks in L1–4 support S4.1-1. The live quiet-key and drain proofs belong to S4.2, including L5–8 (`docs/sprints/sprint-plan.md:128,151–152`). L9 is S4.1-1 validation. L10 repeats the direct tick check with a different bound. Use `TestPatternProgress` in `internal/playback/semantics_patterns_test.go` with direct driver controls. Start at the time origin. In live mode set arrival equal to event time. No events or ticks beyond those explicitly listed. The direct tests inspect outputs **before** any finalization. Use independent runs for alternative endings. Tick and stop records are part of a live recording (main `docs/sprints/decisions.md:429–440`). Fixtures at infinity have a different contract. Never sleep on real time.
+L1, L6 and L10 run on the kill switch and belong to S4.1b, L2 to L4 to S4.1c. The other live quiet-key and drain proofs belong to S4.2 with L5, L7 and L8 (`docs/sprints/sprint-plan.md:128,151–152`); L6 comes early because a live kill switch can be stopped from S4.1b on. L9 is validation, in S4.1a. L10 repeats the direct tick check with a different bound. Use `TestPatternProgress` in `internal/playback/semantics_patterns_test.go` with direct driver controls. Start at the time origin. In live mode set arrival equal to event time. No events or ticks beyond those explicitly listed. The direct tests inspect outputs **before** any finalization. Use independent runs for alternative endings. Tick and stop records are part of a live recording (main `docs/sprints/decisions.md:429–440`). Fixtures at infinity have a different contract. Never sleep on real time.
 
 | ID | Rule and actions | Expected |
 |---|---|---|
@@ -853,7 +875,7 @@ Pin the ID set plus subvariants together with part 4 and the plan rows in one re
 
 ### 2. State, callbacks and recovery
 
-Use `internal/pattern/program_test.go` for the program alone with a real clock instance and an `Out` that records a deep copy before returning. Use `internal/plan/pattern_internal_test.go` for the integrated rule with partition. In `TestPatternTimerAgreement` call `partition.Rule.CheckTimers` after **each completed external operation**. Never halfway through a callback where the clock has detached a group (`internal/clock/rule.go:181–209`). Assert the test observed both kinds. Production plan may use partition's timer alias. Only its tests may import clock (P:283, `tools/importcheck/rules.json`).
+Use `internal/pattern/program_test.go` for the program alone with a real clock instance, conditions written by hand as `expr.Expr` values with no table, and an `Out` that records a deep copy before returning. The package may import neither `model` nor `table`, in its tests as in its code (`tools/importcheck/rules.json`), so a case that needs a compiled condition runs in plan or in the registry. Use `internal/plan/pattern_internal_test.go` for the integrated rule with partition, and `internal/plan/pattern_build_test.go` for `TestPatternBuild`. In `TestPatternTimerAgreement` call `partition.Rule.CheckTimers` after **each completed external operation**. Never halfway through a callback where the clock has detached a group (`internal/clock/rule.go:181–209`). Assert the test observed both kinds. Production plan may use partition's timer alias. Only its tests may import clock (P:283, `tools/importcheck/rules.json`).
 
 | Test | Assertions, including what makes them fail |
 |---|---|
@@ -864,7 +886,7 @@ Use `internal/pattern/program_test.go` for the program alone with a real clock i
 | `TestPatternFailureIsolation` | Two failing B predicates and one good for the same input using different a.n values. Good match still wins. Two failed evaluations, one affected event, zero failed outputs. Repeat with an absence predicate that errors on one start and defeats the other. First survives to fire unless a later valid defeat arrives. Include failing start, null condition, no filter, X2–4 and V15. Treating an error as a defeat or abandoning the input fails (Q:2448) |
 | `TestPatternPanicReset` | Inject a panic in a condition, then separately in an output on a detached group. Count one panic, clear that key including timers and scratch, keep another key on the shard intact. A new match on the first key uses fresh values. Also verify an invalid inclusive timer kind reaches recovery in a controlled harness. Resetting the whole shard or just the current partial fails (`internal/partition/partition.go:374–390`) |
 
-Use per-rule deltas through the body and both runtime paths. Preserve a distinction between condition evaluations, affected events, failed projections, suppression and panic even while the public counter choice is open (decision 8 of 2026-12-28, `internal/plan/plan.go:66–73`, `internal/runtime/stats.go:71`, `internal/runtime/sync.go:148`, `stats.go:17,48`). An event with one failed predicate can still produce output. Update diagnostic text that describes every such event as dropped (`internal/playback/verdict.go:185–186`).
+Use per-rule deltas through the body and both runtime paths. Preserve a distinction between condition evaluations, affected events, failed projections, suppression and panic (decision 8 of 2026-12-28 gives failed outputs a public number of their own; `internal/plan/plan.go:66–73`, `internal/runtime/stats.go:71`, `internal/runtime/sync.go:148`, `stats.go:17,48`). An event with one failed predicate can still produce output. Update diagnostic text that describes every such event as dropped (`internal/playback/verdict.go:185–186`).
 
 ### 3. Order, snapshot and shard tests
 
@@ -873,7 +895,7 @@ Use per-rule deltas through the body and both runtime paths. Preserve a distinct
    **F10 order control.** One stream, filtered one-step `every A` without absence. B(X) at 0 births X without starting a match. A(Y) then A(X) at 1 must emit Y then X immediately in sequence order. A timer implementation would emit X then Y. On main the Python matcher returns X then Y on this log even though it passes the single-key F10. It also returns no output for F12, where concurrent starts require one at 9. These are reference discrepancies to fix before generating comparison fixtures (`docs/language/checks/executor.py:394–430,493–500,513–519`). F8 and F9 passing alone cannot demonstrate that a second start was open. Inspect pre-deadline state too.
 2. `TestPatternSnapshotAtCompletion` in the same file. Give table keys read, send, projection distinct marker values via membership. Admit A0 when read is present. Before B1 remove read, add send and remove projection. B's filter requires send. After B arrives but **before either event is released**, remove send and add projection. Advance with a recorded tick. A and B qualify on their own snapshots. An immediate projection of membership for projection yields false. The delayed variant (deadline 5) yields true when the walk is advanced past 5 by a tick carrying that version. Change the table again after firing and recheck the old output. Repeat with progress from another key routed to another shard, with synchronized inputs or just one declared stream. Reading the start, last capture or newest table indiscriminately fails (`docs/sprints/decisions.md:404,440`). Assert a negative control for each filter by omitting its marker at intake.
 3. `TestPatternBodyIsolation` in `internal/plan/pattern_internal_test.go`. Build once, call `NewBody` twice. Use the same rule and partition value, distinct event IDs, strings, invisible flags, table markers and output buffers. Interleave starts before either completes. Overlap callbacks using channels and a bounded test barrier in instrumentation, never sleeps. Assert distinct mutable expression scratch and backing arrays, complete original marker bytes at each sink and no residual pointers after return. Keep the first result through a second match. Run under `-race`. Sharing a compiled predicate, projection scratch or an output slice must fail even with separate program pointers (`internal/plan/plan.go:63,213–220,262–267`).
-4. Extend `TestLiveEqualsReplay` (`internal/playback/equivalence_test.go:331–361`) with K, M and T. Check live 1 and 4 shards against replay of the **recorded** intake order, table changes and ticks. In S4.1-1 drive progress past all asserted instants and take observations before any shutdown drain. In S4.2 repeat with a recorded Stop and assert its pending count and outputs. Compare outputs in order within a key, stamps, evidence bytes, errors, suppression and late counts. Do not impose a global live order. Include quiet input and a matching acknowledgment exactly at 5, one surviving timeout, T08, T15 with explicit equivalent progress in live mode, L1–3, L10, a purge and activity on both sides of a shard boundary. Assert coverage of each outcome and at least two active shards in the four-shard run. Plant missing tick propagation, one ignored input and shared scratch separately. Use L5–8 only in the S4.2 Stop variant. Infinite fixtures stay a separate mode (part 4, P:285, `docs/sprints/decisions.md:429–440`).
+4. Extend `TestLiveEqualsReplay` (`internal/playback/equivalence_test.go:331–361`) with K, M and T. Check live 1 and 4 shards against replay of the **recorded** intake order, table changes and ticks. K comes with S4.1b, M and T with S4.1c. Drive progress past all asserted instants and take observations before any shutdown drain. In S4.2 repeat with a recorded Stop and assert its pending count and outputs. Compare outputs in order within a key, stamps, evidence bytes, errors, suppression and late counts. Do not impose a global live order. Include quiet input and a matching acknowledgment exactly at 5, one surviving timeout, T08, T15 with explicit equivalent progress in live mode, L1–3, L10, a purge and activity on both sides of a shard boundary. Assert coverage of each outcome and at least two active shards in the four-shard run. Plant missing tick propagation, one ignored input and shared scratch separately. Use L5–8 only in the S4.2 Stop variant. Infinite fixtures stay a separate mode (part 4, P:285, `docs/sprints/decisions.md:429–440`).
 
 ### 4. Writer, compilation and deployment
 
@@ -882,15 +904,15 @@ Use per-rule deltas through the body and both runtime paths. Preserve a distinct
 | `internal/event/encode_test.go`, `TestCaptureEncoding` and playback golden tests | Byte equality of existing event and recording output before and after the move. Add literal expected capture entries including step between optional batch and stream, null, an arrival-time stream, quotes, controls, non-ASCII text, invisible characters, nested object and more than 64 attributes. Check recorded input skips the engine-owned flag and evidence retains declared attributes. Wrong sort, escaping, normalization or reused backing storage fails (`internal/playback/encode.go:31–81,152–230`, Q:2452) |
 | `internal/playback/pattern_cases_test.go`, `TestPatternEvidenceBounds` | Build legal individual inputs that just fit the nesting limit and separately two inputs of about 9 MiB each. The size cases run in the CI full tier. The lighter depth check stays local. Also test just below, at and just beyond the **actual serialized** input envelope limits, also respecting the live payload ceiling of MaxLogLine minus 256 minus the stream name length (`internal/runtime/boundary.go:88–117`). Verify intake, recording, playback, chain construction, emitted value and each intended consumer separately. Count the chain list, entry and attrs levels, and any outer object that embeds them. If a consumer quotes the value, account for escaping there. Assert full bytes and an independently parsed structure within bounds. Reject malformed inputs through the existing error path. No truncation, partial emission or silent loss outside a supported output bound. A shallow-only fixture misses the failure (`internal/event/decode.go:12–19`, P:245–246) |
 | `internal/validate/pattern_test.go`, `TestPatternScopeAndIdle` | E-PAT-007 on a later step, including from an absence, with name, source location and table hint. Allow a step's self and earlier steps and an absence's own attributes and first capture. E-PAT-008 for reversed and repeated chain args. Keep ordered valid arguments. Test bare and qualified `text_invisibles` with only b flagged, only a flagged and only the absence input flagged. Refuse bare use in pattern select. Include an absence between two positives in the slot layout. Plant slot zero everywhere (`internal/expr/expr.go:155–164,293–317`, P:267, Q:2446) |
-| Same test, plus `docs/language/invalid/` and corpus controls | L9 on a one-step positive, a sequence, an absence and a multi-stream pattern. One diagnostic per deficient declaration even when shared. Keep multi-stream and window wording, no duplicate for invalid explicit idle. Plain on-arrival control still valid. Missing idle on an unseen input must fail. Resetting the old absence-only check must turn this red (`internal/validate/graph.go:259–298`, owner answers Q3) |
-| `internal/plan/pattern_internal_test.go`, `TestPatternBuild` and `internal/pattern/program_test.go`, `TestCheck` | Refuse the unsupported logical group at Build. Exercise each invalid configuration in part 2 including missing positives, invalid bounds, slot collisions and holes. A valid mixed sequence builds two private bodies. Use two schemas with key columns at different indexes and repeated use of a stream. Verify declaration order, distinct routing once per stream, correct key and null key error. Deferring failure to first traffic or using the first schema everywhere fails (`internal/plan/plan.go:56–63,194–228`) |
+| Same test, plus `internal/validate/testdata/e-idle-001-pattern-no-absence.cep` and corpus controls | L9 on a one-step positive, a sequence, an absence and a multi-stream pattern. One diagnostic per deficient declaration even when shared. Keep multi-stream and window wording, no duplicate for invalid explicit idle. Plain on-arrival control still valid. Missing idle on an unseen input must fail. Resetting the old absence-only check must turn this red (`internal/validate/graph.go:259–298`, owner answers Q3) |
+| `internal/plan/pattern_build_test.go`, `TestPatternBuild` and `internal/pattern/program_test.go`, `TestCheck` | Refuse the unsupported logical group at Build. Exercise each invalid configuration in part 2 including missing positives, invalid bounds, slot collisions and holes. A valid mixed sequence builds two private bodies. Use two schemas with key columns at different indexes and repeated use of a stream. Verify declaration order, distinct routing once per stream, correct key and null key error. Deferring failure to first traffic or using the first schema everywhere fails (`internal/plan/plan.go:56–63,194–228`) |
 
 ### 5. Reuse and placement
 
-- S4.1-1 covers sections 1, 2, 3 (before drain) and 4, with every correctness check alongside the change it protects. S4.1-2 covers reuse below and part 6's measurements. S4.2 covers the live quiet-key proof and Stop variant of 3.4 (`docs/sprints/sprint-plan.md:128,151–152`). Keep the plan's existing rows except where explicit decisions supersede old expectations. Use one shared ID set and pin for driver cases. Keep the independent semantics harness count separate. Require a red test or a recorded deliberately broken variant for each assertion. Review generated fixtures independently. Use short local tests and CI for long tiers.
-- Part 2 adds `TestPatternWarmReuse` in pattern and plan using `testing.AllocsPerRun`. Warm the **same key** to a declared peak. Cycle spawn then discard, defeat, failed output, successful completion and skip. Separate inevitable output bytes and first key birth. Check zero additional spawn allocations inside the stated reuse envelope. At the pool cap and cap + 1, always check correctness. Measure new allocations separately. Require double release to panic.
+- Every correctness check comes with the code it protects: the writer's rows of section 4 and the idle rule in S4.1a; whatever needs no absence in sections 1 to 4 in S4.1b; whatever holds an absence or a completion by timer in S4.1c. S4.1d covers reuse below and part 6's measurements. The plan's §6 lists the rows and §7.1 the lines by sprint. S4.2 covers the live quiet-key proof and Stop variant of 3.4 (`docs/sprints/sprint-plan.md:128,151–152`). Keep the plan's existing rows except where explicit decisions supersede old expectations. Use one shared ID set and pin for driver cases. Keep the independent semantics harness count separate. Require a red test or a recorded deliberately broken variant for each assertion. Review generated fixtures independently. Use short local tests and CI for long tiers.
+- S4.1d adds `TestPatternWarmReuse` in pattern and plan using `testing.AllocsPerRun`. Warm the **same key** to a declared peak. Cycle spawn then discard, defeat, failed output, successful completion and skip. Separate inevitable output bytes and first key birth. Check zero additional spawn allocations inside the stated reuse envelope. At the pool cap and cap + 1, always check correctness. Measure new allocations separately. Require double release to panic.
 - In `internal/clock/rule_test.go` add `TestTimerReuseGroup`. Force equal-time refs 1 and 2, cancel a third, schedule a fresh ref during callback, purge and reuse on another key. Assert exact due, kind and refs for completions and discards, empty old map, no retained key pointer and no duplicate dispatch. Losing fields by clearing a timer before copying the callback record must fail (`internal/clock/rule.go:194–209,290–302,349–380`). The cap and steady-state population must be reported beside allocation results.
-- Re-estimate both parts before entry. If a part exceeds 13 points, propose moving independent work with its tests as a unit. No estimate or move is approved here (owner answers Q4–5, P:279–294).
+- Each sprint is re-estimated before its entry. If one exceeds 13 points, independent work moves with its tests as a unit, with the owner's consent (Answers Q4, Q5).
 
 ### Decided: evidence is kept whole
 
@@ -939,8 +961,8 @@ Population n ∈ {1, 10, 100, 1,000, 10,000, 100,000} for **one** key, unless sa
 
 ### 4. How they are run
 
-- **A real clock everywhere.** `Program.OnEvent` takes a `*clock.Instance`; nothing else can be passed. The benchmarks in `internal/pattern` make a `clock.NewRuleClock` and an instance (`internal/clock/rule.go:76`, `:114`) and move it by hand. Two numbers are kept apart: the body alone (the call into the program), and the clock plus the callback.
-- Two levels: `internal/pattern` for C1 to C5c; `internal/runtime`, a real shard, for C6 to C9.
+- **A real clock everywhere.** `Program.OnEvent` takes a `*clock.Instance`; nothing else can be passed. The benchmarks in `internal/plan` run a compiled rule, since a condition written by hand would not measure a condition; they make a `clock.NewRuleClock` and an instance (`internal/clock/rule.go:76`, `:114`) and move it by hand. Two numbers are kept apart: the body alone (the call into the program), and the clock plus the callback.
+- Two levels: `internal/plan` for C1 to C5c; `internal/runtime`, a real shard, for C6 to C9.
 - Every run checks its end state (population, outputs, operation counts) as well as its time. A fast wrong run is a failure.
 - The pinned toolchain; mains power; each number the median of 10 runs. The long runs (n = 100,000, C6's cycles, C7's percentiles) run in CI, not on the Mac. Short forms (n ≤ 1,000) run locally.
 - None is a gate. The allocation pins are separate tests (Plan §7.1, line 4). A finding, not a red build: C1 worse than quadratic; C2 to C5c worse than n·log n; C6 growing from cycle to cycle; anything still reachable after purge is a **defect**, not a finding.
@@ -956,7 +978,7 @@ The record lists the options with the measured numbers beside them. Three condit
 | A bound before the engine | the application limits events per key and the number of active keys, with a stated burst and a stated rate of progress of event time; the engine publishes the load it was measured at and counters of open matches and buffered events | only if enforced and watched | only with the progress assumption and the bound on active keys | only if enforced | nothing in the engine |
 | Both | the bound is the normal protection and the fault is the backstop | yes | with the assumption | partly | both costs |
 
-A limit on matches alone leaves the release buffer unbounded; the record must say which of the three things (matches, buffered events, the neighbours' delay) each number protects. This is a question for the owner in S4.1-2, asked with the numbers.
+A limit on matches alone leaves the release buffer unbounded; the record must say which of the three things (matches, buffered events, the neighbours' delay) each number protects. This is a question for the owner in S4.1d, asked with the numbers.
 
 ### 6. Settled points
 
