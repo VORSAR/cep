@@ -155,7 +155,7 @@ class LawDeltaPlanted(support.DriverTest):
         # The marker as the sprint's G0 set it, read from the world's copy: a hard-coded sprint id would go red
         # when the marker moves.
         old = support.read_text(os.path.join(self.world.repo, MARKER)).strip()
-        new = "S4.2" if old == "S4.1" else "S4.1"
+        new = "S5.1" if old == "S4.2" else "S4.2"
         self.plant(MARKER, f"{old}\n", f"{new}\n")
         run = self.run_row()
         self.assertRow(run, "lint", "lawdelta", True, "covered 1")
@@ -187,7 +187,7 @@ class LawDeltaPlanted(support.DriverTest):
         self.world.write("planted-notes.txt", "not a law path\n")
         self.world.commit()
         old = support.read_text(os.path.join(self.world.repo, MARKER)).strip()
-        self.world.write(MARKER, ("S4.2" if old == "S4.1" else "S4.1") + "\n")
+        self.world.write(MARKER, ("S5.1" if old == "S4.2" else "S4.2") + "\n")
         run = self.run_committed()
         self.assertRow(run, "lint", "lawdelta", True, "covered 1")
         block = self.assertBlockFirst(run)

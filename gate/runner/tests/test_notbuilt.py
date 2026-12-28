@@ -13,19 +13,19 @@ import unittest
 from gate.runner import notbuilt, sprintid
 from gate.runner.tests import support
 
-ROWS = ("S3.3", "S1.1c", "S4.1", "S4.2", "S7", "S8", "S9.1", "S9.2", "S10")
+ROWS = ("S3.3", "S1.1c", "S4.1b", "S4.1c", "S4.2", "S7", "S8", "S9.1", "S9.2", "S10")
 ORDER = sprintid.load_order(
     json.dumps({"schema": 1, "note": "a fixture", "rows": [{"id": i, "closed": i == "S3.3"} for i in ROWS]})
 )
 ENTRIES = [
-    ("01-agent-kill-switch.cep", "a pattern body", "S4.1"),
-    ("08-session-flow.cep", "a pattern body", "S4.1"),
+    ("01-agent-kill-switch.cep", "a pattern body", "S4.1b"),
+    ("08-session-flow.cep", "a pattern body", "S4.1b"),
     ("05-text-operators.cep", "a text operator", "S7"),
     ("06-once-and-group.cep", "a pattern body", "S7"),
     ("03-sort-leaderboard.cep", "a window body", "S8"),
     ("02-cron-digest.cep", "a window body", "S9.1"),
     ("04-delay-and-batch.cep", "a window body", "S9.2"),
-    ("torture/comments.cep", "a pattern body", "S4.1"),
+    ("torture/comments.cep", "a pattern body", "S4.1c"),
     ("torture/lexical.cep", "a pattern body", "S9.2"),
 ]
 
@@ -91,26 +91,25 @@ class Expired(unittest.TestCase):
         loaded = notbuilt.load_entries(listing(*entries))
         return notbuilt.expired(loaded, ORDER, sprintid.parse(current))
 
-    def test_a_marker_at_the_first_listed_row_expires_its_three_files(self):
+    def test_a_marker_at_the_first_listed_row_expires_its_files_and_not_the_next_rows(self):
         self.assertEqual(
-            self.expired("S4.1"),
+            self.expired("S4.1b"),
             [
-                line("01-agent-kill-switch.cep", "a pattern body", "S4.1", "S4.1"),
-                line("08-session-flow.cep", "a pattern body", "S4.1", "S4.1"),
-                line("torture/comments.cep", "a pattern body", "S4.1", "S4.1"),
+                line("01-agent-kill-switch.cep", "a pattern body", "S4.1b", "S4.1b"),
+                line("08-session-flow.cep", "a pattern body", "S4.1b", "S4.1b"),
             ],
         )
 
     def test_a_marker_at_a_part_before_every_listed_row_expires_none(self):
         self.assertEqual(self.expired("S1.1c-1"), [])
 
-    def test_a_marker_past_the_first_listed_row_expires_the_same_three_files(self):
+    def test_a_marker_past_two_listed_rows_expires_the_files_of_both(self):
         self.assertEqual(
             self.expired("S4.2"),
             [
-                line("01-agent-kill-switch.cep", "a pattern body", "S4.1", "S4.2"),
-                line("08-session-flow.cep", "a pattern body", "S4.1", "S4.2"),
-                line("torture/comments.cep", "a pattern body", "S4.1", "S4.2"),
+                line("01-agent-kill-switch.cep", "a pattern body", "S4.1b", "S4.2"),
+                line("08-session-flow.cep", "a pattern body", "S4.1b", "S4.2"),
+                line("torture/comments.cep", "a pattern body", "S4.1c", "S4.2"),
             ],
         )
 

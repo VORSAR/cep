@@ -83,7 +83,19 @@
       "closed": true
     },
     {
-      "id": "S4.1",
+      "id": "S4.1a",
+      "closed": false
+    },
+    {
+      "id": "S4.1b",
+      "closed": false
+    },
+    {
+      "id": "S4.1c",
+      "closed": false
+    },
+    {
+      "id": "S4.1d",
       "closed": false
     },
     {
