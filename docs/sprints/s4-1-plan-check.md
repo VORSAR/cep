@@ -1,37 +1,47 @@
-# S4.1 — plan check (2026-12-27, after its two blind reviews; Q1–Q4, Q6 and Q7 answered, Q5 and the approval open)
+# S4.1 — plan check (2026-12-28, draft 3: after an independent review and the owner's answers of that day; the split into three parts and the approval open)
 
-*Step 0 of the full loop ([00-sprint-model.md §6](00-sprint-model.md#6-the-full-loop)). Drafted read-only against `main` @ `18fc30b2` (tag v0.1.0-alpha.1). Every code claim cites `file:line` on that commit (main has moved to `080412b3` since, #120: documents, `tools.json` and comments only); "inferred" marks a reading not proven by a run. The owner's answers are in [the decisions](decisions.md#owner-decisions-2026-12-27--s41s-plan-check); §11 marks what is still open.*
+*Step 0 of the full loop ([00-sprint-model.md §6](00-sprint-model.md#6-the-full-loop)). Drafted read-only against `main` @ `18fc30b2` (tag v0.1.0-alpha.1). Every code claim cites `file:line` on that commit (main has moved to `080412b3` since, #120: documents, `tools.json` and comments only); "inferred" marks a reading not proven by a run. The owner's answers are in the decisions of [2026-12-27](decisions.md#owner-decisions-2026-12-27--s41s-plan-check) and [2026-12-28](decisions.md#owner-decisions-2026-12-28--s41s-plan-after-an-independent-review); §11 marks what is still open.*
+
+***Draft 3** works in an independent review of the plan (2026-12-28) and the design that came out of it, [s4-1-design.md](s4-1-design.md). [§0a](#0a-what-the-independent-review-of-2026-12-28-changed) lists what changed. Where §2 below and the design differ, the design holds.*
 
 ```
-Sprint S4.1 — The pattern engine: the kill switch fires in playback · routine: full · SP ≈ 16.5 as sized (card: 13, items 11) → two sprints (owner, 2026-12-27) · cap 2 weeks
-Entry (G0)   ☐ card complete and approved (Q1 changes it) ☑ dependencies merged (S1.1c-16 closed by #120, 2026-12-27)
-             ☐ fits the cap, lanes ≤ 8 days (with the split) ☑ test material: making it is item 5
-             ☐ `gate/current-sprint`: moves with the pull request that switches patterns on (§1, Q8), not with the first commit
-             ☑ reviewed by the architect (§10) ☑ reviewed by QA (§10) ☐ answered by the owner (§11)
+Sprint S4.1 — The pattern engine: the kill switch fires in playback · routine: full · SP ≈ 24.25 as sized (card: 13, items 11; draft 2: 16.5) → three sprints proposed (Q9) · cap 2 weeks each
+Entry (G0)   ☐ card complete and approved (Q8 and Q9 change it) ☑ dependencies merged (S1.1c-16 closed by #120, 2026-12-27)
+             ☐ fits the cap, lanes ≤ 8 days (with the split of Q9) ☑ test material: making it is an item of each part
+             ☐ `gate/current-sprint`: moves as Q9 is answered (§1)
+             ☐ draft 3 reviewed by the architect (§10) ☐ draft 3 reviewed by QA (§10) ☐ answered by the owner (§11)
 ```
 *At G0 the full done-done block ([§13](00-sprint-model.md#13-done-done-the-exit-checklist)) is copied into the sprint record.*
 
-**SP as sized** (calibration, sprint-plan.md:37: `internal/event` = 1, the pattern core = 5; every number is an estimate, "new" = not on the card):
+**SP as sized** (calibration, sprint-plan.md:37: `internal/event` = 1, the pattern core = 5; every number is an estimate; "D" is the design note's part). Draft 2's 16.5 points did not hold: the design added work that was not sized, most of it tests.
 
-| # | Item | Card | Here | Why it moved | Part (Q1) |
+| # | Item | Draft 2 | Here | Why it moved | Part (Q9) |
 |---|---|---|---|---|---|
-| 1 | the core, `internal/pattern`, without reuse of finished matches | 5 | 4.5 | the freelist goes to item 9 | 1 |
-| 2 | `chain`, and the canonical event writer moved to `internal/event` | 1 | 1.5 | §0.9 | 1 |
-| 3 | plan wiring: pattern scope, a key per input stream, the shared emission stage; one test of a two-stream, two-part key | 1 | 1.75 | §0.5, 0.10, 0.14; QA's Q9 | 1 |
-| 3b | refusals: `and` groups (plan), a condition on a step that may not have happened yet (E-PAT-007), `chain` out of order or naming a step twice (E-PAT-008) | new | 0.5 | §0.12 | 1 |
-| 3c | `text_invisibles` reads its own step's event | new | 0.25 | §0.21, the architect's blocker | 1 |
-| 4 | harness ports: 25, not 18 | 2 | 2.5 | §0.2 | 14 (1.5) in 1, 11 (1) in 2 |
-| 5 | test material: 01, 08, baselines, the not-built list; the §6 rows as one table test; the executor's two corrections and its generated fixtures | 1 | 2 | §0.8, §0.16; QA's Q2 and Q5 | 1 |
-| 6 | the walked-state invariant (0.25); live = replay with the kill switch's shape on two shards, under `-race` (0.5) | 1 | 0.75 | QA's Q3 | 1 |
-| | **Part 1** | | **12.75** | | |
-| 7 | the rest of two-stream multi-part keys (worked example 4, null parts) | forwarded, unsized | 0.25 | §0.14 | 2 |
-| 8 | survey findings | rule of 2026-12-17 | 0.5 | §0.19 | 2 |
-| 9 | speed: the per-key freelist (0.5), the clock's timers reused (0.5), the allocation pins (0.25) | in 1 and 6 | 1.25 | §0.6, §0.7 | 2 |
-| 10 | partial-count metric, its ceilings, 01 and 08 in the generated logs with floors, the flood measurement | in 6 | 0.75 | §0.15, §0.19 | 2 |
-| | **Part 2**, with item 4's 11 ports | | **3.75** | | |
-| | **Total** | **11** | **16.5** | over 13 | |
+| 1 | the core, `internal/pattern`, without reuse: the rules E0 to E5 and T1 to T3, the counters, `Walk` | 4.5 | 5.0 | ready as its own state, `once` releases every match, a timer group walked to its end, the list's head index (D1) | 2 |
+| 2a | the canonical event writer moved to `internal/event`, with the entry points for recording and for an evidence entry | 1.5 with 2b | 1.25 | the move has to carry recording's private path and a step's name (D2 §6) | 1 |
+| 2b | `chain` | | 0.5 | | 1 |
+| 3a | the emission stage as a type; a key per input stream; one test of a two-stream, two-part key | 1.75 with 3c | 1.0 | | 1 |
+| 3b | `Row.Event`, `Scope.Schema`, `Scope.Bare` on every implementer; `text_invisibles` reads its own step's event | 0.25 | 0.5 | the interface growth was not counted | 1 |
+| 3c | plan wiring: `patternSpec.compile` with the check as its last step, the output and its row, the body, failed outputs counted through to the public statistics | | 1.75 | D2 §3, §5, §9; decision 8 of 2026-12-28 | 2 |
+| 3d | refusals: `and` groups (plan), E-PAT-007, E-PAT-008 | 0.5 | 0.5 | | 2 |
+| 3e | E-IDLE-001 for every pattern rule, with errors.md, SPEC, SEMANTICS and an invalid example | new | 0.5 | decision 3 of 2026-12-28 | 1 |
+| 4a | the reference executor's three corrections, each red first, and the named Python checks (draft 2's 13, and F8, F9, F10, F12, R5 and the order control) | in 5 | 1.0 | the reference disagrees with the design in three places (D, "How it was checked") | 1 |
+| 4b | harness ports: 25 | 2.5 | 2.5 | moved as one unit (decision 5 of 2026-12-28) | 3 |
+| 5a | test material: example 01 as the kill switch, the timed rule kept as a test rule, one registry of this plan's §6 rows with the design's K and T traces and its `once` and failed-output cases; baselines; the not-built list | 2 | 2.5 | decisions 1 and 2 of 2026-12-28; D3, D4, D5 §1 | 2 |
+| 5b | the state, failure, order, table-copy and isolation tests (D5 §2, §3.1 to §3.3), `CheckTimers` after each completed outside operation | 0.25 | 2.0 | each stays with the change it protects (decision 5) | 2 |
+| 5c | examples 11 (the overdue acknowledgment) and 12 (destination policy only), with their rows and `expect` blocks | new | 0.75 | decision 2; independent of the kill switch | 3 |
+| 5d | the writer's remaining tests and the evidence bounds (D5 §4) | new | 0.5 | | 3 |
+| 6 | live = replay with the kill switch and the timed rule on 1 and 4 shards, under `-race` | 0.5 | 0.5 | | 2 |
+| 7 | the rest of two-stream multi-part keys (worked example 4, null parts) | 0.25 | 0.25 | | 3 |
+| 8 | survey findings | 0.5 | 0.5 | | 3 |
+| 9 | speed: reuse of matches per key, timers reused in the clock, the allocation pins, the two reuse tests | 1.25 | 1.5 | D2 §8; D5 §5 | 3 |
+| 10 | the count of open matches, 01 and 08 in the generated logs with floors, the capacity measurements C1 to C9 | 0.75 | 1.25 | decision 4; D6 | 3 |
+| | **Part 1 — the seams and the evidence** (no pattern rule runs) | | **4.75** | | |
+| | **Part 2 — the kill switch fires** | | **12.25** | | |
+| | **Part 3 — the second example, the ported checks, speed and the measurements** | | **7.25** | | |
+| | **Total** | **16.5** | **24.25** | | |
 
-Recorded sprints grew 25–30 % from card to build (sprint-plan.md:87), so part 1 may build as about 16.
+Recorded sprints grew 25–30 % from card to build (sprint-plan.md:87), so part 2 may build as about 15.5. Part 2 is at the limit as sized; Q9 says what moves if it passes it.
 
 **How it was checked.** The Python harness was run (`all 50 checks passed`); 59 counter-examples were run through the reference executor (§6); two throw-away Go tests ran against this commit with `go test -overlay` (the clock's allocations, §0.6; what the validator accepts, §0.12). Nothing was written in the repository. The code graph was current at `18fc30b2`. The coordinator re-ran the counter-examples, the two probes and the four suites, and searched the project memory: nothing there differs from decisions.md. Draft 2 changes what the two blind reviews found; §10 has each finding's outcome.
 
@@ -78,39 +88,72 @@ Recorded sprints grew 25–30 % from card to build (sprint-plan.md:87), so part 
 23. **`once` is stricter in ADR-0013 than in the language.** ADR-0013 §5 and the executor start no second match while one is open; SEMANTICS §6.5 and SPEC §6.4 say only "at most once per partition instance", and no check or recorded decision pins the difference. → Q7.
 24. **A failed `select` at completion has no rule.** SEMANTICS §10 speaks of an event that is dropped; a completion by timer has none. → Q6; it decides S1's shape.
 
+## 0a. What the independent review of 2026-12-28 changed
+
+The review ran in three steps (the market for the feature, the feature, the design), each side working alone before comparing. Every finding below was reproduced on the reference executor or read in the code by both sides. The design note has the detail; "D" is its part.
+
+1. **Example 01's rule matched an agent that sent nothing.** Its second step tests no action: read vault 10:00, read wiki 10:01 → a match at 10:05; with a real send at 10:03 the evidence names the second read. With `action == 'send'` both come out right. → decision 1; example 01 becomes the kill switch K of D3.
+2. **Any approval in the session cancelled the old alert,** whatever it approved, and also after the send. → decisions 1 and 2; the timed rule T keeps that behaviour as a test rule, with `approvedAction == 'send'`.
+3. **The old rule answered after the data had left:** stamped five minutes after the read, delivered once the rule's clock had passed that. → decision 2: the kill switch has no absence and is stamped at the send; the timed absence is shown by example 11.
+4. **`once` raised a second alert.** With decision 4 of 2026-12-27 (a second match may start while the first is open), A₁ 0, B₁ 1, A₂ 2, B₂ 3 with an absence of 5 gives alerts at 5 and at 7 unless the first success releases every match. → D1 E3, T1; cases F8 to F12.
+5. **A match that completes on its last event kept its `Discard` timer,** and would have looked like a waiting match to `CheckTimers`. → D1 E2: ready is a state of one call.
+6. **A group of timers must be walked to its end** under `every`: two starts at one instant with one step each give two alerts. → D1 T1; case R5.
+7. **One program per shard could still share condition objects,** and `pattern.New` could fail where no error can be returned. → D2 §3: `compile` returns the `Config` and checks it; each body compiles its own.
+8. **The output had no row of its own.** Today's row ignores the slot (`internal/plan/body.go:145`). → D2 §5.1.
+9. **`plan` cannot name `clock.Completion`** through the alias of S3. → D2 §2: the pattern package takes the fired timers and checks the kind.
+10. **The writer has no place for a step's name,** and recording has a private path. → D2 §6.
+11. **A one-stream pattern without an absence passes today's `idle after` check** (`internal/validate/graph.go:285-298`) and would hold its last event until the next one. → decision 3.
+12. **Two timers per key (P5's alternative) would still allocate:** a fired timer is deleted from the key's map (`internal/clock/rule.go:300`). → one timer per match and the reuse in the clock stay; P5 is closed.
+13. **Building n open matches costs about n²/2 visits,** and a limit on matches does not bound the release buffer. → decision 4; D6.
+14. **The Python reference disagrees with the design in three places** (the `once` start, the release at the first success, the one-step completion): it changes first, each change shown red (item 4a).
+15. **Outside the engine:** the product documents named no close neighbour (AgentCore temporal policies and Dogwood, Pipelock); S5.1's owner check promised "about one minute". → decision 6, annotated in place.
+
 ## 1. Routine, shape, waves
 
-**Full loop**: pattern matching is on the list in [§5](00-sprint-model.md#5-choosing-the-routine-at-the-plan-check). Two sprints (Q1), one design note, one panel, both in part 1.
+**Full loop**: pattern matching is on the list in [§5](00-sprint-model.md#5-choosing-the-routine-at-the-plan-check). One design note, [s4-1-design.md](s4-1-design.md), and one blind panel, both before part 2's code. Three sprints are proposed (Q9); the owner decided on two on 2026-12-27, when the size was 16.5.
 
-**S4.1-1 — the kill switch fires** (12.75 points; ≤ 2 agents per wave):
-- **W0, coordinator:** `internal/pattern` created empty with its doc comment; the stubs of S1 and S5 (the new methods on all four scopes and three rows) and S3's alias; after G1 the annotations of ADR-0011 (`chain` is JSON text; `Row` grows) and ADR-0013 (§1 one program per rule **and shard**, §2, §5), and the SEMANTICS and SPEC texts of Q2–Q4, Q6 and Q7.
-- **W1:** lane A (core) + lane B (writer move, `chain`, `text_invisibles`).
-- **W2:** lane C (plan wiring, refusals) + lane Q (the executor's corrections, the §6 table and its fixtures, 01 and 08's expects derived before the engine runs).
-- **W3:** live = replay on two shards under `-race` (lane Q), lane A or C, whichever the reds point at, + the blind break-it. Then the fix round.
+**S4.1-1 — the seams and the evidence** (4.75 points; ≤ 2 agents per wave). No pattern rule runs: plan still refuses every pattern body. Refactors with unchanged golden bytes and benchmarks, the validator's one new refusal, the corrected reference, and `chain` at expression level.
+- **W0, coordinator:** the new methods of `Row` and `Scope` as stubs on every implementer, so the tree compiles while the lanes work.
+- **W1:** lane B (the writer's move and its two new entry points, then `chain`) + lane C (the emission stage as a type; a key per input stream).
+- **W2:** lane V (E-IDLE-001; `text_invisibles`) + lane Q (the reference executor's corrections and the named Python checks).
+- **Beside the waves, read-only:** the blind three-reviewer panel on the design note, then the design review and G1. Nothing of part 2 is coded before G1.
 
-**S4.1-2 — fast, and in the whole-engine nets** (3.75 points; lighter routine, no new semantics; the freelist and the timer reuse get a blind review of their own): one wave, lane D (11 ports, two-stream keys, survey findings) + lane E (freelist, timer reuse, pins, metric, generated logs, the flood measurement). Part 1's fixtures and its live = replay test are the net under the reuse.
+**S4.1-2 — the kill switch fires** (12.25 points):
+- **W0, coordinator:** `internal/pattern` created empty with its doc comment; the stub of `Check`, `New`, `Program` and `State`; S3's alias; the annotations of ADR-0011 and ADR-0013, and the SEMANTICS and SPEC texts of the decisions of both days.
+- **W1:** lane A (the core) + lane Q (the test material derived before the engine runs: example 01 as the kill switch, the timed rule, the registry).
+- **W2:** lane C (plan wiring, the refusals, failed outputs counted) + lane Q (the state, failure, order, table-copy and isolation tests).
+- **W3:** live = replay on 1 and 4 shards under `-race` (lane Q) + the blind break-it. Then the fix round.
 
-**Pull requests** (owner, 2026-12-27: small and early, never one large one at the end; each is green and mergeable on its own and is offered for merge when it is ready; heavy suites run in CI). Until PR 8 the engine still refuses every pattern rule, so nothing half-built can run.
+**S4.1-3 — the second example, the ported checks, speed and the measurements** (7.25 points; lighter routine for the examples and the ports, a blind review of the reuse commits): lane D (examples 11 and 12, the 25 ports, worked example 4, the survey findings) + lane E (reuse of matches and of timers with their pins, the count of open matches, the generated logs, the measurements of D6). It ends with the owner's choice on capacity (decision 4 of 2026-12-28).
 
-| # | S4.1-1 | Needs |
-|---|---|---|
-| 1 | this plan, the owner's answers, the backlog row, the rule on small pull requests | — |
-| 2 | the canonical event writer moves to `internal/event` (no behaviour change) | — |
-| 3 | `text_invisibles` reads its own step's event (Y1–Y3) | — |
-| 4 | the emission stage as a type, and a key per input stream, in `plan` (no behaviour change for plain rules) | — |
-| 5 | the design note after the blind panel; SEMANTICS, SPEC and the ADRs; the executor's corrections and the 13 named Python checks | the panel |
-| 6 | the refusals at deploy: a condition on a step that may not have happened yet, `chain` out of order | 5 |
-| 7 | `chain`, then the core in `internal/pattern` with its own tests: steps and skip; absences, completions and `once` (two pull requests if the first passes about 600 lines) | 2, 5 |
-| 8 | **patterns on:** plan wiring, the marker and the record, 01 and 08, the not-built list, the §6 table, live = replay on 1 and 4 shards. The blind break-it reads this branch before it is merged | 3, 4, 6, 7 |
-| 9 | the 14 ports and the generated fixtures; the break-it's fixes that are left; the close-out | 8 |
+**Pull requests** (owner, 2026-12-27: small and early, never one large one at the end; each is green and mergeable on its own). Until the pull request that switches patterns on, the engine refuses every pattern rule, so nothing half-built can run.
 
-S4.1-2 has four: the 11 ports and worked example 4 · the freelist and the timer reuse with their pins · the metric, the generated logs and the flood measurement · the survey findings and the close-out.
+| # | Part | Pull request | Needs |
+|---|---|---|---|
+| 1 | 1 | this plan, the owner's answers of both days, the design note's draft, the backlog rows, the corrected document lines | — |
+| 2 | 1 | the canonical event writer moves to `internal/event`, with `AppendRecordingEvent` and `AppendCapture` (the move first, bytes equal; then the new entry point with its own bytes) | — |
+| 3 | 1 | `Row.Event`, `Scope.Schema`, `Scope.Bare`; `text_invisibles` reads its own step's event (Y1 to Y3) | — |
+| 4 | 1 | the emission stage as a type, and a key per input stream, in `plan` (no behaviour change for plain rules) | — |
+| 5 | 1 | E-IDLE-001 for every pattern rule: the validator, errors.md, SPEC §4.2, SEMANTICS, an invalid example, the pinned counts | — |
+| 6 | 1 | the reference executor's corrections and the named Python checks | — |
+| 7 | 1 | `chain` at expression level | 2, 3 |
+| 8 | 1 | the design note after the blind panel; the ADRs' annotations; the close-out of part 1 | the panel |
+| 9 | 2 | the refusals at deploy: E-PAT-007, E-PAT-008 | 8 |
+| 10 | 2 | the core in `internal/pattern` with its own tests: steps, the skip and the start; then absences, completions, `once` and the timers (two pull requests if the first passes about 600 lines) | 8 |
+| 11 | 2 | **patterns on:** plan wiring, failed outputs in the public statistics, the marker and the record, example 01 as the kill switch, the timed rule, the not-built list, the registry, the state and order tests, live = replay. The blind break-it reads this branch before it is merged | 9, 10 |
+| 12 | 2 | the break-it's fixes that are left; the close-out of part 2 | 11 |
 
-*Where more agents help:* the panel (three at once, read-only), the reviews of this draft (two), the break-it (two or three angles). Not in the build: every lane waits on lane A's core, and more hands would split one state machine between owners.
+S4.1-3 has five: examples 11 and 12 · the 25 ports and worked example 4 · the reuse of matches and timers with their pins · the count, the generated logs and the measurements · the survey findings and the close-out.
 
-*Changes from the card:* the split; items 3b, 3c, 7 and 8 added; 25 ports and their home; line 4 proven by Go tests, in part 2.
+**The marker and the not-built list.** An entry of `conformance/notbuilt.json` names a row of the sprint plan and expires when `gate/current-sprint` reaches any part of that row (`gate/runner/notbuilt.py:4-6`). Examples 01 and 08 and `torture/comments` name the row S4.1 and deploy only with pull request 11. So, with three parts: the sprint plan prints S4.1-1, S4.1-2 and S4.1-3 as rows of their own, `gate/sprints.json` follows, and those three entries move from S4.1 to S4.1-2, in the commit that opens part 1's record. The LAW Δ block shows the move; it is part of Q9, since the card said the cure is the engine and never a relabel. With two parts as decided on 2026-12-27, nothing is relabelled and the marker moves with pull request 11, as draft 2 had it.
+
+*Where more agents help:* the panel (three at once, read-only), the reviews of this draft (two), the break-it (two or three angles). Not in the build of part 2: every lane waits on lane A's core.
+
+*Changes from the card:* the split; the examples (decisions 1 and 2 of 2026-12-28); items 2a's entry points, 3b, 3c's public count, 3e, 4a, 5b, 5c, 5d, 7 and 8 added; 25 ports and their home; line 4 proven by Go tests, in part 3.
 
 ## 2. Seams — signatures and stubs
+
+> **Superseded in part (draft 3).** The signatures below are draft 2's. [The design note](s4-1-design.md), parts 1 and 2, replaces S1 (the program: `Check` and `New`, `OnTimers` in place of `OnCompletion`, the counters, ready as a state, `once`), adds to S2 (the output's own row, the body's fields), keeps S3 (the alias, with no kind named in `plan`), keeps S4 with a fixed order of copy, remove and clear, extends S5 (one writer with three entry points), and keeps S6. Its table "Changes from the Plan's §2" names each difference and its reason. A builder reads the design note.
 
 **S1 — the pattern program (lane A → lane C).** Imports event, clock, expr, metrics.
 ```go
@@ -217,9 +260,26 @@ The plain body's benchmark must not lose 5 % (ground rule 13a).
 | `chain` | `internal/expr` | the descriptor (`registry.go:122`) and the placeholder (`expr.go:293`) |
 | model → `Config`, keys per input, projection, refusal of groups | `internal/plan` | `Build`'s `rule()` and `key()` (`plan.go:194`, `:226`), `project`, the emission stage |
 | a condition on a step not matched yet; `chain` out of order | `internal/validate` | `scope.at` (`scope.go:42`), the filter walk (`exprs.go:22`) |
-| the partial high-water mark (part 2) | `internal/plan` → `internal/runtime` | `Stats`, `statsAck` (`runtime/stats.go:60`) |
+| the partial high-water mark (part 3) | `internal/plan` → `internal/runtime` | `Stats`, `statsAck` (`runtime/stats.go:60`) |
+| *(draft 3)* `idle after` required of every pattern rule | `internal/validate` | `timerReason` (`graph.go:285-298`) |
+| *(draft 3)* failed outputs counted | `internal/plan` → `internal/runtime` → the root package | `plan.Stats` (`plan.go:66-70`), `statsAck` (`runtime/stats.go:71`), `runtime/sync.go:148`, `RuleStats` (`stats.go:17`, `:48`) |
+| *(draft 3)* the output's row over the captures; `compile` with the check | `internal/plan` | new `pattern.go`; the plain body's `compile` is the model (`body.go:87-111`) |
 
 ## 4. Ownership — one owner per file per wave
+
+*Draft 3: the lanes by part. A file has one owner per wave; the table below it is draft 2's and still names each lane's files, with these changes.*
+
+| Part | Lane | Owns, in addition to or in place of the table below |
+|---|---|---|
+| 1 | **B** | `internal/event/encode.go` (new) with its tests; `internal/playback/encode.go` and `recorder.go` (callers only); then `internal/expr/chain.go` (new), `registry.go` |
+| 1 | **C** | `internal/plan/body.go` (the emission stage as a type), `plan.go` (a key per input) and their tests |
+| 1 | **V** | `internal/validate/graph.go` and its tests; `docs/language/errors.md`, `SPEC.md` §4.2, `SEMANTICS.md`'s idleness paragraph, one new file under `docs/language/invalid/`; `internal/expr/expr.go` (`invisibles`) and the `Bare` methods |
+| 1 | **Q** | `docs/language/checks/executor.py`, `test_semantics.py` |
+| 2 | **A** | `internal/pattern/**` |
+| 2 | **C** | `internal/plan/pattern.go` (new) and tests; `internal/validate/scope.go`, `exprs.go`, `catalog.go` (E-PAT-007, E-PAT-008); `internal/runtime/stats.go`, `sync.go`, the root `stats.go` and `api/` goldens (failed outputs); `internal/playback/verdict.go`, `expect.go` (the wording); `conformance/notbuilt.json` |
+| 2 | **Q** | `docs/language/examples/01-agent-kill-switch.cep`; `internal/playback/testdata/timed-approval.cep` (new); `internal/playback/pattern_cases_test.go` (the one registry); the state and order tests in `internal/pattern`, `internal/plan` and `internal/playback`; baselines; `equivalence_test.go` |
+| 3 | **D** | `docs/language/examples/11-overdue-ack.cep`, `12-destination-policy.cep` (new) and the counts they move (`internal/validate/corpus_test.go:16-20`, `internal/parser/corpus_helpers_test.go:8-11`, `internal/playback/baseline_test.go:37-40`); `internal/playback/semantics_patterns_test.go` (the 25 ports) |
+| 3 | **E** | as below |
 
 | Lane | Owns |
 |---|---|
@@ -232,6 +292,8 @@ The plain body's benchmark must not lose 5 % (ground rule 13a).
 | **Coordinator** | `gate/current-sprint` and `gate/sprints.json` (PR 8); `gate/tripwire.json` (part 1: `drained_pending` for 01 and 08; part 2: `partial-count`) and with it `gate/nets.json`, whose net G2-98 searches for the old text; `internal/partition/partition.go`'s one line; SPEC, SEMANTICS, the ADRs, the sprint docs; the empty package before W1 |
 
 ## 5. Design notes and the panel (before code)
+
+*Draft 3: the note exists as a draft, [s4-1-design.md](s4-1-design.md); the panel reads it, blind, with the sources. Of the questions below, the design answers P1 (every waiting match takes the event; its case D1), P3 (the order E0 to E5), P4 (on the event or by timer, with the order test between keys), P5 (one timer per match stays: two per key would still allocate, §0a.12), P8 (captures are lent and cleared; a panic resets the key) and P9 (which table copy an output reads). The panel attacks those answers. P2, P6 and P10 stay open questions for it; P6's measurement is the design's part 6.*
 
 One note, `s4-1-design.md`, by the coordinator from §2 and §6. **Blind panel of three:** (1) a breaker who re-implements the matcher in Python from SEMANTICS and SPEC only, without reading the executor or this draft, and compares outputs on §6 and on random logs; (2) a challenger for the state of the art; (3) an architect who runs a pre-mortem and a red-team pass. S5's writer move and S6 are refactors and need not wait for the panel; S1 and the semantics of Q2–Q4, Q6 and Q7 do.
 
@@ -267,6 +329,8 @@ Unless said otherwise: 01's shape, key = agent, `within 5 min`, `for 5 min`, `ev
 **From the architecture review.** (W1) A(x1) 10:00, A(x2) 10:01, then B(x2) and B(x1) at 10:02, `b.x == a.x` → (A2, B(x2)): the first event in order completes its match, and the skip drops A1. (Y1) `-> b = B[text_invisibles]`, only b flagged → match; (Y2) only a flagged → none; (Y3) `and not N[text_invisibles]`, only a flagged → the match stands (Y1–Y3 derived).
 **X3, completed:** a panic loses every match in progress of that key, and only of that key: another agent's match on the same shard still fires.
 
+**From the independent review (draft 3).** The design's part 1 §11 and part 5 §1 add F8 to F12 (`once`: one alert whatever is still waiting; a failed output does not use it up; a second match may start) and R1 to R6 (a suppressed output is a completed match; a failed output releases one match and the next is offered; a timer group is walked to its end; the output is made before the rate limit sees it). Its part 4 adds 52 traces for the kill switch (K01 to K24), the destination-only variant, the overdue acknowledgment (M01 to M11) and the timed rule (T01 to T15), each derived by hand twice, and ten cases of clock progress and of validation (L1 to L10). **Every row above that says "01's shape" runs on the timed rule** (`internal/playback/testdata/timed-approval.cep`), and every approval in it carries `approvedAction: 'send'`; without it no approval defeats. F2 and F3 give (A₂, B), by decision 4 of 2026-12-27. All rows live in one registry with one pinned count (§7.1, line 2a).
+
 *Which rows become named Python checks:* D1, E7, M1, M2, C2, F2, J2, E4, F4, V2, V3, V4 and V5, each shown red with the rule it guards changed. With them the harness catches all 15 of QA's wrong executors (3 today). A2–A4, B1, E1–E3 and F1 repeat ported checks and are kept once.
 
 ## 7. Test plan per lane (the rig proves the line)
@@ -275,15 +339,29 @@ Unless said otherwise: 01's shape, key = agent, `within 5 min`, `for 5 min`, `ev
 
 | Lane | Acceptance → rig, and how it goes red |
 |---|---|
-| Q, C | **1.** 01's expects: fire at 10:05 with the full `evidence`; the defeat; two sessions (V1: 10:06, s1 only) → **conformance runner** (`TestCorpus`), and the T4 `notbuilt` row, which stays red until 01 deploys. Red first: against the stub nothing fires. Plants: absence end `<` for `≤`; approvals ignored; the session ignored; captures in arrival order, on a log that lists the egress before the read. |
+| Q, C | **1.** *(draft 3: 01 is the kill switch of the design's part 3. Its expects: fire stamped at the send, 10:03, with the full `evidence`; a send with a grant → nothing; two reads and no send → nothing; two sessions → one alert (K12). The timed rule's V1 is a row of the registry.)* 01's expects: fire at 10:05 with the full `evidence`; the defeat; two sessions (V1: 10:06, s1 only) → **conformance runner** (`TestCorpus`), and the T4 `notbuilt` row, which stays red until 01 deploys. Red first: against the stub nothing fires. Plants: absence end `<` for `≤`; approvals ignored; the session ignored; captures in arrival order, on a log that lists the egress before the read. |
 | Q, C | **2.** 08's expects: N3's fire path and near miss → **conformance runner**. Plant: the step filter ignored. |
-| Q | **2a.** Every row of §6 passes in Go → **`internal/playback/pattern_cases_test.go`**, one table with its row count pinned; each row has its rule, its log and its outcome. The rows that show the skip (C2, C3, I1, K3) run on 01 without `output first`, which would hide a second alert. A row that expects nothing runs with its control, the same log without the defeater, which must fire: the stub alone cannot turn it red. |
-| Q, D | **3.** *(reworded)* the 25 checks of §7.2 pass in Go → **`internal/playback/semantics_patterns_test.go`** through the driver, one named subtest each; the test pins the count: 14 in part 1, 25 in part 2. |
-| E | **4.** *(part 2)* Spawning allocates nothing once a key is warm → **`testing.AllocsPerRun` pins in the `unit` row** (the mechanism ADR-0010's `allocgate` names): spawn + expire, spawn + defeat, spawn + skip, on one key; a key's first match is counted with its birth. In `internal/pattern`, and through the body in `internal/plan`. Red today by construction (§0.6). A double release panics. |
-| C | **5.** *(item 6)* `partition.Rule.CheckTimers` after every step of the operator tests in `internal/plan` (`pattern` may not import `partition`): the pending timers equal those `State.Timers` derives, and the test asserts it saw a pending completion and a pending discard. Plant: one missed `Cancel`. |
+| Q | **2a.** *(draft 3: one registry for this plan's §6 rows, the design's traces and its `once` and failed-output cases, with namespaces `plan/`, `examples/` and `restart/`, one pinned count and a pinned set of ids.)* Every row of §6 passes in Go → **`internal/playback/pattern_cases_test.go`**, one table with its row count pinned; each row has its rule, its log and its outcome. The rows that show the skip (C2, C3, I1, K3) run on 01 without `output first`, which would hide a second alert. A row that expects nothing runs with its control, the same log without the defeater, which must fire: the stub alone cannot turn it red. |
+| Q, D | **3.** *(reworded; draft 3: all 25 in part 3, as one unit)* the 25 checks of §7.2 pass in Go → **`internal/playback/semantics_patterns_test.go`** through the driver, one named subtest each; the test pins the count: 25. |
+| E | **4.** *(part 3)* Spawning allocates nothing once a key is warm → **`testing.AllocsPerRun` pins in the `unit` row** (the mechanism ADR-0010's `allocgate` names): spawn + expire, spawn + defeat, spawn + skip, on one key; a key's first match is counted with its birth. In `internal/pattern`, and through the body in `internal/plan`. Red today by construction (§0.6). A double release panics. |
+| C | **5.** *(item 5b; draft 3: after each completed outside operation, never in the middle of a callback, where the clock has taken a group off its list)* `partition.Rule.CheckTimers` after every step of the operator tests in `internal/plan` (`pattern` may not import `partition`): the pending timers equal those `State.Timers` derives, and the test asserts it saw a pending completion and a pending discard. Plant: one missed `Cancel`. |
 | Q | **6.** The engine equals the corrected executor on generated logs → fixtures written by `gen_oracle.py` before the engine runs, compared per key; floors above 0 for fired by timer, fired on the event, defeated, skipped, expired, construct-late. The independent brute-force matcher and the metamorphic suite stay in S4.2, written by another agent, as its card says. |
-| Q | **7.** Live equals replay with the kill switch's shape over two streams, on 1 and 4 shards, compared per key, under `-race` → **`TestLiveEqualsReplay`**. Plant: one program shared by two shards (built in `Build`, not in `NewBody`). |
-| E | **8.** *(part 2)* `partial-count` for 01 and 08 on generated logs that span enough time (01 needs 420 s; a log spans under 400 s today), with few sessions, the rules' own literals and line 6's floors; the advisory ceiling is set from a measured run. Plant: one missed discard goes over it. |
+| Q | **7.** *(draft 3: with the kill switch, which has one input, **and** the timed rule, which keeps two inputs and a timed absence in the live proof; the runs that end with `Stop` are S4.2's.)* Live equals replay with the kill switch's shape over two streams, on 1 and 4 shards, compared per key, under `-race` → **`TestLiveEqualsReplay`**. Plant: one program shared by two shards (built in `Build`, not in `NewBody`). |
+| E | **8.** *(part 3)* `partial-count` for 01 and 08 on generated logs that span enough time (01 needs 420 s; a log spans under 400 s today), with few sessions, the rules' own literals and line 6's floors; the advisory ceiling is set from a measured run. Plant: one missed discard goes over it. |
+
+**Lines added by draft 3** (each test and the change that makes it fail are in the design's part 5):
+
+| Lane | Acceptance → rig |
+|---|---|
+| V | **9.** *(part 1)* A pattern rule that reads a stream with no `idle after` is refused with E-IDLE-001: a one-step pattern, a sequence, one with an absence, one with two streams; one report per stream; a plain rule is still accepted → `internal/validate`'s tests and one file under `docs/language/invalid/`. Red first: today's validator accepts the one-stream sequence. |
+| B | **10.** *(part 1)* The writer's move changes no byte and no error: the existing byte, allocation and refusal tests pass unchanged, then `AppendCapture` writes an entry with the step's name between `batch` and `stream` → `internal/event`'s and playback's tests. |
+| Q | **11.** *(part 1)* The reference gives F8, F9, F10, F12, R5 and the order control as the design derives them → `docs/language/checks/test_semantics.py`, each new check red against today's executor. |
+| A, Q | **12.** *(part 2)* The invariants I1 to I5 of the design's part 1 hold at every return → `TestPatternLiveOrder`, `TestPatternDerivedTimers`, `TestPatternOnceState`, `TestPatternCaptureLifetime`. |
+| C, Q | **13.** *(part 2)* A failed condition and a failed output affect one match and are counted in their own units; a failed output shows as `FailedOutputs` in a rule's public statistics → `TestPatternFailureIsolation`, the registry's R2 to R6, the `api/` golden. |
+| C, Q | **14.** *(part 2)* Two bodies from one `Build` share nothing; an invalid configuration, a `select` that cannot compile and a group are refused by `Build` → `TestPatternBodyIsolation`, `TestPatternBuild`. |
+| Q | **15.** *(part 2)* Order between keys and the table copy an output reads are as the design states → `TestPatternKeyOrder`, `TestPatternSnapshotAtCompletion`. |
+| D | **16.** *(part 3)* Examples 11 and 12 deploy and their expects pass → the conformance runner; the corpus counts move with them. |
+| E | **17.** *(part 3)* The measurements C1 to C9 of the design's part 6 are in the record, each with its end state and operation counts checked → the benchmarks; then the owner's choice (decision 4 of 2026-12-28). |
 
 ### 7.2 The harness checks, by name
 
@@ -322,9 +400,14 @@ In the directories touched, 21 of the 106 are open. **Taken, all size S (9):** G
 6. **The evidence shape changed after users read it.** *Mitigation:* Q4 before code; the text is in SPEC and in 01's expect.
 7. **The timer reuse broke the clock.** *Mitigation:* it waits for part 2, under part 1's nets, in its own commit; the trial copy passed the four suites above it; the clock's own suite has to pass whole with the one helper changed.
 
-**Order:** W0 → the panel and G1 → W1 → W2 → W3 → part 2. What drives it: Q6 and Q7 decide S1, so they are answered before the panel; lanes C and Q need S1's shape, not its code; `chain` has to land before 01 and 08 can leave the not-built list.
+8. *(draft 3)* **The test material was derived from a reference that is wrong in three places.** *Mitigation:* the expected results were derived by hand, twice and separately, before any run; the reference is corrected first, each correction shown red (item 4a); a reference result never updates an expected value.
+9. *(draft 3)* **The kill switch trusts a field the gateway sets.** A wrong `hasSendGrant` is outside what the engine can see. *Mitigation:* the field is required, a record without it is refused and counted (decision 9 of 2026-12-28), and the example says what the producer must guarantee.
+
+**Order:** W0 → the panel and G1 → W1 → W2 → W3 → part 2. *(Draft 3: part 1's refactors and its refusal run beside the panel; nothing of part 2 is coded before G1.)* What drives it: Q6 and Q7 decide S1, so they are answered before the panel; lanes C and Q need S1's shape, not its code; `chain` has to land before 01 and 08 can leave the not-built list.
 
 ## 9. Lane briefs (skeletons; the coordinator adds paths, worktree and the report file)
+
+*Draft 3: each brief is written from the design note's part for its lane (matching: part 1; seams: part 2; examples and traces: parts 3 and 4; tests: part 5; measurements: part 6), quoting the decided values it relies on. The skeletons below keep their common part and their order; where a skeleton and the design differ, the brief follows the design.*
 
 **Common to all:** your own worktree and branch; the pinned toolchain first (Go 1.27.5); write only to your owned files (§4); commit early; never push or merge; run the graph's impact query before you edit a function; tests on the real code (never a mirror); a breaker's red test is committed; comments say what the code does, without ids or dates; no tool attribution anywhere; never call anything an owner decision unless the owner made it; no open-ended shells; "done" = T2 `make check` exit 0 (read the `exit:` line) plus your verifiers; report to the session scratchpad, `s4-1/lane-<n>-report.md`, and your final message gives the commits, the measurements and the open items.
 
@@ -375,6 +458,35 @@ In the directories touched, 21 of the 106 are open. **Taken, all size S (9):** G
 | Q14 | QA | should-fix | a gate net breaks with the ceiling | fixed: §4, the coordinator |
 | Q15–Q17 | QA | later | H3, the plant's log, X3 | fixed: §6, line 1 |
 
+**The independent review, 2026-12-28.** A second reviewer, working alone from the public sources and then from the documents and the code, reviewed the feature and the design; the coordinator checked each finding at its source before accepting it. Ranks are the reviewer's.
+
+| # | Severity | Finding | Disposition |
+|---|---|---|---|
+| R1 | blocker | example 01's second step tests no action: an agent that sent nothing matches, and the evidence can name the wrong event | fixed in the plan: decision 1; item 5a; the design's part 3 (K) and K02, K03 |
+| R2 | blocker | any approval in the session cancels, whatever it approves, also after the send | fixed: decisions 1, 2, 9, 10; the timed rule kept as a test rule |
+| R3 | blocker | `once`: a second waiting match alerts after the first success | fixed: the design's part 1, E3 and T1; F8 to F12 |
+| R4 | blocker | a ready match keeps its `Discard` | fixed: part 1, E2, I2 |
+| R5 | blocker | a timer group is not walked past an accepted completion | fixed: part 1, T1; R5 |
+| R6 | blocker | one program per shard can share condition objects; `New` cannot fail in `NewBody` | fixed: part 2 §3 |
+| R7 | blocker | the output has no row over the captures | fixed: part 2 §5.1 |
+| R8 | blocker for timely live output | a one-stream pattern without an absence needs no `idle after` today | fixed: decision 3; item 3e |
+| R9 | blocker for part 3 | a timer pool that clears on removal loses the callback's values | fixed: part 2 §8 |
+| R10 | should-fix | the alias does not carry `Completion` into `plan` | fixed: part 2 §2 |
+| R11 | should-fix | the writer has no step and recording has a private path | fixed: part 2 §6; item 2a |
+| R12 | should-fix | no capacity contract; the build-up is quadratic; the release buffer is unbounded | decision 4; the design's part 6; item 10 |
+| R13 | should-fix | counters without units; `Errored` would mix events and matches | fixed: decision 8; part 1 §7, part 2 §9 |
+| R14 | should-fix | order between keys, and the table copy an output reads, are untested | fixed: lines 15; part 5 §3 |
+| R15 | should-fix | changing the flagship can remove the only live test with two inputs | fixed: line 7 keeps the timed rule |
+| R16 | should-fix | a silent source reads as "nobody approved" | the disable hangs on a rule with no absence (decision 2); the alert's wording; the rest to the backlog (decision 7) |
+| R17 | should-fix | S5.1's owner check promises one minute | fixed: decision 6, annotated on the card |
+| R18 | later | two timers per key | rejected: a fired timer is forgotten by the clock, so it would still allocate (§0a.12) |
+
+*Draft 3 itself is read blind by the architect reviewer and the QA agent before it goes to the owner; their findings and dispositions are added below.*
+
+| # | Reviewer | Severity | Finding | Disposition |
+|---|---|---|---|---|
+| | | | *(pending)* | |
+
 ## 11. The owner's answers, and what is open
 
 **Answered, 2026-12-27** ([the decisions](decisions.md#owner-decisions-2026-12-27--s41s-plan-check) have the options that were rejected):
@@ -393,19 +505,31 @@ In the directories touched, 21 of the 106 are open. **Taken, all size S (9):** G
   `[{"attrs":{"action":"read","agentId":"a1","destination":null,"resource":"vault","sessionId":"s1","ts":"2026-01-01T10:00:00.000Z"},"step":"read","stream":"AgentActions"}, {"attrs":{…},"step":"egress","stream":"AgentActions"}]`
 - **Q7 — with `once`, a second match may start while the first is open;** the first to complete raises the one alert.
 
-**Open: Q5 — example 08's "almost" case.** The card asks for a case in 08 where two events belong to different sessions. 08 keeps each session apart already, so that cannot happen inside it.
-`10:00 session 1 public read · 10:02 session 1 public write (too early) · 10:03 session 1 private read · 10:04 session 2 public write` → no alert.
-- **A (recommended): 08's "almost" case is the wrong order and another session's write, as above; the "different session" condition is proven in 01,** which watches a whole agent with several sessions. *Pro:* the example stays as published; both things are tested. *Con:* 08 keeps a condition that is always true.
-- **B: 08 watches by agent instead.** *Pro:* its condition then does real work, over three steps. *Con:* the example needs an extra field and shows a different rule.
+**Answered, 2026-12-28** ([the decisions](decisions.md#owner-decisions-2026-12-28--s41s-plan-after-an-independent-review) have the options that were rejected):
+
+- **Q5 — example 08 stays as published** (decision 12): its near-miss is the right events in the wrong order plus another session's write.
+- **Example 01's rule is fixed, and two examples replace the one flagship** (decisions 1, 2): the kill switch stamped at the send; the overdue acknowledgment; the timed behaviour kept as conformance cases.
+- **A pattern rule whose stream has no `idle after` is refused at deploy** (decision 3).
+- **Capacity: measure, then decide, before v0.1.0** (decision 4).
+- **Each fix keeps its test in its own sprint; the parts are re-estimated before they start** (decision 5). This draft is that re-estimate.
+- **Two document lines corrected; four items to the backlog** (decisions 6, 7).
+- **Failed outputs have their own public count; a send without the approval field is refused at intake; the policy lives in the rule; evidence is kept whole** (decisions 8 to 11).
+
+**Open: Q9 — how S4.1 is cut, now that it sizes at 24.25 points and not 16.5.** The limit for one sprint is 13.
+`part 1: writer, chain, keys per input, the idle rule, the corrected reference (4.75) · part 2: the core, the wiring, example 01, its tests, live = replay (12.25) · part 3: examples 11 and 12, the 25 ports, speed, the measurements (7.25)`
+- **A (recommended): three sprints,** as §1 has them. *Pro:* each fits the limit and ends with something proven on its own; the riskiest code (the core) is alone with its tests in part 2. *Con:* one more sprint to open and close; the sprint plan prints three rows and three not-built entries move from the row S4.1 to S4.1-2, which the LAW Δ block shows.
+- **B: two sprints, as decided on 2026-12-27,** with parts 1 and 2 together at 17 points. *Pro:* no relabel, one sprint fewer. *Con:* over the limit of 13 before any growth, and recorded sprints grew 25 to 30 %.
+- If part 2 passes 13 while it is built, the order and table-copy tests (line 15) do **not** move, since they protect its code; the live = replay runs on 4 shards move to part 3 with the owner's consent.
 
 **Open: Q8 — the approval of the plan (G0), with these changes to the card and the records:**
-- *The card:* 25 ported checks, not 18, in `internal/playback/semantics_patterns_test.go`, 14 in part 1; line 4 (no allocation) proven by Go tests in the `unit` row, in part 2; new items 3b (refusals), 3c (`text_invisibles`), 7 (two-stream keys, forwarded from S3.2b-2) and 8 (nine survey findings); line 1's second session is V1.
-- *The marker* moves with PR 8, not with the first commit ([the sprint model](00-sprint-model.md), G0's item 7, says the first).
-- *The records:* ADR-0013 annotated (§1 one program per rule and shard; §2 every waiting match gets the event; §5 by Q7); ADR-0011 (`chain` is JSON text, `Row` grows); SEMANTICS and SPEC by the answers above, with two new error codes, E-PAT-007 and E-PAT-008; the reference executor corrected.
-- *Warnings only:* `drained_pending` for 01 and 08 and, in part 2, `partial-count`, both set from a measured run.
+- *The card:* the examples (01 as the kill switch stamped at the send; 11 and 12 new; the timed rule a test rule); `idle after` required of every pattern rule; 25 ported checks, not 18, in `internal/playback/semantics_patterns_test.go`, in part 3; line 4 (no allocation) proven by Go tests in the `unit` row, in part 3; the items of the sizes table; the acceptance lines 9 to 17 of §7.1.
+- *The marker and the not-built list:* as Q9 is answered (§1).
+- *The records:* ADR-0013 annotated (§1 one program per rule and shard; §2 every waiting match gets the event; §4 `once` releases every match; §5 by decision 4 of 2026-12-27); ADR-0011 (`chain` is JSON text, `Row` grows); SEMANTICS and SPEC by the decisions of both days, with two new error codes, E-PAT-007 and E-PAT-008, and E-IDLE-001 extended; the reference executor corrected; a public field `FailedOutputs`.
+- *Warnings only:* `drained_pending` for 01 and 08 and, in part 3, `partial-count`, both set from a measured run.
 - `and` groups stay refused until S4.2.
 
-**Owner's check additions** (refined from the diff at the end):
-- *By running,* in the repository with the pinned Go first on the path: `go test ./conformance -run 'TestCorpus/01-agent-kill-switch.cep' -v`. Then, in `docs/language/examples/01-agent-kill-switch.cep`, set the second block's approval to `2026-01-01T10:05:00.000Z`: still no alert. Set it to `…10:05:00.001Z`: the test goes red, because the alert now fires. Undo the edit. *(The command runs today and reports "not built until S4.1".)*
-- *By reading:* the `evidence` text in 01's first expect; the two-session block (V1: session 2 is approved, session 1 is not, one alert at 10:06 for session 1); and in the case table C2: when one agent exfiltrates in two overlapping sessions, one alert comes out, for the first.
-- *LAW Δ lines to expect:* `gate/current-sprint`; `conformance/notbuilt.json` (three entries gone, two reworded); new baseline files; 01 and 08; errors.md with two new codes; SPEC and SEMANTICS; in part 2 `gate/tripwire.json`.
+**Owner's check additions** (refined from the diff at the end; draft 3, for part 2):
+- *By running,* in the repository with the pinned Go first on the path: `go test ./conformance -run 'TestCorpus/01-agent-kill-switch.cep' -v`. Then, in `docs/language/examples/01-agent-kill-switch.cep`, in the first block, set the send's `hasSendGrant` to `true`: the test goes red, because the alert no longer fires. Set it back, and change the send's `action` to `'read'`: red again, for the same reason. Undo the edit. *(The command runs today and reports "not built until S4.1".)*
+- *By running,* for the timed rule: the registry's row T05 passes with the approval at `10:05:00.000` (no alert) and T06 with `10:05:00.001` (the alert fires).
+- *By reading:* the `evidence` text in 01's first expect (the read, then the send, each with all its values); the block with two reads and no send (no alert); the block with two sessions (one alert); and in the registry R5: two requests at one instant give two alerts.
+- *LAW Δ lines to expect:* `gate/current-sprint` and `gate/sprints.json`; `conformance/notbuilt.json`; new baseline files; 01 and the new test rule; errors.md with two new codes and E-IDLE-001's wider reach; SPEC and SEMANTICS; the `api/` golden with `FailedOutputs`; in part 3, examples 11 and 12 with the corpus counts, and `gate/tripwire.json`.
