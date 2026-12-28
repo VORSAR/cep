@@ -29,7 +29,7 @@ func pinAllocs(t *testing.T, what string, want float64, f func()) {
 }
 
 // TestAppendValueAllocatesNothing: each kind, and a null, appends into a buffer with room without allocating:
-// strconv's Append functions, appendString and time's AppendFormat write into dst, and an object's text is copied
+// strconv's Append functions, event.AppendString and event.AppendTime write into dst, and an object's text is copied
 // from its string.
 func TestAppendValueAllocatesNothing(t *testing.T) {
 	buf := make([]byte, 0, 128)
@@ -46,14 +46,14 @@ func TestAppendValueAllocatesNothing(t *testing.T) {
 // buffer with room, allocate nothing (every escape is appended byte by byte).
 func TestAppendStringAllocatesNothing(t *testing.T) {
 	buf := make([]byte, 0, 256)
-	pinAllocs(t, "appendString", 0, func() { buf = appendString(buf[:0], hpEscapes) })
+	pinAllocs(t, "event.AppendString", 0, func() { buf = event.AppendString(buf[:0], hpEscapes) })
 	if want := `"plain ascii text with \"quotes\" and \n and \u0001 and é"`; string(buf) != want {
-		t.Errorf("appendString = %s; want %s", buf, want)
+		t.Errorf("event.AppendString = %s; want %s", buf, want)
 	}
 }
 
 // TestAppendEventIntoARoomyBufferAllocatesNothing: S(k string, n int, ts timestamp) with a batch allocates nothing:
-// the name order is sorted in appendEvent's 64-slot stack array, never moved to the heap.
+// the name order is sorted in event.AppendRecordingEvent's 64-slot stack array, never moved to the heap.
 func TestAppendEventIntoARoomyBufferAllocatesNothing(t *testing.T) {
 	s, e := hpSchema(t), hpEvent()
 	buf := make([]byte, 0, 256)

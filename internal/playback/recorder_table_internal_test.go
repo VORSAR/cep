@@ -96,8 +96,9 @@ func TestRecorderTableRefusesAnUnencodableValue(t *testing.T) {
 	err := NewRecorder(&buf, app).Table(0, runtime.TablePut, [][]event.Value{{strValue("a"),
 		{Kind: event.TFloat, F: math.NaN()}}})
 	const want = `playback: recorder: table "F" column "f": a NaN or infinite float is not encodable`
-	if err == nil || err.Error() != want || !errors.Is(err, errNonFinite) {
-		t.Errorf("Table(NaN column) = %v; want %q wrapping errNonFinite", err, want)
+	_, refusal := event.AppendValue(nil, event.Value{Kind: event.TFloat, F: math.NaN()})
+	if err == nil || err.Error() != want || !errors.Is(err, refusal) {
+		t.Errorf("Table(NaN column) = %v; want %q wrapping event.AppendValue's refusal", err, want)
 	}
 	if buf.Len() != 0 {
 		t.Errorf("Table(NaN column) wrote %q; want nothing", buf.String())

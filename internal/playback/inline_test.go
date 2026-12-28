@@ -8,9 +8,9 @@ import (
 	"time"
 )
 
-// TestHotPathHelpersInline pins the compiler's choice to inline the encoder's hot-path helper: the hot path's speed
-// rests on it, and a toolchain whose inliner budget differs could stop inlining one with every other test
-// green. It asks the go command on PATH (the pinned one under the gate) for its inlining decisions on this
+// TestHotPathHelpersInline pins the compiler's choice to inline AppendValue, the forward to event.AppendValue: a value
+// written through it costs no second call, and a toolchain whose inliner budget differs could stop inlining it with
+// every other test green. It asks the go command on PATH (the pinned one under the gate) for its inlining decisions on this
 // package's own files.
 func TestHotPathHelpersInline(t *testing.T) {
 	t.Parallel()
@@ -21,7 +21,7 @@ func TestHotPathHelpersInline(t *testing.T) {
 		t.Fatalf("go build -gcflags=-m .: %v\n%s", err, out)
 	}
 	for _, want := range []struct{ file, name string }{
-		{"encode.go", "appendObject"},
+		{"encode.go", "AppendValue"},
 	} {
 		found, said := false, ""
 		for line := range strings.Lines(string(out)) {

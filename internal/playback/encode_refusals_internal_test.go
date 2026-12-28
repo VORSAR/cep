@@ -38,7 +38,7 @@ func TestAppendValueRefusesAValueOfNoType(t *testing.T) {
 }
 
 // TestAppendEventRefusesAWrongValueCount: an event whose value count is not its schema's attribute count is refused
-// before anything is written (appendEvent's value-count check).
+// before anything is written (event.AppendRecordingEvent's value-count check).
 func TestAppendEventRefusesAWrongValueCount(t *testing.T) {
 	t.Parallel()
 	s := mustSchema(t, "S", event.ArrivalTime, event.Attr{Name: "a", Type: event.TInt}, event.Attr{Name: "b", Type: event.TInt})
@@ -55,7 +55,7 @@ func TestAppendEventRefusesAWrongValueCount(t *testing.T) {
 }
 
 // TestAppendEventOrdersMoreThan64Attributes: past the 64-slot stack array the order slice comes from make
-// (appendEvent's order slice); 65 attributes declared in reverse name order are still written with their keys sorted,
+// (event.AppendRecordingEvent's order slice); 65 attributes declared in reverse name order are still written with their keys sorted,
 // and the one allocation is that slice.
 // Not parallel: testing.AllocsPerRun refuses to run in a parallel test.
 func TestAppendEventOrdersMoreThan64Attributes(t *testing.T) {
@@ -90,7 +90,7 @@ func TestAppendEventOrdersMoreThan64Attributes(t *testing.T) {
 	}
 }
 
-// TestAppendEventLeavesOutTheSkippedAttribute: the operands of appendAttrs' `skip != "" && a.Name == skip` — no
+// TestAppendEventLeavesOutTheSkippedAttribute: the operands of event's `skip != "" && a.Name == skip` — no
 // skip writes every attribute; a skip naming an attribute leaves out exactly that one; a skip naming none of them
 // leaves out nothing.
 func TestAppendEventLeavesOutTheSkippedAttribute(t *testing.T) {
@@ -112,18 +112,22 @@ func TestAppendEventLeavesOutTheSkippedAttribute(t *testing.T) {
 }
 
 // TestAppendEventRefusesAnArrivalTsOutOfRange: on a `time arrival` stream the event's ts is written, so a ts outside
-// the years 0000-9999 is refused, on either side (appendEventTail's range check).
+// the years 0000-9999 is refused, on either side (event.AppendRecordingEvent's range check).
 func TestAppendEventRefusesAnArrivalTsOutOfRange(t *testing.T) {
 	t.Parallel()
 	s := mustSchema(t, "A", event.ArrivalTime, event.Attr{Name: "v", Type: event.TInt})
+	const (
+		first int64 = -62167219200000 // 0000-01-01T00:00:00.000Z
+		last  int64 = 253402300799999 // 9999-12-31T23:59:59.999Z
+	)
 	const want = `playback: stream "A": ts: a timestamp outside the years 0000-9999 is not encodable in RFC 3339`
-	for _, ts := range []int64{minTimestamp - 1, maxTimestamp + 1} {
+	for _, ts := range []int64{first - 1, last + 1} {
 		_, err := appendEvent(nil, s, event.Event{Ts: ts, Values: []event.Value{intValue(1)}}, "")
-		if err == nil || err.Error() != want || !errors.Is(err, errTimeRange) {
+		if err == nil || err.Error() != want || !errors.Is(err, event.ErrTimeRange) {
 			t.Errorf("appendEvent(ts %d) = %v; want %q", ts, err, want)
 		}
 	}
-	for _, ts := range []int64{minTimestamp, maxTimestamp} {
+	for _, ts := range []int64{first, last} {
 		if _, err := appendEvent(nil, s, event.Event{Ts: ts, Values: []event.Value{intValue(1)}}, ""); err != nil {
 			t.Errorf("appendEvent(ts %d) = %v; want nil", ts, err)
 		}

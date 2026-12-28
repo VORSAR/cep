@@ -19,7 +19,7 @@ type hpValueCase struct {
 }
 
 // hpValueCases are AppendValue's fixed inputs, one per kind and a null: the string holds
-// quotes, U+2028 and a malformed byte, so each of appendString's slow branches runs.
+// quotes, U+2028 and a malformed byte, so each of event.AppendString's slow branches runs.
 func hpValueCases() []hpValueCase {
 	return []hpValueCase{
 		{"string", event.Value{Kind: event.TString, Str: "say \"hi\" \xff"}},
@@ -33,10 +33,10 @@ func hpValueCases() []hpValueCase {
 	}
 }
 
-// hpEscapes is appendString's mixed input: plain ASCII, quotes, a short escape, a \u00XX escape and a two-byte rune.
+// hpEscapes is event.AppendString's mixed input: plain ASCII, quotes, a short escape, a \u00XX escape and a two-byte rune.
 const hpEscapes = "plain ascii text with \"quotes\" and \n and \x01 and é"
 
-// hpPlain is appendString's fast path: 64 bytes of ASCII with nothing to escape.
+// hpPlain is event.AppendString's fast path: 64 bytes of ASCII with nothing to escape.
 const hpPlain = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
 
 // hpSchema is S(k string, n int, ts timestamp), timed by ts.
@@ -88,7 +88,7 @@ func BenchmarkAppendStringPlain(b *testing.B) {
 	b.ReportAllocs()
 	buf := make([]byte, 0, 256)
 	for b.Loop() {
-		buf = appendString(buf[:0], hpPlain)
+		buf = event.AppendString(buf[:0], hpPlain)
 	}
 }
 
@@ -96,7 +96,7 @@ func BenchmarkAppendStringEscapes(b *testing.B) {
 	b.ReportAllocs()
 	buf := make([]byte, 0, 256)
 	for b.Loop() {
-		buf = appendString(buf[:0], hpEscapes)
+		buf = event.AppendString(buf[:0], hpEscapes)
 	}
 }
 

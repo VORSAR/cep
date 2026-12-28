@@ -32,7 +32,7 @@ func NewRecorder(w io.Writer, app *plan.App) *Recorder { return &Recorder{w: w, 
 // the recording fails instead.
 func checkRecordableTime(ms int64) error {
 	if !event.TimestampInRange(ms) {
-		return errTimeRange
+		return event.ErrTimeRange
 	}
 	return nil
 }
@@ -54,7 +54,7 @@ func (r *Recorder) Header(start int64) error {
 	}
 	b := r.buf[:0]
 	b = append(b, `{"recording":{"start":`...)
-	b = appendTime(b, start)
+	b = event.AppendTime(b, start)
 	return r.writeLine(append(b, `}}`...))
 }
 
@@ -73,7 +73,7 @@ func (r *Recorder) Event(e *event.Event, arrival int64, payload []byte) error {
 	b = append(b, '{')
 	if s.TimeAttr() != event.ArrivalTime {
 		b = append(b, `"arrival":`...)
-		b = appendTime(b, arrival)
+		b = event.AppendTime(b, arrival)
 		b = append(b, ',')
 	}
 	if payload == nil {
@@ -87,13 +87,13 @@ func (r *Recorder) Event(e *event.Event, arrival int64, payload []byte) error {
 	b = append(b, payload...)
 	if e.BatchID != "" {
 		b = append(b, `,"batch":`...)
-		b = appendString(b, e.BatchID)
+		b = event.AppendString(b, e.BatchID)
 	}
 	b = append(b, `,"stream":`...)
-	b = appendString(b, s.Stream())
+	b = event.AppendString(b, s.Stream())
 	if s.TimeAttr() == event.ArrivalTime {
 		b = append(b, `,"ts":`...)
-		b = appendTime(b, e.Ts)
+		b = event.AppendTime(b, e.Ts)
 	}
 	return r.writeLine(append(b, '}'))
 }
@@ -121,17 +121,17 @@ func (r *Recorder) Rejected(stream int, arrival int64, fault *event.DecodeError)
 	}
 	b := r.buf[:0]
 	b = append(b, `{"arrival":`...)
-	b = appendTime(b, arrival)
+	b = event.AppendTime(b, arrival)
 	b = append(b, `,"rejected":{`...)
 	if fault.Attr != "" && fault.Reason != event.DecodeSyntax {
 		b = append(b, `"attr":`...)
-		b = appendString(b, fault.Attr)
+		b = event.AppendString(b, fault.Attr)
 		b = append(b, ',')
 	}
 	b = append(b, `"reason":`...)
-	b = appendString(b, reason)
+	b = event.AppendString(b, reason)
 	b = append(b, `},"stream":`...)
-	b = appendString(b, r.app.Streams[stream].Schema.Stream())
+	b = event.AppendString(b, r.app.Streams[stream].Schema.Stream())
 	return r.writeLine(append(b, '}'))
 }
 
@@ -142,7 +142,7 @@ func (r *Recorder) Tick(now int64) error {
 	}
 	b := r.buf[:0]
 	b = append(b, `{"tick":`...)
-	b = appendTime(b, now)
+	b = event.AppendTime(b, now)
 	return r.writeLine(append(b, '}'))
 }
 
@@ -176,13 +176,13 @@ func (r *Recorder) tableRows(name, opName string, cols []event.Attr, rows [][]ev
 		}
 		b := r.buf[:0]
 		b = append(b, `{"op":"`...)
-		b = append(b, opName...) // "put" or "delete": nothing to escape, so appendString's quotes are written here
+		b = append(b, opName...) // "put" or "delete": nothing to escape, so the quotes are written here
 		b = append(b, `","row":{`...)
 		for i, a := range cols {
 			if i > 0 {
 				b = append(b, ',')
 			}
-			b = appendString(b, a.Name)
+			b = event.AppendString(b, a.Name)
 			b = append(b, ':')
 			var err error
 			if b, err = AppendValue(b, row[i]); err != nil {
@@ -190,7 +190,7 @@ func (r *Recorder) tableRows(name, opName string, cols []event.Attr, rows [][]ev
 			}
 		}
 		b = append(b, `},"table":`...)
-		b = appendString(b, name)
+		b = event.AppendString(b, name)
 		if err := r.writeLine(append(b, '}')); err != nil {
 			return err
 		}
@@ -209,9 +209,9 @@ func (r *Recorder) BatchEnd(stream int, batch string) error {
 	}
 	b := r.buf[:0]
 	b = append(b, `{"batch_end":`...)
-	b = appendString(b, batch)
+	b = event.AppendString(b, batch)
 	b = append(b, `,"stream":`...)
-	b = appendString(b, r.app.Streams[stream].Schema.Stream())
+	b = event.AppendString(b, r.app.Streams[stream].Schema.Stream())
 	return r.writeLine(append(b, '}'))
 }
 

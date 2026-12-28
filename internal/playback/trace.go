@@ -45,7 +45,7 @@ func (t *Trace) str(key, v string) {
 	t.buf = append(t.buf, ',', '"')
 	t.buf = append(t.buf, key...)
 	t.buf = append(t.buf, '"', ':')
-	t.buf = appendString(t.buf, v)
+	t.buf = event.AppendString(t.buf, v)
 }
 
 func (t *Trace) num(key string, v uint64) {
