@@ -256,8 +256,8 @@ func cyclePath(rules []model.Rule, idx []int) []string {
 	return out
 }
 
-// idle: a stream with a time clause that feeds a timer-holding rule — a pattern with an absence, any window rule,
-// any rule reading two streams or more — declares `idle after` (E-IDLE-001, at its `time`, once per stream).
+// idle: a stream with a time clause that feeds a timer-holding rule — any pattern, any window rule, any rule reading
+// two streams or more — declares `idle after` (E-IDLE-001, at its `time`, once per stream).
 func (c *checker) idle() {
 	reported := map[string]bool{}
 	for _, r := range c.rules() {
@@ -281,7 +281,10 @@ func (c *checker) idle() {
 	}
 }
 
-// timerReason says why rule r, reading streams, holds timers; "" when it holds none.
+// timerReason says why rule r, reading streams, holds timers; "" when it holds none. A pattern holds them even with no
+// absence: its events wait in the rule's clock until the clock has passed them, and only `idle after` moves the clock
+// of a stream that falls quiet, so without it the stream's last event waits for the next one, possibly for ever. A
+// plain rule takes each event as it arrives.
 func timerReason(r *model.Rule, streams []string) string {
 	switch {
 	case r.Body.Kind == model.BodyWindow:
@@ -293,6 +296,8 @@ func timerReason(r *model.Rule, streams []string) string {
 		return e.Kind == model.ElemAbsence
 	}):
 		return "an absence"
+	case r.Body.Kind == model.BodyPattern:
+		return "a pattern"
 	}
 	return ""
 }

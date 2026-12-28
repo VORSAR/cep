@@ -180,14 +180,35 @@ func TestEachConditionOperandDecides(t *testing.T) {
 		{name: "derived_read_twice", rules: "stream D (k string, ts timestamp);\nrule A intent 'x' from S select k insert into D;\n" +
 			"rule B intent 'x' partition by k of D ttl 1 hour from every a = D -> b = D" + patternTail + "a.k insert into Out;\n",
 			want: "E-GRAPH-004"},
-		// idle: no timer; a pattern without an absence; a written zero idle after; two timer rules on one stream.
+		// idle: a plain rule needs none; a pattern does, with an absence or without, of one step or more, over one stream
+		// or two, once per stream; a stream that declares it is accepted, and a written zero is E-DUR-003 alone; two
+		// timer rules on one stream.
 		{name: "plain_over_clock_without_idle", rules: "stream Q (k string, ts timestamp) time ts watermark bounded 1 min;\n" +
 			"rule P intent 'x' from Q select k insert into Out;\n"},
 		{name: "pattern_without_absence", rules: "stream Q (k string, ts timestamp) time ts watermark bounded 1 min;\n" +
+			"rule P intent 'x' partition by k of Q ttl 1 hour from every a = Q -> b = Q" + patternTail + "a.k insert into Out;\n",
+			want: "E-IDLE-001", msg: "Q feeds rule P, which holds timers (a pattern), and declares no `idle after`"},
+		{name: "one_step_pattern", rules: "stream Q (k string, ts timestamp) time ts watermark bounded 1 min;\n" +
+			"rule P intent 'x' partition by k of Q ttl 1 hour from every a = Q" + patternTail + "a.k insert into Out;\n",
+			want: "E-IDLE-001", msg: "Q feeds rule P, which holds timers (a pattern), and declares no `idle after`"},
+		{name: "two_pattern_rules_one_stream", rules: "stream Q (k string, ts timestamp) time ts watermark bounded 1 min;\n" +
+			"stream O2 (k string, ts timestamp);\n" +
+			"rule P intent 'x' partition by k of Q ttl 1 hour from every a = Q -> b = Q" + patternTail + "a.k insert into Out;\n" +
+			"rule V intent 'x' partition by k of Q ttl 1 hour from every a = Q -> b = Q" + patternTail + "a.k insert into O2;\n",
+			want: "E-IDLE-001", msg: "Q feeds rule P, which holds timers (a pattern)"},
+		{name: "pattern_over_a_stream_with_idle", rules: "stream Q (k string, ts timestamp)" + idleTimeClause +
 			"rule P intent 'x' partition by k of Q ttl 1 hour from every a = Q -> b = Q" + patternTail + "a.k insert into Out;\n"},
+		{name: "pattern_idle_after_zero", rules: "stream Q (k string, ts timestamp) time ts watermark bounded 1 min" +
+			" idle after 0 ms;\nrule P intent 'x' partition by k of Q ttl 1 hour from every a = Q -> b = Q" + patternTail +
+			"a.k insert into Out;\n", want: "E-DUR-003"},
+		{name: "pattern_over_two_streams_one_without_idle", rules: "stream Q (k string, ts timestamp)" +
+			" time ts watermark bounded 1 min;\nrule P intent 'x' partition by k of S, k of Q ttl 1 hour" +
+			" from every a = S -> b = Q" + patternTail + "a.k insert into Out;\n", want: "E-IDLE-001",
+			msg: "Q feeds rule P, which holds timers (it reads S and Q), and declares no `idle after`"},
 		{name: "absence_over_one_stream", rules: "stream Q (k string, ts timestamp) time ts watermark bounded 1 min;\n" +
 			"rule P intent 'x' partition by k of Q ttl 1 hour from every a = Q and not Q[k == 'z'] for 1 min" + patternTail +
-			"a.k insert into Out;\n", want: "E-IDLE-001"},
+			"a.k insert into Out;\n", want: "E-IDLE-001",
+			msg: "Q feeds rule P, which holds timers (an absence), and declares no `idle after`"},
 		{name: "idle_after_zero", rules: "stream Q (k string, ts timestamp) time ts watermark bounded 1 min idle after 0 ms;\n" +
 			"rule P intent 'x' partition by k of Q ttl 1 hour from Q window sort(3, k, desc) emit on change late events drop" +
 			" select k insert into Out;\n", want: "E-DUR-003"},
@@ -196,7 +217,8 @@ func TestEachConditionOperandDecides(t *testing.T) {
 			"rule W intent 'x' partition by k of Q ttl 1 hour from Q window sort(3, k, desc) emit on change late events drop" +
 			" select k insert into Out;\n" +
 			"rule V intent 'x' partition by k of Q ttl 1 hour from Q window sort(3, k, desc) emit on change late events drop" +
-			" select k insert into O2;\n", want: "E-IDLE-001"},
+			" select k insert into O2;\n", want: "E-IDLE-001",
+			msg: "Q feeds rule W, which holds timers (a window), and declares no `idle after`"},
 		// names: a sort window over an unknown stream is one finding, not a second for its sort attribute.
 		{name: "sort_window_over_unknown_stream", rules: "rule P intent 'x' partition by k of S ttl 1 hour from Nope" +
 			" window sort(3, k, desc) emit on change late events drop select k insert into Out;\n",
