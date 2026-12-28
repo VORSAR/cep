@@ -1,14 +1,18 @@
 package plan
 
-// The plain body's pieces seen from inside the package: its scope, its state's walk and the saturating add.
+// The plain body's pieces seen from inside the package: its scope, its row, its state's walk, the emission stage and
+// the saturating add.
 
 import (
 	"math"
+	"reflect"
 	"strconv"
 	"testing"
 
 	"github.com/vorsar/cep/internal/event"
 	"github.com/vorsar/cep/internal/model"
+	"github.com/vorsar/cep/internal/partition"
+	"github.com/vorsar/cep/internal/table"
 )
 
 // TestScopeKnowsOnlyTheSourceAndOneColumnTables: a plain body's scope — slot 0 is the
@@ -45,6 +49,35 @@ func TestScopeKnowsOnlyTheSourceAndOneColumnTables(t *testing.T) {
 	}
 }
 
+// TestScopeGivesTheSourceStreamsSchemaAndItsSlotToABareName: an expression that writes a whole event out reads its
+// schema from the scope; a plain body has the source event only, in slot 0, which a bare name reads too.
+func TestScopeGivesTheSourceStreamsSchemaAndItsSlotToABareName(t *testing.T) {
+	t.Parallel()
+	sch, err := event.NewSchema("S", []event.Attr{{Name: "k", Type: event.TString}, {Name: "ts", Type: event.TTimestamp}}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc := &scope{schema: sch, app: &model.App{}}
+	if got := sc.Schema(0); !reflect.DeepEqual(got, sch) {
+		t.Errorf("Schema(0) = %+v; want the source stream's %+v", got, sch)
+	}
+	if slot, ok := sc.Bare(); slot != 0 || !ok {
+		t.Errorf("Bare() = %d, %v; want 0, true (the source event)", slot, ok)
+	}
+}
+
+// TestRowGivesTheWholeSourceEvent: the row's Event is the event the body was handed, every field of it, not only its
+// values: an expression that writes the event out needs its stream, time, batch and flag too.
+func TestRowGivesTheWholeSourceEvent(t *testing.T) {
+	t.Parallel()
+	e := event.Event{StreamID: 3, Ts: 42, Seq: 9, Values: []event.Value{{Kind: event.TString, Str: "a"}, {Kind: event.TTimestamp, T: 42}},
+		Invisibles: true, BatchID: "b1", Tables: table.NewSet(nil).Snapshot()}
+	r := &row{ev: e}
+	if got := r.Event(0); !reflect.DeepEqual(got, e) {
+		t.Errorf("Event(0) = %+v; want the source event %+v", got, e)
+	}
+}
+
 // TestStateWalksItsAnchor: the anchor is per-key state, so the body's OpState yields it when set (ADR-0006
 // §2's snapshot seam) and nothing before.
 func TestStateWalksItsAnchor(t *testing.T) {
@@ -73,5 +106,29 @@ func TestAddSatSaturates(t *testing.T) {
 	}
 	if got := addSat(-3, 10); got != 7 {
 		t.Errorf("addSat(-3, 10) = %d, want 7", got)
+	}
+}
+
+// TestASuppressedOutputAllocatesNothing: the rate limit decides before the output gets its own copy of the values, so
+// an event it holds back costs no allocation; each is counted. Not parallel: AllocsPerRun measures the whole process.
+func TestASuppressedOutputAllocatesNothing(t *testing.T) {
+	app := boApp()
+	app.Rules[2].OutputFirstEvery.Ms = 1000 // Projected
+	p, err := Build(app)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	n := 0
+	b := p.Rules[2].NewBody(func(event.Event) { n++ })
+	in := &partition.Instance{Key: partition.Single(event.Value{Kind: event.TString})}
+	in.Op = b.NewState(in)
+	e := boEvent(boNullInt(), boNullBool())
+	b.OnEvent(in, e)                                                 // emitted: the key's mark is boT0
+	allocs := testing.AllocsPerRun(200, func() { b.OnEvent(in, e) }) // the same time again: a tie, suppressed
+	if allocs != 0 || n != 1 {
+		t.Errorf("%v allocations per suppressed output (want 0), %d emissions (want 1)", allocs, n)
+	}
+	if st := b.(Counted).Stats(); st != (Stats{Suppressed: 201}) {
+		t.Errorf("stats %+v; want 201 suppressed (AllocsPerRun's 200 runs and its warm-up)", st)
 	}
 }
