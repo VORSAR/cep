@@ -57,6 +57,21 @@ def _rule(*steps, for_each=True):
     return PatternSpec(steps=list(steps), within=5 * MIN, key=lambda e: "k", for_each=for_each)
 
 
+def _timed_approval(bound=5 * MIN, for_each=True):
+    """A read, then a send in the same session, and no approval of a send in that session for `bound` from the read;
+    per agent, `within 5 min`."""
+    def same_session(e, caps):
+        return e["session"] == caps["read"]["session"]
+
+    def approves(e, caps):
+        return same_session(e, caps) and e["approved"] == "send"
+
+    return PatternSpec(
+        steps=[Step("read", "Read"), Step("send", "Send", same_session),
+               Step("appr", "Approval", approves, negated=True, bound=bound)],
+        within=5 * MIN, key=lambda e: e["agent"], for_each=for_each)
+
+
 def _found(ms):
     """Each match, in the order they came out, as (the ids of its captured events, its end)."""
     return [([e["id"] for e in m["chain"]], m["match_end"]) for m in ms]
@@ -491,6 +506,146 @@ def _():
     assert _found(ms) == [(["a1"], 1 * MIN)], _found(ms)
     ms, _ = run_pattern(_rule(Step("a", "A")), events)
     assert _found(ms) == [(["a1"], 1 * MIN), (["a2"], 2 * MIN)], _found(ms)
+
+
+@check("6.5 · once and every", "two starts in one millisecond, each waiting out its absence: every gives both, "
+                               "since the skip compares order and not time alone; once gives the first")
+def _():
+    # The first match's last event is A1. A2 is at the same time but ordered after it (2.2).
+    events = [ev("A", 0, id="a1"), ev("A", 0, id="a2")]
+    steps = [Step("a", "A"), Step("h", "H", negated=True, bound=5 * MIN)]
+    ms, _ = run_pattern(_rule(*steps), events)
+    assert _found(ms) == [(["a1"], 5 * MIN), (["a2"], 5 * MIN)], _found(ms)
+    ms, _ = run_pattern(_rule(*steps, for_each=False), events)
+    assert _found(ms) == [(["a1"], 5 * MIN)], _found(ms)
+
+
+def _same_x_as_a(e, caps):
+    return e["x"] == caps["a"]["x"]
+
+
+# A(1), A(2), B, C(2): two matches in progress take the one B; the C fits the second match only.
+_TWO_MATCHES_ONE_B = [ev("A", 0, x=1, id="a1"), ev("A", 1 * MIN, x=2, id="a2"), ev("B", 2 * MIN, id="b"),
+                      ev("C", 3 * MIN, x=2, id="c2")]
+
+
+@check("6.2 · every match", "an event is offered to every match in progress: both take the B, and the C that "
+                            "fits only the later one completes it")
+def _():
+    spec = _rule(Step("a", "A"), Step("b", "B"), Step("c", "C", _same_x_as_a))
+    ms, _ = run_pattern(spec, _TWO_MATCHES_ONE_B)
+    assert _found(ms) == [(["a2", "b", "c2"], 3 * MIN)], _found(ms)
+
+
+@check("6.5 · skip-past-last", "a completed match ends an earlier start that still waits for its last step: the "
+                               "event that would have completed that one gives nothing")
+def _():
+    spec = _rule(Step("a", "A"), Step("b", "B"), Step("c", "C", _same_x_as_a))
+    ms, _ = run_pattern(spec, _TWO_MATCHES_ONE_B + [ev("C", 4 * MIN, x=1, id="c1")])
+    assert _found(ms) == [(["a2", "b", "c2"], 3 * MIN)], _found(ms)
+
+
+@check("6.2 · two roles", "one event is the last step of one match and the start of another: the first is "
+                          "defeated, the second gives the alert")
+def _():
+    # A2 fills match 1 and starts match 2. The N defeats match 1 only. A3 fills match 2, due at 1 + 5 = 6; the
+    # match A3 starts is ended by that alert.
+    spec = _rule(Step("a", "A"), Step("b", "A"), Step("n", "N", _same_x_as_a, negated=True, bound=5 * MIN))
+    ms, _ = run_pattern(spec, [ev("A", 0, x=1, id="a1"), ev("A", 1 * MIN, x=2, id="a2"),
+                               ev("N", 3 * MIN, x=1, id="n"), ev("A", 4 * MIN, x=3, id="a3")])
+    assert _found(ms) == [(["a2", "a3"], 6 * MIN)], _found(ms)
+
+
+@check("6.4 · defeat first", "an event that is both the forbidden event and the next step defeats the match and "
+                             "is not taken by it; a later good one finds nothing")
+def _():
+    spec = _rule(Step("a", "A"), Step("b", "B"),
+                 Step("n", "B", lambda e, caps: e["bad"], negated=True, bound=5 * MIN))
+    a, bad, good = ev("A", 0, id="a"), ev("B", 1 * MIN, bad=True, id="b1"), ev("B", 2 * MIN, bad=False, id="b2")
+    ms, _ = run_pattern(spec, [a, bad, good])
+    assert _found(ms) == [], _found(ms)
+    ms, _ = run_pattern(spec, [a, good])         # without the bad one the good one completes the match
+    assert _found(ms) == [(["a", "b2"], 5 * MIN)], _found(ms)
+
+
+@check("6.4 · two roles", "a second A defeats the match of the first A and starts its own")
+def _():
+    spec = _rule(Step("a", "A"), Step("n", "A", negated=True, bound=5 * MIN))
+    ms, _ = run_pattern(spec, [ev("A", 0, id="a1"), ev("A", 1 * MIN, id="a2")])
+    assert _found(ms) == [(["a2"], 6 * MIN)], _found(ms)
+
+
+@check("6.4 · two roles", "an event that defeats one match is still the next step of another")
+def _():
+    # The B carries A1's x: it defeats match 1 and is match 2's second step.
+    spec = _rule(Step("a", "A"), Step("b", "B"), Step("n", "B", _same_x_as_a, negated=True, bound=5 * MIN))
+    ms, _ = run_pattern(spec, [ev("A", 0, x=1, id="a1"), ev("A", 1 * MIN, x=2, id="a2"),
+                               ev("B", 2 * MIN, x=1, id="b")])
+    assert _found(ms) == [(["a2", "b"], 6 * MIN)], _found(ms)
+
+
+@check("6.4 · every match", "one forbidden event defeats every match it falls in, not only the oldest")
+def _():
+    spec = _rule(Step("a", "A"), Step("b", "B"), Step("n", "N", negated=True, bound=5 * MIN))
+    starts, b = [ev("A", 0, id="a1"), ev("A", 1 * MIN, id="a2")], ev("B", 3 * MIN, id="b")
+    ms, _ = run_pattern(spec, starts + [ev("N", 2 * MIN, id="n"), b])
+    assert _found(ms) == [], _found(ms)
+    ms, _ = run_pattern(spec, starts + [b])      # without the N the first match gives its alert
+    assert _found(ms) == [(["a1", "b"], 5 * MIN)], _found(ms)
+
+
+@check("6.4 · two absences", "each absence counts to its own limit: 1 ms past the shorter one its event no longer "
+                             "defeats, and the alert still waits for the longer one")
+def _():
+    spec = _rule(Step("a", "A"), Step("b", "B"), Step("n1", "N1", negated=True, bound=5 * MIN),
+                 Step("n2", "N2", negated=True, bound=3 * MIN))
+    head = [ev("A", 0, id="a"), ev("B", 3 * MIN, id="b")]
+    ms, _ = run_pattern(spec, head + [ev("N2", 3 * MIN + 1, id="n")])
+    assert _found(ms) == [(["a", "b"], 5 * MIN)], _found(ms)
+    for forbidden in (ev("N2", 3 * MIN, id="n"), ev("N1", 4 * MIN, id="n")):   # inside its limit each defeats
+        ms, _ = run_pattern(spec, head + [forbidden])
+        assert _found(ms) == [], (forbidden, _found(ms))
+
+
+@check("6.5 · skip-past-last", "two sessions of one agent wait for their approvals: the first alert ends the "
+                               "other session's match, which started before the first one's send")
+def _():
+    # The first session's match is due at 5. The second one read at 1, before that match's send at 3.
+    ms, _ = run_pattern(_timed_approval(), [
+        ev("Read", 0, agent="a", session="s1", id="r1"), ev("Read", 1 * MIN, agent="a", session="s2", id="r2"),
+        ev("Send", 3 * MIN, agent="a", session="s1", id="e1"), ev("Send", 4 * MIN, agent="a", session="s2", id="e2")])
+    assert _found(ms) == [(["r1", "e1"], 5 * MIN)], _found(ms)
+
+
+@check("6.5 · skip-past-last", "a match that completes on its send ends another session's match that waits for its "
+                               "approval; without that send, the waiting one gives its alert by the timer")
+def _():
+    # `for 3 min`: session 2 waits until 1 + 3 = 4. Session 1's absence is over at 3, so its send at 3:30 completes
+    # it there.
+    head = [ev("Read", 0, agent="a", session="s1", id="r1"), ev("Read", 1 * MIN, agent="a", session="s2", id="r2"),
+            ev("Send", 2 * MIN, agent="a", session="s2", id="e2")]
+    end = 3 * MIN + 30 * SEC
+    ms, _ = run_pattern(_timed_approval(bound=3 * MIN), head + [ev("Send", end, agent="a", session="s1", id="e1")])
+    assert _found(ms) == [(["r1", "e1"], end)], _found(ms)
+    ms, _ = run_pattern(_timed_approval(bound=3 * MIN), head)
+    assert _found(ms) == [(["r2", "e2"], 4 * MIN)], _found(ms)
+
+
+@check("6.5 · restart", "the event that completes a match starts none: with A then A, four As give two pairs")
+def _():
+    spec = _rule(Step("a", "A"), Step("b", "A"))
+    ms, _ = run_pattern(spec, [ev("A", i * MIN, id=f"a{i + 1}") for i in range(4)])
+    assert _found(ms) == [(["a1", "a2"], 1 * MIN), (["a3", "a4"], 3 * MIN)], _found(ms)
+
+
+@check("6.5 · once", "a match that an approval defeats does not use up the one alert: a later read and send "
+                     "still give it")
+def _():
+    ms, _ = run_pattern(_timed_approval(for_each=False), [
+        ev("Read", 0, agent="a", session="s1", id="r1"),
+        ev("Approval", 1 * MIN, agent="a", session="s1", approved="send", id="h"),
+        ev("Read", 3 * MIN, agent="a", session="s1", id="r2"), ev("Send", 4 * MIN, agent="a", session="s1", id="e")])
+    assert _found(ms) == [(["r2", "e"], 8 * MIN)], _found(ms)
 
 
 # ------------------------------------------------------------------ 7 windows
