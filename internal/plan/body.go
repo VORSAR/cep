@@ -90,7 +90,8 @@ func (s *bodySpec) project(out event.Schema, items []model.SelectItem) error {
 
 // compile builds a body with its own expression trees; a construct this release cannot run is ErrUnsupported.
 func (s *bodySpec) compile() (*body, error) {
-	b := &body{target: s.target, nattrs: s.nattrs, tsIdx: s.tsIdx, every: s.every}
+	b := &body{target: s.target, nattrs: s.nattrs, tsIdx: s.tsIdx}
+	b.emit = emission{every: s.every, stats: &b.stats}
 	build := func(n model.Expr) (expr.Expr, error) {
 		e, err := expr.BuildRunnable(n, s.scope)
 		if nr, ok := errors.AsType[*expr.NotRunnableError](err); ok {
@@ -159,8 +160,7 @@ type body struct {
 	target int
 	nattrs int
 	tsIdx  int
-	every  int64
-	emit   func(event.Event)
+	emit   emission
 	row    row
 	buf    []event.Value // the projection, reused: copied only when the output is emitted
 	stats  Stats
@@ -190,7 +190,7 @@ func (b *body) OnEvent(in *partition.Instance, e event.Event) {
 	if b.tsIdx >= 0 {
 		vals[b.tsIdx] = event.Value{Kind: event.TTimestamp, T: e.Ts}
 	}
-	b.emitOrSuppress(&in.Op.(*state).anchor, event.Event{StreamID: b.target, Ts: e.Ts, Values: vals})
+	b.emit.out(&in.Op.(*state).anchor, event.Event{StreamID: b.target, Ts: e.Ts, Values: vals})
 }
 
 // passes is OnEvent's filter over b.row: every event passes a rule with no filter; an expression error fails it,
@@ -227,19 +227,27 @@ func (b *body) project(vals []event.Value) bool {
 	return true
 }
 
-// emitOrSuppress is the emission stage (SEMANTICS §8): with D > 0, an output with Ts <= At + D (saturating; ties
-// included) is suppressed and counted; otherwise it is emitted and the anchor moves to its Ts. e.Values is the body's
-// projection buffer: an emitted output gets its own copy, so a suppressed one allocates nothing.
-func (b *body) emitOrSuppress(a *Anchor, e event.Event) {
-	if b.every > 0 {
-		if a.Set && e.Ts <= addSat(a.At, b.every) {
-			b.stats.Suppressed++
+// emission is the last stage of a rule's body, one per body: the rate limit (SEMANTICS §8), then the output's own copy
+// of its values.
+type emission struct {
+	every int64 // output first every D, ms; 0: none
+	emit  func(event.Event)
+	stats *Stats // the owning body's own, set when the body is made: never nil
+}
+
+// out emits e or suppresses it: with D > 0, an output with Ts <= At + D (saturating; ties included) is suppressed and
+// counted; otherwise it is emitted and the anchor moves to its Ts. e.Values is the body's projection buffer: an
+// emitted output gets its own copy, so a suppressed one allocates nothing.
+func (s *emission) out(a *Anchor, e event.Event) {
+	if s.every > 0 {
+		if a.Set && e.Ts <= addSat(a.At, s.every) {
+			s.stats.Suppressed++
 			return
 		}
 		a.At, a.Set = e.Ts, true
 	}
 	e.Values = slices.Clone(e.Values)
-	b.emit(e)
+	s.emit(e)
 }
 
 // addSat is a + b for b >= 0, saturating at MaxInt64.
