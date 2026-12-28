@@ -1,10 +1,12 @@
-package playback
+package event_test
 
 import (
 	"math"
 	"math/rand/v2"
 	"testing"
 	"time"
+
+	"github.com/vorsar/cep/internal/event"
 )
 
 // TestAppendTimeWritesWhatThePackageTimeFormats: the timestamp writer against its oracle, the standard library's
@@ -18,8 +20,8 @@ func TestAppendTimeWritesWhatThePackageTimeFormats(t *testing.T) {
 	check := func(ms int64) {
 		t.Helper()
 		want = time.UnixMilli(ms).UTC().AppendFormat(want[:0], `"2006-01-02T15:04:05.000Z"`)
-		if buf = appendTime(buf[:0], ms); string(buf) != string(want) {
-			t.Fatalf("appendTime(%d) = %s; want %s", ms, buf, want)
+		if buf = event.AppendTime(buf[:0], ms); string(buf) != string(want) {
+			t.Fatalf("AppendTime(%d) = %s; want %s", ms, buf, want)
 		}
 	}
 	const msPerDay = 24 * 60 * 60 * 1000

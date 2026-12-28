@@ -8,9 +8,9 @@ import (
 	"time"
 )
 
-// TestHotPathHelpersInline pins the compiler's choice to inline the scanner's hot-path helpers: the hot path's speed
-// rests on it, and a toolchain whose inliner budget differs could stop inlining one with every other test
-// green. It asks the go command on PATH (the pinned one under the gate) for its inlining decisions on this
+// TestHotPathHelpersInline pins the compiler's choice to inline the scanner's and the encoder's hot-path helpers: the
+// hot path's speed rests on it, and a toolchain whose inliner budget differs could stop inlining one with every other
+// test green. It asks the go command on PATH (the pinned one under the gate) for its inlining decisions on this
 // package's own files.
 func TestHotPathHelpersInline(t *testing.T) {
 	t.Parallel()
@@ -23,6 +23,7 @@ func TestHotPathHelpersInline(t *testing.T) {
 	for _, want := range []struct{ file, name string }{
 		{"scanner.go", "isHex4"},
 		{"object.go", "skipSpace"},
+		{"encode.go", "appendObject"},
 	} {
 		found, said := false, ""
 		for line := range strings.Lines(string(out)) {
