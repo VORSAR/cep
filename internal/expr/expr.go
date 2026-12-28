@@ -160,14 +160,15 @@ func (b *builder) build(n model.Expr) (Expr, error) {
 
 // invisibles compiles `text_invisibles` (or `c.text_invisibles`) to the engine's flag, whether or not the stream
 // declares it: the flag has one home, Row.Invisibles, so a declared slot is never read and cannot go stale. A bare
-// name reads slot 0, the plain event.
+// name reads the event every other bare name of the expression reads, Scope.Bare's: in a pattern that is the step's or
+// the absence's own, never the first capture's.
 func (b *builder) invisibles(n model.Expr) (Expr, error) {
-	slot := 0
+	slot, ok := b.scope.Bare()
 	if n.Qualifier != "" {
-		var ok bool
-		if slot, ok = b.scope.Capture(n.Qualifier); !ok {
-			return nil, nameErr("attribute", dotted(n.Qualifier, n.Name))
-		}
+		slot, ok = b.scope.Capture(n.Qualifier)
+	}
+	if !ok {
+		return nil, nameErr("attribute", dotted(n.Qualifier, n.Name))
 	}
 	return &invisibles{slot: slot}, nil
 }
