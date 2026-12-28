@@ -788,7 +788,7 @@ In K require a successful send in the read's agent and session, within five minu
 
 | Silent rows | Control |
 |---|---|
-| K02, T11 | the same log with a matching send at 3 added (K03; T12 without its last record). T11's approval of another action stays |
+| K02, T11 | the same log with a matching send at 3 added: `R0 U1 E3` → r1,e1@3, and `R0 U1 H2:other E3` → r1,e1@5. T11's approval of another action stays |
 | K04, K07, K18 | the same log with the grant false, or the destination `outside`; the policy table stays the same in both runs |
 | K09 | the same log with the first send in the read's own session |
 | K11, K24 | the late record moved to the inclusive limit: K10, K23 |
