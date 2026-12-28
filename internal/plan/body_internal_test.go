@@ -132,3 +132,32 @@ func TestASuppressedOutputAllocatesNothing(t *testing.T) {
 		t.Errorf("stats %+v; want 201 suppressed (AllocsPerRun's 200 runs and its warm-up)", st)
 	}
 }
+
+// TestEachBodyCountsItsOwnSuppressedOutputs: two bodies of one rule (one per shard) share no counter, and Stats is a
+// copy: a count read before a suppressed output does not move with it.
+func TestEachBodyCountsItsOwnSuppressedOutputs(t *testing.T) {
+	t.Parallel()
+	app := boApp()
+	app.Rules[2].OutputFirstEvery.Ms = 1000 // Projected
+	p, err := Build(app)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	start := func() func() Stats { // a body with its own instance; each call hands it the event and reads its counters
+		b := p.Rules[2].NewBody(func(event.Event) {})
+		in := &partition.Instance{Key: partition.Single(event.Value{Kind: event.TString})}
+		in.Op = b.NewState(in)
+		return func() Stats {
+			b.OnEvent(in, boEvent(boNullInt(), boNullBool()))
+			return b.(Counted).Stats()
+		}
+	}
+	one, other := start(), start()
+	first, second, third := one(), one(), one()
+	if first.Suppressed != 0 || second.Suppressed != 1 || third.Suppressed != 2 {
+		t.Errorf("suppressed after each event %d, %d, %d; want 0, 1, 2", first.Suppressed, second.Suppressed, third.Suppressed)
+	}
+	if st := other(); st != (Stats{}) {
+		t.Errorf("the second body's stats %+v after its own first event; want zero (nothing of the first body's)", st)
+	}
+}

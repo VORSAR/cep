@@ -266,7 +266,7 @@ func newBody(spec bodySpec, r *model.Rule) func(emit func(event.Event)) partitio
 		if err != nil {
 			panic(fmt.Sprintf("plan: rule %s: an expression Build accepted failed to compile again: %v", r.Name, err)) //nolint:forbidigo,lll // PERMANENT reason="an expression Build accepted compiles again the same way; a failure is a programming fault" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 		}
-		b.emit = emit
+		b.emit.emit = emit
 		return b
 	}
 }
