@@ -84,7 +84,7 @@ Rule: SPEC §4.2 (rev 3) — a time clause names the stream's event-time attribu
 Message names the attribute and its declared type, or that it is optional. Fix: declare the attribute `timestamp` without `optional`, or name the stream's timestamp attribute.
 
 ### E-IDLE-001 Missing `idle after` on a timer-feeding stream **[static]**
-Rule: SEMANTICS §2.1 / SPEC §4.2 — every stream consumed by a rule that holds timers (any pattern with an absence, any window rule, any multi-stream rule) declares idleness, or a quiet stream stalls that rule's clock. A plain rule — partitioned and rate-limited or not — holds no such timer: its keys expire on its own stream's admission watermark (SEMANTICS §9), so it needs no `idle after`.
+Rule: SEMANTICS §2.1 / SPEC §4.2 — every stream consumed by a rule that holds timers (any pattern, any window rule, any multi-stream rule) declares idleness, or a quiet stream stalls that rule's clock. (rev 11) A pattern needs it with an absence or without: its events wait in the rule's clock until the clock has passed them, so the last event of a stream that falls quiet would wait for the stream's next event, possibly for ever. A plain rule — partitioned and rate-limited or not — holds no such timer: it takes each event as it arrives, and its keys expire on its own stream's admission watermark (SEMANTICS §9), so it needs no `idle after`.
 Fix: append `idle after <duration>`<!--cep-meta:idle--> to the stream's time clause.
 
 ### E-PART-001 Stateful rule outside a partition **[static]**
