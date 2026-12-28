@@ -472,6 +472,27 @@ def _():
     assert _found(ms) == [(["a1", "b1"], 5 * MIN), (["a2", "b2"], 5 * MIN)], _found(ms)
 
 
+@check("6.4 · one step", "one step and no absence: the match completes on its event, so two keys' matches in one "
+                         "millisecond come out in event order, not in the order the keys were first seen")
+def _():
+    # B(x) makes x the first key and matches no step. A timer would give x before y.
+    spec = PatternSpec(steps=[Step("a", "A")], within=5 * MIN, key=lambda e: e["k"])
+    ms, _ = run_pattern(spec, [ev("B", 0, k="x", id="b"), ev("A", 1 * MIN, k="y", id="a1"),
+                               ev("A", 1 * MIN, k="x", id="a2")])
+    got = [(m["key"], m["a"]["id"], m["match_end"]) for m in ms]
+    assert got == [("y", "a1", 1 * MIN), ("x", "a2", 1 * MIN)], got
+
+
+@check("6.4 · one step", "one step and no absence, two events of one key: once gives the first only, "
+                         "every gives both")
+def _():
+    events = [ev("A", 1 * MIN, id="a1"), ev("A", 2 * MIN, id="a2")]
+    ms, _ = run_pattern(_rule(Step("a", "A"), for_each=False), events)
+    assert _found(ms) == [(["a1"], 1 * MIN)], _found(ms)
+    ms, _ = run_pattern(_rule(Step("a", "A")), events)
+    assert _found(ms) == [(["a1"], 1 * MIN), (["a2"], 2 * MIN)], _found(ms)
+
+
 # ------------------------------------------------------------------ 7 windows
 
 @check("7", "cron half-open buckets: events 1 ms apart fall on either side of a boundary")

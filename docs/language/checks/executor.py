@@ -35,13 +35,14 @@ Documented divergences from the base executor:
      EMPTY stream never stalls the min. Derived streams carry PROPAGATED
      watermark punctuations: a construct forwards W only after emitting everything
      due at W, and downstream judges lateness against the propagated wm.
-  7. Added over the base: non-restarting pattern mode (6.5), TTL purge with full
-     per-key state destruction + changelog retractions + extended static check
-     (9/11.3), the MVP windows cron/delay/sort/batch (7) with the sort tie rule and
-     batch-id dedup + max-ts group stamp, text operators with the Unicode SIMPLE
-     fold and L*/Nd tokenization (5), ingestion-time text_invisibles (5.1), rate
-     limiting incl. the global anchor on unpartitioned queries (8), null-strict
-     comparisons and the nullable-in-absence deploy check (1.1).
+  7. Added over the base: `once` (6.5: a key's matches may overlap until the first
+     one completes, which ends the others), TTL purge with full per-key state
+     destruction + changelog retractions + extended static check (9/11.3), the MVP
+     windows cron/delay/sort/batch (7) with the sort tie rule and batch-id dedup +
+     max-ts group stamp, text operators with the Unicode SIMPLE fold and L*/Nd
+     tokenization (5), ingestion-time text_invisibles (5.1), rate limiting incl. the
+     global anchor on unpartitioned queries (8), null-strict comparisons and the
+     nullable-in-absence deploy check (1.1).
 
 Times are plain numbers; the test suite uses integer milliseconds (ms precision,
 section 1). Standard library only.
@@ -348,10 +349,11 @@ class _PatternEngine:
     Absence steps are CONSTRAINTS active from the match start over their whole
     window (6.4), not positional steps. A match completes when all positive steps
     have matched AND every absence window elapsed un-defeated (wm > each deadline);
-    match_end = max(last positive event ts, all absence deadlines). At each
-    watermark advance: (1) buffered events < wm released in 2.2 order, (2) due
-    completions fired, (3) overrun partials discarded — completions before
-    discards."""
+    match_end = max(last positive event ts, all absence deadlines). It completes on
+    the event that captures its last step when no absence window is open by then, and
+    by a timer otherwise. At each watermark advance: (1) buffered events < wm released
+    in 2.2 order, (2) due completions fired, (3) overrun partials discarded —
+    completions before discards."""
 
     def __init__(self, spec: PatternSpec):
         if spec.within is None:
@@ -373,8 +375,9 @@ class _PatternEngine:
         return [p.first_ts + s.bound for s in self.neg]   # 6.3: anchored at t_first
 
     def _due(self, p: _Partial) -> float:
-        dl = self._deadlines(p)
-        return max(dl) if dl else p.last_pos_ts
+        """When a pending completion fires. Only a pattern with an absence has one:
+        without, a match completes on the event that captures its last step."""
+        return max(self._deadlines(p))
 
     def _emit(self, k, p: _Partial):
         dl = self._deadlines(p)
@@ -499,8 +502,14 @@ class _PatternEngine:
             # matched.
             if spec.for_each or k not in self.done:
                 self._spawn += 1
-                self.partials.setdefault(k, []).append(
-                    _Partial({s0.name: ev}, ev["ts"], ev["ts"], 1, self._spawn, ordk, ordk))
+                p = _Partial({s0.name: ev}, ev["ts"], ev["ts"], 1, self._spawn, ordk, ordk)
+                if len(self.pos) == 1 and not self.neg:
+                    # 6.4 completion: one step and no absence leave nothing to wait
+                    # for, so the event that starts the match completes it now, as the
+                    # last step of a longer pattern does.
+                    self._emit(k, p)
+                else:
+                    self.partials.setdefault(k, []).append(p)
 
     # -- watermark advance (6.4 normative ordering) ------------------------------
 
