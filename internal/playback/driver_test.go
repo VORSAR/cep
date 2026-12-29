@@ -123,37 +123,49 @@ func TestDriverNumbersEventsPerStreamCarriesTheTablesAndOrdersTheAdvances(t *tes
 	}
 }
 
-// A stream-late event moves nothing: the registry is exactly as before it, the arrival stamp the stream's quiet
-// period runs from included.
+// A stream-late event moves nothing: the registry is exactly as before it. In the recording it arrives a second
+// after the event before it, and the stamp the stream's quiet period runs from stays too.
 func TestDriverStreamLateMovesNothing(t *testing.T) {
 	t.Parallel()
-	app := &playback.App{Streams: []playback.Stream{eventTimeStream(t, "A", 10*ldSec, 0), eventTimeStream(t, "B", 0, 0)}}
-	d, err := playback.NewDriver(app)
-	if err != nil {
-		t.Fatal(err)
-	}
-	recs, rerr := ldRecords(t, app, ldLog(eventLine("A", ldAt(60), "a", "", ""), eventLine("A", ldAt(49), "a", "", "")))
-	if !ldEOF(rerr) || len(recs) != 2 {
-		t.Fatalf("records %d, err %v", len(recs), rerr)
-	}
-	d.Step(recs[0])
-	before := map[string]clock.StreamState{}
-	d.Registry().Walk(func(_, key string, s any) { before[key] = s.(clock.StreamState) })
-	// A's admission 60 − 10 = 50 > 49: stream-late.
-	s := d.Step(recs[1])
-	if s.Kind != playback.StepStreamLate || len(s.Advances) != 0 || s.Event.Seq != 2 {
-		t.Fatalf("step %+v, want StepStreamLate, no Advances, Seq 2", s)
-	}
-	n := 0
-	d.Registry().Walk(func(_, key string, st any) {
-		n++
-		got, want := st.(clock.StreamState), before[key]
-		if got != want {
-			t.Errorf("stream %s moved on a stream-late event: %+v, was %+v", key, got, want)
-		}
-	})
-	if len(before) != 2 || n != 2 {
-		t.Fatalf("Walk yielded %d then %d streams; want A and B each time", len(before), n)
+	at := func(s float64) string { return fmt.Sprintf(`,"arrival":%q`, rfc3339Millis(ldAt(s))) }
+	for _, tc := range []struct{ name, log string }{
+		{"fixture", ldLog(eventLine("A", ldAt(60), "a", "", ""), eventLine("A", ldAt(49), "a", "", ""))},
+		{"recording", ldLog(fmt.Sprintf(`{"recording":{"start":%q}}`, rfc3339Millis(ldT0)),
+			eventLine("A", ldAt(60), "a", "", at(61)), eventLine("A", ldAt(49), "a", "", at(62)))},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			app := &playback.App{Streams: []playback.Stream{eventTimeStream(t, "A", 10*ldSec, 0), eventTimeStream(t, "B", 0, 0)}}
+			d, err := playback.NewDriver(app)
+			if err != nil {
+				t.Fatal(err)
+			}
+			recs, rerr := ldRecords(t, app, tc.log)
+			if !ldEOF(rerr) || len(recs) < 2 {
+				t.Fatalf("records %d, err %v", len(recs), rerr)
+			}
+			last := len(recs) - 1
+			for _, rec := range recs[:last] {
+				d.Step(rec)
+			}
+			before := map[string]clock.StreamState{}
+			d.Registry().Walk(func(_, key string, s any) { before[key] = s.(clock.StreamState) })
+			// A's admission 60 − 10 = 50 > 49: stream-late.
+			s := d.Step(recs[last])
+			if s.Kind != playback.StepStreamLate || len(s.Advances) != 0 || s.Event.Seq != 2 {
+				t.Fatalf("step %+v, want StepStreamLate, no Advances, Seq 2", s)
+			}
+			n := 0
+			d.Registry().Walk(func(_, key string, st any) {
+				n++
+				if got, want := st.(clock.StreamState), before[key]; got != want {
+					t.Errorf("stream %s moved on a stream-late event: %+v, was %+v", key, got, want)
+				}
+			})
+			if len(before) != 2 || n != 2 {
+				t.Fatalf("Walk yielded %d then %d streams; want A and B each time", len(before), n)
+			}
+		})
 	}
 }
 
