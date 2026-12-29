@@ -565,10 +565,12 @@ def run_pattern_multi(spec: PatternSpec, arrivals, delays: Dict[str, float],
 
     arrivals: the merged log in arrival order — (stream_name, event) pairs; an event
     may carry "arrival" (its intake stamp; default its ts). In live mode an entry
-    ("tick", now) is a wall tick from the intake: a stream
-    whose `idle after D` (idle_after) has elapsed since its last arrival is QUIET, and
-    its floor moves to its own last event time plus the wall time since that event
-    arrived, minus d — monotone; a stream with no event yet uses start for both.
+    ("tick", now) is a wall tick from the intake: a stream whose time nothing has moved
+    forward for `idle after D` (idle_after) is QUIET, and its floor moves to its own last
+    event time plus the wall time since the event that reached that time arrived, minus d
+    — monotone; a stream with no event yet uses start for both. Only an admitted event
+    with a ts over the stream's largest moves its time: a repeated timestamp, or a record
+    behind the largest (stream-late or not), leaves the quiet period running.
     delays: {stream_name: d} for every DECLARED input stream (declaration order =
     2.2 stream id). spec.wm_delay is unused here.
 
@@ -592,8 +594,8 @@ def run_pattern_multi(spec: PatternSpec, arrivals, delays: Dict[str, float],
     stream_max = {n: -math.inf for n in names}
     stream_seq = {n: 0 for n in names}
     quiet_after = dict(idle_after or {})
-    last_ts = {n: start for n in names}         # a stream's own last event time
-    last_arrival = {n: start for n in names}    # ... and when it arrived (wall)
+    last_ts = {n: start for n in names}         # a stream's own largest event time
+    moved_at = {n: start for n in names}        # ... and when it was reached (wall)
     floor = {n: -math.inf for n in names}       # the quiet floor (live), monotone
     virtual_now = -math.inf
     wm_c = -math.inf
@@ -607,18 +609,18 @@ def run_pattern_multi(spec: PatternSpec, arrivals, delays: Dict[str, float],
                 raise DeployError("ticks apply to live mode only (2.1)")
             now = item[1]
             for n in names:
-                if n in quiet_after and now - last_arrival[n] >= quiet_after[n]:
-                    floor[n] = max(floor[n], last_ts[n] + (now - last_arrival[n]) - delays[n])
+                if n in quiet_after and now - moved_at[n] >= quiet_after[n]:
+                    floor[n] = max(floor[n], last_ts[n] + (now - moved_at[n]) - delays[n])
             wm_c = max(wm_c, min(max(stream_wm[n], floor[n]) for n in names))
             eng.drain(wm_c)
             continue
         name, ev = item
         adm_before = stream_wm[name]           # admission wm: own events only, BOTH modes
         virtual_now = max(virtual_now, ev["ts"])
-        stream_max[name] = max(stream_max[name], ev["ts"])
+        if ev["ts"] > stream_max[name]:        # the stream's time moves forward (never a late event's)
+            stream_max[name] = last_ts[name] = ev["ts"]
+            moved_at[name] = ev.get("arrival", ev["ts"])
         stream_wm[name] = max(stream_wm[name], stream_max[name] - delays[name])
-        last_ts[name] = stream_max[name]
-        last_arrival[name] = ev.get("arrival", ev["ts"])
         if ev["ts"] < adm_before:              # stream-level lateness: identical in both modes (2.1)
             stream_late.append(i)
             continue

@@ -3,7 +3,9 @@ package clock_test
 // The stream registry against a direct model of its formulas, checked after every random operation.
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/vorsar/cep/internal/clock"
@@ -12,9 +14,22 @@ import (
 type streamModel struct {
 	spec                        clock.StreamSpec
 	hasMax                      bool
-	maxTs, lastTs, lastArrival  int64
+	maxTs                       int64
+	admitted                    []admittedEvent // in arrival order, behind the deployment's start
 	floor, vfloor, punct, drain int64
 	ended                       bool
+}
+
+type admittedEvent struct{ ts, arrival int64 }
+
+// newest is the event the quiet floor runs from: the first to arrive of those with the largest event time, for no
+// event after it moved the stream's time forward; before any event, the deployment's start for both of its times.
+func (m *streamModel) newest() admittedEvent {
+	events := m.admitted
+	if len(events) > 1 {
+		events = events[1:]
+	}
+	return slices.MaxFunc(events, func(a, b admittedEvent) int { return cmp.Compare(a.ts, b.ts) })
 }
 
 func (m *streamModel) contrib() int64 {
@@ -30,8 +45,9 @@ func (m *streamModel) contrib() int64 {
 
 // TestStreamRegistryMatchesItsReferenceModel: random events (out of order, stream-late), ticks, virtual time,
 // punctuations and drains over random specs; after every operation each contribution equals the model's formulas
-// (admission, quiet floor from the largest event time at wall speed, virtual floor, punctuation, drain level), never falls,
-// Moved is set exactly when it rose, buffers are appended to and not reset; the rule clock is the clamped min.
+// (admission, quiet floor from the largest event time at wall speed since that time was first reached, virtual floor,
+// punctuation, drain level), never falls, Moved is set exactly when it rose, buffers are appended to and not reset;
+// the rule clock is the clamped min.
 func TestStreamRegistryMatchesItsReferenceModel(t *testing.T) {
 	for seed := uint64(1); seed <= 2000; seed++ {
 		r := &xorshift{s: seed * 0x2545F4914F6CDD1D}
@@ -42,7 +58,7 @@ func TestStreamRegistryMatchesItsReferenceModel(t *testing.T) {
 		for i := range specs {
 			specs[i] = clock.StreamSpec{Name: fmt.Sprint(i), Delay: int64(r.intn(4)), IdleAfter: int64(r.intn(4)),
 				Derived: r.intn(6) == 0}
-			ms[i] = &streamModel{spec: specs[i], lastTs: start, lastArrival: start, floor: negInf, vfloor: negInf,
+			ms[i] = &streamModel{spec: specs[i], admitted: []admittedEvent{{start, start}}, floor: negInf, vfloor: negInf,
 				punct: negInf, drain: negInf}
 		}
 		reg := clock.NewStreamRegistry(specs, start)
@@ -113,14 +129,13 @@ func TestStreamRegistryMatchesItsReferenceModel(t *testing.T) {
 				ts := wall + int64(r.intn(9)) - 6
 				trace = append(trace, fmt.Sprintf("ev(s%d,t%d,a%d)", sid, ts, wall))
 				late, adv := reg.ObserveEvent(sid, ts, wall)
-				m.lastArrival = wall
 				wantLate := m.hasMax && ts < m.maxTs-m.spec.Delay
 				if !wantLate {
 					if !m.hasMax || ts > m.maxTs {
 						m.maxTs = ts
 					}
 					m.hasMax = true
-					m.lastTs = m.maxTs
+					m.admitted = append(m.admitted, admittedEvent{ts, wall})
 				}
 				if late != wantLate {
 					t.Fatalf("seed %d %v: streamLate %v, want %v", seed, trace, late, wantLate)
@@ -133,8 +148,9 @@ func TestStreamRegistryMatchesItsReferenceModel(t *testing.T) {
 			case op < 8:
 				trace = append(trace, fmt.Sprintf("tick(%d)", wall))
 				for _, m := range ms {
-					if !m.spec.Derived && m.spec.IdleAfter > 0 && wall-m.lastArrival >= m.spec.IdleAfter {
-						m.floor = max(m.floor, m.lastTs+(wall-m.lastArrival)-m.spec.Delay)
+					last := m.newest()
+					if !m.spec.Derived && m.spec.IdleAfter > 0 && wall-last.arrival >= m.spec.IdleAfter {
+						m.floor = max(m.floor, last.ts+(wall-last.arrival)-m.spec.Delay)
 					}
 				}
 				sentinel := clock.WMAdvance{StreamID: 99, Contribution: 1, Moved: true}

@@ -1,8 +1,8 @@
 package clock_test
 
-// The stream registry's floors: a quiet stream's contribution runs from
-// its own last event time at wall speed; a stream never seen runs from the deployment's start; contributions only
-// rise; EndOfInput raises everything to +∞.
+// The stream registry's floors: a stream is quiet once nothing has moved its time forward for idle after, and its
+// contribution then runs from its own last event time at wall speed; a stream never seen runs from the deployment's
+// start; contributions only rise; EndOfInput raises everything to +∞.
 
 import (
 	"slices"
@@ -96,7 +96,162 @@ func TestQuietFloorOfALaggingSourceKeepsItsEvents(t *testing.T) {
 	}
 }
 
-// A stream with no event yet runs from the deployment's start (lastTs = lastArrival = start); IdleAfter 0
+// contributionsAtTicks runs one stream (d 10 s, idle after 1 min, start = wall 0) whose event of ts 0 arrives at wall
+// 0, then for 5 min a record every 50 s, stamped by trickle (nil: no records), and a tick every 20 s, behind the
+// record of the same instant. It returns the contribution after each tick; a record must be judged late as given and
+// must advance nothing.
+func contributionsAtTicks(t *testing.T, trickle func(wall int64) int64, late bool) []int64 {
+	t.Helper()
+	reg := clock.NewStreamRegistry([]clock.StreamSpec{{Name: "S", Delay: 10 * second, IdleAfter: 1 * minute}}, 0)
+	reg.ObserveEvent(0, 0, 0)
+	var got []int64
+	for wall := 10 * second; wall <= 5*minute; wall += 10 * second {
+		if trickle != nil && wall%(50*second) == 0 {
+			if sl, adv := reg.ObserveEvent(0, trickle(wall), wall); sl != late || adv.Moved {
+				t.Fatalf("record at wall %d: (%v, %+v), want stream-late %v and no advance", wall, sl, adv, late)
+			}
+		}
+		if wall%(20*second) == 0 {
+			reg.ObserveTick(wall, nil)
+			got = append(got, reg.Contribution(0))
+		}
+	}
+	return got
+}
+
+// Records that never move their stream's time forward do not keep it from going quiet: its contribution rises at
+// every tick from idle after on, exactly as it does without them. ts 0 at wall 0 gives the admission watermark
+// 0 − 10 s = −10 s; from the tick at 60 s (60 − 0 ≥ 60) the floor is 0 + now − 10 s.
+func TestStreamRegistryRecordsThatMoveNoTimeDoNotHoldOffTheQuietFloor(t *testing.T) {
+	t.Parallel()
+	want := []int64{-10 * second, -10 * second} // ticks at 20 s and 40 s: not yet quiet
+	for now := 1 * minute; now <= 5*minute; now += 20 * second {
+		want = append(want, now-10*second)
+	}
+	if got := contributionsAtTicks(t, nil, false); !slices.Equal(got, want) {
+		t.Fatalf("no records: contributions %v, want %v", got, want)
+	}
+	for _, tc := range []struct {
+		name    string
+		trickle func(wall int64) int64
+		late    bool
+	}{
+		// 0 < −10 s is false: admitted.
+		{"a repeated timestamp", func(int64) int64 { return 0 }, false},
+		// −9 s … −4 s: over the admission watermark, under the largest event time.
+		{"admitted records behind the newest", func(wall int64) int64 { return wall/50 - 10*second }, false},
+		// −59 s … −54 s, each one newer than the record before it: under −10 s.
+		{"stream-late records", func(wall int64) int64 { return wall/50 - 1*minute }, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := contributionsAtTicks(t, tc.trickle, tc.late); !slices.Equal(got, want) {
+				t.Errorf("contributions %v, want those without the records, %v", got, want)
+			}
+		})
+	}
+}
+
+// quietStep is one input to a stream and the contribution it leaves: an event (ts, arriving at wall) or a tick.
+type quietStep struct {
+	tick bool
+	ts   int64 // an event's
+	wall int64
+	want int64
+}
+
+func quietTick(wall, want int64) quietStep      { return quietStep{tick: true, wall: wall, want: want} }
+func quietEvent(ts, wall, want int64) quietStep { return quietStep{ts: ts, wall: wall, want: want} }
+
+// runQuietSteps drives one stream (d 10 s, idle after 1 min, start = wall 0) whose event of ts 0 arrives at wall 0
+// through the steps, and checks each contribution, which never falls.
+func runQuietSteps(t *testing.T, steps []quietStep) {
+	t.Helper()
+	reg := clock.NewStreamRegistry([]clock.StreamSpec{{Name: "S", Delay: 10 * second, IdleAfter: 1 * minute}}, 0)
+	reg.ObserveEvent(0, 0, 0)
+	prev := reg.Contribution(0)
+	for i, s := range steps {
+		if s.tick {
+			reg.ObserveTick(s.wall, nil)
+		} else if late, _ := reg.ObserveEvent(0, s.ts, s.wall); late {
+			t.Fatalf("step %d %+v: stream-late, want admitted", i, s)
+		}
+		got := reg.Contribution(0)
+		if got < prev {
+			t.Fatalf("step %d %+v: the contribution fell %d → %d", i, s, prev, got)
+		}
+		if got != s.want {
+			t.Fatalf("step %d %+v: contribution %d, want %d", i, s, got, s.want)
+		}
+		prev = got
+	}
+}
+
+// An event that moves its stream's time forward starts a new quiet period, from its own time and stamp; while that
+// period runs the contribution stays where it was.
+func TestStreamRegistryAnEventThatMovesTimeRestartsTheQuietPeriod(t *testing.T) {
+	t.Parallel()
+	runQuietSteps(t, []quietStep{
+		quietTick(1*minute, 50*second),                 // quiet: 0 + 60 − 10
+		quietTick(100*second, 90*second),               // 0 + 100 − 10
+		quietEvent(40*second, 100*second, 90*second),   // time 0 → 40 s; 40 − 10 = 30 s is under the floor
+		quietTick(159*second, 90*second),               // 159 − 100 = 59 s: not quiet
+		quietTick(160*second, 90*second),               // quiet: 40 + 60 − 10 = 90 s, no higher
+		quietTick(161*second, 91*second),               // 40 + 61 − 10
+		quietEvent(200*second, 200*second, 190*second), // time 40 → 200 s: 200 − 10
+		quietTick(259*second, 190*second),              // 259 − 200 = 59 s: not quiet
+		quietTick(260*second, 250*second),              // quiet: 200 + 60 − 10
+	})
+}
+
+// A stream is quiet once idle after has fully elapsed, not one millisecond before; only an event that moves its time
+// forward starts that count again, and an event at the last millisecond does so too.
+func TestStreamRegistryQuietStartsExactlyAtIdleAfter(t *testing.T) {
+	t.Parallel()
+	const idle = 1 * minute
+	for _, tc := range []struct {
+		name  string
+		steps []quietStep
+	}{
+		{"ticks alone", []quietStep{
+			quietTick(idle-1, -10*second), // 59,999 < 60,000: the admission watermark, 0 − 10 s
+			quietTick(idle, 50*second),    // 60,000 ≥ 60,000: 0 + 60 − 10
+		}},
+		{"an event that moves time, one millisecond before", []quietStep{
+			quietEvent(1*second, idle-1, -9*second), // 1 − 10
+			quietTick(idle, -9*second),              // 1 ms since the event
+			quietTick(2*idle-2, -9*second),          // 59,999 since the event
+			quietTick(2*idle-1, 51*second),          // 60,000 since the event: 1 + 60 − 10
+		}},
+		{"an event that moves time, at the instant, before its tick", []quietStep{
+			quietEvent(1*second, idle, -9*second),
+			quietTick(idle, -9*second),
+			quietTick(2*idle-1, -9*second),
+			quietTick(2*idle, 51*second),
+		}},
+		{"an event that moves time, at the instant, behind its tick", []quietStep{
+			quietTick(idle, 50*second),
+			quietEvent(1*second, idle, 50*second),
+			quietTick(2*idle-1, 50*second),
+			quietTick(2*idle, 51*second),
+		}},
+		{"a repeated timestamp, one millisecond before", []quietStep{
+			quietEvent(0, idle-1, -10*second),
+			quietTick(idle, 50*second),
+		}},
+		{"a repeated timestamp, at the instant", []quietStep{
+			quietEvent(0, idle, -10*second),
+			quietTick(idle, 50*second),
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			runQuietSteps(t, tc.steps)
+		})
+	}
+}
+
+// A stream with no event yet runs from the deployment's start (its last event time and its quiet stamp); IdleAfter 0
 // never goes quiet; a quiet floor is monotone and stays once the stream speaks again.
 func TestQuiet_NeverSeenStreamStartsFromStart_IdleAfterZeroNeverQuiet(t *testing.T) {
 	t.Parallel()
