@@ -1,6 +1,9 @@
 package runtime
 
 import (
+	"fmt"
+	"time"
+
 	"github.com/vorsar/cep/internal/clock"
 	"github.com/vorsar/cep/internal/event"
 	"github.com/vorsar/cep/internal/table"
@@ -50,7 +53,9 @@ func (rt *router) ingestBatchEnd(it item) {
 	a.rec.put(recItem{kind: rBatchEnd, stream: it.stream, batch: it.batch})
 }
 
-// ingestEvent stamps an event of a live app, runs the ingest step, and queues its record.
+// ingestEvent stamps an event of a live app, runs the ingest step, and queues its record. An event dated too far past
+// its stamp is rejected instead, as a payload that failed its schema is: admitted, it would raise its stream's
+// watermark to its own date, and every correct event after it would be late.
 func (rt *router) ingestEvent(it item) {
 	r := rt.r
 	a := rt.inputApp(it.app, it.ev.StreamID)
@@ -58,8 +63,12 @@ func (rt *router) ingestEvent(it item) {
 		return
 	}
 	stamp := rt.raiseStamp(r.cfg.Now())
-	if a.app.Schemas[it.ev.StreamID].TimeAttr() == event.ArrivalTime {
+	sch, limit := a.app.Schemas[it.ev.StreamID], r.cfg.maxAheadMs()
+	if sch.TimeAttr() == event.ArrivalTime {
 		it.ev.Ts = stamp // live stamping at ingest
+	} else if isAhead(it.ev.Ts, stamp, limit) {
+		a.reject(it.ev.StreamID, stamp, aheadFault(sch, it.ev.Ts, stamp, limit))
+		return
 	}
 	rt.event(a, &it.ev, stamp, it.info)
 	// queued after the ingest step, still in intake order: the step writes the flag into a declared text_invisibles
@@ -67,16 +76,37 @@ func (rt *router) ingestEvent(it item) {
 	a.rec.put(recItem{kind: rEvent, ev: it.ev, arrival: stamp, payload: it.payload})
 }
 
-// ingestReject records a rejected input of a live app and counts it in the ingest step.
+// isAhead says ts lies more than limit ms past stamp; limit is 0 or more. Two times can lie further apart than an int64
+// holds: their difference then wraps below 0.
+func isAhead(ts, stamp, limit int64) bool {
+	distance := ts - stamp
+	return ts > stamp && (distance < 0 || distance > limit)
+}
+
+// aheadFault is the fault of an event dated ts, more than limit ms past its arrival stamp: its time attribute's value
+// is out of range.
+func aheadFault(sch event.Schema, ts, stamp, limit int64) *event.DecodeError {
+	const layout = "2006-01-02T15:04:05.000Z"
+	name := sch.Attr(sch.TimeAttr()).Name
+	return &event.DecodeError{Reason: event.DecodeType, Attr: name, Msg: fmt.Sprintf(
+		"the time attribute %q is %s, more than %v past its arrival at %s", name, time.UnixMilli(ts).UTC().Format(layout),
+		time.Duration(limit)*time.Millisecond, time.UnixMilli(stamp).UTC().Format(layout))}
+}
+
+// ingestReject rejects an input of a live app that failed its stream's schema or the format's limits.
 func (rt *router) ingestReject(it item) {
 	r := rt.r
 	a := rt.inputApp(it.app, it.stream)
 	if a == nil {
 		return
 	}
-	stamp := rt.raiseStamp(r.cfg.Now())
-	a.rec.put(recItem{kind: rRejected, stream: it.stream, arrival: stamp, fault: it.fault})
-	a.ing.Reject(it.stream, stamp)
+	a.reject(it.stream, rt.raiseStamp(r.cfg.Now()), it.fault)
+}
+
+// reject records an input of stream refused for fault, at its arrival stamp, and counts it in the ingest step.
+func (a *appState) reject(stream int, stamp int64, fault *event.DecodeError) {
+	a.rec.put(recItem{kind: rRejected, stream: stream, arrival: stamp, fault: fault})
+	a.ing.Reject(stream, stamp)
 }
 
 // tickApps ticks every activated app the router still drives, in app order.

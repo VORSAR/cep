@@ -10,7 +10,8 @@ type Stats struct {
 	Recording RecordingStats
 }
 
-// StreamStats are one source stream's counters.
+// StreamStats are one source stream's counters. Rejected counts the inputs refused at intake: payloads that failed the
+// stream's schema, and events dated more than Config.MaxAhead past their arrival.
 type StreamStats struct{ Late, AfterDrain, Rejected, Unknown, FlagOverrides, Batches int64 }
 
 // RuleStats are one rule's counters.
