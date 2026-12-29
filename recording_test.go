@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vorsar/cep"
 	"github.com/vorsar/cep/internal/event"
@@ -28,7 +29,7 @@ func fcAgentEvents() [][4]any {
 func TestRecordingIsOffUnlessAsked(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
-	r := fcNew(t, cep.Config{})
+	r := fcNew(t, cep.Config{MaxAhead: 2 * time.Hour}) // the last events are dated an hour and a half past the clock
 	src := fcExample(t, "09-params-and-quoting.cep")
 	_, bind := fcSink("RiskAlerts")
 	plain := fcDeploy(t, ctx, r, "plain", src, bind)
@@ -59,7 +60,7 @@ func TestRecordingIsOffUnlessAsked(t *testing.T) {
 func TestRecordingReplaysToTheLiveOutputs(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
-	r := fcNew(t, cep.Config{})
+	r := fcNew(t, cep.Config{MaxAhead: 2 * time.Hour}) // the last events are dated an hour and a half past the clock
 	src := fcExample(t, "09-params-and-quoting.cep")
 	sink, bind := fcSink("RiskAlerts")
 	var buf bytes.Buffer

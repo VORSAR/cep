@@ -6,7 +6,10 @@ package runtime
 
 import (
 	"errors"
+	"math"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/vorsar/cep/internal/event"
 )
@@ -150,5 +153,101 @@ func TestRouterStillRecordsABatchEndQueuedBetweenStopAndItsDrainItem(t *testing.
 	if w.a.batches[0] != 1 || w.a.after[0] != 0 || len(recs) != 1 || recs[0].kind != rBatchEnd || recs[0].batch != "b1" {
 		t.Fatalf("a batch end before the drain item: batches %d after %d records %+v; want counted and recorded once",
 			w.a.batches[0], w.a.after[0], recs)
+	}
+}
+
+// An event dated past the limit is recorded and counted as a rejected input, by the same step: the stamp is raised, the
+// "rejected" record names the time attribute and reason DecodeType, no Seq is taken, and no shard hears of it.
+func TestRouterRecordsAnEventDatedTooFarAheadAsRejected(t *testing.T) {
+	t.Parallel()
+	w := buildInPlaceRouter(t, 1, 1, func(app *App) { app.Recorder = acceptingRecorder{} })
+	queuedRecords(w.a) // the header
+	arrival := fixedStartMs + 1000
+	w.r.cfg.Now = func() int64 { return arrival }
+	w.rt.ingest(item{kind: iEvent, app: 0, ev: sourceEvent(1000 + 3_600_001)}) // 1 ms past the default hour
+	recs := queuedRecords(w.a)
+	if len(recs) != 1 || recs[0].kind != rRejected || recs[0].stream != 0 || recs[0].arrival != arrival {
+		t.Fatalf("records %+v; want one rejected record of stream 0 at %d", recs, arrival)
+	}
+	fault := recs[0].fault
+	if fault == nil || fault.Reason != event.DecodeType || fault.Attr != "ts" {
+		t.Fatalf("fault %+v; want reason DecodeType on the time attribute ts", fault)
+	}
+	at := func(ms int64) string { return time.UnixMilli(ms).UTC().Format("2006-01-02T15:04:05.000Z") }
+	for what, text := range map[string]string{
+		"the event's time": at(arrival + 3_600_001), "the arrival": at(arrival), "the limit": "1h0m0s",
+	} {
+		if !strings.Contains(fault.Msg, text) {
+			t.Errorf("message %q does not name %s, %s", fault.Msg, what, text)
+		}
+	}
+	if w.a.ing.counts[0].rejected != 1 || w.a.ing.stamp != arrival || w.a.ing.seq[0] != 0 || w.msgs != 0 {
+		t.Errorf("rejected %d, stamp %d, seq %d, messages %d; want 1, %d, 0, 0", w.a.ing.counts[0].rejected,
+			w.a.ing.stamp, w.a.ing.seq[0], w.msgs, arrival)
+	}
+}
+
+// An event's date is judged against the raised stamp, the arrival its recording keeps: a wall clock that steps back
+// two hours refuses nothing the earlier stamp admits.
+func TestRouterJudgesAnEventsDateAgainstTheRaisedStamp(t *testing.T) {
+	t.Parallel()
+	const hourMs = 3_600_000
+	w := newInPlaceRouter(t, 1)
+	now := fixedStartMs + 2*hourMs
+	w.r.cfg.Now = func() int64 { return now }
+	w.rt.ingest(item{kind: iEvent, app: 0, ev: sourceEvent(0)}) // raises the stamp to two hours on
+	now = fixedStartMs
+	w.rt.ingest(item{kind: iEvent, app: 0, ev: sourceEvent(3 * hourMs)})
+	if n, seq := w.a.ing.counts[0].rejected, w.a.ing.seq[0]; n != 0 || seq != 2 {
+		t.Fatalf("an event at the limit past the raised stamp: rejected %d, seq %d; want 0 and 2 (admitted)", n, seq)
+	}
+	w.rt.ingest(item{kind: iEvent, app: 0, ev: sourceEvent(3*hourMs + 1)})
+	if n, seq := w.a.ing.counts[0].rejected, w.a.ing.seq[0]; n != 1 || seq != 2 {
+		t.Fatalf("1 ms past it: rejected %d, seq %d; want 1 and 2 (refused)", n, seq)
+	}
+}
+
+// A stream stamped on arrival is dated by its arrival, whatever date its caller set, so it is never ahead.
+func TestRouterNeverRefusesAnArrivalStreamsEventForItsDate(t *testing.T) {
+	t.Parallel()
+	w := newInPlaceRouter(t, event.ArrivalTime)
+	for _, ts := range []int64{fixedStartMs + 366*24*3_600_000, math.MaxInt64} {
+		ev := sourceEvent(0)
+		ev.Ts = ts
+		w.rt.ingest(item{kind: iEvent, app: 0, ev: ev})
+	}
+	if n, seq := w.a.ing.counts[0].rejected, w.a.ing.seq[0]; n != 0 || seq != 2 {
+		t.Fatalf("two arrivals dated far ahead by their caller: rejected %d, seq %d; want 0 and 2", n, seq)
+	}
+}
+
+// The judgement holds at the ends of int64, where the limit added to the arrival, or the arrival taken from the event's
+// time, does not fit one.
+func TestRouterJudgesTheLargestEventTimesWithoutOverflow(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		ts, arrival int64
+		refused     bool
+	}{
+		"the largest time, an ordinary arrival":      {math.MaxInt64, fixedStartMs, true},
+		"the largest time, an arrival just before":   {math.MaxInt64, math.MaxInt64 - 1, false},
+		"the largest time, an arrival over an hour":  {math.MaxInt64, math.MaxInt64 - 3_600_001, true},
+		"the largest time, an arrival before 1970":   {math.MaxInt64, -1, true},
+		"the smallest time, an ordinary arrival":     {math.MinInt64, fixedStartMs, false},
+		"the smallest time, the largest arrival":     {math.MinInt64, math.MaxInt64, false},
+		"the last recordable time, an arrival today": {253_402_300_799_999, fixedStartMs, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newInPlaceRouter(t, 1)
+			w.rt.stamp = math.MinInt64
+			w.r.cfg.Now = func() int64 { return c.arrival }
+			ev := sourceEvent(0)
+			ev.Ts, ev.Values[1].T = c.ts, c.ts
+			w.rt.ingest(item{kind: iEvent, app: 0, ev: ev})
+			if refused := w.a.ing.counts[0].rejected == 1; refused != c.refused {
+				t.Fatalf("refused %v; want %v", refused, c.refused)
+			}
+		})
 	}
 }

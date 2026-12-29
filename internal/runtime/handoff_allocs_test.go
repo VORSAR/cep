@@ -3,6 +3,7 @@ package runtime_test
 import (
 	goruntime "runtime"
 	"testing"
+	"time"
 
 	"github.com/vorsar/cep/internal/event"
 	"github.com/vorsar/cep/internal/runtime"
@@ -19,7 +20,8 @@ func TestHandoffAllocationBudget(t *testing.T) {
 		shards int
 		budget float64
 	}{{1, 3.1}, {4, 8.5}} {
-		r := rtStart(t, runtime.Config{Shards: c.shards}, burstApp(t, 0, func(event.Event) error { return nil }))
+		// the events are 22,000 s long, dated past the fixed clock
+		r := rtStart(t, runtime.Config{Shards: c.shards, MaxAhead: 7 * time.Hour}, burstApp(t, 0, func(event.Event) error { return nil }))
 		key := func(i int) event.Value { return rtStr("k" + string(rune('a'+i%5))) }
 		for i := range 2000 { // warm: every key resident, every slice grown
 			rtSend(t, ctx, r, 0, rtEv(0, rtAt(float64(i)), key(i)))

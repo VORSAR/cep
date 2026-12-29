@@ -18,6 +18,7 @@ cep Config type type Config struct {
 	SinkQueue   int
 	RecordQueue int
 	TickEvery   time.Duration
+	MaxAhead    time.Duration
 	Now         func() time.Time
 }
 cep ConnectorFactory type type ConnectorFactory interface {

@@ -69,7 +69,7 @@ type TableLoad struct {
 type Recorder interface {
 	Header(start int64) error                                           // once, before any other call
 	Event(e *event.Event, arrival int64, payload []byte) error          // payload: SendPayload's bytes; nil for Send
-	Rejected(stream int, arrival int64, fault *event.DecodeError) error // a payload its schema or a format limit refused
+	Rejected(stream int, arrival int64, fault *event.DecodeError) error // refused for its schema, a limit or its date
 	Tick(now int64) error
 	Table(table int, op TableOp, rows [][]event.Value) error // only a write that succeeded
 	Stop() error                                             // at the drain, once
@@ -85,6 +85,10 @@ type Config struct {
 	SinkQueue int           // per sink binding; 0: 1024
 	TickEvery time.Duration // live idle ticks from an internal ticker; 0: none
 	Now       func() int64  // wall ms; nil: time.Now
+	// MaxAhead is how far past its arrival a live event may be dated; 0: one hour. An event dated later is refused at
+	// intake, as a payload that fails its schema is: one far-off date would raise its stream's watermark for good, and
+	// every correct event after it would be late. A replay has no arrival clock of its own and never judges this.
+	MaxAhead time.Duration
 	// RecordQueue is each recording's queue, in records, plus one slot per starting row of the app (App.Loads); 0: 65,536.
 	// At a full queue the router waits for the recorder to take a record, at most 100 ms per record; if it takes none in
 	// that time (a Recorder blocked on disk or network), the recording ends. A blocked Recorder costs that wait once; one
@@ -92,6 +96,14 @@ type Config struct {
 	// cover the recorder's wake-up, and values far below the default can end a recording under bursts at any CPU count.
 	// The queue is allocated at Add and released when the app is removed (Remove), once its recorder has returned.
 	RecordQueue int
+}
+
+// maxAheadMs is MaxAhead in ms, one hour when unset or negative.
+func (c *Config) maxAheadMs() int64 {
+	if c.MaxAhead <= 0 {
+		return time.Hour.Milliseconds()
+	}
+	return c.MaxAhead.Milliseconds()
 }
 
 // The errors a caller sees.
@@ -135,7 +147,7 @@ type RuleStats struct {
 type StreamStats struct {
 	Late          int64 // stream-late events
 	AfterDrain    int64 // refused after the app's drain
-	Rejected      int64 // payloads that failed the schema: errored_events (SEMANTICS §10)
+	Rejected      int64 // payloads that failed the schema, events dated too far ahead: errored_events (SEMANTICS §10)
 	Unknown       int64 // payload keys the schema does not declare, each occurrence
 	FlagOverrides int64 // payloads carrying text_invisibles
 	Batches       int64 // batch-close signals accepted

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/vorsar/cep"
 	cepio "github.com/vorsar/cep/io"
@@ -202,12 +203,13 @@ func TestNullTimeAttributeIsRefused(t *testing.T) {
 func TestExtremeValuesCrossUnchanged(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
-	r := fcNew(t, cep.Config{})
+	const year0, year9999 = int64(-62167219200000), int64(253402300799999)
+	// the clock stands at the last time sent: from today, the largest limit (292 years) does not reach it
+	r := fcNew(t, cep.Config{Now: func() time.Time { return time.UnixMilli(year9999) }})
 	sink, bind := fcSink("O")
 	h := fcDeploy(t, ctx, r, "x", fcFwdSrc, bind)
 	fcStart(t, ctx, h)
 	in := fcInput(t, h, "S")
-	const year0, year9999 = int64(-62167219200000), int64(253402300799999)
 	fcSend(t, ctx, in, fcRow("lo", math.MinInt64, year0))
 	fcSend(t, ctx, in, fcRow("hi", math.MaxInt64, year9999))
 	fcStop(t, ctx, h)

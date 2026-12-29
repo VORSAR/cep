@@ -1,7 +1,7 @@
 package cep_test
 
-// TestArrivalStreamIsStampedByTheFacadesClock: Config.Now is the engine's clock; a `time arrival` stream's events
-// carry its stamp.
+// Config's fields as the engine takes them: Now is its clock, so a `time arrival` stream's events carry its stamp, and
+// MaxAhead is how far past it an event may be dated.
 
 import (
 	"context"
@@ -38,5 +38,35 @@ func TestArrivalStreamIsStampedByTheFacadesClock(t *testing.T) {
 	defer mu.Unlock()
 	if len(stamps) != 1 || stamps[0] != fixed.UnixMilli() {
 		t.Errorf("output stamps %v; want [%d] (Config.Now's)", stamps, fixed.UnixMilli())
+	}
+}
+
+// TestMaxAheadIsTheEnginesLimitOnAnEventsDate: an event dated MaxAhead past Config.Now is taken and one dated 1 ms later
+// is rejected; unset, MaxAhead is one hour.
+func TestMaxAheadIsTheEnginesLimitOnAnEventsDate(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		maxAhead time.Duration
+		limitMs  int64
+	}{"unset": {0, 3_600_000}, "five minutes": {5 * time.Minute, 300_000}, "a day": {24 * time.Hour, 86_400_000}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := fcCeiling(t)
+			r := fcNew(t, cep.Config{MaxAhead: c.maxAhead})
+			sink, bind := fcSink("O")
+			h := fcDeploy(t, ctx, r, "fwd", fcFwdSrc, bind)
+			fcStart(t, ctx, h)
+			in := fcInput(t, h, "S")
+			fcSend(t, ctx, in, fcRow("at the limit", 1, fcT0+c.limitMs))
+			fcSend(t, ctx, in, fcRow("past it", 2, fcT0+c.limitMs+1))
+			fcStop(t, ctx, h)
+			if n := fcStats(t, ctx, h).Streams["S"].Rejected; n != 1 {
+				t.Errorf("Rejected %d; want 1, the event dated %d ms ahead", n, c.limitMs+1)
+			}
+			recs := sink.Received()
+			if len(recs) != 1 || recs[0].Values[0] != "at the limit" {
+				t.Errorf("outputs %+v; want one, the event at the limit", recs)
+			}
+		})
 	}
 }

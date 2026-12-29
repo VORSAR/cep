@@ -426,3 +426,30 @@ func TestReplayRuleStatsMatchLiveAtAnyShardCountExceptOutboxHigh(t *testing.T) {
 		t.Errorf("RuleStats live (4 shards) %+v vs replay (1 shard) %+v: the detection counters must match", live, replay)
 	}
 }
+
+// TestSyncAdmitsAnEventDatedYearsAhead: a replay judges no event against an arrival clock. A fixture has none, and a
+// recording holds only what live intake admitted, so an event dated ten years past everything else is processed by both.
+func TestSyncAdmitsAnEventDatedYearsAhead(t *testing.T) {
+	t.Parallel()
+	for name, fixture := range map[string]bool{"fixture": true, "recording": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			log := newRTLog()
+			s := syncNew(t, syncApp(t, 0, 3600*rtSec, log, newRTLog()), rtAt(0), fixture, func(event.Event) {})
+			if !fixture {
+				s.Begin(rtAt(0))
+			}
+			const tenYears = 10 * 366 * 24 * 3600
+			syncEvent(s, rtEv(0, rtAt(1), rtStr("a")), rtAt(1))
+			if late, _ := syncEvent(s, rtEv(0, rtAt(tenYears), rtStr("b")), rtAt(1)); late {
+				t.Error("the event dated ten years on is late; want it admitted")
+			}
+			if ss := s.Stats().Streams[0][0]; ss.Rejected != 0 || ss.Late != 0 {
+				t.Errorf("Rejected %d, Late %d; want 0 and 0", ss.Rejected, ss.Late)
+			}
+			if got, want := log.get("A/b"), []string{fmt.Sprintf("ev s0#2 @%d", tenYears*rtSec)}; !rtEqual(got, want) {
+				t.Errorf("A/b %v; want %v", got, want)
+			}
+		})
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vorsar/cep/internal/clock"
 	"github.com/vorsar/cep/internal/event"
@@ -100,7 +101,7 @@ func TestAKeylessRuleRunsAsOneInstance(t *testing.T) {
 		Rules: []runtime.Rule{{Name: "K", Inputs: []int{0}, KeyTypes: []event.Type{event.TString},
 			NewBody: rtBodies(rtBody{rule: "K", log: log, births: births})}},
 	}
-	r := rtStart(t, runtime.Config{Shards: 4}, app)
+	r := rtStart(t, runtime.Config{Shards: 4, MaxAhead: 3 * time.Hour}, app) // the last event is dated 10,000 s past the clock
 	tss := []float64{1, 2, 3, 4, 5, 10000}
 	var want []string
 	for i, s := range tss {
