@@ -123,8 +123,8 @@ func TestDriverNumbersEventsPerStreamCarriesTheTablesAndOrdersTheAdvances(t *tes
 	}
 }
 
-// A stream-late event moves nothing — the registry is exactly as before it, bar the stream's last
-// arrival (clock.StreamRegistry.ObserveEvent records it even for a late event, as the oracle does).
+// A stream-late event moves nothing: the registry is exactly as before it, the arrival stamp the stream's quiet
+// period runs from included.
 func TestDriverStreamLateMovesNothing(t *testing.T) {
 	t.Parallel()
 	app := &playback.App{Streams: []playback.Stream{eventTimeStream(t, "A", 10*ldSec, 0), eventTimeStream(t, "B", 0, 0)}}
@@ -148,7 +148,6 @@ func TestDriverStreamLateMovesNothing(t *testing.T) {
 	d.Registry().Walk(func(_, key string, st any) {
 		n++
 		got, want := st.(clock.StreamState), before[key]
-		want.LastArrival = got.LastArrival
 		if got != want {
 			t.Errorf("stream %s moved on a stream-late event: %+v, was %+v", key, got, want)
 		}
@@ -305,7 +304,7 @@ func TestRecordingStopDrainsPastTheMaxEventTime(t *testing.T) {
 }
 
 // A `time arrival` stream's ts is its arrival: a log line on a time-arrival stream carries "ts" and no
-// "arrival", and the record's Arrival equals its Event.Ts; the registry's last arrival is that time.
+// "arrival", and the record's Arrival equals its Event.Ts; the registry's quiet stamp is that time.
 func TestRecordingArrivalStreamTsIsItsArrival(t *testing.T) {
 	t.Parallel()
 	app := &playback.App{Streams: []playback.Stream{arrivalTimeStream(t, "R", 0, 0)}}

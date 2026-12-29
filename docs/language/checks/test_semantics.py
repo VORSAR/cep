@@ -224,6 +224,60 @@ def _():
     assert len(ms) == 1 and ms[0]["match_end"] == 10 * MIN, ms
 
 
+@check("2.1 · quiet", "a stream whose records repeat one timestamp goes quiet all the same: the "
+                      "absence fires at its deadline, as it does without them")
+def _():
+    spec = PatternSpec(steps=[Step("a", "A"), Step("n", "B", negated=True, bound=5 * MIN)],
+                       within=10 * MIN, key=lambda e: "k")
+    quiet = {"S1": 1 * MIN, "S2": 1 * MIN}
+
+    def alert_tick(repeats):
+        """The first tick that fires the alert (None: never), and the construct-late records' arrival times."""
+        log = [("S1", ev("A", 0))]
+        for now in range(10 * SEC, 20 * MIN + 1, 10 * SEC):
+            if repeats and now % (50 * SEC) == 0:
+                log.append(("S1", ev("X", 0, arrival=now)))
+            log.append(("tick", now))
+            ms, sl, cl = run_pattern_multi(spec, log, {"S1": 0, "S2": 0}, mode="live",
+                                           eos=False, idle_after=quiet)
+            assert sl == [], sl                  # 10:00 is not behind S1's own wm, 10:00
+            if ms:
+                assert [m["match_end"] for m in ms] == [5 * MIN], ms
+                return now, [log[i][1]["arrival"] for i in cl]
+        return None, []
+
+    # Nothing moves S1 past 10:00, S2 sends nothing: from 10:01 on both floors are the
+    # tick's own time. The absence is due 10:05; the first tick past it is 10:05:10.
+    assert alert_tick(repeats=False) == (5 * MIN + 10 * SEC, []), alert_tick(repeats=False)
+    # The repeat at 10:00:50 comes before the clock has moved; those from 10:01:40 on are
+    # behind it: dropped by the rule and counted.
+    late = [100 * SEC, 150 * SEC, 200 * SEC, 250 * SEC, 300 * SEC]
+    assert alert_tick(repeats=True) == (5 * MIN + 10 * SEC, late), alert_tick(repeats=True)
+
+
+@check("2.1 · quiet", "an old record that arrives after its quiet stream's clock has moved on is "
+                      "construct-late: admitted by the stream, dropped by the rule and counted")
+def _():
+    spec = PatternSpec(steps=[Step("a", "A"), Step("b", "B")],
+                       within=10 * MIN, key=lambda e: "k")
+
+    def run(records):
+        """A@10:00, the records, a tick at 10:04, then a B stamped 10:01 (index -1 of the log)."""
+        log = [("S1", ev("A", 0)), *records, ("tick", 4 * MIN), ("S1", ev("B", 1 * MIN, arrival=4 * MIN))]
+        ms, sl, cl = run_pattern_multi(spec, log, {"S1": 2 * MIN}, mode="live",
+                                       idle_after={"S1": 1 * MIN})
+        return ms, sl, [i - len(log) for i in cl]
+
+    # d = 2 min: S1's own wm stays 09:58, so B at 10:01 is admitted. S1 is quiet at 10:04,
+    # its floor 10:00 + 4 min - d = 10:02, and 10:01 is behind it: B completes nothing.
+    assert run([]) == ([], [], [-1]), run([])
+    # Records that move no time forward change none of it: a repeated 10:00, and one of
+    # 09:50, which is stream-late (index 5).
+    repeats = [("S1", ev("X", 0, arrival=n * 50 * SEC)) for n in range(1, 5)]
+    old = [("S1", ev("X", -10 * MIN, arrival=230 * SEC))]
+    assert run(repeats + old) == ([], [5], [-1]), run(repeats + old)
+
+
 @check("2.1 · pending timer", "an event at the very instant of a key's pending timer, arriving after the "
                               "clock reached that instant, is admitted and processed before the timer")
 def _():

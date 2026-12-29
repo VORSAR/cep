@@ -319,7 +319,7 @@ func TestSyncClampsTheStamp(t *testing.T) {
 		}
 	})
 	if last != rtAt(10) {
-		t.Errorf("S's last arrival %d, want %d (the earlier stamp raised to the last)", last, rtAt(10))
+		t.Errorf("S's newest event is stamped %d, want %d (the earlier stamp raised to the last)", last, rtAt(10))
 	}
 }
 

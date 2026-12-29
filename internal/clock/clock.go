@@ -48,17 +48,17 @@ func saturatingAdd(a, b int64) int64 {
 }
 
 type stream struct {
-	spec        StreamSpec
-	maxTs       int64 // the largest event time admitted
-	adm         int64 // admission watermark: maxTs − d
-	lastTs      int64 // own last event time (the deployment's start before any event)
-	lastArrival int64 // that event's intake stamp
-	floor       int64 // live: the quiet floor
-	vfloor      int64 // playback: the virtual floor
-	punct       int64 // derived: the latest punctuation
-	drain       int64 // Stop's drain: one past the largest admitted event time
-	ended       bool
-	contrib     int64
+	spec    StreamSpec
+	maxTs   int64 // the largest event time admitted
+	adm     int64 // admission watermark: maxTs − d
+	lastTs  int64 // maxTs, or the deployment's start before any event
+	movedAt int64 // the intake stamp of the event that last moved lastTs forward (the start before any event)
+	floor   int64 // live: the quiet floor
+	vfloor  int64 // playback: the virtual floor
+	punct   int64 // derived: the latest punctuation
+	drain   int64 // Stop's drain: one past the largest admitted event time
+	ended   bool
+	contrib int64
 }
 
 // StreamRegistry holds every stream's admission watermark, floors and contribution. Every quantity only rises, so a
@@ -72,7 +72,7 @@ func NewStreamRegistry(specs []StreamSpec, start int64) *StreamRegistry {
 	r := &StreamRegistry{streams: make([]stream, len(specs))}
 	for i, sp := range specs {
 		r.streams[i] = stream{
-			spec: sp, maxTs: math.MinInt64, adm: math.MinInt64, lastTs: start, lastArrival: start,
+			spec: sp, maxTs: math.MinInt64, adm: math.MinInt64, lastTs: start, movedAt: start,
 			floor: math.MinInt64, vfloor: math.MinInt64, punct: math.MinInt64, drain: math.MinInt64,
 			contrib: math.MinInt64,
 		}
@@ -95,28 +95,32 @@ func (r *StreamRegistry) raise(sid int) WMAdvance {
 }
 
 // ObserveEvent judges an event's stream lateness and moves its stream's watermark; arrival is its intake stamp.
-// A stream-late event (ts < the admission watermark before it, strictly) moves nothing but its arrival time.
+// Only an admitted event newer than every one before it moves anything. A stream-late event (ts < the admission
+// watermark before it, strictly) and one that repeats or trails the largest event time leave the stream as it was, its
+// quiet period included: a source stuck on one timestamp, or replaying old records, still goes quiet.
 func (r *StreamRegistry) ObserveEvent(sid int, ts, arrival int64) (streamLate bool, advance WMAdvance) {
 	s := &r.streams[sid]
-	s.lastArrival = arrival
 	if ts < s.adm {
 		return true, WMAdvance{}
 	}
-	s.maxTs = max(s.maxTs, ts)
-	s.lastTs = s.maxTs
-	s.adm = max(s.adm, saturatingSub(s.maxTs, s.spec.Delay))
+	if ts <= s.maxTs {
+		return false, WMAdvance{}
+	}
+	s.maxTs, s.lastTs, s.movedAt = ts, ts, arrival
+	s.adm = saturatingSub(ts, s.spec.Delay)
 	return false, r.raise(sid)
 }
 
-// ObserveTick moves every quiet stream's floor to its own last event time plus the wall time since that event
-// arrived, minus its bound (live). A stream is quiet once IdleAfter has elapsed since its last arrival.
+// ObserveTick moves every quiet stream's floor to its own last event time plus the wall time since the event that
+// reached that time arrived, minus its bound (live). A stream is quiet once nothing has moved its time forward for
+// IdleAfter, whatever else has arrived.
 func (r *StreamRegistry) ObserveTick(now int64, buf []WMAdvance) []WMAdvance {
 	for sid := range r.streams {
 		s := &r.streams[sid]
 		if s.spec.Derived || s.spec.IdleAfter <= 0 {
 			continue
 		}
-		elapsed := saturatingSub(now, s.lastArrival)
+		elapsed := saturatingSub(now, s.movedAt)
 		if elapsed < s.spec.IdleAfter {
 			continue
 		}
@@ -193,8 +197,8 @@ func (r *StreamRegistry) Drain(buf []WMAdvance) []WMAdvance {
 type StreamState struct {
 	MaxTs        int64 // the largest admitted event time
 	Admission    int64 // the admission watermark
-	LastTs       int64 // its own last event time (the deployment's start before any)
-	LastArrival  int64 // that event's intake stamp
+	LastTs       int64 // the largest admitted event time (the deployment's start before any)
+	LastArrival  int64 // the intake stamp of the event that last moved LastTs forward, not of every arrival
 	Floor        int64 // live: the quiet floor
 	VirtualFloor int64 // playback: the virtual floor
 	Punctuation  int64 // derived: the latest punctuation
@@ -209,7 +213,7 @@ func (r *StreamRegistry) Walk(fn func(component, key string, state any)) {
 	for i := range r.streams {
 		s := &r.streams[i]
 		fn("stream", s.spec.Name, StreamState{
-			MaxTs: s.maxTs, Admission: s.adm, LastTs: s.lastTs, LastArrival: s.lastArrival, Floor: s.floor,
+			MaxTs: s.maxTs, Admission: s.adm, LastTs: s.lastTs, LastArrival: s.movedAt, Floor: s.floor,
 			VirtualFloor: s.vfloor, Punctuation: s.punct, Drain: s.drain, Contribution: s.contrib, Ended: s.ended,
 		})
 	}
