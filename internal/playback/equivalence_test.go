@@ -2,8 +2,8 @@ package playback_test
 
 // Live equals replay: the same recording run live (runtime.Start, N shards, Config.Now popping the recording's arrival stamps, TickEvery 0)
 // and in replay (NewDriverWithOutputs; and runtime.Sync directly, for the counters the driver does not expose) gives, per
-// rule and key, the identical output sequence, and equal stream-late, construct-late, suppressed, purged, errored
-// and key-error counts. The construct-late count is compared but not exercised: no seed drops an event
+// rule and key, the identical output sequence, equal stream-late counts, and equal RuleStats in every counter but
+// OutboxHigh, with no panic in either. The construct-late count is compared but not exercised: no seed drops an event
 // construct-late, and TestLiveEqualsReplay's coverage guard does not ask for one. Each rule has its own derived
 // stream with the key projected into it, so an output names its rule and key. No stream here is `time arrival`:
 // arrival stamping is pinned in recorder_test.go. Teeth: a planted body whose output depends on the shard
@@ -13,8 +13,10 @@ import (
 	"context"
 	"fmt"
 	"math/rand/v2"
+	"reflect"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -201,15 +203,21 @@ func newEqResult() *eqResult {
 	return &eqResult{out: map[string][]string{}, lastOK: map[string]int64{}}
 }
 
-// eqLive runs recs through runtime.Start with n shards. Config.Now hands out the recording's stamps, and a read of it
-// more or less than once at Start and once per event is an error. Its sinks keep each output by stream and key, in the
-// form eqSync and eqDriver give, and it returns its errors, so eqCompare names the seed: startLive does neither.
+// eqLive runs recs through runtime.Start with n shards and a sink on every derived stream. Config.Now hands out the
+// recording's stamps, and a read of it more or less than once at Start and once per event is an error. Its sinks keep
+// each output by stream and key, in the form eqSync and eqDriver give, and it returns its errors, so eqCompare names
+// the seed: startLive does neither.
 func eqLive(t testing.TB, p *plan.App, recs []playback.Record, n int) (*eqResult, error) {
 	t.Helper()
 	res := newEqResult()
 	var mu sync.Mutex
 	sink := func(e event.Event) error { mu.Lock(); res.add(e); mu.Unlock(); return nil }
-	sinks := []runtime.SinkBinding{{Stream: eqOK, Sink: sink}, {Stream: eqOG, Sink: sink}, {Stream: eqOD, Sink: sink}}
+	var sinks []runtime.SinkBinding
+	for id := range p.Streams {
+		if p.Streams[id].Derived {
+			sinks = append(sinks, runtime.SinkBinding{Stream: id, Sink: sink})
+		}
+	}
 	clk := newStampQueueClock(recs)
 	r, err := runtime.Start(runtime.Config{Shards: n, Now: clk.now, TickEvery: 0}, []runtime.App{runtime.FromPlan(p, freshTables(t, p), sinks)})
 	if err != nil {
@@ -246,18 +254,10 @@ func eqSync(t testing.TB, p *plan.App, recs []playback.Record) *eqResult {
 	for _, rec := range recs {
 		switch rec.Kind {
 		case playback.RecHeader:
-			func() {
-				defer func() {
-					if r := recover(); r != nil {
-						t.Fatalf("runtime.Sync panicked: %v", r)
-					}
-				}()
-				var err error
-				s, err = runtime.NewSync(runtime.FromPlan(p, freshTables(t, p), nil), rec.Time, false, res.add)
-				if err != nil {
-					t.Fatalf("NewSync: %v", err)
-				}
-			}()
+			var err error
+			if s, err = runtime.NewSync(runtime.FromPlan(p, freshTables(t, p), nil), rec.Time, false, res.add); err != nil {
+				t.Fatalf("NewSync: %v", err)
+			}
 		case playback.RecEvent:
 			e := rec.Event
 			stepSyncEvent(s, &e, rec.Arrival)
@@ -298,7 +298,8 @@ func eqDriver(t testing.TB, p *plan.App, log string) *eqResult {
 }
 
 // eqDiff names the first difference between two runs ("" when equal): per stream/key sequences (equal sequences
-// for every key make the multisets equal), then the counters when both runs have them.
+// for every key make the multisets equal), then the counters when both runs have them. A panic is a difference even
+// when both runs have it: the outputs it loses are missing from both, so the sequences alone would hide it.
 func eqDiff(a, b *eqResult, counters bool) string {
 	keys := map[string]bool{}
 	for k := range a.out {
@@ -323,12 +324,92 @@ func eqDiff(a, b *eqResult, counters bool) string {
 	if counters {
 		for i := range a.rules {
 			x, y := a.rules[i], b.rules[i]
-			if x.ConstructLate != y.ConstructLate || x.Purged != y.Purged || x.Suppressed != y.Suppressed || x.Errored != y.Errored || x.KeyErrors != y.KeyErrors {
-				return fmt.Sprintf("rule %d: %+v vs %+v", i, x, y)
+			x.OutboxHigh, y.OutboxHigh = 0, 0 // one message's outputs on one shard: it depends on the shard count
+			if x != y || x.Panics != 0 {
+				return fmt.Sprintf("rule %d: %+v vs %+v; want equal, with no panic", i, x, y)
 			}
 		}
 	}
 	return ""
+}
+
+// TestEveryCounterIsCompared: eqDiff reports a difference in each counter of a rule's RuleStats, whichever side has the
+// larger one, and a panic that both sides have, since a panic can lose the same outputs in both runs. OutboxHigh alone
+// may differ: it is one shard's mark, so it depends on the shard count.
+func TestEveryCounterIsCompared(t *testing.T) {
+	t.Parallel()
+	run := func(rs runtime.RuleStats) *eqResult {
+		res := newEqResult()
+		res.rules = []runtime.RuleStats{{Purged: 1}, rs}
+		return res
+	}
+	for f := range reflect.TypeFor[runtime.RuleStats]().Fields() {
+		var one runtime.RuleStats
+		reflect.ValueOf(&one).Elem().FieldByIndex(f.Index).SetInt(1)
+		zero := runtime.RuleStats{}
+		wantDiff := f.Name != "OutboxHigh"
+		if d := eqDiff(run(one), run(zero), true); (d != "") != wantDiff {
+			t.Errorf("%s is 1 in the first run and 0 in the second: eqDiff = %q; want a difference: %v", f.Name, d, wantDiff)
+		}
+		if d := eqDiff(run(zero), run(one), true); (d != "") != wantDiff {
+			t.Errorf("%s is 0 in the first run and 1 in the second: eqDiff = %q; want a difference: %v", f.Name, d, wantDiff)
+		}
+		wantBoth := f.Name == "Panics"
+		if d := eqDiff(run(one), run(one), true); (d != "") != wantBoth {
+			t.Errorf("%s is 1 in both runs: eqDiff = %q; want a difference: %v", f.Name, d, wantBoth)
+		}
+	}
+}
+
+// derivedFirstSrc declares its derived streams around liveReplaySrc's sources, so their ids are 0 and 3.
+const derivedFirstSrc = `language cep/0.1;
+
+stream OA (k string optional, v int, ts timestamp);
+
+stream A (k string optional, v int, d int, ts timestamp)
+  time ts watermark bounded 1 min;
+
+stream B (k string, v int, ts timestamp)
+  time ts watermark bounded 30 sec idle after 1 min;
+
+stream OB (k string, v int, ts timestamp);
+
+table T (k string) primary key (k);
+
+rule FromA
+  intent 'Passes every event of A.'
+  from A
+  select k, v
+  insert into OA;
+
+rule FromB
+  intent 'Passes every event of B.'
+  from B
+  select k, v
+  insert into OB;
+`
+
+// TestLiveRunHasASinkOnEveryDerivedStream: a live run's outputs on every derived stream are compared, whatever the
+// stream's id is.
+func TestLiveRunHasASinkOnEveryDerivedStream(t *testing.T) {
+	t.Parallel()
+	p := buildProgram(t, "derived-first.cep", derivedFirstSrc)
+	recs := readAllRecords(t, p, eqGenerate(1))
+	live, err := eqLive(t, p, recs, 2)
+	if err != nil {
+		t.Fatalf("live: %v", err)
+	}
+	if d := eqDiff(live, eqSync(t, p, recs), true); d != "" {
+		t.Errorf("live vs Sync: %s", d)
+	}
+	streams := map[string]bool{}
+	for k := range live.out {
+		id, _, _ := strings.Cut(k, "/")
+		streams[id] = true
+	}
+	if !streams["s0"] || !streams["s3"] || len(streams) != 2 {
+		t.Errorf("the live run has outputs on %v; want s0 and s3", streams)
+	}
 }
 
 // eqCompare runs one seed live with n shards and in both replays; it returns the first difference, or "".
