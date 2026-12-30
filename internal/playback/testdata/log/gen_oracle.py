@@ -146,6 +146,7 @@ TWO_STREAMS = SequenceRule(
 SEQUENCE_WITHIN = 6000
 # Equal to `within`, so that a quiet key is purged, and lives again, several times in one log.
 SEQUENCE_TTL = 6000
+DATE_GRID = 500
 
 
 def count_outcomes(reference):
@@ -195,7 +196,7 @@ COUNTED = count_outcomes(load_executor("cep_oracle_executor_counted"))
 
 def run_sequence(reference, rule: SequenceRule, events, every: bool):
     """The rule over the log, with `every` or with `once`: its matches and counts, the stream-late and the
-    construct-late lines."""
+    construct-late lines. Every match the rule started must have ended in one of the counted ways."""
     spec = X.PatternSpec(
         steps=rule.steps, within=SEQUENCE_WITHIN, key=lambda ev: ev["k"], for_each=every, ttl=SEQUENCE_TTL
     )
@@ -213,7 +214,8 @@ def run_sequence(reference, rule: SequenceRule, events, every: bool):
         "purged_open": engine.purged_open,
     }
     ended = run["fired"] + run["skipped"] + run["expired"] + run["purged_open"]
-    return run, [i + 1 for i in sl], [i + 1 for i in cl], engine._spawn - ended
+    assert engine._spawn == ended, f"{engine._spawn} matches started, {ended} ended: {run | {'matches': '...'}}"
+    return run, [i + 1 for i in sl], [i + 1 for i in cl]
 
 
 def check_sequences_by_hand():
@@ -297,7 +299,7 @@ def check_sequences_by_hand():
             {"skipped": 1, "expired": 0, "purged": 2, "purged_open": 0},
         ),
     ):
-        want = ({"matches": matches, "fired": len(matches)} | counts, sl, cl, 0)
+        want = ({"matches": matches, "fired": len(matches)} | counts, sl, cl)
         got = run_sequence(COUNTED, rule, events, every)
         assert got == want, f"{name}, by hand:\n got {got}\nwant {want}"
 
@@ -315,6 +317,77 @@ def corpus(seed: int, streams, n: int, keys: str, late_p: float, late_ms: int):
     return out
 
 
+def sequence_corpus(seed: int, streams, n: int, keys: str):
+    """n arrivals, each up to 1.5 s after the one before and dated up to 1.5 s before it arrives, 15 % of them up to
+    10 s before.
+
+    The dates lie on a grid of 500 ms, and one in seven is 1 ms later. On dates free to the millisecond hardly two
+    events of a key share an instant and no match ends exactly at `within`, so a rule with a wrong limit or a wrong
+    order at one instant would give the same matches."""
+    rng = random.Random(seed)
+    cursor = T0
+    out = []
+    for _ in range(n):
+        cursor += rng.randint(0, 1500)
+        behind = rng.randint(0, 10000) if rng.random() < 0.15 else rng.randint(0, 1500)
+        stream = rng.choice(streams)
+        ts = (cursor - behind) // DATE_GRID * DATE_GRID + (1 if rng.random() < 1 / 7 else 0)
+        out.append((stream, ts, rng.choice(keys), rng.choice("xy")))
+    return out
+
+
+def thin_and_delay(events, stream: str, other: str, by: int):
+    """Every second event of `stream` becomes one of `other`; the rest are dated `by` ms earlier."""
+    out = []
+    seen = 0
+    for s, ts, k, v in events:
+        if s == stream:
+            seen += 1
+            s, ts = (s, ts - by) if seen % 2 == 0 else (other, ts)
+        out.append((s, ts, k, v))
+    return out
+
+
+def numbered(events):
+    """Each event with the number of its line, so that a match names the very records it caught."""
+    return [(*e, i + 1) for i, e in enumerate(events)]
+
+
+def sequence_fixtures():
+    """The generated sequence logs and what the reference gives for them, as (name, events, want), once the logs have
+    shown that they hold what they are for."""
+    seed3, seed4 = 20261300, 20261230
+    ev3 = numbered(sequence_corpus(seed3, ["A"], 400, "ab"))
+    ev4 = numbered(thin_and_delay(sequence_corpus(seed4, ["A", "B"], 600, "abc"), "B", "A", 1500))
+    logs = [("oracle3", seed3, THREE_STEPS, ev3), ("oracle4", seed4, TWO_STREAMS, ev4)]
+
+    out = []
+    for name, seed, rule, events in logs:
+        every, sl, cl = run_sequence(COUNTED, rule, events, every=True)
+        once, sl_once, cl_once = run_sequence(COUNTED, rule, events, every=False)
+        assert (sl, cl) == (sl_once, cl_once), f"{name}: lateness depends on the rule"
+        for mode, run in (("every", every), ("once", once)):
+            for count in ("fired", "skipped", "expired"):
+                assert run[count] > 0, f"{name} {mode}: no match {count}"
+        exact = sum(m["end"] - m["start"] == SEQUENCE_WITHIN for m in every["matches"])
+        assert exact > 0, f"{name}: no match ends exactly at `within`"
+        # One input is never construct-late in playback: its own clock is the rule's.
+        assert (len(cl) > 0) == (len(rule.delays) > 1), f"{name}: {len(cl)} construct-late"
+        want = {
+            "seed": seed,
+            "streams": [{"name": k, "delay": v} for k, v in rule.delays.items()],
+            "events": len(events),
+            "within": SEQUENCE_WITHIN,
+            "ttl": SEQUENCE_TTL,
+            "stream_late": sl,
+            "construct_late": cl,
+            "every": every,
+            "once": once,
+        }
+        out.append((name, events, want))
+    return out
+
+
 def write(name: str, events, want: dict):
     (HERE / f"{name}.jsonl").write_text("".join(line(*e) + "\n" for e in events), encoding="utf-8")
     (HERE / f"{name}.want.json").write_text(json.dumps(want, indent=1, sort_keys=True) + "\n", encoding="utf-8")
@@ -323,6 +396,7 @@ def write(name: str, events, want: dict):
 def main():
     check_tiny_by_hand()
     check_sequences_by_hand()
+    sequences = sequence_fixtures()  # proven before anything is written
 
     seed1, delays1 = 20261105, {"A": 2000, "B": 0, "C": 5000}
     ev1 = corpus(seed1, list(delays1), 300, "abcd", 0.2, 12000)
@@ -361,6 +435,12 @@ def main():
     )
     print(f"oracle1: {len(ev1)} events, {len(sl1)} stream-late, {len(cl1)} construct-late")
     print(f"oracle2: {len(ev2)} events, {len(sl2)} stream-late, {len(cl2)} construct-late, {len(comp)} completions")
+
+    for name, events, want in sequences:
+        write(name, events, want)
+        for mode in ("every", "once"):
+            counts = ", ".join(f"{v} {k}" for k, v in want[mode].items() if k != "matches")
+            print(f"{name} {mode}: {len(events)} events, {len(want['construct_late'])} construct-late, {counts}")
 
 
 if __name__ == "__main__":
