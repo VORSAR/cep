@@ -116,6 +116,16 @@ func TestPatternScopeAndIdle(t *testing.T) {
 		}
 	})
 
+	t.Run("a model built in Go whose pattern has an absence and no step", func(t *testing.T) {
+		t.Parallel()
+		app := parse(t, base+key+"a = S and not R[m == 1] for 1 min"+patternTail+"a.k insert into Out;\n")
+		app.Rules[0].Body.Pattern.Elements = app.Rules[0].Body.Pattern.Elements[1:]
+		_, diags := Check(app, Options{})
+		if got := codesAt(diags); len(got) != 1 || !strings.HasPrefix(got[0], "E-NAME-001@") {
+			t.Errorf("got %v; want the select's a.k as an unknown name, and nothing else", diags)
+		}
+	})
+
 	const three = oneKey + "a = S -> b = S -> c = S"
 	for _, c := range []struct {
 		name, from, item string // from is three when it is empty
@@ -142,9 +152,12 @@ func TestPatternScopeAndIdle(t *testing.T) {
 		{name: "chain with a name no step has, its steps in order",
 			item: "chain(a, d, b) as e",
 			want: []refusal{{"E-NAME-001", "d, b", 1, "unknown capture d; did you mean a?"}}},
-		{name: "chain with an argument that is no name",
-			item: "chain(b, a.k) as e",
+		{name: "chain with an attribute that is called like the first step",
+			from: oneKey + "k = S -> a = S", item: "chain(a, a.k) as e",
 			want: []refusal{{"E-FN-001", "chain", 1, "chain takes capture names, got attr"}}},
+		{name: "chain with an original text that is called like the first step",
+			from: oneKey + "k = S -> a = S", item: "chain(a, raw(k)) as e",
+			want: []refusal{{"E-FN-001", "chain", 1, "chain takes capture names, got raw"}}},
 		{name: "two steps of one name, both in chain: the name alone is at fault",
 			from: oneKey + "a = S -> o = S -> o = S", item: "chain(a, o, o) as e",
 			want: []refusal{{"E-PAT-006", "o = S", 2, "capture o is named twice in rule P"}}},
