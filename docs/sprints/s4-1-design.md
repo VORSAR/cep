@@ -1055,6 +1055,8 @@ Every event of a key is tried against every match in progress of that key (part 
 
 A shard handles its keys one after another, so time spent on one key delays the others on that shard. The clock's two heaps (events, timers) are per rule and shard, not per key (`internal/clock/rule.go:63-74`).
 
+*(Annotated 2026-12-30: the delay does not stay on that shard. Once the shard's mailbox is full (1,024 messages by default), the router waits to put the next message into it and takes no other input meanwhile (`sendHead`, `internal/runtime/router.go`), so, once the intake queue is full as well, every sender of the runtime waits, whatever its key, shard or app. Measured on 8 shards and a stream with `bounded 5 sec`: 45,000 reads of one agent, sent at once, held up every sender for about 20 s, and alerts of other agents were lost, since their events were counted as late by then.)*
+
 ### 2. The rule shapes, and how the population is built
 
 The stream has `kind`, `k`, `s` (a session, used by S-T) and the partition attribute. A start is `kind == 'start'`; a finish is `kind == 'finish'`. So an event that starts a match can never complete another one.
