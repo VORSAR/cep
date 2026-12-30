@@ -116,6 +116,7 @@ func (rd *reading) alert(took []int) alert {
 // result is what the second reading expects of a log.
 type result struct {
 	alerts, failed []alert
+	high           int // the most matches open at once, counted at each start
 	dropped        int // open matches that an accepted one took with it
 	expired        int // matches whose time was over before the event that ends their stretch of the log
 }
@@ -154,12 +155,34 @@ func (rd *reading) read() result {
 				res.dropped++
 			}
 		}
+		for i := from; i <= end; i++ {
+			if n < 0 || i < end || len(rd.steps) == 1 { // the last event of an accepted match starts none
+				res.high = max(res.high, rd.openAt(from, i))
+			}
+		}
 		if n < 0 || rd.once {
 			break
 		}
 		from = end + 1
 	}
 	return res
+}
+
+// openAt counts the matches open once the event at i has started one, of those that start from place from on; 0 when it
+// starts none. A match is open from its start to its last event, or while its time runs.
+func (rd *reading) openAt(from, i int) int {
+	if len(rd.ahead(i)) == 0 {
+		return 0
+	}
+	open := 1
+	for j := from; j < i; j++ {
+		took := rd.ahead(j)
+		whole := len(took) == len(rd.steps)
+		if len(took) > 0 && rd.log[i].at <= rd.log[j].at+rd.within && !(whole && took[len(took)-1] <= i) {
+			open++
+		}
+	}
+	return open
 }
 
 // justLate counts the matches that miss their last event by 1 ms.
@@ -175,8 +198,8 @@ func (rd *reading) justLate() int {
 	return n
 }
 
-// Both readings give the same alerts and the same outputs that could not be made, in the same order. The counts at the
-// end say that the logs hold what the rules are about: a generator that no longer makes it would test nothing.
+// Both readings give the same alerts and the same outputs that could not be made, in the same order, and the same two
+// counts of matches. The counts at the end say that the logs hold what the rules are about: a generator that no longer makes it would test nothing.
 func TestPatternAgainstASecondReading(t *testing.T) {
 	t.Parallel()
 	const logs = 3000
@@ -198,6 +221,7 @@ func TestPatternAgainstASecondReading(t *testing.T) {
 		}
 		k.clockTo(math.MaxInt64)
 		want := rd.read()
+		k.assertMatches(uint64(want.high), uint64(want.dropped))
 		if t.Failed() || !slices.Equal(k.alerts, want.alerts) || !slices.Equal(k.failed, want.failed) {
 			t.Fatalf("seed %d: %+v\ngives the alerts %v and the failed outputs %v,\nwant %v and %v", seed, rd, k.alerts, k.failed,
 				want.alerts, want.failed)
