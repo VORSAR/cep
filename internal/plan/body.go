@@ -210,13 +210,14 @@ func (b *body) passes() bool {
 }
 
 // project is OnEvent's select loop over b.row: each select item's value goes to its slot of vals, an int widened to
-// a float where the item says so; an expression error stops it and fails it, counted (the event is dropped for this
-// rule only).
+// a float where the item says so; an expression error stops it and fails it. The event passed the filter, so an output
+// was due: it counts as a failed output, and as an event dropped for this rule only.
 func (b *body) project(vals []event.Value) bool {
 	for _, p := range b.sel {
 		v, err := p.e.Eval(&b.row)
 		if err != nil {
 			b.stats.Errored++
+			b.stats.FailedOutputs++
 			return false
 		}
 		if p.widen && v.Kind == event.TInt {

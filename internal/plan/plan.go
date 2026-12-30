@@ -67,7 +67,7 @@ type Rule struct {
 type Stats struct {
 	Suppressed     uint64 // outputs the rate limit suppressed (suppressed_outputs, SEMANTICS §8)
 	Errored        uint64 // events an expression error dropped for this rule (SEMANTICS §10)
-	FailedOutputs  uint64 // matches lost because their output could not be made
+	FailedOutputs  uint64 // outputs that were due and could not be made; a plain rule's event counts in Errored too
 	MatchesHigh    uint64 // the most open matches of one key since the start: never a sum over the keys
 	MatchesSkipped uint64 // matches dropped because another match of their key was accepted
 }

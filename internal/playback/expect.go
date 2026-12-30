@@ -16,7 +16,7 @@ type Counts struct {
 	Errored       int64 // events an expression error dropped; for a pattern, events on which a condition failed
 	KeyErrors     int64 // events a key error dropped
 	Panics        int64 // the rule's recovered panics
-	FailedOutputs int64 // matches lost because their output could not be made: any fails the block
+	FailedOutputs int64 // outputs that were due and could not be made: any fails the block
 	// pattern is true for a rule that matches released events. A condition that fails on an event does not drop that
 	// event for such a rule: another match may still take it. So the verdict must not call it dropped.
 	pattern bool
