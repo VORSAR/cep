@@ -133,8 +133,28 @@ rule AgentKillSwitch
 
 The rule runs today; the webhook doesn't exist yet. The file asks for one with
 `@sink(type = 'http')`, which isn't available in this release, so cep refuses
-the deploy unless you bring a sink of your own: write it in Go and pass
-`cep.WithSink("AgentKillSwitch", yourSink)`. The full file is
+the deploy unless you bring a sink of your own, written in Go.
+
+The rule also has to know what is sensitive. The table `SensitiveResources`
+starts empty, and without a row in it the rule never fires, and no counter tells
+you why. So give the deploy both, the sink and the rows:
+
+```go
+app, err := rt.Deploy(ctx, "kill-switch", src,
+	cep.WithSink("AgentKillSwitch", yourSink),
+	cep.WithTableRows("SensitiveResources", func(w cepio.RowWriter) error {
+		w.SetString(w.AttrIndex("resource"), "vault")
+		return nil
+	}))
+```
+
+Here `src` is the text of the rule file, `cepio` is the package
+`github.com/vorsar/cep/io`, and each further row is one more function. The rest
+of the program is as in [example_test.go](example_test.go).
+`ApprovedDestinations` starts empty too: until you fill it, no destination is
+approved.
+
+The full file is
 [docs/language/examples/01-agent-kill-switch.cep](docs/language/examples/01-agent-kill-switch.cep),
 with four tests in it. To run them:
 
