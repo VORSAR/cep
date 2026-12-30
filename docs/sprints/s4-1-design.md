@@ -1,6 +1,6 @@
-# S4.1 — the design of the pattern engine (draft for the blind panel)
+# S4.1 — the design of the pattern engine (after the blind panel, for G1)
 
-*Step 1 of the full loop ([00-sprint-model.md §6](00-sprint-model.md#6-the-full-loop)): the design that the plan check's [seams](s4-1-plan-check.md#2-seams--signatures-and-stubs) grew into after an independent review of the plan on 2026-12-28 and [the owner's decisions of that day](decisions.md#owner-decisions-2026-12-28--s41s-plan-after-an-independent-review). It is a draft: the blind three-reviewer panel reads it next, and no code for what it covers is written before G1. Nothing in it is built.*
+*Step 1 of the full loop ([00-sprint-model.md §6](00-sprint-model.md#6-the-full-loop)): the design that the plan check's [seams](s4-1-plan-check.md#2-seams--signatures-and-stubs) grew into after an independent review of the plan on 2026-12-28 and [the owner's decisions of that day](decisions.md#owner-decisions-2026-12-28--s41s-plan-after-an-independent-review). The blind three-reviewer panel has read it, and its findings are worked in ([below](#what-the-blind-panel-changed)), with [the owner's decisions of 2026-12-30](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design). No code for what it covers is written before G1.*
 
 *Code facts cite `main` @ `080412b3c`. **The Plan** (also **P**) is [the plan check](s4-1-plan-check.md); a line number of it refers to its text at `7f04c4ce1`. **Answers Q1 to Q7 and D1 to D4** are decisions 1 to 7 and 8 to 11 of 2026-12-28. **D-2026-12-27 n** and **Q:24xx** are the decisions of 2026-12-27 ([decisions.md](decisions.md#owner-decisions-2026-12-27--s41s-plan-check)). **Spec**, **Sem** and **S** are `docs/language/SPEC.md` and `docs/language/SEMANTICS.md`; **01** is `docs/language/examples/01-agent-kill-switch.cep`. Where this note and the Plan's §2 differ, this note holds.*
 
@@ -13,7 +13,7 @@
 | 5. Tests | the other tests: `once`, failed outputs, the invariants, order between keys, table copies, isolation of shards, the writer, the refusals; and which sprint each belongs to |
 | 6. Capacity | what is measured, so the owner can choose the behaviour at a limit |
 
-**Which sprint builds what** (decisions 13 and 14 of 2026-12-28). S4.1a: the writer, the interfaces, the emission stage, the idle rule; after G1 `AppendCapture` and `chain`. S4.1b: part 1 without E1 and T1, part 2's body, output and refusals, K and K-D. S4.1c: E1, T1, waiting matches and their timers, M and T. S4.1d: reuse and part 6.
+**Which sprint builds what** (decisions 13 and 14 of 2026-12-28). S4.1a: the writer, the interfaces, the emission stage, the idle rule, and the four fixes the panel led to; after G1 `AppendCapture` and `chain`. S4.1b: part 1 without E1 and T1, part 2's body, output and refusals, K and K-D. S4.1c: E1, T1, waiting matches and their timers, M and T. S4.1d: reuse, the shared part of a condition (part 1 §13) and part 6.
 
 ## What changes against the Plan
 
@@ -39,6 +39,42 @@ Considered and dropped: two timers per key in place of one per match. A fired ti
 - **In Go, with made-up callbacks and without the application or a matcher:** the drain cases L5 to L8 on the real stream registry and rule clock; the decoder refuses a send whose grant field is missing or null; K's evidence text equals today's event writer with the step's name put in.
 - **Not run:** any Go pattern code (none exists); any benchmark; the `Stop` cases through the application.
 - **Where the Python reference and this design differ, the reference changes,** each change shown red first: a second `once` match may start while one is open; the first success clears every match; a one-step pattern completes when it starts, not by a timer. Until then the reference gives no match for F12 and the wrong order between keys for the one-step control of part 5. On `main` the validator accepts K without `idle after`; decision 3 of 2026-12-28 closes that.
+
+## What the blind panel changed
+
+*Three reviewers, none seeing another's report: **A** the architect, with a sketch of the seams that compiled; **C** a challenger, who compared the design with other engines by reading their code; **B** a breaker, who wrote a matcher of their own from the semantics and ran it against the design's rules on 1,161,321 random logs, and a Go prototype on the real clock and partition on 340,000 more. **No difference in a result, and no blocker.** Severity: S = should fix, L = later.*
+
+| Finding | | Where it went |
+|---|---|---|
+| A1 records with a stuck timestamp hold a rule's clock still for ever | S | the clock changes, in S4.1a ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 1); C8 in part 6 |
+| A2 one record dated far ahead makes every later one late | S | refused at intake, in S4.1a ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 2) |
+| A3 a failed output does not show in an `expect` block | S | the block fails ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 6); part 2 §9 |
+| A4 a fired timer without a match, and a match past its limit, were passed over in silence | S | both panic: part 1 E2, T1, T2 |
+| A5, B2 "live equals playback" is claimed too widely | S | part 2 §12, sentence 1 |
+| A6 an event at the nesting limit gives evidence nobody can read back | S | the intake's limit is three levels lower, in S4.1a ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 8); part 2 §6 |
+| A7 an alert too large for its receiver is lost while the suppression runs | S | the webhook sender, S5.1 ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 4) |
+| A8, C1 the same part of a condition is evaluated once per open match | S | part 1 §13, S4.1d ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 7); bytes per key in C6, saturation in C7 |
+| A9 K's text trusts the agent's session id, and a reloaded allowlist keeps old rows | S | part 3, K |
+| B1 a null test on one element silences the check of another | S | its own fix in S4.1a ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 5) |
+| B3 no row proves the skip after a **suppressed** alert | S | R7 in part 1 §11 and part 5 §1; the note under part 4's controls |
+| C2 the semantics call the skip "MATCH_RECOGNIZE semantics"; SQL and Flink prefer the first match to start, this engine the first to complete | S | the behaviour stays; part 2 §12, sentence 2, with K26 as its example |
+| C3 no public number shows open, skipped or waiting work | S | five numbers in S4.1b ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 3); part 2 §9 |
+| C4 what surprises someone who comes from Flink, Siddhi or SQL | S | a table in the author's guide, with S4.1c, since most of it is about absences |
+| C5 the operation counts are only measured, in S4.1d | S | plain tests at n = 100, in S4.1b and S4.1c ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 7); part 5 §5 |
+| A10 a name clash in `internal/event` | L | solved when the writer moved (S4.1a) |
+| A11 a self-check of the state for tests | L | part 5 §2 |
+| A12 partition drops the text of a panic it recovers from | L | the backlog; `Panics` counts it today |
+| A13 a condition that is not a boolean | L | refused by `Check`, part 2 §2 |
+| A14 `chain`'s scratch buffer keeps its largest size | L | a cap, part 2 §6 |
+| A15 `PartialState` without its number; what one panic costs a key | L | part 1 §8 and §6 |
+| B4, B5, B8 three sentences missing or too wide in the semantics | L | part 2 §12, sentences 3 to 5 |
+| B6 `partial` has no field for the mark the rules set | L | part 1 §3, I2 |
+| B7 a one-step absence longer than `within`, and a failing absence condition, have no row | L | R8 and R9 |
+| B9 an alert stamped after year 9999 | L | already on S5.1's card (the sink's encoding) |
+| C6 when to partition by agent and session together | L | the author's guide, with C4 |
+| C7 a saved state must hold the release frontier | L | the backlog, with saved state |
+| C8 two more laws: added ticks and added partitions change nothing | L | S4.2's metamorphic suite |
+| C9 a limit on matches can be filled with decoys | L | part 6 §5: reaching the limit is itself an alert |
 
 ---
 
@@ -108,6 +144,7 @@ type partial struct {
 	nextStep int
 	spawn    uint64
 	ready    bool          // set in E2 or E4, read in E3; never true when a call returns
+	marked   bool          // to be released by this call (E1, E3, T1, T2); never true when a call returns
 }
 
 // Order is an event's place in event order (event.Compare). Exported with exported fields: a consumer of Walk reads it.
@@ -119,7 +156,7 @@ type Order struct { Ts int64; StreamID int; Seq uint64 }
 **Invariants.** Each holds **whenever the program returns to its caller**, and each is asserted by a test of part 5 (its name in brackets).
 
 - I1. `live` is sorted by `spawn`, and `spawn` order equals `anchor` order. *Why:* at most one match starts per event, and events reach the body in `event.Compare` order. Claimed for flat sequences only; S4.2's pairs must prove it again. [`TestPatternLiveOrder`]
-- I2. No due time is stored, and a match has **exactly one** timer: collecting → `{Discard, anchor.ts + Within, ref = spawn}`; waiting → `{Completion, anchor.ts + maxFor, ref = spawn}`. No match is ready. `State.Timers` returns exactly these, and `partition.Rule.CheckTimers` (`internal/partition/partition.go:463`) compares them with the clock's after each completed outside operation, never in the middle of a callback. [`TestPatternDerivedTimers`]
+- I2. No due time is stored, and a match has **exactly one** timer: collecting → `{Discard, anchor.ts + Within, ref = spawn}`; waiting → `{Completion, anchor.ts + maxFor, ref = spawn}`. No match is ready and none is marked. `State.Timers` returns exactly these, and `partition.Rule.CheckTimers` (`internal/partition/partition.go:463`) compares them with the clock's after each completed outside operation, never in the middle of a callback. [`TestPatternDerivedTimers`]
 - I3. A timer's `ref` is the start number, never an index or a reused slot. The clock orders one key's timers of one instant and kind by `ref` (`internal/clock/rule.go:34`), so start order decides. [`TestPatternLiveOrder`]
 - I4. When `done` is true, `live` is empty and the key holds no pattern timer (its TTL timer may remain). [`TestPatternOnceState`]
 - I5. A stored capture never holds a table copy: `Tables` is set to nil **on the stored copy**; the event passed in is not changed, since other rules read it. [`TestPatternCaptureLifetime`]
@@ -142,7 +179,8 @@ The rules run in this order. Each names the cases that prove it (ids from Plan �
 A marked match is not looked at again for this event. *(A2, A3, A4, A5, B2, B4, J1 to J3, C1, M1, V3, V7.)*
 
 **E2 — then steps.** For each collecting, unmarked match in `live`, oldest first, with `st = Steps[nextStep]`:
-- if `st.Stream != e.StreamID`, or `e.Ts > anchor.ts + Within`, skip. *(The second test is a defence: the clock has already discarded a match past its limit before it releases a later event, `internal/clock/rule.go:130-162`. Equality passes. A test plants a missed discard and sees the state and the timers disagree.)*
+- if `e.Ts > anchor.ts + Within`, **panic**. The clock discards a match past its limit before it releases a later event (`internal/clock/rule.go:130-162`), so such a match means a lost timer; passing over it would hide the loss. Partition resets the key and counts the panic. Equality passes. *(A test plants a missed discard.)*
+- if `st.Stream != e.StreamID`, skip.
 - run `st.Filter` with `e` readable through `st.Slot` and the captures through theirs. A step may read itself and earlier steps (D-2026-12-27 2).
   - false or null → nothing;
   - error → count it; **this match does not take the event**;
@@ -178,15 +216,16 @@ The first event never defeats its own match: E1 ran before the match existed. *(
 The clock hands over one key's timers of one instant and one callback together, and it has already taken them all off its list before the call (`internal/clock/rule.go:194-209`). So cancelling a later timer of the same group from inside the callback has no effect, and the callback must check each `ref` itself.
 
 **T1 — completions.** `func (p *Program) OnTimers(s *State, ck *clock.Instance, fires []clock.Timer, out Out)`. A kind other than `clock.Completion` panics (partition turns a body's panic into a reset of the key, `internal/partition/partition.go:380`). `fires` is in `ref` order, and `live` is in `spawn` order, so both are walked forward together, once. For each fire:
-- no unmarked match in `live` has `spawn == fire.Ref` → **do nothing**. (It was released by an earlier fire of this group, by the skip, or by `once`.) A match that now sits at the same place in memory is a different match: the test is on `spawn`.
-- found → call `out`:
+- the match with `spawn == fire.Ref` is in `live` and marked → **do nothing**: an earlier fire of this group released it, by the skip or by `once`. A match that now sits at the same place in memory is a different match: the test is on `spawn`.
+- no match in `live` has that `spawn`, or it is still collecting → **panic**. A release cancels the match's timer (§6), so a fire without its match means that the state and the clock disagree, and an alert may be missing.
+- found and waiting → call `out`:
   - **false** → mark it alone; **go on to the next fire**;
   - **true**, `every` → mark it and every match whose `anchor` is at or before its `last`; **go on to the next fire**. A later fire whose match started after that `last` is offered in its turn (two starts at one instant with one step each give two alerts);
   - **true**, `once` → `done = true`, mark every match; stop.
 
 Then release the marked matches in one pass. *(K3, V9, V12, V13, E6, F8, F9, F11, R3, R5.)*
 
-**T2 — discards.** `func (p *Program) OnDiscard(s *State, ck *clock.Instance, refs []uint64)`. `refs` and `live` are walked forward together: the collecting match with that `spawn` is marked; none → nothing. One pass releases them. *(A9, E5, N1, F3.)*
+**T2 — discards.** `func (p *Program) OnDiscard(s *State, ck *clock.Instance, refs []uint64)`. `refs` and `live` are walked forward together: the collecting match with that `spawn` is marked; a `ref` without one → **panic**, for T1's reason. One pass releases them. *(A9, E5, N1, F3.)*
 
 **T3 — purge and reset.** Partition drops the key's state and cancels every timer (`partition.go:390`); the pattern does nothing in `OnPurge`. The `once` mark goes with the state, so a returning key may match again. *(F5 to F7, G1, X3.)*
 
@@ -199,6 +238,7 @@ Then release the marked matches in one pass. *(K3, V9, V12, V13, E6, F8, F9, F11
 - A release sets every element of the match's `caps` to the zero event and cancels the one timer the match holds by I2: `Discard` if collecting, `Completion` if waiting, none if ready. A timer that is firing in this group needs no cancel.
 - S4.1b and S4.1c drop a released match. S4.1d keeps it on a list **of that key** for reuse, up to a stated number; a second release of the same match panics.
 - `Captures` in a `Match` are lent to `out` until it returns. `out` copies what it keeps.
+- **A panic costs the key everything it holds**: all its open matches, its rate limit's mark and its `once` mark. Other keys on the shard are untouched, and `Panics` counts it (`internal/partition/partition.go:380-398`). A key that lost its matches in silence would be worse.
 - A panic anywhere leaves partition to reset the key (§5 T3); the program's one row is cleared on every return, the panic path included (part 2 §4).
 
 ### 7. What is counted
@@ -209,6 +249,8 @@ Then release the marked matches in one pass. *(K3, V9, V12, V13, E6, F8, F9, F11
 | events with a failed condition | one per event on which at least one such evaluation failed | `pattern`; plan adds it to `Stats.Errored` (`internal/plan/plan.go:69`) |
 | failed outputs | one per match released because `out` returned false, at an event or at a timer | `plan`, once; never again in `pattern` |
 | suppressed outputs | one per accepted output the rate limit held back | `plan`, as today (`Stats.Suppressed`) |
+| most open matches | the largest number of matches one key held at once, since the start | `pattern`, on each start |
+| skipped matches | one per match released because another match of its key was accepted: by the skip or by `once` (E3, T1); never one that was defeated, ran out of time or failed | `pattern` |
 
 - An event with a failed condition is **not** dropped for the rule: another match may still take it and an output may still come from it. The text that calls every such event "dropped" (`internal/playback/verdict.go:185-186`) is corrected for pattern rules.
 - A failed output at a timer has no event behind it, so it cannot be an "event dropped".
@@ -221,6 +263,7 @@ Then release the marked matches in one pass. *(K3, V9, V12, V13, E6, F8, F9, F11
 
    ```go
    type PartialState struct {
+   	Spawn       uint64        // the key above, as a number: start order
    	Start, Last Order         // Ts, StreamID, Seq
    	Next        int           // the step it waits for; len(Steps) when waiting
    	Captures    []event.Event // by slot, the stored copies; lent until fn returns
@@ -239,7 +282,7 @@ A match whose output cannot be made (for example a division by zero in the `sele
 
 ### 10. Settled points
 
-1. E2's limit test stays, as a defence, with a test that plants a missed discard.
+1. E2's limit test stays, as a defence that panics, with a test that plants a missed discard. T1 and T2 panic on a fire without its match, for the same reason.
 2. After a failed output the next ready match is offered on the same event (R2, R3).
 3. After E3 where every output failed, the event may still start a match (R4). A one-step failure runs E4 once and never again.
 4. I1 is claimed for flat sequences. For S4.2: with `(a = S[x >= 0] and b = S[x > 0])`, an event with x = 1 fits either member and one with x = 0 fits only `a`, so giving each event to the first member that fits can lose the pair (b = 1, a = 0). S4.2 defines which pairs are allowed before it relies on I1. S4.1 refuses groups.
@@ -261,6 +304,11 @@ Times in minutes. Unless said otherwise: one key, `A -> B and not H for 5 min`, 
 | R4 | `once A -> A`, no absence; A₁(n=0) 0, A₂(n=2) 1, A₃ 2; the output divides by the first capture's `n` | one failed output; one alert, (A₂, A₃), at 2 | E4: an event may complete a failed output and start a match |
 | R5 | `every A and not H for 5 min`; A₁, A₂ at one instant. Again with `once` | `every`: two alerts at 5. `once`: one | T1 goes on after an accepted output; the skip compares order, not time alone |
 | R6 | R1 up to B 9, with `n = 0` on A 8 and the output dividing by it | one failed output, nothing suppressed, the rate limit's mark stays at 1 | the output is made before the rate limit sees it |
+| R7 | `every A -> B[x == a.x]`, no absence, `output first every 10 min`; A(x1) 0, B(x1) 1, A(x1) 8, A(x2) 9, B(x1) 10, B(x2) 12 | one alert, at 1; one suppressed, at 10; two skipped, none open | the skip after a suppressed output: without it A(x2) lives on and alerts at 12, outside the interval |
+| R8 | `every A and not N for 8 min within 5 min`; A 0. Again with N 6 | one alert, at 8. With N: none | a one-step match has no `Discard`, so an absence may be longer than `within` |
+| R9 | `every A -> B and not N[10 / n.n == 1] for 5 min`; A 0, B 1, N(n=0) 2 | one alert, at 5; one failed condition | a condition that fails does not defeat |
+
+R7 to R9 came from the panel; the breaker's matcher and the design's rules agree on them.
 
 ### 12. What S4.1b builds of this part, and what S4.1c changes in it
 
@@ -271,6 +319,16 @@ Times in minutes. Unless said otherwise: one key, `A -> B and not H for 5 min`, 
 - `partition.Body` asks for `OnTimers` all the same (`internal/partition/partition.go:49-63`). No inclusive timer is ever scheduled, so a call is a fault: it panics, and partition resets the key and counts it. The body does not embed `partition.TimerFree`, whose empty `OnDiscard` would swallow T2.
 
 **S4.1c** touches code that S4.1b shipped: E2 and E4 choose between ready and waiting; `Timers`, release and `Walk` learn the waiting match; E1 and T1 are new; the factory accepts absences; the body binds the snapshot of the message that moved the clock. What stays as it is: the order E0 to E5, the skip, the output and its row, keys, counters, and every result of a sequence. So all of S4.1b's rows, counters and live runs run again, unchanged, in each pull request of S4.1c.
+
+### 13. The shared part of a condition, S4.1d
+
+A step's condition is tried against every match that waits for that step. In K, `action == 'send'` is the same question for each of them. So `compile` cuts a step's condition where it first reads a capture: `Shared`, the leading operands of its outermost `and` that read only the event itself and tables, in written order; and `Filter`, the rest. A step that has no such part keeps `Shared == nil`.
+
+- `Shared` is evaluated **at most once per event**, and only when the first collecting match that waits for this step is reached (or E4 asks): with no such match nothing is evaluated, as today.
+- False or null → no match takes the event, and no `Filter` runs: `and` stops at a left side that is false or null (`internal/expr/nodes.go:68-76`). True → `Filter` runs per match.
+- An error → one failed evaluation is counted for **each** match that waits for the step, as without the cut, and none takes the event. So results and counters are the same with and without it.
+- An absence's condition is cut the same way.
+- The proof is a comparison: every registry row and the generated logs run with the cut on and off, and must agree in outputs and in every counter. The gain is measured in C2 before and after, and the plain rule's path is not touched.
 
 ## Part 2. Seams
 
@@ -292,7 +350,7 @@ Times in minutes. Unless said otherwise: one key, `A -> B and not H for 5 min`, 
 
 ```go
 // Check reports why cfg cannot run: no step, a slot out of range or used twice or left unused,
-// Slots != len(Steps)+len(Absences), Within <= 0, an absence with For <= 0.
+// Slots != len(Steps)+len(Absences), Within <= 0, an absence with For <= 0, a condition whose type is not bool.
 func Check(cfg Config) error
 
 // New is one shard's program. cfg has passed Check; a cfg that Check refuses panics here, as a programming fault.
@@ -474,7 +532,8 @@ func AppendCapture(dst []byte, s Schema, e Event, step string) ([]byte, error)  
 - **Exported with them:** `AppendString`, `AppendTime` and `ErrTimeRange`. A recording writes its own envelope with today's `appendString` and `appendTime` (`internal/playback/recorder.go:57-214`), and `trace.go:48`, `:63` and `verdict.go:237` use them too; without the exports playback would keep a second copy of the escaping.
 - **Error texts stay as they are.** Today's texts begin with `playback: stream "S":`, and tests pin them with `errors.Is(err, errTimeRange)` (`internal/playback/encode_refusals_internal_test.go:47`, `:119`, `:122`). The functions of `event` return the text without `playback: `. `playback.AppendEvent` and `playback.AppendValue` stay as forwards that add it, so their callers do not change, the root's `sink.go:23` among them.
 - The move is its own pull request with no behaviour change: the byte, allocation and refusal tests pass unchanged before anything new is added.
-- `chain(a, b, …)` writes a JSON list in step order with one `AppendCapture` per argument, separated by a comma and no space (D-2026-12-27 5). Objects are compared as text, so the separator is part of the contract. The finished text is copied before the scratch buffer is used again.
+- `chain(a, b, …)` writes a JSON list in step order with one `AppendCapture` per argument, separated by a comma and no space (D-2026-12-27 5). Objects are compared as text, so the separator is part of the contract. The finished text is copied before the scratch buffer is used again, and a buffer that grew past 64 KiB is let go, so one large alert does not keep its size for the life of the shard.
+- **Nesting.** Evidence inside an alert's own log line sits four levels deeper than in its event's payload, so the intake accepts a payload at most `MaxDepth-4` deep and every alert can be read back. Until 2026-12-30 it was `MaxDepth-1`.
 
 **Interfaces.** `expr.Row` gains `Event(slot int) event.Event`. `expr.Scope` gains `Schema(slot int) event.Schema` and `Bare() (slot int, ok bool)`. The validator's scope has only the model's stream at hand, not a runnable schema: it builds the `event.Schema` from the model for type checking and never makes a writer. Every implementer of `Row` and `Scope` gets the new methods, with their real bodies, in the pull request that adds them: `internal/plan/body.go`, `internal/validate/scope.go`, and expr's two test helpers (`helpers_test.go`, `member_test.go`). There is no other implementer.
 
@@ -487,6 +546,7 @@ func AppendCapture(dst []byte, s Schema, e Event, step string) ([]byte, error)  
 | E-PAT-007 | a step's condition names a later step; an absence's names anything but its own event and the first step | D-2026-12-27 2 |
 | E-PAT-008 | `chain` with its arguments out of step order, or a step named twice | Plan §0.12 |
 | E-IDLE-001, extended | **any pattern rule** that reads a stream with no `idle after` | Answer Q3 |
+| E-NULL-001 and E-NULL-002, corrected | an optional attribute compared without a null test, judged per element: a test on one element's attribute no longer covers another element of the same stream | 5 of 2026-12-30 |
 | `ErrUnsupported`, "a logical and group" | `(a and b)`, until S4.2 | Plan §0.12 |
 | `ErrUnsupported`, "a timed absence" | `and not … for`, until S4.1c | decision 14 of 2026-12-28 |
 
@@ -518,6 +578,20 @@ The same order holds in `Cancel`, `CancelAll`, the TTL timer and a key's reset. 
 
 Playback counts and explains errors too (`internal/playback/expect.go:134`, `internal/playback/verdict.go:185-186`); both are updated so that a pattern's event with a failed condition is not called "dropped".
 
+**An `expect` block fails when an output of its rule failed** ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 6), also when the outputs that did come out match the list. `Counts` gains `FailedOutputs`, `blockCounts` fills it, and the verdict names the number ("1 output could not be made"). Otherwise `then X [ ]` passes on a match whose alert was lost.
+
+**Five public numbers for an operator** ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 3), in S4.1b. The names are settled in that sprint's API change.
+
+| Number | Unit | Taken from | Over the shards |
+|---|---|---|---|
+| the most open matches | matches of one key, the largest since the start | `pattern.Stats` | the largest |
+| skipped matches | matches | `pattern.Stats` | the sum |
+| events waiting | events of the rule that its clock has not passed yet, now | the rule's clock | the sum |
+| how far the clock is behind | milliseconds between the last intake stamp and the rule's clock, now; none before the first event | the rule's clock | the largest |
+| time since the source last sent | milliseconds per source stream, now, a rejected input included; none before the first | the ingest step, a field of its own: since 2026-12-30 the registry keeps the last *progress* and not the last arrival | one intake, so none |
+
+A replay reports the first three as the live run did; the last two compare with a wall clock and are live only.
+
 ### 10. Decided
 
 Failed outputs get a public field (Answer D1). §9 lists the paths it travels.
@@ -529,6 +603,17 @@ Failed outputs get a public field (Answer D1). §9 lists the paths it travels.
 3. `once` cannot be spent on a suppressed output (§5.1, step 5). Tested under `every` and `once`.
 4. The extended E-IDLE-001 does not cover plain rules.
 
+### 12. Sentences the semantics get
+
+Written into SEMANTICS and SPEC §6 by S4.1b's first pull request (number 5 by S4.1c), each beside the text it corrects.
+
+1. **Live and playback** (§2.1's guarantee, §10's determinism). *Replaying a recording gives the live run's outputs, bytes included. A fixture written by hand need not: an output made by a timer reads the tables as they are when the clock moves, and a fixture's clock moves with its events, not with ticks.*
+2. **The skip** (§6.5). In place of "MATCH_RECOGNIZE 'skip past last row' semantics": *the match that completes first wins, and the skip then drops every match that started at or before its last event. SQL's `MATCH_RECOGNIZE` and Flink prefer the match that started first.* K26 is the example: two sessions read, the second one sends first, and the alert names the second.
+3. **Order between keys** (§2.2). *Alerts of different keys at one instant come in the order of their events when an event completes them, and in the order in which their keys were first seen when a timer does. Live, over several shards, order is promised per key only.*
+4. **One instant** (§6.4). "All events at one timestamp are applied before completions" holds for matches with an absence still open. *A match with none completes on its last event, before a later event of the same instant.*
+5. **A failing absence condition** (§6.4). *It does not defeat. So an error in it can let an alert out that a correct condition would have stopped, and with `output first every D` that alert then holds back the next one for D. The counter of failed conditions is the sign; write absence conditions that cannot fail.*
+6. **`once`** (§6.5). *A key alerts once for as long as it lives. A key that never falls silent for its `ttl` alerts once for ever, and a restart of the engine forgets the mark.*
+
 ## Part 3. Examples
 
 *Paths are relative to `main` @ `080412b3c` unless the Plan's branch is named. The rule files below are proposals until the sprint's own commits change the corpus.*
@@ -538,6 +623,10 @@ Failed outputs get a public field (Answer D1). §9 lists the paths it travels.
 ### K · Kill switch
 
 Proposed replacement for 01, retaining its name, parameter defaults, agent key, ten-minute suppression and output contract (01:6–11,17–27,45–49). One deployment here covers one tenant with globally unique agent IDs inside it. Trustworthy gateway records use UTC event time. A `read` means data was accessed. A `send` means an outbound action ran, excluding proposals, retries of the same record, errors and denials. The producer maps actual tool outcomes to these values and gives each event a stable `eventId`. Deduplicate deliveries before admission. The ID supports deduplication and evidence. The rule does not filter on it. The matcher does not prove what content the send carried. Pass opaque resource and destination identifiers, never message contents or credentials. Evidence repeats original attributes (Q:2452).
+
+**The session id is the gateway's, never the agent's.** The rule joins the read and the send on it, so an agent that could choose it would send under a fresh one and never match. Where the gateway cannot vouch for a session, leave the session out of the condition and match per agent.
+
+**Changing the approved destinations.** `Table.Load` and `Upsert` add and overwrite rows; they remove none (`table.go:108`). To replace the list, first write the new rows, then `Delete` the old ones: for a moment both are approved. The other order would report correct sends.
 
 **Example policy, proposed.** The host loads sensitive resources and ordinarily permitted destinations before intake. A destination absent from the allowlist requires a valid grant for this particular send. The gateway sets the required boolean `hasSendGrant` from an authoritative check against the exact agent, session, action ID, destination and effective time when the send ran. True means an applicable exception existed then. False means no exception. Non-send events carry false. The agent cannot set this field. A missing or untrusted decision is a data-quality fault for the host, never silently coerced to false. Only use this variant where exception grants are allowed. If destinations are categorically forbidden or no grant source exists, use K-D below. For this example a missing destination is outside policy. A host unable to bind the destination must not assert a grant. Ensure table labels reflect the effective policy. Reads see the snapshot at their respective ingest positions, even if their events are later reordered (Sem:21–24,69).
 
@@ -798,7 +887,7 @@ In K require a successful send in the read's agent and session, within five minu
 | the plan's N4, N6 | N5 |
 | the plan's N7, Z2, Z6 | N8, Z1, Z5 |
 
-K23 and K24 alone use part 3's 30-second gateway profile in this table. K14 uses the two-minute comparison. K20 and K21 are repeated actions with distinct IDs. Also retain plan I1 and I2 with an exact duplicate at the matcher boundary, bypassing host deduplication. K13 checks the anchor. R1 in part 5 checks the skip after suppression.
+K23 and K24 alone use part 3's 30-second gateway profile in this table. K14 uses the two-minute comparison. K20 and K21 are repeated actions with distinct IDs. Also retain plan I1 and I2 with an exact duplicate at the matcher boundary, bypassing host deduplication. K13 checks the anchor only: its suppressed pair releases itself, so it says nothing about the skip. R1 in part 5 shows that a suppressed pair is used up, and R7 that the skip follows it.
 
 For K06 perform two separate checks. First freeze the gateway's record for e1, then grant the same operation at 4 in the **host** and confirm the record is unchanged. Replay the frozen input and assert K01. A fixture with identical inputs alone cannot prove producer correctness. K05 also needs the host to distinguish two operation IDs. No external approvals service is required for a synthetic test (Answers Q1–Q2).
 
@@ -895,12 +984,15 @@ Add `TestPatternRestartAndOutput` to `internal/playback/pattern_cases_test.go` t
 | R4 | `once A -> A`, no absence. A₁(n=0) 0 A₂(n=2) 1 A₃ 2, divide by first capture's n | A₂ completes a failed output and then starts the winner. One failure, (A₂,A₃) at 2 | Treat all attempts as consuming the event |
 | R5 | `every A and not H for 5 min`. A₁ A₂ at 0, no H | The first last-capture order is A₁, so A₂ survives. Two results at 5, one per start. Under `once` only A₁ | Compare only timestamps, or stop walking fires on the first success |
 | R6 | R1 through B 9, n = 0 at 8, divide as F11 | Second projection fails **inside** the interval. One failed output, zero suppressed, anchor 1 | Suppress before projection |
+| R7 | `every A -> B[x == a.x]`, no absence, suppress for 10 min. A(x1) 0 B(x1) 1 A(x1) 8 A(x2) 9 B(x1) 10 B(x2) 12 | Emit at 1. The pair of A(x1) 8 completes at 10, inside the interval: suppressed once. Its skip drops A(x2) 9. B(x2) 12 finds nothing | Skip only after an emitted output: a second alert at 12 |
+| R8 | `every A and not N for 8 min within 5 min`. A 0, and again with N 6 | Emit at 8, no discard at 5. With N: none | Schedule a discard for a one-step match |
+| R9 | `every A -> B and not N[10 / n.n == 1] for 5 min`. A 0 B 1 N(n=0) 2 | Emit at 5 and count one failed condition | Treat the error as a defeat |
 
 Pin the ID set plus subvariants together with part 4 and the plan rows in one registry. F2 and F3 in P:257 now require (A₂,B), per Q:2450. Retain the purge controls F5–7, G1 and N1–2. Add F8, F9, F10, F12, R5 to the independent checks in `docs/language/checks/`. The reference engine's start gate and ordinary skip plus done (`executor.py:379–394,493–500`) need separate tests. A gate change alone permits F8's second alert. Model failed projections with a controlled Go `Out` and a real failing expression in plan. The Python pattern matcher has no output evaluation callback. Include both the single-key and cross-key F10 controls below. Keep the generated comparison floors and independent wrong-matcher checks of P:270,279–292. Record any reference disagreement before regenerating fixtures.
 
 ### 2. State, callbacks and recovery
 
-Use `internal/pattern/program_test.go` for the program alone with a real clock instance, conditions written by hand as `expr.Expr` values with no table, and an `Out` that records a deep copy before returning. The package may import neither `model` nor `table`, in its tests as in its code (`tools/importcheck/rules.json`), so a case that needs a compiled condition runs in plan or in the registry. Use `internal/plan/pattern_internal_test.go` for the integrated rule with partition, and `internal/plan/pattern_build_test.go` for `TestPatternBuild`. In `TestPatternTimerAgreement` call `partition.Rule.CheckTimers` after **each completed external operation**. Never halfway through a callback where the clock has detached a group (`internal/clock/rule.go:181–209`). Assert the test observed both kinds. Production plan may use partition's timer alias. Only its tests may import clock (P:283, `tools/importcheck/rules.json`).
+Use `internal/pattern/program_test.go` for the program alone with a real clock instance, conditions written by hand as `expr.Expr` values with no table, and an `Out` that records a deep copy before returning. The package may import neither `model` nor `table`, in its tests as in its code (`tools/importcheck/rules.json`), so a case that needs a compiled condition runs in plan or in the registry. Use `internal/plan/pattern_internal_test.go` for the integrated rule with partition, and `internal/plan/pattern_build_test.go` for `TestPatternBuild`. In `TestPatternTimerAgreement` call `partition.Rule.CheckTimers` after **each completed external operation**, and in the package's own tests a check of I1 to I5 over the whole state after every call (a function of the test files, not of the program). Never halfway through a callback where the clock has detached a group (`internal/clock/rule.go:181–209`). Assert the test observed both kinds. Production plan may use partition's timer alias. Only its tests may import clock (P:283, `tools/importcheck/rules.json`).
 
 | Test | Assertions, including what makes them fail |
 |---|---|
@@ -935,6 +1027,7 @@ Use per-rule deltas through the body and both runtime paths. Preserve a distinct
 ### 5. Reuse and placement
 
 - Every correctness check comes with the code it protects: the writer's rows of section 4 and the idle rule in S4.1a; whatever needs no absence in sections 1 to 4 in S4.1b; whatever holds an absence or a completion by timer in S4.1c. S4.1d covers reuse below and part 6's measurements. The plan's §6 lists the rows and §7.1 the lines by sprint. **The state tests of section 2 by sprint.** S4.1b: start order and numbers, one `Discard` per open match also after a middle capture, the release of one match after a failed output, `done` and an empty list at F10, captures cleared on every way out, a failed condition whose match lives on and takes a later event (X5), a panic in a condition and in an output. S4.1c: defeat, waiting, a group the clock has already detached, F8, F9 and F11. S4.1d: memory used again, its order numbers and its cleared fields. S4.2 covers the live quiet-key proof and Stop variant of 3.4 (`docs/sprints/sprint-plan.md:128,151–152`). Keep the plan's existing rows except where explicit decisions supersede old expectations. Use one shared ID set and pin for driver cases. Keep the independent semantics harness count separate. Require a red test or a recorded deliberately broken variant for each assertion. Review generated fixtures independently. Use short local tests and CI for long tiers.
+- **The work is counted by plain tests** ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 7), at n = 100 matches of one key, from counters that exist in the test build only. S4.1b: one event visits at most 2·n matches in E1 and E2 together, and a call compacts the list at most once, whatever it releases. S4.1c: a timer group is walked once, not once per fire. A time limit would depend on the machine; a count does not. Plant for each: the loop done per released match, per fire.
 - S4.1d adds `TestPatternWarmReuse` in pattern and plan using `testing.AllocsPerRun`. Warm the **same key** to a declared peak. Cycle spawn then discard, defeat, failed output, successful completion and skip. Separate inevitable output bytes and first key birth. Check zero additional spawn allocations inside the stated reuse envelope. At the pool cap and cap + 1, always check correctness. Measure new allocations separately. Require double release to panic.
 - In `internal/clock/rule_test.go` add `TestTimerReuseGroup`. Force equal-time refs 1 and 2, cancel a third, schedule a fresh ref during callback, purge and reuse on another key. Assert exact due, kind and refs for completions and discards, empty old map, no retained key pointer and no duplicate dispatch. Losing fields by clearing a timer before copying the callback record must fail (`internal/clock/rule.go:194–209,290–302,349–380`). The cap and steady-state population must be reported beside allocation results.
 - Each sprint is re-estimated before its entry. If one exceeds 13 points, independent work moves with its tests as a unit, with the owner's consent (Answers Q4, Q5).
@@ -979,9 +1072,9 @@ Population n ∈ {1, 10, 100, 1,000, 10,000, 100,000} for **one** key, unless sa
 | C5 | **A mass expiry** | S-seq | n collecting matches reach their limit (a) at n distinct instants: the **total** over all n; (b) at one instant, as one group | time; for this all-collecting population the visits are linear in total: a discard moves the list's head and does not shift the survivors (part 1 §6). A mix of collecting and waiting matches is not covered by that claim |
 | C5b | **A group of n completions** | S-abs with one step and n starts at one instant (part 5 R5) | (a) every output accepted; (b) every output fails | time; n outputs or n failed outputs; one pass over the group. Says whether the time includes writing the evidence |
 | C5c | **Collecting to waiting, all at once** | S-T | n starts of one session, then one finish | time; n cancellations and n new timers |
-| C6 | **Memory held** | S-seq, and S-3 with a wide event (50 attributes) | live bytes and live objects after a forced collection, at four points: an initialised runtime with no work (the baseline); n open; all released; after the key is purged. Repeated for five cycles | bytes per open match; after purge **no key, captured event or table copy is still reachable** (asserted by weak references or finalizers in the test). A warm plateau across cycles (the timer list, the heaps' backing arrays) is expected and reported; growth from cycle to cycle is a leak. A return to the cold baseline is not required |
-| C7 | **The neighbour's delay** | S-seq | key X holds n matches, kept stable with non-matching events; key Y sends one event that can be handled at once (event time moves on). Measured separately: entering the intake to being queued for the shard; queued to the body; end to end. Median and the 99th percentile, with a quiet control. Then on 4 shards with X and Y on different shards (the shard ids are checked) | whether Y's delay grows with n on the same shard (expected) and on another shard (the hypothesis is "no"; a full queue in front of a shared router may still delay Y, and the measurement says so) |
-| C8 | **A stalled clock** | S-abs | the busy stream keeps sending events with one equal timestamp, closer together than its `idle after`; the second input is silent and **declares** `idle after`, then moves on ticks | events held in the rule's release buffer and per key, before the clock moves and after it catches up; the buffered events have not reached the body. To catch up, the busy input must itself move on (a later timestamp) or fall idle; the silent one alone cannot move the clock. A limit on matches does not bound this |
+| C6 | **Memory held** *(also as a column of bytes in C1 to C5c)* | S-seq, and S-3 with a wide event (50 attributes) | live bytes and live objects after a forced collection, at four points: an initialised runtime with no work (the baseline); n open; all released; after the key is purged. Repeated for five cycles | bytes per open match **and per key at each population**; after purge **no key, captured event or table copy is still reachable** (asserted by weak references or finalizers in the test). A warm plateau across cycles (the timer list, the heaps' backing arrays) is expected and reported; growth from cycle to cycle is a leak. A return to the cold baseline is not required |
+| C7 | **The neighbour's delay** | S-seq | key X holds n matches, kept stable with non-matching events; key Y sends one event that can be handled at once (event time moves on). Measured separately: entering the intake to being queued for the shard; queued to the body; end to end. Median and the 99th percentile, with a quiet control. Then on 4 shards with X and Y on different shards (the shard ids are checked). Also **past saturation**: X's events arrive faster than its shard can try them, until the shard's queue is full | whether Y's delay grows with n on the same shard (expected) and on another shard (the hypothesis is "no"; a full queue in front of a shared router may still delay Y, and the measurement says so) |
+| C8 | **A stalled clock** | S-abs | (a) the busy stream keeps sending events with one equal timestamp, closer together than its `idle after`. Since 2026-12-30 it counts as quiet all the same, so the hold is bounded; the run shows the bound. (b) its timestamps creep forward by one millisecond per event: it is never quiet, and the hold is not bounded. In both the second input is silent and **declares** `idle after`, then moves on ticks | events held in the rule's release buffer and per key, before the clock moves and after it catches up; the buffered events have not reached the body. In (b) the busy input must itself move on or stop to let the clock catch up; "how far the clock is behind" (part 2 §9) shows it to the operator. A limit on matches does not bound this |
 | C9 | **Many keys, few matches** | S-seq | 100,000 keys with one open match each | time per event; bytes per key; total timers (the heap is per rule and shard). The control: cost follows matches per key, not keys |
 
 ### 4. How they are run
@@ -995,7 +1088,7 @@ Population n ∈ {1, 10, 100, 1,000, 10,000, 100,000} for **one** key, unless sa
 
 ### 5. What the owner then chooses
 
-The record lists the options with the measured numbers beside them. Three conditions hold for any option: nothing is dropped or refused silently; no alert is made up; a full key must not block the events or ticks that would relieve it.
+The record lists the options with the measured numbers beside them. Four conditions hold for any option: nothing is dropped or refused silently; no alert is made up; a full key must not block the events or ticks that would relieve it; and **reaching the limit is itself an alert**, since an agent that knows the limit could fill it with harmless reads and then act unseen.
 
 | Option | At the limit | Bounds the matches of a key | Bounds the release buffer (C8) | Protects other keys on the shard | Cost |
 |---|---|---|---|---|---|
@@ -1009,4 +1102,4 @@ A limit on matches alone leaves the release buffer unbounded; the record must sa
 
 1. The combined shape S-T is added.
 2. C7 measures the intake queue and the shard separately, and end to end.
-3. C8 uses a busy stream with equal timestamps and a silent second input that declares `idle after`; a stream without it cannot be deployed once E-IDLE-001 is extended.
+3. C8 uses a busy stream with equal, then with creeping timestamps, and a silent second input that declares `idle after`; a stream without it cannot be deployed once E-IDLE-001 is extended.
