@@ -27,7 +27,8 @@ func newStreamInput(rt *runtime.Runtime, app runtime.AppID, stream int, sch even
 }
 
 // SendRow allocates the row, calls fill, checks it and hands it to the engine, which keeps it. It blocks for
-// backpressure and respects ctx. batchID names the source batch the row belongs to; "" for none.
+// backpressure and respects ctx. batchID names the source batch the row belongs to; "" for none. A row dated more
+// than Config.MaxAhead past its arrival is no error here: the engine refuses it at intake and counts it in Rejected.
 func (h *StreamInput) SendRow(ctx context.Context, batchID string, fill func(cepio.RowWriter) error) error {
 	w := newStreamRow(h.attrs, h.names, h.timeAttr)
 	if err := w.run(fill); err != nil {

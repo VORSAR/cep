@@ -83,8 +83,9 @@ func (ig *Ingest) Event(e *event.Event, arrival int64, info event.Decoded) (late
 	return false, ig.buf
 }
 
-// Reject is a payload that failed its stream's schema or the format's limits: it raises the stamp, as an arrival
-// does, and is counted; it takes no Seq, reaches no clock and no rule.
+// Reject is an input refused at intake: a payload that failed its stream's schema or the format's limits, or an event
+// dated too far past its arrival. It raises the stamp, as an arrival does, and is counted; it takes no Seq, reaches no
+// clock and no rule.
 func (ig *Ingest) Reject(stream int, arrival int64) {
 	ig.stamp = max(ig.stamp, arrival)
 	ig.counts[stream].rejected++
