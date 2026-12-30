@@ -228,8 +228,10 @@ class FakeTimers:
 
 class FakeToolchain:
     """Stands in for gate.toolchain: its PATH prefix and a scripted parity result. `reasons` are the failing tools'
-    (each of the five is covered unless it failed); `taken` and `taken_from` are the trees a hand-off gave, whatever
-    the reasons. `handoffs` records each call's run id and hand-off."""
+    (each of its TOOL_COUNT tools is covered unless it failed); `taken` and `taken_from` are the trees a hand-off gave,
+    whatever the reasons. `handoffs` records each call's run id and hand-off."""
+
+    TOOL_COUNT = 5
 
     def __init__(self, dirs: list[str] | None = None, reasons: list[str] | None = None) -> None:
         self.dirs = [os.path.dirname(sys.executable)] if dirs is None else dirs
@@ -244,7 +246,7 @@ class FakeToolchain:
         return self.dirs
 
     def tool_count(self) -> int:
-        return 5
+        return self.TOOL_COUNT
 
     def parity(self, env, *, full_tree: bool, spawn, scratch: str, run_id: str, handoff_in: str | None) -> Outcome:
         self.calls.append((dict(env), full_tree))
@@ -252,7 +254,8 @@ class FakeToolchain:
         if self.hold is not None:
             self.hold.wait()
         reasons = tuple(self.reasons)
-        return Outcome(reasons=reasons, covered=5 - len(reasons), taken=self.taken, taken_from=self.taken_from)
+        covered = self.TOOL_COUNT - len(reasons)
+        return Outcome(reasons=reasons, covered=covered, taken=self.taken, taken_from=self.taken_from)
 
 
 FROZEN = clock.Clock(wall_ms=lambda: 0, mono_ns=lambda: 0)
