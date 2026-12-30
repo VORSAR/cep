@@ -424,7 +424,7 @@ class FailureBlocks(unittest.TestCase):
     blocks read is a break naming both, so an unread block can never hide behind a pin."""
 
     def row(self, stderr: str) -> str:
-        tmp = tempfile.TemporaryDirectory(prefix="fx-c-")
+        tmp = tempfile.TemporaryDirectory(prefix="canary-")
         self.addCleanup(tmp.cleanup)
         write(os.path.join(tmp.name, "stdout"), "failed: gate/a/tests/test_b.py: pyshim: gate.a.tests.test_b: failed\n")
         write(os.path.join(tmp.name, "py", "gate.a.tests.test_b.stderr"), stderr)
