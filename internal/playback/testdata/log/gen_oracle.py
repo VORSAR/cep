@@ -192,6 +192,21 @@ FAULTS = {
     "the skip stops at the winner's start": [(AFTER_THE_WINNER, "if q.first_ord > p.first_ord]")],
     "an event that completes a match also starts one": [("consumed = True", "consumed = False")],
     "a construct-late event is processed": [('if ev["ts"] < wm_c:   # 2.1 construct-late', "if False:   #")],
+    "one event fills two steps of a match": [
+        (
+            "for p in list(ps):\n            if p.pos_idx >= len(self.pos):",
+            "for p in [q for q in ps for _ in range(2)]:\n            if p.pos_idx >= len(self.pos):",
+        )
+    ],
+    "a condition reads the capture before it, not the one it names": [
+        (
+            'if ev["type"] == st.etype and st.pred(ev, p.caps):',
+            'if ev["type"] == st.etype and st.pred(ev, dict.fromkeys(p.caps, p.caps[self.pos[p.pos_idx - 1].name])):',
+        )
+    ],
+    "an instant is closed for events when the clock reaches it": [
+        ("self.buffer[0][0] < wm or", "self.buffer[0][0] <= wm or")
+    ],
 }
 
 
@@ -426,7 +441,7 @@ def runs_that_catch_each_fault(fixtures, rules):
 def sequence_fixtures():
     """The generated sequence logs and what the reference gives for them, as (name, events, want), once the logs have
     shown that they hold what they are for; and the runs that catch each planted fault."""
-    seed3, seed4 = 20261300, 20261230
+    seed3, seed4 = 20261307, 20261231
     ev3 = numbered(sequence_corpus(seed3, ["A"], 400, "ab"))
     ev4 = numbered(thin_and_delay(sequence_corpus(seed4, ["A", "B"], 600, "abc"), "B", "A", 1500))
     logs = [("oracle3", seed3, THREE_STEPS, ev3), ("oracle4", seed4, TWO_STREAMS, ev4)]
@@ -437,7 +452,7 @@ def sequence_fixtures():
         once, sl_once, cl_once = run_sequence(COUNTED, rule, events, every=False)
         assert (sl, cl) == (sl_once, cl_once), f"{name}: lateness depends on the rule"
         for mode, run in (("every", every), ("once", once)):
-            for count in ("fired", "skipped", "expired"):
+            for count in ("fired", "skipped", "expired", "purged_open"):
                 assert run[count] > 0, f"{name} {mode}: no match {count}"
         exact = sum(m["end"] - m["start"] == SEQUENCE_WITHIN_MS for m in every["matches"])
         assert exact > 0, f"{name}: no match ends exactly at `within`"
