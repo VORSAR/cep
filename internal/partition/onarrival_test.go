@@ -59,9 +59,10 @@ func TestOnArrivalSeesEventAtOffer(t *testing.T) {
 	}
 }
 
-// TestOnArrivalBehindClock: an event behind the construct clock (its stream admitted it: e.g. an
-// idle-raised contribution) is never construct-late on an on-arrival rule: the body sees it, ConstructLate stays 0.
-func TestOnArrivalBehindClock(t *testing.T) {
+// TestOnArrivalEventBehindTheClockIsNeverConstructLate: an event behind the construct clock (its stream admitted it:
+// e.g. an idle-raised contribution) is never construct-late on an on-arrival rule: the body sees it, ConstructLate
+// stays 0.
+func TestOnArrivalEventBehindTheClockIsNeverConstructLate(t *testing.T) {
 	t.Parallel()
 	b := &oaBody{}
 	r := oaRule(t, true, 30*minute, b)
