@@ -355,7 +355,7 @@ class TreeChildFailureIsNotADamagedTool(unittest.TestCase):
     disk is not a damaged tool either."""
 
     def setUp(self) -> None:
-        self.dir = tempfile.TemporaryDirectory(prefix="bk-s11c3-")
+        self.dir = tempfile.TemporaryDirectory(prefix="tree-child-")
         self.addCleanup(self.dir.cleanup)
         self.home = os.path.join(self.dir.name, "home")
         os.makedirs(self.home)
@@ -389,7 +389,7 @@ class FinishedTreeHashLeavesNoLiveGroup(unittest.TestCase):
     pid-reuse window is the instant of reap's probe, not the time until the next spawn."""
 
     def test_the_group_forgets_a_reaped_tree_child(self):
-        with tempfile.TemporaryDirectory(prefix="bk-s11c3-") as d:
+        with tempfile.TemporaryDirectory(prefix="tree-child-") as d:
             home = os.path.join(d, "home")
             os.makedirs(home)
             group = proc.Group()
