@@ -38,7 +38,8 @@ rule Limited
 `, ts, timeClause, partitionClause)
 }
 
-// datedArrival is one event of S: its date and its arrival; v and d are 1 unless it is a miss or a fault.
+// datedArrival is one event of S: its date and what the engine's clock reads when it arrives; v and d are 1 unless it
+// is a miss or a fault.
 type datedArrival struct {
 	k             string
 	date, arrival int64
@@ -178,15 +179,28 @@ func TestRateLimitCountsAnEventAtItsDateOrItsArrivalWhicheverIsEarlier(t *testin
 			want: []string{alertOf("a", 51*ldMin), alertOf("c", 6*ldMin+1)}, suppressed: 1,
 		},
 		{
-			// Neither 10:00's miss nor 10:01's failed projection starts an interval, and the suppressed 10:04 starts no new one.
+			// Neither a miss nor a failed projection starts an interval: not 10:00 and 10:01 before the first alert, nor
+			// 10:05 and 10:06 after it. The suppressed 10:04 starts no new one either.
 			name:    "only an emitted output starts an interval",
 			program: firstEveryProgram(bounded("1 min"), perKey),
 			in: []datedArrival{
 				{k: "a", date: 30 * ldMin, arrival: 0, miss: true}, {k: "a", date: 30 * ldMin, arrival: 1 * ldMin, fault: true},
 				{k: "a", date: 30 * ldMin, arrival: 2 * ldMin}, {k: "a", date: 30 * ldMin, arrival: 4 * ldMin},
+				{k: "a", date: 30 * ldMin, arrival: 5 * ldMin, miss: true}, {k: "a", date: 30 * ldMin, arrival: 6 * ldMin, fault: true},
 				{k: "a", date: 7*ldMin + 1, arrival: 7*ldMin + 1},
 			},
-			want: alertsOf(30*ldMin, 7*ldMin+1), suppressed: 1, errored: 1,
+			want: alertsOf(30*ldMin, 7*ldMin+1), suppressed: 1, errored: 2,
+		},
+		{
+			// The clock reads 10:01 after b's 10:10: a arrives at 10:10, the largest reading so far, and its interval runs
+			// to 10:15. Counted at the reading, it would end at 10:06 and let 10:12 through.
+			name:    "an engine clock that is set back does not end an interval early",
+			program: firstEveryProgram(bounded("1 min"), perKey),
+			in: []datedArrival{
+				{k: "b", date: 10 * ldMin, arrival: 10 * ldMin}, {k: "a", date: 19 * ldMin, arrival: 1 * ldMin},
+				{k: "a", date: 12 * ldMin, arrival: 12 * ldMin}, {k: "a", date: 15*ldMin + 1, arrival: 15*ldMin + 1},
+			},
+			want: []string{alertOf("b", 10*ldMin), alertOf("a", 19*ldMin), alertOf("a", 15*ldMin+1)}, suppressed: 1,
 		},
 		{
 			// The date a caller sets on a `time arrival` stream is overwritten with the arrival: nothing is ahead of it.
