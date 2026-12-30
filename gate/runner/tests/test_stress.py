@@ -85,7 +85,7 @@ class Harness(support.GateTest):
         self.assertIn("run 0: died", out)
 
     def test_zero_tests_is_a_failure(self):
-        code, _, out, _ = self.harness("gate.runner.testdata.stressplant", runs=2)
+        code, _, out, _ = self.harness(PLANTS, runs=2)
         self.assertEqual(code, 1, out)
         self.assertIn("zero is a failure", out)
 
