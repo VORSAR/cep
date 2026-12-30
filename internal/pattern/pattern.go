@@ -14,14 +14,14 @@ import (
 type Step struct {
 	Stream int       // the id of the stream it reads
 	Slot   int       // the slot its event is captured in, and through which conditions read it
-	Filter expr.Expr // the condition its event meets; nil: every event of the stream
+	Filter expr.Expr // the condition its event meets; it reads that event and earlier steps; nil: every event
 }
 
 // Absence is an event that must not come: one that meets the condition while its time runs defeats the match.
 type Absence struct {
 	Stream int       // the id of the stream it reads
 	Slot   int       // the slot its own condition reads the event through; nothing is captured in it
-	Filter expr.Expr // the condition that makes an event count; nil: every event of the stream
+	Filter expr.Expr // the condition that makes an event count; it reads that event and the first step; nil: every event
 	For    int64     // ms from the match's start, end included; > 0
 }
 
@@ -31,7 +31,7 @@ type Config struct {
 	Steps    []Step    // at least one, in the order they are written
 	Absences []Absence // in the order they are written; may be empty
 	Within   int64     // ms from the match's start to its last step, end included; > 0
-	Once     bool      // a key alerts once; false (`every`): each match alerts
+	Once     bool      // a key alerts once; false (`every`): matching goes on after an alert
 	Slots    int       // len(Steps) + len(Absences): each has a slot of its own, from 0
 }
 

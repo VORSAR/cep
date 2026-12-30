@@ -36,7 +36,8 @@ var errNoSteps = errors.New("pattern: no Steps: a match needs at least one")
 // Check says why cfg cannot run, or nil. Of several faults it reports the first in this order: no step; a number of
 // slots that is not one for each step and each absence; a slot out of range; a slot used twice; no time for the match;
 // no time for an absence; a condition that is not bool. A slot that nothing uses needs no check of its own: with the
-// right number of slots, all in range and none used twice, none is left over.
+// right number of slots, all in range and none used twice, none is left over. It cannot see which slots a condition
+// reads, nor whether a stream exists: the caller answers for both.
 func Check(cfg Config) error {
 	if len(cfg.Steps) == 0 {
 		return errNoSteps

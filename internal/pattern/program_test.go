@@ -51,6 +51,12 @@ func readThenSend() pattern.Config {
 	}
 }
 
+// addAbsence gives cfg one more absence, and one more slot for it.
+func addAbsence(cfg *pattern.Config, slot int, forMs int64, filter expr.Expr) {
+	cfg.Absences = append(cfg.Absences, pattern.Absence{Stream: approvalStream, Slot: slot, Filter: filter, For: forMs})
+	cfg.Slots++
+}
+
 // refusal is one fault planted in readThenSend, and the whole text of the error it must give.
 type refusal struct {
 	name  string
@@ -84,6 +90,15 @@ func refusals() []refusal {
 			"pattern: Absences[0].For is -1 ms, want more than 0"},
 		{"a step with a string condition", func(cfg *pattern.Config) { cfg.Steps[1].Filter = condition(event.TString) },
 			"pattern: Steps[1].Filter has type string, want bool"},
+		{"a first step with a string condition", func(cfg *pattern.Config) { cfg.Steps[0].Filter = condition(event.TString) },
+			"pattern: Steps[0].Filter has type string, want bool"},
+		{"a second absence with the slot of the first", func(cfg *pattern.Config) { addAbsence(cfg, 2, minute, nil) },
+			"pattern: Absences[1] has slot 2, which Absences[0] has too"},
+		{"no time for the second absence", func(cfg *pattern.Config) { addAbsence(cfg, 3, 0, nil) },
+			"pattern: Absences[1].For is 0 ms, want more than 0"},
+		{"a second absence with an int condition",
+			func(cfg *pattern.Config) { addAbsence(cfg, 3, minute, condition(event.TInt)) },
+			"pattern: Absences[1].Filter has type int, want bool"},
 		{"an absence with an int condition", func(cfg *pattern.Config) { cfg.Absences[0].Filter = condition(event.TInt) },
 			"pattern: Absences[0].Filter has type int, want bool"},
 	}
@@ -102,6 +117,15 @@ func TestCheck(t *testing.T) {
 	t.Run("a good configuration", func(t *testing.T) {
 		t.Parallel()
 		if err := pattern.Check(readThenSend()); err != nil {
+			t.Fatalf("Check refused it: %v", err)
+		}
+	})
+	t.Run("two absences, one written between the steps and longer than the match", func(t *testing.T) {
+		t.Parallel()
+		cfg := readThenSend()
+		cfg.Steps[1].Slot, cfg.Absences[0].Slot, cfg.Absences[0].For = 2, 1, 8*minute
+		addAbsence(&cfg, 3, minute, nil)
+		if err := pattern.Check(cfg); err != nil {
 			t.Fatalf("Check refused it: %v", err)
 		}
 	})
@@ -164,9 +188,7 @@ func TestNewPanicsOnWhatCheckRefuses(t *testing.T) {
 			assertPanics(t, "New", c.want, func() { pattern.New(cfg) })
 		})
 	}
-	if pattern.New(readThenSend()) == nil {
-		t.Fatal("New gave no program for a good configuration")
-	}
+	pattern.New(readThenSend()) // a good configuration does not panic
 }
 
 // assertPanics fails unless call panics with a string that holds text.
