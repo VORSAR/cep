@@ -109,7 +109,7 @@ class ToolchainLinesUnderACandidate(unittest.TestCase):
         # ToolchainLines reads the tree SOURCE names and names no Go version, so a candidate's tools.json can be put
         # under it; each of its tests fails by the pattern pin_tests.json holds for it.
         patterns = sort.load_pin_tests(pin_tests_text())
-        with tempfile.TemporaryDirectory(prefix="fx-c-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="canary-") as tmp:
             source = os.path.join(tmp, "candidate")
             for rel in ("tools.json", *GOMODS):
                 os.makedirs(os.path.dirname(os.path.join(source, rel)), exist_ok=True)
