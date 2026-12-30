@@ -10,7 +10,7 @@ package expr_test
 // value of the node's type. Each overflow row overflows by exactly one step; each in-range row sits right at the
 // boundary and must still compute exactly: no result that fits changes. The operands come from the row, as an
 // event's attributes do at runtime; a few rows repeat with literal operands. The bounds and the operand values are in
-// helpers_test.go; the helpers only this file uses are prefixed ov.
+// helpers_test.go.
 
 import (
 	"errors"
@@ -28,10 +28,10 @@ var overflowScope = scope{attrs: map[string]attrInfo{
 	"t": {0, 4, event.TTimestamp},
 }}
 
-func ovInt(v int64) model.Expr { return lit(model.Literal{Kind: model.LitInt, Int: v}) }
+func intLiteral(v int64) model.Expr { return lit(model.Literal{Kind: model.LitInt, Int: v}) }
 
-func ovD(v int64) event.Value { return event.Value{Kind: event.TDuration, D: v} }
-func ovT(v int64) event.Value { return event.Value{Kind: event.TTimestamp, T: v} }
+func durationOperand(v int64) event.Value  { return event.Value{Kind: event.TDuration, D: v} }
+func timestampOperand(v int64) event.Value { return event.Value{Kind: event.TTimestamp, T: v} }
 
 // TestOverflowIsAnExpressionError is exits 3 and 4's table: overflow rows (overflow true) must return a
 // *expr.RuntimeError and a null of the node's type, never a wrapped number; in-range rows must return want exactly,
@@ -47,11 +47,11 @@ func TestOverflowIsAnExpressionError(t *testing.T) {
 		// ---- int + ----
 		{name: "int +: MaxInt64 + 1 overflows", node: arith("+", attrRef("i"), attrRef("j")), vals: overflowValues{i: maxInt, j: 1}, overflow: true},
 		{name: "int +: MinInt64 + -1 overflows", node: arith("+", attrRef("i"), attrRef("j")), vals: overflowValues{i: minInt, j: -1}, overflow: true},
-		{name: "int +: literal MaxInt64 + literal 1 overflows", node: arith("+", ovInt(maxInt), ovInt(1)), overflow: true},
+		{name: "int +: literal MaxInt64 + literal 1 overflows", node: arith("+", intLiteral(maxInt), intLiteral(1)), overflow: true},
 		{name: "int +: MaxInt64-1 + 1 = MaxInt64", node: arith("+", attrRef("i"), attrRef("j")), vals: overflowValues{i: maxInt - 1, j: 1}, want: intOperand(maxInt)},
 		{name: "int +: MinInt64+1 + -1 = MinInt64", node: arith("+", attrRef("i"), attrRef("j")), vals: overflowValues{i: minInt + 1, j: -1}, want: intOperand(minInt)},
 		{name: "int +: MaxInt64 + MinInt64 = -1", node: arith("+", attrRef("i"), attrRef("j")), vals: overflowValues{i: maxInt, j: minInt}, want: intOperand(-1)},
-		{name: "int +: literal MaxInt64-1 + literal 1 = MaxInt64", node: arith("+", ovInt(maxInt-1), ovInt(1)), want: intOperand(maxInt)},
+		{name: "int +: literal MaxInt64-1 + literal 1 = MaxInt64", node: arith("+", intLiteral(maxInt-1), intLiteral(1)), want: intOperand(maxInt)},
 		// ---- int - ----
 		{name: "int -: MinInt64 - 1 overflows", node: arith("-", attrRef("i"), attrRef("j")), vals: overflowValues{i: minInt, j: 1}, overflow: true},
 		{name: "int -: MaxInt64 - -1 overflows", node: arith("-", attrRef("i"), attrRef("j")), vals: overflowValues{i: maxInt, j: -1}, overflow: true},
@@ -77,7 +77,7 @@ func TestOverflowIsAnExpressionError(t *testing.T) {
 		{name: "int *: 3037000499 * 3037000499 fits", node: arith("*", attrRef("i"), attrRef("j")), vals: overflowValues{i: 3037000499, j: 3037000499}, want: intOperand(9223372030926249001)},
 		// ---- int / and % ----
 		{name: "int /: MinInt64 / -1 overflows", node: arith("/", attrRef("i"), attrRef("j")), vals: overflowValues{i: minInt, j: -1}, overflow: true},
-		{name: "int /: literal MinInt64 / literal -1 overflows", node: arith("/", ovInt(minInt), ovInt(-1)), overflow: true},
+		{name: "int /: literal MinInt64 / literal -1 overflows", node: arith("/", intLiteral(minInt), intLiteral(-1)), overflow: true},
 		{name: "int /: MinInt64 / 1 = MinInt64", node: arith("/", attrRef("i"), attrRef("j")), vals: overflowValues{i: minInt, j: 1}, want: intOperand(minInt)},
 		{name: "int /: MinInt64 / 2 = -2^62", node: arith("/", attrRef("i"), attrRef("j")), vals: overflowValues{i: minInt, j: 2}, want: intOperand(-twoTo62)},
 		{name: "int /: MaxInt64 / -1 = MinInt64+1", node: arith("/", attrRef("i"), attrRef("j")), vals: overflowValues{i: maxInt, j: -1}, want: intOperand(minInt + 1)},
@@ -85,58 +85,58 @@ func TestOverflowIsAnExpressionError(t *testing.T) {
 		{name: "int %: MinInt64 % -1 = 0", node: arith("%", attrRef("i"), attrRef("j")), vals: overflowValues{i: minInt, j: -1}, want: intOperand(0)},
 		// ---- unary - on an int ----
 		{name: "int unary -: -MinInt64 overflows", node: neg(attrRef("i")), vals: overflowValues{i: minInt}, overflow: true},
-		{name: "int unary -: -(literal MinInt64) overflows", node: neg(ovInt(minInt)), overflow: true},
+		{name: "int unary -: -(literal MinInt64) overflows", node: neg(intLiteral(minInt)), overflow: true},
 		{name: "int unary -: -(MinInt64+1) = MaxInt64", node: neg(attrRef("i")), vals: overflowValues{i: minInt + 1}, want: intOperand(maxInt)},
 		{name: "int unary -: -MaxInt64 = MinInt64+1", node: neg(attrRef("i")), vals: overflowValues{i: maxInt}, want: intOperand(minInt + 1)},
 		// ---- abs ----
 		{name: "abs: abs(MinInt64) overflows", node: call("abs", attrRef("i")), vals: overflowValues{i: minInt}, overflow: true},
-		{name: "abs: abs(literal MinInt64) overflows", node: call("abs", ovInt(minInt)), overflow: true},
+		{name: "abs: abs(literal MinInt64) overflows", node: call("abs", intLiteral(minInt)), overflow: true},
 		{name: "abs: abs(MinInt64+1) = MaxInt64", node: call("abs", attrRef("i")), vals: overflowValues{i: minInt + 1}, want: intOperand(maxInt)},
 		{name: "abs: abs(MaxInt64) = MaxInt64", node: call("abs", attrRef("i")), vals: overflowValues{i: maxInt}, want: intOperand(maxInt)},
 		// ---- duration ± duration ----
 		{name: "duration +: MaxInt64 ms + 1 ms overflows", node: arith("+", attrRef("d"), attrRef("e")), vals: overflowValues{d: maxInt, e: 1}, overflow: true},
 		{name: "duration +: MinInt64 ms + -1 ms overflows", node: arith("+", attrRef("d"), attrRef("e")), vals: overflowValues{d: minInt, e: -1}, overflow: true},
 		{name: "duration +: literal MaxInt64 ms + literal 1 ms overflows", node: arith("+", dur(maxInt), dur(1)), overflow: true},
-		{name: "duration +: MaxInt64-1 ms + 1 ms = MaxInt64 ms", node: arith("+", attrRef("d"), attrRef("e")), vals: overflowValues{d: maxInt - 1, e: 1}, want: ovD(maxInt)},
-		{name: "duration +: MinInt64+1 ms + -1 ms = MinInt64 ms", node: arith("+", attrRef("d"), attrRef("e")), vals: overflowValues{d: minInt + 1, e: -1}, want: ovD(minInt)},
+		{name: "duration +: MaxInt64-1 ms + 1 ms = MaxInt64 ms", node: arith("+", attrRef("d"), attrRef("e")), vals: overflowValues{d: maxInt - 1, e: 1}, want: durationOperand(maxInt)},
+		{name: "duration +: MinInt64+1 ms + -1 ms = MinInt64 ms", node: arith("+", attrRef("d"), attrRef("e")), vals: overflowValues{d: minInt + 1, e: -1}, want: durationOperand(minInt)},
 		{name: "duration -: MinInt64 ms - 1 ms overflows", node: arith("-", attrRef("d"), attrRef("e")), vals: overflowValues{d: minInt, e: 1}, overflow: true},
 		{name: "duration -: MaxInt64 ms - -1 ms overflows", node: arith("-", attrRef("d"), attrRef("e")), vals: overflowValues{d: maxInt, e: -1}, overflow: true},
-		{name: "duration -: MinInt64+1 ms - 1 ms = MinInt64 ms", node: arith("-", attrRef("d"), attrRef("e")), vals: overflowValues{d: minInt + 1, e: 1}, want: ovD(minInt)},
-		{name: "duration -: MaxInt64-1 ms - -1 ms = MaxInt64 ms", node: arith("-", attrRef("d"), attrRef("e")), vals: overflowValues{d: maxInt - 1, e: -1}, want: ovD(maxInt)},
+		{name: "duration -: MinInt64+1 ms - 1 ms = MinInt64 ms", node: arith("-", attrRef("d"), attrRef("e")), vals: overflowValues{d: minInt + 1, e: 1}, want: durationOperand(minInt)},
+		{name: "duration -: MaxInt64-1 ms - -1 ms = MaxInt64 ms", node: arith("-", attrRef("d"), attrRef("e")), vals: overflowValues{d: maxInt - 1, e: -1}, want: durationOperand(maxInt)},
 		// ---- duration × int, int × duration ----
 		{name: "duration * int: MaxInt64 ms * 2 overflows", node: arith("*", attrRef("d"), attrRef("i")), vals: overflowValues{d: maxInt, i: 2}, overflow: true},
 		{name: "duration * int: MinInt64 ms * -1 overflows", node: arith("*", attrRef("d"), attrRef("i")), vals: overflowValues{d: minInt, i: -1}, overflow: true},
 		{name: "duration * int: 2^62 ms * 2 overflows", node: arith("*", attrRef("d"), attrRef("i")), vals: overflowValues{d: twoTo62, i: 2}, overflow: true},
-		{name: "duration * int: -2^62 ms * 2 = MinInt64 ms", node: arith("*", attrRef("d"), attrRef("i")), vals: overflowValues{d: -twoTo62, i: 2}, want: ovD(minInt)},
-		{name: "duration * int: MaxInt64 ms * -1 = MinInt64+1 ms", node: arith("*", attrRef("d"), attrRef("i")), vals: overflowValues{d: maxInt, i: -1}, want: ovD(minInt + 1)},
-		{name: "duration * int: MinInt64 ms * 1 = MinInt64 ms", node: arith("*", attrRef("d"), attrRef("i")), vals: overflowValues{d: minInt, i: 1}, want: ovD(minInt)},
+		{name: "duration * int: -2^62 ms * 2 = MinInt64 ms", node: arith("*", attrRef("d"), attrRef("i")), vals: overflowValues{d: -twoTo62, i: 2}, want: durationOperand(minInt)},
+		{name: "duration * int: MaxInt64 ms * -1 = MinInt64+1 ms", node: arith("*", attrRef("d"), attrRef("i")), vals: overflowValues{d: maxInt, i: -1}, want: durationOperand(minInt + 1)},
+		{name: "duration * int: MinInt64 ms * 1 = MinInt64 ms", node: arith("*", attrRef("d"), attrRef("i")), vals: overflowValues{d: minInt, i: 1}, want: durationOperand(minInt)},
 		{name: "int * duration: 2 * MaxInt64 ms overflows", node: arith("*", attrRef("i"), attrRef("d")), vals: overflowValues{i: 2, d: maxInt}, overflow: true},
 		{name: "int * duration: -1 * MinInt64 ms overflows", node: arith("*", attrRef("i"), attrRef("d")), vals: overflowValues{i: -1, d: minInt}, overflow: true},
 		{name: "int * duration: 2 * 2^62 ms overflows", node: arith("*", attrRef("i"), attrRef("d")), vals: overflowValues{i: 2, d: twoTo62}, overflow: true},
-		{name: "int * duration: 2 * -2^62 ms = MinInt64 ms", node: arith("*", attrRef("i"), attrRef("d")), vals: overflowValues{i: 2, d: -twoTo62}, want: ovD(minInt)},
-		{name: "int * duration: -1 * MaxInt64 ms = MinInt64+1 ms", node: arith("*", attrRef("i"), attrRef("d")), vals: overflowValues{i: -1, d: maxInt}, want: ovD(minInt + 1)},
+		{name: "int * duration: 2 * -2^62 ms = MinInt64 ms", node: arith("*", attrRef("i"), attrRef("d")), vals: overflowValues{i: 2, d: -twoTo62}, want: durationOperand(minInt)},
+		{name: "int * duration: -1 * MaxInt64 ms = MinInt64+1 ms", node: arith("*", attrRef("i"), attrRef("d")), vals: overflowValues{i: -1, d: maxInt}, want: durationOperand(minInt + 1)},
 		// ---- duration / int ----
 		{name: "duration / int: MinInt64 ms / -1 overflows", node: arith("/", attrRef("d"), attrRef("i")), vals: overflowValues{d: minInt, i: -1}, overflow: true},
-		{name: "duration / int: MinInt64 ms / 1 = MinInt64 ms", node: arith("/", attrRef("d"), attrRef("i")), vals: overflowValues{d: minInt, i: 1}, want: ovD(minInt)},
-		{name: "duration / int: MaxInt64 ms / -1 = MinInt64+1 ms", node: arith("/", attrRef("d"), attrRef("i")), vals: overflowValues{d: maxInt, i: -1}, want: ovD(minInt + 1)},
-		{name: "duration / int: MinInt64 ms / 2 = -2^62 ms", node: arith("/", attrRef("d"), attrRef("i")), vals: overflowValues{d: minInt, i: 2}, want: ovD(-twoTo62)},
+		{name: "duration / int: MinInt64 ms / 1 = MinInt64 ms", node: arith("/", attrRef("d"), attrRef("i")), vals: overflowValues{d: minInt, i: 1}, want: durationOperand(minInt)},
+		{name: "duration / int: MaxInt64 ms / -1 = MinInt64+1 ms", node: arith("/", attrRef("d"), attrRef("i")), vals: overflowValues{d: maxInt, i: -1}, want: durationOperand(minInt + 1)},
+		{name: "duration / int: MinInt64 ms / 2 = -2^62 ms", node: arith("/", attrRef("d"), attrRef("i")), vals: overflowValues{d: minInt, i: 2}, want: durationOperand(-twoTo62)},
 		// ---- unary - on a duration ----
 		{name: "duration unary -: -(MinInt64 ms) overflows", node: neg(attrRef("d")), vals: overflowValues{d: minInt}, overflow: true},
 		{name: "duration unary -: -(literal MinInt64 ms) overflows", node: neg(dur(minInt)), overflow: true},
-		{name: "duration unary -: -(MinInt64+1 ms) = MaxInt64 ms", node: neg(attrRef("d")), vals: overflowValues{d: minInt + 1}, want: ovD(maxInt)},
+		{name: "duration unary -: -(MinInt64+1 ms) = MaxInt64 ms", node: neg(attrRef("d")), vals: overflowValues{d: minInt + 1}, want: durationOperand(maxInt)},
 		// ---- timestamp ± duration ----
 		{name: "timestamp + duration: MaxInt64 + 1 ms overflows", node: arith("+", attrRef("t"), attrRef("d")), vals: overflowValues{t: maxInt, d: 1}, overflow: true},
 		{name: "timestamp + duration: MinInt64 + -1 ms overflows", node: arith("+", attrRef("t"), attrRef("d")), vals: overflowValues{t: minInt, d: -1}, overflow: true},
 		{name: "timestamp + duration: literal MaxInt64 + literal 1 ms overflows", node: arith("+", ts(maxInt), dur(1)), overflow: true},
-		{name: "timestamp + duration: MaxInt64-1 + 1 ms = MaxInt64", node: arith("+", attrRef("t"), attrRef("d")), vals: overflowValues{t: maxInt - 1, d: 1}, want: ovT(maxInt)},
-		{name: "timestamp + duration: MinInt64+1 + -1 ms = MinInt64", node: arith("+", attrRef("t"), attrRef("d")), vals: overflowValues{t: minInt + 1, d: -1}, want: ovT(minInt)},
-		{name: "timestamp + duration: MaxInt64 + MinInt64 ms = -1", node: arith("+", attrRef("t"), attrRef("d")), vals: overflowValues{t: maxInt, d: minInt}, want: ovT(-1)},
+		{name: "timestamp + duration: MaxInt64-1 + 1 ms = MaxInt64", node: arith("+", attrRef("t"), attrRef("d")), vals: overflowValues{t: maxInt - 1, d: 1}, want: timestampOperand(maxInt)},
+		{name: "timestamp + duration: MinInt64+1 + -1 ms = MinInt64", node: arith("+", attrRef("t"), attrRef("d")), vals: overflowValues{t: minInt + 1, d: -1}, want: timestampOperand(minInt)},
+		{name: "timestamp + duration: MaxInt64 + MinInt64 ms = -1", node: arith("+", attrRef("t"), attrRef("d")), vals: overflowValues{t: maxInt, d: minInt}, want: timestampOperand(-1)},
 		{name: "timestamp - duration: MinInt64 - 1 ms overflows", node: arith("-", attrRef("t"), attrRef("d")), vals: overflowValues{t: minInt, d: 1}, overflow: true},
 		{name: "timestamp - duration: MaxInt64 - -1 ms overflows", node: arith("-", attrRef("t"), attrRef("d")), vals: overflowValues{t: maxInt, d: -1}, overflow: true},
 		{name: "timestamp - duration: 0 - MinInt64 ms overflows", node: arith("-", attrRef("t"), attrRef("d")), vals: overflowValues{t: 0, d: minInt}, overflow: true},
-		{name: "timestamp - duration: MinInt64+1 - 1 ms = MinInt64", node: arith("-", attrRef("t"), attrRef("d")), vals: overflowValues{t: minInt + 1, d: 1}, want: ovT(minInt)},
-		{name: "timestamp - duration: MaxInt64-1 - -1 ms = MaxInt64", node: arith("-", attrRef("t"), attrRef("d")), vals: overflowValues{t: maxInt - 1, d: -1}, want: ovT(maxInt)},
-		{name: "timestamp - duration: -1 - MinInt64 ms = MaxInt64", node: arith("-", attrRef("t"), attrRef("d")), vals: overflowValues{t: -1, d: minInt}, want: ovT(maxInt)},
+		{name: "timestamp - duration: MinInt64+1 - 1 ms = MinInt64", node: arith("-", attrRef("t"), attrRef("d")), vals: overflowValues{t: minInt + 1, d: 1}, want: timestampOperand(minInt)},
+		{name: "timestamp - duration: MaxInt64-1 - -1 ms = MaxInt64", node: arith("-", attrRef("t"), attrRef("d")), vals: overflowValues{t: maxInt - 1, d: -1}, want: timestampOperand(maxInt)},
+		{name: "timestamp - duration: -1 - MinInt64 ms = MaxInt64", node: arith("-", attrRef("t"), attrRef("d")), vals: overflowValues{t: -1, d: minInt}, want: timestampOperand(maxInt)},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
