@@ -2,7 +2,9 @@ package pattern
 
 import (
 	"math"
+	"strconv"
 
+	"github.com/vorsar/cep/internal/clock"
 	"github.com/vorsar/cep/internal/event"
 )
 
@@ -64,4 +66,35 @@ func addSat(a, b int64) int64 {
 		return math.MaxInt64
 	}
 	return a + b
+}
+
+// PartialState is an open match as Walk yields it.
+type PartialState struct {
+	Spawn       uint64        // its start number, the key of its entry as a number: a smaller one started earlier
+	Start, Last Order         // the event that started it and the last one it took
+	Next        int           // the step it waits for, from 0
+	Captures    []event.Event // by slot, a step without its event yet has the zero event; lent until Walk's fn returns
+}
+
+// Walk yields the parts of the key's state (partition.OpState): each open match, the oldest first, as ("partial", its
+// start number in decimal, a PartialState); ("spawn", "", the next start number), always; ("once", "", true) when a
+// match of a `once` rule was accepted. fn copies what it keeps.
+func (s *State) Walk(fn func(component, key string, state any)) {
+	for _, m := range s.live {
+		fn("partial", strconv.FormatUint(m.spawn, 10), PartialState{
+			Spawn: m.spawn, Start: m.anchor, Last: m.last, Next: m.nextStep, Captures: m.caps,
+		})
+	}
+	fn("spawn", "", s.next)
+	if s.done {
+		fn("once", "", true)
+	}
+}
+
+// Timers appends every timer the key's state implies (partition.OpState): the Discard of each open match.
+func (s *State) Timers(dst []clock.Timer) []clock.Timer {
+	for _, m := range s.live {
+		dst = append(dst, clock.Timer{Due: s.p.limit(m), Kind: clock.Discard, Ref: m.spawn})
+	}
+	return dst
 }

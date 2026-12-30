@@ -270,23 +270,25 @@ type alert struct {
 // matching drives one key of one program with a real rule clock, as partition does: the walk of the clock releases the
 // events in their order and hands over the discards that are due.
 type matching struct {
-	t      *testing.T
-	p      *pattern.Program
-	s      pattern.State
-	rc     *clock.RuleClock
-	ck     *clock.Instance
-	seq    uint64
-	tables expr.Row
-	unmade []string // the captures of the matches whose output cannot be made
-	alerts []alert
-	failed []alert // the matches whose output could not be made
+	t        *testing.T
+	cfg      pattern.Config
+	p        *pattern.Program
+	s        pattern.State
+	rc       *clock.RuleClock
+	ck       *clock.Instance
+	seq      uint64
+	tables   expr.Row
+	unmade   []string // the captures of the matches whose output cannot be made
+	alerts   []alert
+	failed   []alert    // the matches whose output could not be made
+	discards [][]uint64 // the groups of discards, as the clock gave them
 }
 
 func newMatching(t *testing.T, cfg pattern.Config) *matching {
 	t.Helper()
 	p := pattern.New(cfg)
 	rc := clock.NewRuleClock([]int{readStream, sendStream, approvalStream})
-	return &matching{t: t, p: p, s: p.NewState(), rc: rc, ck: rc.NewInstance()}
+	return &matching{t: t, cfg: cfg, p: p, s: p.NewState(), rc: rc, ck: rc.NewInstance()}
 }
 
 // send puts the events in the clock's buffer, where they wait until the clock is past them.
@@ -307,16 +309,24 @@ func (k *matching) event(a arrival) event.Event {
 	}
 }
 
-// clockTo moves every stream, and with them the rule's clock, to ms and walks: what lies before ms happens.
+// clockTo moves every stream, and with them the rule's clock, to ms and walks: what lies before ms happens. The state
+// is checked after every call of the program.
 func (k *matching) clockTo(ms int64) {
 	k.t.Helper()
 	for _, stream := range []int{readStream, sendStream, approvalStream} {
 		k.rc.ApplyAdvance(clock.WMAdvance{StreamID: stream, Contribution: ms, Moved: true})
 	}
 	k.rc.Advance(clock.Callbacks{
-		OnEvent:   func(_ *clock.Instance, e event.Event) { k.p.OnEvent(&k.s, k.ck, e, k.tables, k.out) },
-		OnTimers:  func(_ *clock.Instance, fires []clock.Timer) { k.p.OnTimers(&k.s, k.ck, fires, k.out) },
-		OnDiscard: func(_ *clock.Instance, refs []uint64) { k.p.OnDiscard(&k.s, k.ck, refs) },
+		OnEvent: func(_ *clock.Instance, e event.Event) {
+			k.p.OnEvent(&k.s, k.ck, e, k.tables, k.out)
+			k.checkState()
+		},
+		OnTimers: func(_ *clock.Instance, fires []clock.Timer) { k.p.OnTimers(&k.s, k.ck, fires, k.out) },
+		OnDiscard: func(_ *clock.Instance, refs []uint64) {
+			k.discards = append(k.discards, slices.Clone(refs))
+			k.p.OnDiscard(&k.s, k.ck, refs)
+			k.checkState()
+		},
 	})
 }
 
@@ -904,4 +914,335 @@ func TestPatternConditionThatFailsCostsOneTry(t *testing.T) {
 		k.assertAlerts(alert{"r2 r3", minute, 2 * minute})
 		k.assertFailures(2, 2)
 	})
+}
+
+// ---- what must hold of a key's state whenever the program has returned ----
+
+// keyState is what Walk yields for a key.
+type keyState struct {
+	open []pattern.PartialState
+	next uint64
+	done bool
+}
+
+// walked reads the state through Walk and holds Walk to its order: the open matches under their start numbers, the next
+// start number, and the mark of `once` where there is one.
+func (k *matching) walked() keyState {
+	k.t.Helper()
+	var ks keyState
+	var parts []string
+	k.s.Walk(func(component, key string, state any) {
+		parts = append(parts, component+":"+key)
+		switch v := state.(type) {
+		case pattern.PartialState:
+			v.Captures = slices.Clone(v.Captures) // they are lent for this call
+			ks.open = append(ks.open, v)
+		case uint64:
+			ks.next = v
+		case bool:
+			ks.done = v
+		}
+	})
+	var want []string
+	for _, m := range ks.open {
+		want = append(want, fmt.Sprintf("partial:%d", m.Spawn))
+	}
+	want = append(want, "spawn:")
+	if ks.done {
+		want = append(want, "once:")
+	}
+	if !slices.Equal(parts, want) {
+		k.t.Errorf("Walk gave the entries %v, want %v", parts, want)
+	}
+	return ks
+}
+
+// checkState holds the key's state to the rules of its package: the open matches are in start order, each waits for a
+// step and holds the events of the steps before it, each has the one timer its start implies and the clock holds the
+// same timers, and a key that is done holds no match.
+func (k *matching) checkState() {
+	k.t.Helper()
+	ks := k.walked()
+	if again := k.walked(); !reflect.DeepEqual(ks, again) {
+		k.t.Errorf("Walk gave %+v and then %+v", ks, again)
+	}
+	implied := []clock.Timer{}
+	for i, m := range ks.open {
+		if m.Spawn == 0 || m.Spawn >= ks.next {
+			k.t.Errorf("start number %d is open, and the next one is %d", m.Spawn, ks.next)
+		}
+		if i > 0 && (ks.open[i-1].Spawn >= m.Spawn || !before(ks.open[i-1].Start, m.Start)) {
+			k.t.Errorf("the match %+v is behind %+v, want start order", m, ks.open[i-1])
+		}
+		k.checkCaptures(m)
+		due := m.Start.Ts + k.cfg.Within
+		if due < m.Start.Ts {
+			due = math.MaxInt64
+		}
+		implied = append(implied, discard(due, m.Spawn))
+	}
+	if got := k.s.Timers([]clock.Timer{}); !slices.Equal(got, implied) {
+		k.t.Errorf("Timers gave %v, want %v", got, implied)
+	}
+	if got := k.ck.Timers([]clock.Timer{}); !slices.Equal(got, implied) {
+		k.t.Errorf("the key's clock holds the timers %v, and its state implies %v", got, implied)
+	}
+	if ks.done && len(ks.open) > 0 {
+		k.t.Errorf("the key is done and holds %d matches", len(ks.open))
+	}
+}
+
+// checkCaptures: the steps before the one m waits for have their events, in order, without tables; the others none.
+func (k *matching) checkCaptures(m pattern.PartialState) {
+	k.t.Helper()
+	if m.Next < 1 || m.Next >= len(k.cfg.Steps) || len(m.Captures) != k.cfg.Slots {
+		k.t.Errorf("the match %+v waits for no step", m)
+		return
+	}
+	for i, st := range k.cfg.Steps {
+		e := m.Captures[st.Slot]
+		if (e.Values != nil) != (i < m.Next) || e.Tables != nil {
+			k.t.Errorf("the match %d waits for step %d and holds %+v for step %d", m.Spawn, m.Next, e, i)
+		}
+	}
+	first, last := m.Captures[k.cfg.Steps[0].Slot], m.Captures[k.cfg.Steps[m.Next-1].Slot]
+	if m.Start != orderOf(first) || m.Last != orderOf(last) {
+		k.t.Errorf("the match %d runs from %+v to %+v, want from %+v to %+v", m.Spawn, m.Start, m.Last, orderOf(first), orderOf(last))
+	}
+}
+
+func orderOf(e event.Event) pattern.Order {
+	return pattern.Order{Ts: e.Ts, StreamID: e.StreamID, Seq: e.Seq}
+}
+
+// before is the order of events, by event.Compare.
+func before(a, b pattern.Order) bool {
+	return event.Compare(&event.Event{Ts: a.Ts, StreamID: a.StreamID, Seq: a.Seq},
+		&event.Event{Ts: b.Ts, StreamID: b.StreamID, Seq: b.Seq}) < 0
+}
+
+// assertOpen compares the open matches with want, each written as its start number and its captures.
+func (k *matching) assertOpen(next uint64, want ...string) {
+	k.t.Helper()
+	ks := k.walked()
+	got := make([]string, len(ks.open))
+	for i, m := range ks.open {
+		got[i] = fmt.Sprintf("%d: %s", m.Spawn, names(m.Captures))
+	}
+	if !slices.Equal(got, want) || ks.next != next {
+		k.t.Errorf("the open matches are %q and the next start number is %d, want %q and %d", got, ks.next, want, next)
+	}
+}
+
+// The open matches stay in the order they started, also at one instant, and a start number is given one time: one that
+// left from the middle leaves a gap. The discards of one instant come together, in the order of the starts.
+func TestPatternLiveOrder(t *testing.T) {
+	t.Parallel()
+	k := newMatching(t, readSend(sameX(1, 0)))
+	k.unmade = []string{"r2 s1"}
+	k.assertOpen(1)
+	k.send(arrival{readStream, "r1", 0, 1}, arrival{readStream, "r2", 0, 2}, arrival{readStream, "r3", 0, 3},
+		arrival{readStream, "r4", minute, 4})
+	k.clockTo(minute + 1)
+	k.assertOpen(5, "1: r1 -", "2: r2 -", "3: r3 -", "4: r4 -")
+	k.send(arrival{sendStream, "s1", 2 * minute, 2})
+	k.clockTo(2*minute + 1)
+	k.assertOpen(5, "1: r1 -", "3: r3 -", "4: r4 -")
+	k.send(arrival{readStream, "r5", 3 * minute, 5})
+	k.clockTo(5*minute + 1)
+	k.assertOpen(6, "4: r4 -", "5: r5 -")
+	if want := [][]uint64{{1, 3}}; !reflect.DeepEqual(k.discards, want) {
+		t.Errorf("the discards came as %v, want %v", k.discards, want)
+	}
+	k.send(arrival{sendStream, "s2", 5*minute + 2, 5}, arrival{readStream, "r6", 5*minute + 3, 6})
+	k.clockTo(5*minute + 4)
+	k.assertAlerts(alert{"r5 s2", 3 * minute, 5*minute + 2})
+	k.assertOpen(7, "6: r6 -")
+	k.clockTo(math.MaxInt64)
+	k.assertOpen(7)
+}
+
+// An open match has one timer, its discard at the end of its time, whatever step it waits for. The state gives the
+// timers that the clock holds, after every call.
+func TestPatternDerivedTimers(t *testing.T) {
+	t.Parallel()
+	threeSteps := func() pattern.Config {
+		return sequence(5*minute, step(readStream, nil), step(sendStream, nil), step(approvalStream, nil))
+	}
+	t.Run("from the start to the last event", func(t *testing.T) {
+		t.Parallel()
+		k := newMatching(t, threeSteps())
+		k.send(arrival{readStream, "r1", 0, 0})
+		k.clockTo(1)
+		k.assertPending(discard(5*minute, 1))
+		k.send(arrival{sendStream, "s1", minute, 0}, arrival{readStream, "r2", minute, 0})
+		k.clockTo(minute + 1)
+		k.assertPending(discard(5*minute, 1), discard(6*minute, 2))
+		k.send(arrival{approvalStream, "p1", 2 * minute, 0})
+		k.clockTo(2*minute + 1)
+		k.assertAlerts(alert{"r1 s1 p1", 0, 2 * minute})
+		k.assertPending()
+	})
+	t.Run("the discard is gone before the output is made, and stays gone when it cannot be", func(t *testing.T) {
+		t.Parallel()
+		k := newMatching(t, readSend(sameX(1, 0)))
+		k.send(arrival{readStream, "r1", 0, 1}, arrival{readStream, "r2", minute, 2})
+		k.clockTo(minute + 1)
+		outputs := 0
+		k.p.OnEvent(&k.s, k.ck, k.event(arrival{sendStream, "s1", 2 * minute, 1}), nil, func(pattern.Match) bool {
+			outputs++
+			k.assertPending(discard(6*minute, 2))
+			return false
+		})
+		k.checkState()
+		k.assertPending(discard(6*minute, 2))
+		if outputs != 1 {
+			t.Errorf("%d outputs were asked for, want 1", outputs)
+		}
+	})
+	t.Run("the timers of others are left alone", func(t *testing.T) {
+		t.Parallel()
+		k := newMatching(t, readSend(nil))
+		k.p.OnEvent(&k.s, k.ck, k.event(arrival{readStream, "r1", 0, 0}), nil, k.out)
+		k.ck.Schedule(9*minute, clock.TTLPurge, 1)
+		k.p.OnEvent(&k.s, k.ck, k.event(arrival{sendStream, "s1", minute, 0}), nil, k.out)
+		k.assertPending(clock.Timer{Due: 9 * minute, Kind: clock.TTLPurge, Ref: 1})
+		k.p.OnEvent(&k.s, k.ck, k.event(arrival{readStream, "r2", 2 * minute, 0}), nil, k.out)
+		purge := clock.Timer{Due: 9 * minute, Kind: clock.TTLPurge}
+		if got, want := k.s.Timers([]clock.Timer{purge}), []clock.Timer{purge, discard(7*minute, 2)}; !slices.Equal(got, want) {
+			t.Errorf("Timers gave %v, want %v", got, want)
+		}
+	})
+	for _, c := range []struct {
+		name       string
+		start, due int64
+	}{
+		{"the end is the largest time", math.MaxInt64 - 5*minute, math.MaxInt64},
+		{"the end would be 1 ms past the largest time", math.MaxInt64 - 5*minute + 1, math.MaxInt64},
+		{"a start 1 ms before the largest time", math.MaxInt64 - 1, math.MaxInt64},
+		{"a start at the smallest time", math.MinInt64, math.MinInt64 + 5*minute},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			k := newMatching(t, readSend(nil))
+			k.p.OnEvent(&k.s, k.ck, k.event(arrival{readStream, "r1", c.start, 0}), nil, k.out)
+			k.checkState()
+			k.assertPending(discard(c.due, 1))
+			k.p.OnEvent(&k.s, k.ck, k.event(arrival{sendStream, "s1", c.due, 0}), nil, k.out)
+			k.checkState()
+			k.assertAlerts(alert{"r1 s1", c.start, c.due})
+		})
+	}
+}
+
+// After its one alert a key of a `once` rule holds no match and no timer. It starts none, asks no condition and gives no
+// start number. A failed output does not bring it there, and a new state, as after a purge, alerts again.
+func TestPatternOnceState(t *testing.T) {
+	t.Parallel()
+	t.Run("one step", func(t *testing.T) {
+		t.Parallel()
+		asked := 0
+		k := newMatching(t, once(sequence(5*minute, step(readStream, func(expr.Row) (event.Value, error) {
+			asked++
+			return yesNo(true), nil
+		}))))
+		k.unmade = []string{"r1"}
+		k.send(arrival{readStream, "r1", minute, 0})
+		k.clockTo(minute + 1)
+		k.assertDone(false, 2)
+		k.send(arrival{readStream, "r2", 2 * minute, 0}, arrival{readStream, "r3", 3 * minute, 0})
+		k.clockTo(3*minute + 1)
+		k.assertAlerts(alert{"r2", 2 * minute, 2 * minute})
+		k.assertDone(true, 3)
+		if asked != 2 {
+			t.Errorf("the condition was asked %d times, want 2: never once the key is done", asked)
+		}
+	})
+	t.Run("two steps, and two other matches open", func(t *testing.T) {
+		t.Parallel()
+		k := newMatching(t, once(readSend(sameX(1, 0))))
+		k.send(arrival{readStream, "r1", 0, 1}, arrival{readStream, "r2", 1, 2}, arrival{readStream, "r3", 2, 3})
+		k.clockTo(3)
+		k.assertDone(false, 4)
+		k.assertOpen(4, "1: r1 -", "2: r2 -", "3: r3 -")
+		k.send(arrival{sendStream, "s1", minute, 2}, arrival{readStream, "r4", 2 * minute, 1})
+		k.clockTo(math.MaxInt64)
+		k.assertAlerts(alert{"r2 s1", 1, minute})
+		k.assertDone(true, 4)
+
+		k.s, k.ck = k.p.NewState(), k.rc.NewInstance()
+		k.assertDone(false, 1)
+		k.p.OnEvent(&k.s, k.ck, k.event(arrival{readStream, "r5", 0, 5}), nil, k.out)
+		k.p.OnEvent(&k.s, k.ck, k.event(arrival{sendStream, "s5", 1, 5}), nil, k.out)
+		k.assertAlerts(alert{"r2 s1", 1, minute}, alert{"r5 s5", 0, 1})
+	})
+}
+
+// assertDone compares the mark of `once` and the next start number; a key that is done holds nothing else.
+func (k *matching) assertDone(done bool, next uint64) {
+	k.t.Helper()
+	ks := k.walked()
+	if ks.done != done || ks.next != next {
+		k.t.Errorf("done is %t and the next start number %d, want %t and %d", ks.done, ks.next, done, next)
+	}
+	if done {
+		k.assertOpen(next)
+		k.assertPending()
+	}
+}
+
+// The state and the clock must agree on what is open. A match past its limit has lost its discard, and a discard
+// without its match has lost the match: an alert may be missing, so both are faults and neither is passed over.
+func TestPatternLostDiscardPanics(t *testing.T) {
+	t.Parallel()
+	const overrun = "an open match is past its limit, so its discard was lost"
+	t.Run("the next event after the limit", func(t *testing.T) {
+		t.Parallel()
+		for _, stream := range []int{readStream, sendStream, approvalStream} {
+			k := newMatching(t, readSend(nil))
+			k.send(arrival{readStream, "r1", 0, 0})
+			k.clockTo(1)
+			k.ck.Cancel(clock.Discard, 1)
+			k.send(arrival{stream, "late", 5*minute + 1, 0})
+			assertPanics(t, fmt.Sprintf("OnEvent on stream %d", stream), overrun, func() { k.clockTo(6 * minute) })
+			k.assertAlerts()
+		}
+	})
+	t.Run("an event at the limit is in time", func(t *testing.T) {
+		t.Parallel()
+		k := newMatching(t, readSend(nil))
+		k.p.OnEvent(&k.s, k.ck, k.event(arrival{readStream, "r1", 0, 0}), nil, k.out)
+		k.ck.Cancel(clock.Discard, 1)
+		k.p.OnEvent(&k.s, k.ck, k.event(arrival{sendStream, "s1", 5 * minute, 0}), nil, k.out)
+		k.assertAlerts(alert{"r1 s1", 0, 5 * minute})
+	})
+	for _, c := range []struct {
+		name string
+		refs []uint64
+		text string
+	}{
+		{"a discard of a match that is complete", []uint64{1}, "start number 1"},
+		{"a discard of a match that was dropped", []uint64{2}, "start number 2"},
+		{"a discard that no match ever had", []uint64{4}, "start number 4"},
+		{"one of a group has no match", []uint64{3, 4}, "start number 4"},
+		{"the first of a group has no match", []uint64{2, 3}, "start number 2"},
+		{"a discard that comes twice", []uint64{3, 3}, "start number 3"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			k := newMatching(t, readSend(nil))
+			k.send(arrival{readStream, "r1", 0, 0}, arrival{readStream, "r2", 1, 0}, arrival{sendStream, "s1", 2, 0},
+				arrival{readStream, "r3", 3, 0})
+			k.clockTo(4)
+			k.assertOpen(4, "3: r3 -")
+			for _, ref := range slices.Compact(slices.Clone(c.refs)) {
+				k.ck.Schedule(minute, clock.Discard, ref)
+			}
+			call := func() { k.clockTo(2 * minute) }
+			if c.refs[0] == c.refs[len(c.refs)-1] && len(c.refs) > 1 { // the clock holds a number one time only
+				call = func() { k.p.OnDiscard(&k.s, k.ck, c.refs) }
+			}
+			assertPanics(t, "OnDiscard", "a discard without its open match, "+c.text, call)
+		})
+	}
 }
