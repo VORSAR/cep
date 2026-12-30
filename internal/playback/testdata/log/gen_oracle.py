@@ -141,15 +141,12 @@ def same_value_as_first(ev, caps):
     return ev["v"] == caps["a"]["v"]
 
 
-def other_value_than_first(ev, caps):
-    return ev["v"] != caps["a"]["v"]
-
-
-# `a -> b -> c` on one stream, b's value equal to a's and c's different: every event can start a match, extend the open
-# ones and end one, so skips and expiries happen among the events of one input.
+# `a -> b -> c` on one stream, b any event and c's value equal to a's. Every event can start a match, extend the open
+# ones and end one, so skips and expiries happen among the events of one input. An event that is b often fits c too, and
+# b's value often differs from a's: only so can the matches show an event used for two steps, or c compared with b.
 THREE_STEPS = SequenceRule(
     delays={"A": 2000},
-    steps=[X.Step("a", "A"), X.Step("b", "A", same_value_as_first), X.Step("c", "A", other_value_than_first)],
+    steps=[X.Step("a", "A"), X.Step("b", "A"), X.Step("c", "A", same_value_as_first)],
 )
 # `a = A -> b = B`, b's value equal to a's. B is declared first and has the longer delay: at one instant a B goes before
 # an A, whatever their order of arrival, and an A can be too late for the rule while its own stream still admits it.
@@ -272,14 +269,14 @@ def check_sequences_by_hand():
     One key; seconds after 10:00; L1 is the first line; L1's match is the one L1 starts.
 
     THREE_STEPS, delay 2 s.
-    L1 x@0, L2 x@1, L3 y@3, L4 x@2: L4 is 1 s behind L3, inside the delay, and goes before it. L2 is b of L1's match,
-      L4 is b of L2's. L3 ends both: the earlier start fires (L1 L2 L3) and the other is skipped, as is L4's match,
-      open and begun before L3. L3 ends a match, so it starts none.
-    L5 y@4, L6 y@6, L7 x@10: L7 is c of L5's match exactly 6 s after its start, so it fires (L5 L6 L7) and L6's match
-      is skipped.
-    L8 y@7: A's time is 10 s and its delay 2 s, so 7 is stream-late.
-    L9 x@11, L10 y@14: neither ends anything. L9's match expires at 17. The key's last event is at 14, so at 20 the
-      key is purged; L10's match, whose limit is 20 too, is still open then, for at one instant the purge goes first.
+    L1 x@0, L2 x@1, L3 x@3, L4 y@2: L4 is 1 s behind L3, inside the delay, and goes before it. L2 is b of L1's match and
+      cannot be its c too. L4 is not its c, a y; it is b of L2's. L3 ends both: the earlier start fires (L1 L2 L3) and
+      the other is skipped, as is L4's match, open and begun before L3. L3 ends a match, so it starts none.
+    L5 y@4, L6 x@6, L7 x@7, L8 y@10: L6 is b of L5's match. L7 is not its c, for L5 is a y, though L6 is an x like L7.
+      L8 is its c, exactly 6 s after its start: it fires (L5 L6 L8), and L6's and L7's matches are skipped.
+    L9 y@7: A's time is 10 s and its delay 2 s, so 7 is stream-late.
+    L10 x@11, L11 y@14: L11 is b of L10's match, which expires at 17. The key's last event is at 14, so at 20 the key
+      is purged; L11's match, whose limit is 20 too, is still open then, for at one instant the purge goes first.
     With `once`, the match L1 to L3 is the key's only one: L2's and L4's are skipped, and nothing starts after it.
 
     TWO_STREAMS, delays 3 s for B and 1 s for A. The rule's clock is 3 s behind the latest date of any stream.
@@ -299,8 +296,8 @@ def check_sequences_by_hand():
         return {"key": "a", "start": T0 + start * 1000, "end": T0 + end * 1000, "lines": list(lines)}
 
     three = log(
-        *[("A", 0, "x"), ("A", 1, "x"), ("A", 3, "y"), ("A", 2, "x"), ("A", 4, "y")],
-        *[("A", 6, "y"), ("A", 10, "x"), ("A", 7, "y"), ("A", 11, "x"), ("A", 14, "y")],
+        *[("A", 0, "x"), ("A", 1, "x"), ("A", 3, "x"), ("A", 2, "y"), ("A", 4, "y"), ("A", 6, "x")],
+        *[("A", 7, "x"), ("A", 10, "y"), ("A", 7, "y"), ("A", 11, "x"), ("A", 14, "y")],
     )
     two = log(
         *[("A", 0, "x"), ("A", 1, "y"), ("B", 3, "x"), ("A", 5, "y"), ("B", 5, "y"), ("B", 11, "y")],
@@ -312,17 +309,17 @@ def check_sequences_by_hand():
             THREE_STEPS,
             three,
             True,
-            [8],
+            [9],
             [],
-            [match(0, 3, 1, 2, 3), match(4, 10, 5, 6, 7)],
-            {"skipped": 3, "expired": 1, "purged": 1, "purged_open": 1},
+            [match(0, 3, 1, 2, 3), match(4, 10, 5, 6, 8)],
+            {"skipped": 4, "expired": 1, "purged": 1, "purged_open": 1},
         ),
         (
             "three steps, once",
             THREE_STEPS,
             three,
             False,
-            [8],
+            [9],
             [],
             [match(0, 3, 1, 2, 3)],
             {"skipped": 2, "expired": 0, "purged": 1, "purged_open": 0},
