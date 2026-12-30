@@ -35,9 +35,9 @@ const wantFixture = "fixture Added func func Added()\n" +
 	"fixture priv.Reach func func (p *priv) Reach() int\n"
 
 const (
-	fixture = "testdata/fixture"
-	reflow  = "testdata/fixture_reflow"
-	embed   = "testdata/embedded"
+	fixture     = "testdata/fixture"
+	reflow      = "testdata/fixture_reflow"
+	embeddedDir = "testdata/embedded"
 )
 
 var binary string
@@ -278,7 +278,7 @@ func TestDeltaNamesAMethodByItsType(t *testing.T) {
 func TestEmbeddedFieldIsRefused(t *testing.T) {
 	t.Parallel()
 	golden := writeGolden(t, "")
-	code, out := run(t, golden, embed)
+	code, out := run(t, golden, embeddedDir)
 	if code != 2 {
 		t.Errorf("exit %d, want 2 (refused):\n%s", code, out)
 	}
