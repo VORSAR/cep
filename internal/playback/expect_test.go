@@ -383,3 +383,36 @@ func TestFromPlanCarriesNoBlocks(t *testing.T) {
 	}
 	walk(reflect.TypeOf(app), "runtime.App")
 }
+
+// limitedExpectSrc: given events that jump 41 minutes ahead between two alerts, and one at exactly an interval's end.
+const limitedExpectSrc = `language cep/0.1;
+
+stream S (k string, ts timestamp)
+  time ts watermark bounded 1 min;
+
+stream O (k string, ts timestamp);
+
+rule Limited
+  intent 'At most one alert per key in 5 minutes.'
+  partition by k of S ttl 10 min
+  from S
+  expect given S [ {k: 'a', ts: timestamp '2026-01-01T10:00:00Z'}, {k: 'a', ts: timestamp '2026-01-01T10:05:00Z'},
+                   {k: 'a', ts: timestamp '2026-01-01T10:05:00.001Z'}, {k: 'a', ts: timestamp '2026-01-01T10:46:00Z'},
+                   {k: 'a', ts: timestamp '2026-01-01T10:51:00Z'}, {k: 'a', ts: timestamp '2026-01-01T10:51:00.001Z'} ]
+         then O [ {k: 'a', ts: timestamp '2026-01-01T10:00:00Z'}, {k: 'a', ts: timestamp '2026-01-01T10:05:00.001Z'},
+                  {k: 'a', ts: timestamp '2026-01-01T10:46:00Z'}, {k: 'a', ts: timestamp '2026-01-01T10:51:00.001Z'} ]
+  select k
+  output first every 5 min
+  insert into O;
+`
+
+// TestAGivenEventCountsForTheRateLimitAtItsOwnDate: a given event arrives at its date, however far that lies past the
+// one before it, so an interval ends exactly its length after the last alert's date, that instant included.
+func TestAGivenEventCountsForTheRateLimitAtItsOwnDate(t *testing.T) {
+	t.Parallel()
+	for _, r := range xpRun(t, xpCorpus(t, "limited.cep", limitedExpectSrc, 1)) {
+		if r.Divergence != "" || len(r.Outputs) != 4 {
+			t.Errorf("block %d: %d outputs, divergence %q; want 4 and none", r.Block, len(r.Outputs), r.Divergence)
+		}
+	}
+}

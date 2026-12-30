@@ -353,7 +353,7 @@ func (w *ldWorld) step(s *playback.Step) error {
 				continue
 			}
 			key := s.Event.Values[ka]
-			if r.r.Offer(partition.Single(key), s.Event) {
+			if r.r.Offer(partition.Single(key), s.Event, s.Event.Ts) {
 				w.tr.ConstructLate(s.Line, r.spec.Name, key, s.Event)
 				w.log = append(w.log, ldEntry{At: s.Line, K: "construct_late", Rule: r.spec.Name, Key: key.Str,
 					Stream: s.Event.StreamID, Seq: s.Event.Seq, Ts: s.Event.Ts})

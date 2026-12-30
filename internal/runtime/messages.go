@@ -67,6 +67,7 @@ type message struct {
 	adv       []clock.WMAdvance
 	tables    *table.Snapshot
 	ev        event.Event
+	reached   int64 // the earlier of ev's date and its arrival stamp
 	offers    []offer
 	token     uint64
 	admStream int   // an event message: its stream, whose admission watermark is adm; -1: none

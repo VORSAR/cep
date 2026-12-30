@@ -170,6 +170,8 @@ func eqGenerateDated(seed uint64, ahead bool) string {
 // eqResult is one run's outputs per "stream/key" and its counters.
 type eqResult struct {
 	out        map[string][]string
+	lastOK     map[string]int64 // per key, the date of its last output on OK
+	closer     int              // outputs on OK dated no more than Keyed's 2 minutes after their key's last one
 	streamLate []int64
 	rules      []runtime.RuleStats
 }
@@ -185,7 +187,18 @@ func eqKey(e event.Event) string {
 func eqRender(e event.Event) string { return fmt.Sprintf("@%s %v", rfc3339Millis(e.Ts), e.Values[1:]) }
 
 func (r *eqResult) add(e event.Event) {
-	r.out[eqKey(e)] = append(r.out[eqKey(e)], eqRender(e))
+	k := eqKey(e)
+	r.out[k] = append(r.out[k], eqRender(e))
+	if e.StreamID == eqOK {
+		if last, ok := r.lastOK[k]; ok && e.Ts <= last+2*ldMin {
+			r.closer++
+		}
+		r.lastOK[k] = e.Ts
+	}
+}
+
+func newEqResult() *eqResult {
+	return &eqResult{out: map[string][]string{}, lastOK: map[string]int64{}}
 }
 
 // eqLive runs recs through runtime.Start with n shards. Config.Now hands out the recording's stamps, and a read of it
@@ -193,7 +206,7 @@ func (r *eqResult) add(e event.Event) {
 // form eqSync and eqDriver give, and it returns its errors, so eqCompare names the seed: startLive does neither.
 func eqLive(t testing.TB, p *plan.App, recs []playback.Record, n int) (*eqResult, error) {
 	t.Helper()
-	res := &eqResult{out: map[string][]string{}}
+	res := newEqResult()
 	var mu sync.Mutex
 	sink := func(e event.Event) error { mu.Lock(); res.add(e); mu.Unlock(); return nil }
 	sinks := []runtime.SinkBinding{{Stream: eqOK, Sink: sink}, {Stream: eqOG, Sink: sink}, {Stream: eqOD, Sink: sink}}
@@ -228,7 +241,7 @@ func eqLive(t testing.TB, p *plan.App, recs []playback.Record, n int) (*eqResult
 // eqSync replays recs through runtime.Sync directly (recording mode from the header's start): every counter.
 func eqSync(t testing.TB, p *plan.App, recs []playback.Record) *eqResult {
 	t.Helper()
-	res := &eqResult{out: map[string][]string{}}
+	res := newEqResult()
 	var s *runtime.Sync
 	for _, rec := range recs {
 		switch rec.Kind {
@@ -270,7 +283,8 @@ func eqSync(t testing.TB, p *plan.App, recs []playback.Record) *eqResult {
 // eqDriver replays log through NewDriverWithOutputs: the outputs and the stream-late steps per stream.
 func eqDriver(t testing.TB, p *plan.App, log string) *eqResult {
 	t.Helper()
-	res := &eqResult{out: map[string][]string{}, streamLate: make([]int64, len(p.Streams))}
+	res := newEqResult()
+	res.streamLate = make([]int64, len(p.Streams))
 	outs, steps := replayWithLines(t, p, log)
 	for _, o := range outs {
 		res.add(o.Ev)
@@ -337,11 +351,13 @@ func eqCompare(t testing.TB, seed uint64, n int, plant bool) (diff, log string) 
 
 // TestLiveEqualsReplay: 200 seeds × N ∈ {1, 2, 4, 7}, every second log with events dated ahead. Over all seeds the
 // recordings must exercise what the comparison is about: every rule emits, the rate limits suppress, the division
-// errors, a key is null, an event is stream-late, an event is dated ahead of its arrival, a key purges.
+// errors, a key is null, an event is stream-late, an event is dated ahead of its arrival, a key purges, and an arrival
+// decides for a rate limit: by dates alone, no output could follow its key's last one by the interval or less.
 func TestLiveEqualsReplay(t *testing.T) {
 	t.Parallel()
 	var total runtime.RuleStats
 	var late, ahead int64
+	closer := 0
 	outs := map[int]int{}
 	for seed := range uint64(200) {
 		for _, n := range []int{1, 2, 4, 7} {
@@ -365,12 +381,13 @@ func TestLiveEqualsReplay(t *testing.T) {
 		for _, x := range res.streamLate {
 			late += x
 		}
+		closer += res.closer
 		for k, v := range res.out {
 			outs[int(k[1]-'0')] += len(v)
 		}
 	}
-	if total.Suppressed == 0 || total.Errored == 0 || total.KeyErrors == 0 || total.Purged == 0 || late == 0 || ahead == 0 || outs[eqOK] == 0 || outs[eqOG] == 0 || outs[eqOD] == 0 {
-		t.Errorf("the generator does not exercise the comparison: totals %+v, stream-late %d, dated ahead %d, outputs per stream %v", total, late, ahead, outs)
+	if total.Suppressed == 0 || total.Errored == 0 || total.KeyErrors == 0 || total.Purged == 0 || late == 0 || ahead == 0 || closer == 0 || outs[eqOK] == 0 || outs[eqOG] == 0 || outs[eqOD] == 0 {
+		t.Errorf("the generator does not exercise the comparison: totals %+v, stream-late %d, dated ahead %d, decided by an arrival %d, outputs per stream %v", total, late, ahead, closer, outs)
 	}
 }
 

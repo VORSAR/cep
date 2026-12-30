@@ -153,7 +153,7 @@ func (sh *shard) applyMessage(m message) {
 	}
 	sh.applyAdvances(m.app, m.adv, m.final)
 	sh.applyAdmission(m.app, m.admStream, m.adm)
-	sh.offerAll(m.app, m.offers, m.ev, m.tables)
+	sh.offerAll(m.app, m.offers, m.ev, m.reached, m.tables)
 	for ri := range rules {
 		sh.advance(m.app, ri, m.tables)
 	}
@@ -189,7 +189,7 @@ func (sh *shard) applyAdmission(app AppID, stream int, adm int64) {
 }
 
 // offerAll walks each on-arrival rule offered first, then makes every offer of the event.
-func (sh *shard) offerAll(app AppID, offers []offer, ev event.Event, tables *table.Snapshot) {
+func (sh *shard) offerAll(app AppID, offers []offer, ev event.Event, reached int64, tables *table.Snapshot) {
 	arrival := sh.arrival[app]
 	for _, o := range offers {
 		if arrival[o.rule] { // a purge that fell due before this event comes first
@@ -197,7 +197,7 @@ func (sh *shard) offerAll(app AppID, offers []offer, ev event.Event, tables *tab
 		}
 	}
 	for _, o := range offers {
-		sh.offer(app, o, ev)
+		sh.offer(app, o, ev, reached)
 	}
 }
 
@@ -219,13 +219,13 @@ func (sh *shard) foldBursts() {
 	sh.touched = sh.touched[:0]
 }
 
-func (sh *shard) offer(app AppID, o offer, e event.Event) {
+func (sh *shard) offer(app AppID, o offer, e event.Event, reached int64) {
 	defer func() {
 		if recover() != nil {
 			sh.panics[app][o.rule]++
 		}
 	}()
-	sh.rules[app][o.rule].Offer(o.key, e)
+	sh.rules[app][o.rule].Offer(o.key, e, reached)
 }
 
 // advance walks one rule; a panic partition did not catch is the shard boundary's last resort: counted, and the walk

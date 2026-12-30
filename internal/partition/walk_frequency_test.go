@@ -115,7 +115,7 @@ func runLog(t *testing.T, kt event.Type, ttl int64, mk func() *textLogBody, inpu
 			r.Apply(a)
 		}
 		if m.event {
-			late = append(late, r.Offer(partition.Single(m.key), m.e))
+			late = append(late, r.Offer(partition.Single(m.key), m.e, m.e.Ts))
 		}
 		if walkAfter(i) {
 			walk()
@@ -259,7 +259,7 @@ func TestRuleResidentKeyOfferAndAdvanceAllocateNothing(t *testing.T) {
 				for _, in := range c.inputs {
 					r.Apply(clock.WMAdvance{StreamID: in, Contribution: ts, Moved: true})
 				}
-				r.Offer(partition.Single(c.key), event.Event{StreamID: 0, Ts: ts, Seq: seq, Values: c.vals})
+				r.Offer(partition.Single(c.key), event.Event{StreamID: 0, Ts: ts, Seq: seq, Values: c.vals}, ts)
 				r.Advance(nil)
 			}
 			for range c.warm {
@@ -285,13 +285,13 @@ func TestRuleOfferAfterEndOfInputIsConstructLate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.Offer(partition.Single(str("a")), event.Event{Ts: 1, Seq: 1})
+	r.Offer(partition.Single(str("a")), event.Event{Ts: 1, Seq: 1}, 1)
 	r.Apply(advanceTo(0, math.MaxInt64))
 	r.Advance(nil)
 	if r.Len() != 0 || r.Stats().Purged != 1 {
 		t.Fatalf("after +inf: Len %d, Purged %d; want 0 and 1", r.Len(), r.Stats().Purged)
 	}
-	if !r.Offer(partition.Single(str("a")), event.Event{Ts: 100, Seq: 2}) || r.Len() != 0 || r.Stats().ConstructLate != 1 {
+	if !r.Offer(partition.Single(str("a")), event.Event{Ts: 100, Seq: 2}, 100) || r.Len() != 0 || r.Stats().ConstructLate != 1 {
 		t.Errorf("an offer after +inf: want construct-late, no instance; Len %d, stats %+v", r.Len(), r.Stats())
 	}
 	r.Advance(nil)
@@ -334,7 +334,7 @@ func TestRuleCallbacksAreTheSameWhateverTheBatching(t *testing.T) {
 			w.r.Apply(clock.WMAdvance{StreamID: 0, Contribution: m.c0, Moved: true})
 			w.r.Apply(clock.WMAdvance{StreamID: 1, Contribution: m.c1, Moved: true})
 			if m.has {
-				w.r.Offer(partition.Single(str(m.key)), m.e)
+				w.r.Offer(partition.Single(str(m.key)), m.e, m.e.Ts)
 			}
 			if every > 0 && (i+1)%every == 0 {
 				w.advance()

@@ -126,7 +126,7 @@ func TestBodyPanicResetsTheKey(t *testing.T) {
 		k  string
 		ts int64
 	}{{"ok1", 1 * second}, {"boom", 2 * second}, {"ok2", 3 * second}, {"boom", 4 * second}} {
-		if r.Offer(partition.Single(str(x.k)), pnEv(x.ts, uint64(i+1))) {
+		if r.Offer(partition.Single(str(x.k)), pnEv(x.ts, uint64(i+1)), x.ts) {
 			t.Fatalf("offer %s@%d: construct-late, want buffered", x.k, x.ts)
 		}
 	}
@@ -171,7 +171,7 @@ func TestPanicInOnPurgeStillPurges(t *testing.T) {
 	t.Parallel()
 	b := &pnBody{purgePanicOn: "a"}
 	r := pnRule(t, 5*second, b)
-	r.Offer(partition.Single(str("a")), pnEv(0, 1))
+	r.Offer(partition.Single(str("a")), pnEv(0, 1), 0)
 	pnAdvance(t, r, 500)
 	pnAdvance(t, r, 6*second)
 	if want := []string{"ev a @0", "purge a"}; !slices.Equal(b.log, want) {
@@ -189,7 +189,7 @@ func TestPanicInOnPurgeStillPurges(t *testing.T) {
 	if err := r.CheckTimers(); err != nil {
 		t.Errorf("CheckTimers: %v", err)
 	}
-	r.Offer(partition.Single(str("b")), pnEv(7*second, 2))
+	r.Offer(partition.Single(str("b")), pnEv(7*second, 2), 7*second)
 	pnAdvance(t, r, 8*second)
 	if want := []string{"ev a @0", "purge a", "ev b @7000"}; !slices.Equal(b.log, want) {
 		t.Errorf("log %v, want %v", b.log, want)
@@ -208,8 +208,8 @@ func TestPendingExcludesTTL(t *testing.T) {
 		return []clock.Timer{{Due: e.Ts + 2*second, Kind: clock.Completion, Ref: 1}, {Due: e.Ts + 100*second, Kind: clock.DelayDue, Ref: 2}}
 	}}
 	r := pnRule(t, 5*second, b)
-	r.Offer(partition.Single(str("a")), pnEv(0, 1))
-	r.Offer(partition.Single(str("b")), pnEv(1*second, 2))
+	r.Offer(partition.Single(str("a")), pnEv(0, 1), 0)
+	r.Offer(partition.Single(str("b")), pnEv(1*second, 2), 1*second)
 	pending := func(want int, when string) {
 		t.Helper()
 		var got int
