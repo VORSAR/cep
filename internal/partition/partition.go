@@ -16,6 +16,10 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
+// Timer is the clock's timer under this package's name: a package that implements Body but may not import clock writes
+// OnTimers with it, and hands the timers on without reading them.
+type Timer = clock.Timer
+
 // OpState is a rule body's state for one key (ADR-0006 §2, extended for the derivability invariant).
 type OpState interface {
 	// Walk yields the state's parts: the Phase-2 snapshot seam.
