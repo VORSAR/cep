@@ -118,15 +118,15 @@ func TestTableWriteRefusesWhatARecordingCannotCopy(t *testing.T) {
 	}
 }
 
-// TestSendPayloadCountsAnOversizedPayloadAsRejected: a payload nested deeper than the recording format reads back (9,999 levels: the
-// envelope adds one) or longer than a log line less the envelope is rejected — counted, not an error — whether or not
+// TestSendPayloadCountsAnOversizedPayloadAsRejected: a payload nested past the intake's limit
+// (event.MaxIntakeDepth) or longer than a log line less the envelope is rejected — counted, not an error — whether or not
 // the app records, so detection never depends on the recording setting; a derived or unknown stream is an error; after
 // the drain SendPayload is ErrDrained.
 func TestSendPayloadCountsAnOversizedPayloadAsRejected(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
 	r := rtStart(t, runtime.Config{Shards: 1}, bdApp(t))
-	deep := `{"k":"a","ts":"2026-01-01T10:00:00Z","o":` + strings.Repeat("[", 9999) + strings.Repeat("]", 9999) + `}` // 10,000 deep: the decoder's limit, one over the line's
+	deep := `{"k":"a","ts":"2026-01-01T10:00:00Z","o":` + strings.Repeat("[", 9999) + strings.Repeat("]", 9999) + `}` // 10,000 deep: the decoder's limit, past the intake's
 	long := `{"k":"` + strings.Repeat("x", event.MaxLogLine) + `","ts":"2026-01-01T10:00:00Z"}`
 	for _, p := range []string{deep, long} {
 		if err := r.SendPayload(ctx, 0, 0, []byte(p)); err != nil {
