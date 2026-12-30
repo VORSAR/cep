@@ -153,7 +153,7 @@ rule Fwd
   insert into O;
 `
 
-// fcRow fills S's five attributes (f and o null when the flags say so).
+// fcRow fills S's five attributes; f and o are always null.
 func fcRow(s string, i int64, ts int64) func(cepio.RowWriter) error {
 	return func(w cepio.RowWriter) error {
 		w.SetString(w.AttrIndex("s"), s)
