@@ -1,0 +1,10 @@
+-- expect: E-SYN-005 (no statement nests more than 100 levels deep) @ 8:104
+language cep/0.1;
+stream S (a string, ts timestamp) time ts watermark bounded 1 min;
+stream T (a string, ts timestamp);
+rule NestedTooDeep
+  intent 'x'
+  from S[
+    ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((a == 'x'))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))]
+  select a
+  insert into T;

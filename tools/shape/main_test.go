@@ -202,6 +202,7 @@ func TestJudgeReportsEachLoweringCodeAtTheLoweringStage(t *testing.T) {
 	rows := []struct{ code, src string }{
 		{"E-DUR-002", head + " select k output first every 1.5 min insert into Out;\n"},
 		{"E-STR-002", head + "[k has_cs 'C:\\q'] select k insert into Out;\n"},
+		{"E-SYN-005", head + "[" + strings.Repeat("not ", 100) + "n > 1] select k insert into Out;\n"},
 		{"E-TYPE-001", head + "[n > 99999999999999999999] select k insert into Out;\n"},
 		{"E-WIN-004", head + " window sort(0, n, desc) emit on change late events drop select k insert into Out;\n"},
 	}

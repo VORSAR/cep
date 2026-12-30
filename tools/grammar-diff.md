@@ -5,9 +5,9 @@ ADR-0002 §5 (as amended 2026-11-01 and 2026-11-04). The T4 row `differential` r
 through `tools/shape`) over the whole corpus — `docs/language/examples/**`, `docs/language/eval/generated/**`,
 `docs/language/invalid/*` — and fails on any disagreement:
 
-1. **Verdict.** Both accept, or both reject. A file the engine rejects *after* parsing (a lowering code:
-   `E-TYPE-001`, `E-DUR-002` — the grammar accepts it, the model cannot hold it) counts as a grammar accept and is
-   compared by verdict only.
+1. **Verdict.** Both accept, or both reject. A file the engine rejects outside its grammar (a lowering code:
+   `E-TYPE-001`, `E-DUR-002` — the grammar accepts it, the model cannot hold it; or `E-SYN-005` — the grammar accepts
+   it, the engine refuses its depth before parsing) counts as a grammar accept and is compared by verdict only.
 2. **Shape.** For a file both accept, the list of S-expressions below must be byte-identical on both sides.
 
 Both sides produce the list independently: `gate/differential/shapes.py` from lark's tree, `tools/shape/main.go`

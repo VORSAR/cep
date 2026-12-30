@@ -10,8 +10,8 @@ type Entry struct {
 	Deploy      bool   // raised by cep.Deploy's expect stage, not by Check; its tests are the facade's and the runner's
 }
 
-// catalog holds every [static] code. The lowering raises four of them (internal/parser LoweringCodes); the rest are
-// this package's.
+// catalog holds every [static] code. The parser raises five of them (internal/parser LoweringCodes); the rest are this
+// package's.
 var catalog = map[string]Entry{
 	"E-DUR-002":  {Title: "Malformed duration", Fix: "rewrite with integer counts in descending units."},
 	"E-DUR-003":  {Title: "Zero or negative duration in a bound slot", Fix: "use a positive duration."},
@@ -72,6 +72,9 @@ var catalog = map[string]Entry{
 	"E-SINK-001": {Title: "Changelog producer into an append-only sink",
 		Fix: "route to the log sink, or use a single-fire window."},
 	"E-STR-002": {Title: "Unknown string escape", Fix: "use a listed escape, or a triple-quoted raw string."},
+	"E-SYN-005": {Title: "Nested too deep",
+		Fix: "take out the brackets that change nothing (`a and b and c` needs none), or split the condition over " +
+			"several rules, each with its own output stream."},
 	"E-TBL-001": {Title: "Membership against a composite key",
 		Fix: "restructure the table, or wait for composite-key membership (reserved)."},
 	"E-TBL-002": {Title: "Primary-key column optional or object",

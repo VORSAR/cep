@@ -1,0 +1,15 @@
+-- expect: E-SYN-005 (the hundredth not is level 101, since the filter's bracket is the first) @ 12:401
+language cep/0.1;
+
+stream S (k string, kind string, n int, ts timestamp)
+  time ts watermark bounded 1 min idle after 1 min;
+
+stream Out (k string, ts timestamp);
+
+rule R
+  intent 'Forward matching events.'
+  from S[
+    not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not kind == 'x'
+  ]
+  select k
+  insert into Out;

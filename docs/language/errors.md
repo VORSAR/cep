@@ -286,6 +286,10 @@ Fix: `a has_any_cs('x', 'y')`<!--cep:expr--> for text, or load a table.
 Rule: SPEC §5.8 — projection is explicit; every select item is named.
 Fix: list the attributes.
 
+### E-SYN-005 Nested too deep **[static]**
+Rule: SPEC §2.5 — no statement nests more than 100 levels deep. The position is the first level too many. The levels are counted before the file is parsed, so this error comes before any other syntax mistake in the file.
+Fix: take out the brackets that change nothing (`a and b and c`<!--cep:expr--> needs none), or split the condition over several rules, each with its own output stream.
+
 ### E-CMT-001 Unterminated block comment **[parse]**
 Rule: SPEC §2.2 — `/*` must close; an open comment swallows the rest of the file.
 Fix: close with `*/`.
