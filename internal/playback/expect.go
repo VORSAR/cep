@@ -10,12 +10,16 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// Counts are a block's drops, read from the sandbox's Stats after the end (SEMANTICS §10).
+// Counts are a block's drops and lost outputs, read from the sandbox's Stats after the end (SEMANTICS §10).
 type Counts struct {
-	Late      int64 // given events dropped as stream-late
-	Errored   int64 // events an expression error dropped
-	KeyErrors int64 // events a key error dropped
-	Panics    int64 // the rule's recovered panics
+	Late          int64 // given events dropped as stream-late
+	Errored       int64 // events an expression error dropped; for a pattern, events on which a condition failed
+	KeyErrors     int64 // events a key error dropped
+	Panics        int64 // the rule's recovered panics
+	FailedOutputs int64 // matches lost because their output could not be made: any fails the block
+	// pattern is true for a rule that matches released events. A condition that fails on an event does not drop that
+	// event for such a rule: another match may still take it. So the verdict must not call it dropped.
+	pattern bool
 }
 
 // BlockResult is one expect block's run.
@@ -68,6 +72,7 @@ func runBlock(p *plan.App, x *plan.Expect) (res BlockResult, err error) {
 	d.End() // the playback end: every contribution to +∞ (SEMANTICS §2)
 	res = BlockResult{Rule: rule.Name, Block: x.Block, Outputs: outs}
 	res.Counts = blockCounts(d.Stats(), x)
+	res.Counts.pattern = !rule.OnArrival
 	res.Divergence, res.Line, res.Col = firstDivergence(p.Streams[rule.Target].Schema, x, outs, res.Counts)
 	return res, nil
 }
@@ -120,8 +125,8 @@ func nextGiven(x *plan.Expect, next []int) int {
 	return best
 }
 
-// blockCounts is the block's drops: each given stream's stream-late count once, and the rule's errored, key-error
-// and panic counts.
+// blockCounts is the block's drops: each given stream's stream-late count once, and the rule's errored, key-error,
+// panic and failed-output counts.
 func blockCounts(st runtime.Stats, x *plan.Expect) (c Counts) {
 	given := map[int]bool{}
 	for _, l := range x.Lists {
@@ -131,6 +136,6 @@ func blockCounts(st runtime.Stats, x *plan.Expect) (c Counts) {
 		}
 	}
 	rs := st.Rules[0][0]
-	c.Errored, c.KeyErrors, c.Panics = rs.Errored, rs.KeyErrors, rs.Panics
+	c.Errored, c.KeyErrors, c.Panics, c.FailedOutputs = rs.Errored, rs.KeyErrors, rs.Panics, rs.FailedOutputs
 	return c
 }

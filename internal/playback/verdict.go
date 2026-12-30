@@ -9,19 +9,23 @@ import (
 	"github.com/vorsar/cep/internal/plan"
 )
 
-// firstDivergence is a block's verdict (SPEC §6.8: the outputs match the then-list in number and order, and the rule
-// never panicked) and, when it fails, its first divergence with its position: a panic, then another order, then the
-// alignment's first edit, each but the panic ending with the drops; "" and 0, 0 when the block passed.
+// firstDivergence is a block's verdict (SPEC §6.8: the outputs match the then-list in number and order, the rule never
+// panicked, and every output could be made) and, when it fails, its first divergence with its position: a panic, then
+// outputs that match while another could not be made, then another order, then the alignment's first edit. Each names
+// the outputs that could not be made, and each but the panic ends with the drops; "" and 0, 0 when the block passed.
 func firstDivergence(target event.Schema, block *plan.Expect, outputs []event.Event, counts Counts) (string, int, int) {
 	thenRecords := block.Then
 	n, m := len(outputs), len(thenRecords)
 	if counts.Panics > 0 {
-		return fmt.Sprintf("the rule panicked %d time(s)", counts.Panics), block.Line, block.Col
+		return fmt.Sprintf("the rule panicked %d time(s)", counts.Panics) + failedOutputsReason(counts), block.Line, block.Col
 	}
 	if n == m && inOrder(outputs, thenRecords) {
-		return "", 0, 0
+		if counts.FailedOutputs == 0 {
+			return "", 0, 0
+		}
+		return failedOutputsText(counts) + drops(counts), block.Line, block.Col
 	}
-	reason := drops(counts)
+	reason := failedOutputsReason(counts) + drops(counts)
 	if j, i := firstMisplaced(outputs, thenRecords); j >= 0 {
 		return fmt.Sprintf("the outputs are in another order: then-record %d matches output %d", j+1, i+1) + reason,
 			thenRecords[j].Line, thenRecords[j].Col
@@ -176,14 +180,37 @@ func nearest(target event.Schema, outputs []event.Event, i int, r plan.ThenRecor
 	return ""
 }
 
-// drops is the reason a divergence ends with: each non-zero count, in a fixed order.
+// failedOutputsText says how many outputs could not be made; the caller has at least one.
+func failedOutputsText(counts Counts) string {
+	if counts.FailedOutputs == 1 {
+		return "1 output could not be made"
+	}
+	return fmt.Sprintf("%d outputs could not be made", counts.FailedOutputs)
+}
+
+// failedOutputsReason is that text as the end of another divergence's text; "" when every output could be made.
+func failedOutputsReason(counts Counts) string {
+	if counts.FailedOutputs == 0 {
+		return ""
+	}
+	return " (" + failedOutputsText(counts) + ")"
+}
+
+// drops is the reason a divergence ends with: each non-zero count, in a fixed order. An event with a failed condition
+// is dropped for a plain rule only, so a pattern's text does not say "dropped".
 func drops(counts Counts) string {
 	var b strings.Builder
 	if counts.Late > 0 {
 		fmt.Fprintf(&b, " (%d given event(s) dropped as stream-late)", counts.Late)
 	}
-	if counts.Errored > 0 {
+	switch {
+	case counts.Errored == 0:
+	case !counts.pattern:
 		fmt.Fprintf(&b, " (%d dropped by an expression error)", counts.Errored)
+	case counts.Errored == 1:
+		b.WriteString(" (1 event with a failed condition)")
+	default:
+		fmt.Fprintf(&b, " (%d events with a failed condition)", counts.Errored)
 	}
 	if counts.KeyErrors > 0 {
 		fmt.Fprintf(&b, " (%d dropped by a key error)", counts.KeyErrors)
