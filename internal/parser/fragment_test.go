@@ -74,7 +74,7 @@ func TestEveryQuotedRuleFragmentParses(t *testing.T) {
 			"fence cep-trivia": 1, "fence text": 2,
 		}},
 		"docs/language/SEMANTICS.md": {ruleLike: 67, markers: map[string]int{
-			"cep": 17, "cep-meta": 17, "cep-invalid": 3, "text": 16,
+			"cep": 17, "cep-meta": 17, "cep-invalid": 3, "text": 16, "fence cep-patternbody": 1,
 		}},
 		"docs/language/errors.md": {ruleLike: 65, markers: map[string]int{
 			"cep": 19, "cep-meta": 16, "cep-invalid": 9, "text": 1,
