@@ -14,12 +14,12 @@ type Stats struct {
 // stream's schema, and events dated more than Config.MaxAhead past their arrival.
 type StreamStats struct{ Late, AfterDrain, Rejected, Unknown, FlagOverrides, Batches int64 }
 
-// RuleStats are one rule's counters. FailedOutputs, MatchesHigh and MatchesSkipped count the matches of a rule with a
-// pattern; they are 0 for every other rule.
+// RuleStats are one rule's counters. MatchesHigh and MatchesSkipped count the matches of a rule with a pattern; they
+// are 0 for every other rule.
 type RuleStats struct {
 	ConstructLate, Purged, KeyErrors, Panics, Suppressed, Errored, OutboxHigh int64
-	// FailedOutputs counts the matches that were lost because their output could not be made, for example by a division
-	// by zero in the select.
+	// FailedOutputs counts the outputs that were due and could not be made, for example because of a division by zero in
+	// the select. For a rule without a pattern, the event that lost its output is counted in Errored too.
 	FailedOutputs int64
 	// MatchesHigh is the most matches that any one key has had open at once since the start. It is a number per key and
 	// not the size of the rule's state: a million keys with one open match each give 1.

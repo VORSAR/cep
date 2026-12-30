@@ -147,14 +147,14 @@ func TestDivisionByZeroDropsForThatRule(t *testing.T) {
 	t.Parallel()
 	p := buildChecked(t, "body.cep", bodyRulesSrc)
 	zero := sEvent(0, "a", 7, 0, nil)
-	for _, name := range []string{"Divide", "DivideInSelect"} {
+	for name, failedOutputs := range map[string]uint64{"Divide": 0, "DivideInSelect": 1} { // a filter that fails owes no output
 		x := startRule(t, ruleNamed(t, p, name))
 		x.offer(zero)
 		if len(x.out) != 0 {
 			t.Errorf("%s: %d outputs for d = 0, want 0 (dropped)", name, len(x.out))
 		}
-		if st := x.stats(); st.Errored != 1 || st.Suppressed != 0 {
-			t.Errorf("%s: stats %+v, want Errored 1 (SEMANTICS §10)", name, st)
+		if st, want := x.stats(), (plan.Stats{Errored: 1, FailedOutputs: failedOutputs}); st != want {
+			t.Errorf("%s: stats %+v, want %+v (SEMANTICS §10)", name, st, want)
 		}
 		x.offer(sEvent(minute, "a", 7, 7, nil)) // the rule is not broken: the next event fires
 		if len(x.out) != 1 {

@@ -196,8 +196,8 @@ func failedOutputsReason(counts Counts) string {
 	return " (" + failedOutputsText(counts) + ")"
 }
 
-// drops is the reason a divergence ends with: each non-zero count, in a fixed order. An event with a failed condition
-// is dropped for a plain rule only, so a pattern's text does not say "dropped".
+// drops is the reason a divergence ends with: each non-zero count, in a fixed order. An event on which a condition
+// could not be evaluated is dropped for a plain rule only, so a pattern's text does not say "dropped".
 func drops(counts Counts) string {
 	var b strings.Builder
 	if counts.Late > 0 {
@@ -208,9 +208,9 @@ func drops(counts Counts) string {
 	case !counts.pattern:
 		fmt.Fprintf(&b, " (%d dropped by an expression error)", counts.Errored)
 	case counts.Errored == 1:
-		b.WriteString(" (1 event with a failed condition)")
+		b.WriteString(" (on 1 event a condition could not be evaluated)")
 	default:
-		fmt.Fprintf(&b, " (%d events with a failed condition)", counts.Errored)
+		fmt.Fprintf(&b, " (on %d events a condition could not be evaluated)", counts.Errored)
 	}
 	if counts.KeyErrors > 0 {
 		fmt.Fprintf(&b, " (%d dropped by a key error)", counts.KeyErrors)

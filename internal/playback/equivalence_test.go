@@ -1,7 +1,7 @@
 package playback_test
 
 // Live equals replay: the same recording run live (runtime.Start, N shards, Config.Now popping the recording's arrival stamps, TickEvery 0)
-// and in replay (NewDriverWithOutputs; and runtime.Sync directly, for the counters the driver does not expose) gives, per
+// and in replay (NewDriverWithOutputs; and runtime.Sync directly) gives, per
 // rule and key, the identical output sequence, equal stream-late counts, and equal RuleStats in every counter but
 // OutboxHigh, with no panic in either. The construct-late count is compared but not exercised: no seed drops an event
 // construct-late, and TestLiveEqualsReplay's coverage guard does not ask for one. Each rule has its own derived
@@ -322,6 +322,9 @@ func eqDiff(a, b *eqResult, counters bool) string {
 		return fmt.Sprintf("stream-late %v vs %v", a.streamLate, b.streamLate)
 	}
 	if counters {
+		if len(a.rules) != len(b.rules) {
+			return fmt.Sprintf("counters of %d rules vs %d", len(a.rules), len(b.rules))
+		}
 		for i := range a.rules {
 			x, y := a.rules[i], b.rules[i]
 			x.OutboxHigh, y.OutboxHigh = 0, 0 // one message's outputs on one shard: it depends on the shard count
@@ -334,8 +337,8 @@ func eqDiff(a, b *eqResult, counters bool) string {
 }
 
 // TestEveryCounterIsCompared: eqDiff reports a difference in each counter of a rule's RuleStats, whichever side has the
-// larger one, and a panic that both sides have, since a panic can lose the same outputs in both runs. OutboxHigh alone
-// may differ: it is one shard's mark, so it depends on the shard count.
+// larger one, a rule whose counters one side lacks, and a panic that both sides have, since a panic can lose the same
+// outputs in both runs. OutboxHigh alone may differ: it is one shard's mark, so it depends on the shard count.
 func TestEveryCounterIsCompared(t *testing.T) {
 	t.Parallel()
 	run := func(rs runtime.RuleStats) *eqResult {
@@ -358,6 +361,11 @@ func TestEveryCounterIsCompared(t *testing.T) {
 		if d := eqDiff(run(one), run(one), true); (d != "") != wantBoth {
 			t.Errorf("%s is 1 in both runs: eqDiff = %q; want a difference: %v", f.Name, d, wantBoth)
 		}
+	}
+	two, one := run(runtime.RuleStats{}), newEqResult()
+	one.rules = two.rules[:1]
+	if eqDiff(two, one, true) == "" || eqDiff(one, two, true) == "" {
+		t.Error("one run has the counters of two rules and the other of one: eqDiff reports no difference")
 	}
 }
 

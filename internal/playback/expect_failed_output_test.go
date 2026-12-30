@@ -5,6 +5,7 @@ package playback_test
 // is a body that does what each event's v tells it to, so that each count is known.
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -89,7 +90,7 @@ func TestExpectFailedOutput(t *testing.T) {
 		{"two failed", false, []int64{scriptFailsOutput, scriptEmits, scriptFailsOutput}, []plan.ThenRecord{b},
 			"2 outputs could not be made", expectLine, expectCol},
 		{"one failed, and a condition failed on another event", false, []int64{scriptFailsOutput, scriptFailsCondition}, nil,
-			"1 output could not be made (1 event with a failed condition)", expectLine, expectCol},
+			"1 output could not be made (on 1 event a condition could not be evaluated)", expectLine, expectCol},
 		{"beside a missing output", false, []int64{scriptFailsOutput}, []plan.ThenRecord{a},
 			`then-record 1 has no output: expected {k: "a"}; the rule emitted 0 (1 output could not be made)`,
 			thenLine, firstRecordCol},
@@ -105,11 +106,11 @@ func TestExpectFailedOutput(t *testing.T) {
 		{"a suppressed output alone", false, []int64{scriptEmits, scriptSuppresses}, []plan.ThenRecord{a}, "", 0, 0},
 		{"a failed condition alone", false, []int64{scriptEmits, scriptFailsCondition}, []plan.ThenRecord{a}, "", 0, 0},
 		{"a pattern's failed condition beside a missing output", false, []int64{scriptFailsCondition}, []plan.ThenRecord{a},
-			`then-record 1 has no output: expected {k: "a"}; the rule emitted 0 (1 event with a failed condition)`,
+			`then-record 1 has no output: expected {k: "a"}; the rule emitted 0 (on 1 event a condition could not be evaluated)`,
 			thenLine, firstRecordCol},
 		{"a pattern's two failed conditions beside a missing output", false,
 			[]int64{scriptFailsCondition, scriptFailsCondition}, []plan.ThenRecord{a},
-			`then-record 1 has no output: expected {k: "a"}; the rule emitted 0 (2 events with a failed condition)`,
+			`then-record 1 has no output: expected {k: "a"}; the rule emitted 0 (on 2 events a condition could not be evaluated)`,
 			thenLine, firstRecordCol},
 		{"a plain rule's expression error beside a missing output", true, []int64{scriptFailsCondition}, []plan.ThenRecord{a},
 			`then-record 1 has no output: expected {k: "a"}; the rule emitted 0 (1 dropped by an expression error)`,
@@ -122,6 +123,51 @@ func TestExpectFailedOutput(t *testing.T) {
 			r := xpRun(t, scriptedPlan(t, c.plain, xpBlock(xpR, 1, nil, scriptedList(c.steps...), c.then...)))[0]
 			if r.Divergence != c.text || r.Line != c.line || r.Col != c.col {
 				t.Errorf("got  %q at %d:%d\nwant %q at %d:%d", r.Divergence, r.Line, r.Col, c.text, c.line, c.col)
+			}
+		})
+	}
+}
+
+// lostRatioSrc is a plain rule that divides by v in its select. An event with v = 0 passes the filter, so an alert was
+// due, and the division loses it.
+const lostRatioSrc = `language cep/0.1;
+
+stream S (k string, v int, ts timestamp)
+  time ts watermark bounded 1 min;
+stream O (k string, n int, ts timestamp);
+
+rule Ratio
+  intent 'Ten divided by v, of every event.'
+  from S%s
+  expect given S [ {k: 'a', v: 0, ts: timestamp '2026-01-01T10:00:00Z'} ]
+         then O [ ]
+  expect given S [ {k: 'a', v: 0, ts: timestamp '2026-01-01T10:00:00Z'}, {k: 'b', v: 5, ts: timestamp '2026-01-01T10:00:01Z'} ]
+         then O [ {k: 'b', n: 2} ]
+  expect given S [ {k: 'b', v: 5, ts: timestamp '2026-01-01T10:00:01Z'} ]
+         then O [ {k: 'b', n: 2} ]
+  select k, 10 / v as n
+  insert into O;
+`
+
+// TestExpectFailsWhenAPlainRuleLosesItsOutput: a block whose rule loses an alert to a division by zero in its select
+// fails, although it expects none, and although the other outputs are the expected ones. A division by zero in the
+// filter fails no block: whether an alert was due is not known.
+func TestExpectFailsWhenAPlainRuleLosesItsOutput(t *testing.T) {
+	t.Parallel()
+	const lost = "1 output could not be made (1 dropped by an expression error)"
+	for _, c := range []struct {
+		name, filter string
+		texts        []string // by block
+	}{
+		{"in the select", "", []string{lost, lost, ""}},
+		{"in the filter", "[10 / v > 0]", []string{"", "", ""}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			for i, r := range xpRun(t, buildProgram(t, "ratio.cep", fmt.Sprintf(lostRatioSrc, c.filter))) {
+				if r.Divergence != c.texts[i] {
+					t.Errorf("block %d: got  %q\nwant %q", i+1, r.Divergence, c.texts[i])
+				}
 			}
 		})
 	}
