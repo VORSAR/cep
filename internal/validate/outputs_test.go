@@ -5,11 +5,11 @@ import (
 	"testing"
 )
 
-// TestOutputAttributes: what an output stream's attributes may receive. A derived stream's `ts` holds the output
-// timestamp, so it is declared `timestamp` (E-TYPE-001). A select item that can be null is never bound to a
-// non-optional attribute (E-NULL-003); "can be null" follows SEMANTICS §1.1 and each function's own null rule in the
-// registry.
-func TestOutputAttributes(t *testing.T) {
+// TestOutputTsIsATimestampAndOnlyAnOptionalAttributeMayBeNull: what an output stream's attributes may receive. A
+// derived stream's `ts` holds the output timestamp, so it is declared `timestamp` (E-TYPE-001). A select item that can
+// be null is never bound to a non-optional attribute (E-NULL-003); "can be null" follows SEMANTICS §1.1 and each
+// function's own null rule in the registry.
+func TestOutputTsIsATimestampAndOnlyAnOptionalAttributeMayBeNull(t *testing.T) {
 	t.Parallel()
 	const s2 = "stream S2 (k string, m int optional, b bool optional, ts timestamp) time ts watermark bounded 1 min idle after 1 min;\n"
 	const o2 = "stream O2 (note string, ts timestamp);\n"
