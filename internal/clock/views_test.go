@@ -5,8 +5,6 @@ package clock_test
 // walk order (timer.before: due, then within one instant the inclusive kinds, TTLPurge, Discard; within one key only
 // due, kind and ref can differ); Instance.Events in event.Compare order; Instance.Birth; RuleClock.State;
 // StreamRegistry.Walk and Drain; a replacing Schedule that allocates nothing.
-//
-// Its own helpers are prefixed v; the event helpers ev and negInf are the package's (helpers_test.go).
 
 import (
 	"slices"
@@ -16,46 +14,13 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-type vKey struct {
-	StreamID int
-	Ts       int64
-	Seq      uint64
-}
-
-func vKeys(es []event.Event) []vKey {
-	out := make([]vKey, len(es))
+// evKeysOf are the identities of a view's events, in the view's order.
+func evKeysOf(es []event.Event) []evKey {
+	keys := make([]evKey, len(es))
 	for i, e := range es {
-		out[i] = vKey{e.StreamID, e.Ts, e.Seq}
+		keys[i] = evKeyOf(e)
 	}
-	return out
-}
-
-// vFired is one timer or discard the walk delivered, with its key's ordinal.
-type vFired struct {
-	Key   uint64
-	Timer clock.Timer
-}
-
-// vWalk moves a rule clock reading the given streams to c and walks it, returning the timers and discards it
-// delivered (a discard as a Discard timer due 0: OnDiscard carries no due) and the events it released.
-func vWalk(rc *clock.RuleClock, c int64, sids ...int) (timers []vFired, events []vKey) {
-	for _, s := range sids {
-		rc.ApplyAdvance(clock.WMAdvance{StreamID: s, Contribution: c, Moved: true})
-	}
-	rc.Advance(clock.Callbacks{
-		OnEvent: func(in *clock.Instance, e event.Event) { events = append(events, vKey{e.StreamID, e.Ts, e.Seq}) },
-		OnTimers: func(in *clock.Instance, fs []clock.Timer) {
-			for _, f := range fs {
-				timers = append(timers, vFired{in.Ordinal(), f})
-			}
-		},
-		OnDiscard: func(in *clock.Instance, refs []uint64) {
-			for _, r := range refs {
-				timers = append(timers, vFired{in.Ordinal(), clock.Timer{Kind: clock.Discard, Ref: r}})
-			}
-		},
-	})
-	return timers, events
+	return keys
 }
 
 // K0 (ordinal 0) and K1 (ordinal 1); K1 schedules first. K0's timers, scheduled scrambled:
@@ -97,14 +62,14 @@ func TestInstanceTimersInWalkOrder(t *testing.T) {
 	if got1 := k1.Timers(nil); !slices.Equal(got1, want1) {
 		t.Fatalf("K1.Timers %+v, want %+v", got1, want1)
 	}
-	delivered, _ := vWalk(rc, 300, 0)
+	moveClockTo(rc, 300, 0)
 	var walked []clock.Timer
-	for _, f := range delivered {
-		if f.Key == 0 {
-			if f.Timer.Kind == clock.Discard {
-				f.Timer.Due = 100 // K0's one discard is due 100
+	for _, it := range (&recorder{t: t}).advance(rc) {
+		if it.Key == 0 {
+			if it.Cb == "discard" {
+				it.Timer = clock.Timer{Due: 100, Kind: clock.Discard, Ref: it.Ref} // K0's one discard is due 100
 			}
-			walked = append(walked, f.Timer)
+			walked = append(walked, it.Timer)
 		}
 	}
 	if !slices.Equal(walked, want0[1:]) {
@@ -138,22 +103,23 @@ func TestInstanceEventsInCompareOrder(t *testing.T) {
 		}
 	}
 	head := ev(9, -1, 9)
-	got0 := vKeys(k0.Events([]event.Event{head}))
-	want0 := []vKey{{9, -1, 9}, {0, 50, 1}, {0, 100, 2}, {0, 100, 3}, {1, 100, 1}}
+	got0 := evKeysOf(k0.Events([]event.Event{head}))
+	want0 := []evKey{{9, -1, 9}, {0, 50, 1}, {0, 100, 2}, {0, 100, 3}, {1, 100, 1}}
 	if !slices.Equal(got0, want0) {
 		t.Fatalf("K0.Events %v, want %v", got0, want0)
 	}
-	if got1, want1 := vKeys(k1.Events(nil)), []vKey{{0, 20, 5}, {0, 75, 4}, {1, 100, 2}}; !slices.Equal(got1, want1) {
+	if got1, want1 := evKeysOf(k1.Events(nil)), []evKey{{0, 20, 5}, {0, 75, 4}, {1, 100, 2}}; !slices.Equal(got1, want1) {
 		t.Fatalf("K1.Events %v, want %v", got1, want1)
 	}
-	_, rel := vWalk(rc, 60, 0, 1)
-	if want := []vKey{{0, 20, 5}, {0, 50, 1}}; !slices.Equal(rel, want) {
+	moveClockTo(rc, 60, 0, 1)
+	rel := (&recorder{t: t}).advance(rc)
+	if want := []item{released(1, 0, 20, 5), released(0, 0, 50, 1)}; !slices.Equal(rel, want) {
 		t.Fatalf("walk to 60 released %v, want %v", rel, want)
 	}
-	if got, want := vKeys(k0.Events(nil)), []vKey{{0, 100, 2}, {0, 100, 3}, {1, 100, 1}}; !slices.Equal(got, want) {
+	if got, want := evKeysOf(k0.Events(nil)), []evKey{{0, 100, 2}, {0, 100, 3}, {1, 100, 1}}; !slices.Equal(got, want) {
 		t.Errorf("K0.Events after the walk to 60: %v, want %v", got, want)
 	}
-	if got, want := vKeys(k1.Events(nil)), []vKey{{0, 75, 4}, {1, 100, 2}}; !slices.Equal(got, want) {
+	if got, want := evKeysOf(k1.Events(nil)), []evKey{{0, 75, 4}, {1, 100, 2}}; !slices.Equal(got, want) {
 		t.Errorf("K1.Events after the walk to 60: %v, want %v", got, want)
 	}
 }
@@ -194,7 +160,8 @@ func TestInstanceBirth(t *testing.T) {
 	if _, born := k2.Birth(); born {
 		t.Fatal("K2 born by a buffered, unreleased event")
 	}
-	vWalk(rc, 11, 0)
+	moveClockTo(rc, 11, 0)
+	(&recorder{t: t}).advance(rc)
 	if b2, born2 := k2.Birth(); !born2 || !(b2 > b1) {
 		t.Errorf("K2 after its release: (%d, %v); want born after K1 (%d)", b2, born2, b1)
 	}
@@ -269,11 +236,14 @@ func TestScheduleReplacementKeepsWalkOrder(t *testing.T) {
 	if got := k.Timers(nil); !slices.Equal(got, want) {
 		t.Fatalf("Timers %+v, want %+v", got, want)
 	}
-	if at150, _ := vWalk(rc, 150, 0); len(at150) != 0 {
+	r := &recorder{t: t}
+	moveClockTo(rc, 150, 0)
+	if at150 := r.advance(rc); len(at150) != 0 {
 		t.Fatalf("walk to 150 fired %v: the replaced due 100 must be gone", at150)
 	}
-	at301, _ := vWalk(rc, 301, 0)
-	if w := []vFired{{0, want[0]}, {0, want[1]}}; !slices.Equal(at301, w) {
+	moveClockTo(rc, 301, 0)
+	at301 := r.advance(rc)
+	if w := []item{fired(0, 200, clock.Completion, 2), fired(0, 300, clock.Completion, 1)}; !slices.Equal(at301, w) {
 		t.Errorf("walk to 301: %v, want %v", at301, w)
 	}
 }
