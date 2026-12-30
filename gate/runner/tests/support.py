@@ -177,7 +177,9 @@ class Witness:
         """Wait for n further bytes (a process signalling that it saw something)."""
         self.started(self.bytes + n)
 
-    def gone(self) -> None:
+    def gone(self, *, cap_s: float = wait.DEFAULT_CAP_S, message: str = "") -> None:
+        """Wait until every process that held the FIFO is gone. One still there at `cap_s` is a WaitTimeout, or an
+        AssertionError of `message` when the caller gives one."""
         if self.expected is None:
             raise AssertionError("no positive witness: read the start bytes before trusting end-of-file")
 
@@ -186,7 +188,12 @@ class Witness:
             self.bytes += len(data or b"")
             return data == b""
 
-        wait.until(f"every process holding {self.path} to be gone", at_eof)
+        try:
+            wait.until(f"every process holding {self.path} to be gone", at_eof, cap_s=cap_s)
+        except wait.WaitTimeout as e:
+            if message:
+                raise AssertionError(message) from e
+            raise
 
     def close(self) -> None:
         os.close(self.fd)
