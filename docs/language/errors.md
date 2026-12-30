@@ -164,7 +164,7 @@ Fix: resolve the question and delete the clause.
 
 ### E-EXP-001 `expect` block failed **[static]**
 Rule: SPEC §6.8 — the given/then example did not reproduce under playback.
-Message names the rule, the block and the first difference between the outputs and the then-list; it points at the expected record that did not come out, or at `then` for an output the then-list does not have (rev 10). Fix: correct the rule or the example.
+Message names the rule, the block and the first difference between the outputs and the then-list; it points at the expected record that did not come out, or at `then` for an output the then-list does not have (rev 10). It says how many outputs of the rule could not be made, and points at `expect` when that is the only fault (rev 16). Fix: correct the rule or the example.
 
 ### E-EXP-002 Mistake inside an `expect` block **[static]**
 Rule: SPEC §6.8 (rev 10) — a block names only streams and tables its rule reads or writes, each `given` stream once; every field is declared, written once and has its declared type (an `object` field a string holding one JSON object or array); a required field — and a stream's time attribute, always — has a value; the engine-owned `text_invisibles` is never given. Checked before any block runs.
