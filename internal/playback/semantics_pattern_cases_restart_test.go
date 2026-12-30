@@ -57,11 +57,13 @@ func restartPatternCases(t testing.TB) patternNamespace {
 			{id: "restart/R4", patternRun: withQuotient(oneStreamRun(t, dividingRule(t, oneStreamRule("once", 15, kindA, kindA)), []oneStreamEvent{
 				{id: "a1"}, {id: "a2", at: ldMin, n: 2}, {id: "a3", at: 2 * ldMin},
 			}, []caught{{2 * ldMin, "a2 a3"}}, patternCounters{Purged: 1, OutboxHigh: 1, FailedOutputs: 1, MatchesHigh: 1}), "5")},
-			// Limited and dividing: A1(n 2) 0, B1 1, A2(n 0) 8, B2 9. The second alert would be held back, but it cannot even be
-			// made: it is a failed one, and not a suppressed one.
+			// Limited and dividing: A1(n 2) 0, B1 1, A2(n 0) 8, B2 9, A3(n 2) 11, B3 12. The second alert would be held back,
+			// but it cannot even be made: it is a failed one, and not a suppressed one. It does not start the ten minutes
+			// again, so the third, eleven minutes after the first, goes out.
 			{id: "restart/R6", patternRun: withQuotient(oneStreamRun(t, limitedRule(t, dividingRule(t, pair)), []oneStreamEvent{
 				{id: "a1", n: 2}, {id: "b1", at: ldMin}, {id: "a2", at: 8 * ldMin}, {id: "b2", at: 9 * ldMin},
-			}, []caught{{ldMin, "a1 b1"}}, patternCounters{Purged: 1, OutboxHigh: 1, FailedOutputs: 1, MatchesHigh: 1}), "5")},
+				{id: "a3", at: 11 * ldMin, n: 2}, {id: "b3", at: 12 * ldMin},
+			}, []caught{{ldMin, "a1 b1"}, {12 * ldMin, "a3 b3"}}, patternCounters{Purged: 1, OutboxHigh: 1, FailedOutputs: 1, MatchesHigh: 1}), "5")},
 			// Limited, B with A's x: A1(x1) 0, B1(x1) 1, A2(x1) 8, A3(x2) 9, B2(x1) 10, B3(x2) 12. B2 completes A2's match, which
 			// is held back and takes A3's with it. Else B3 would complete that one at 12, when the limit is over.
 			{id: "restart/R7", patternRun: oneStreamRun(t, limitedRule(t, sameX), []oneStreamEvent{
@@ -70,7 +72,7 @@ func restartPatternCases(t testing.TB) patternNamespace {
 			}, []caught{{ldMin, "a1 b1"}}, patternCounters{Purged: 1, Suppressed: 1, OutboxHigh: 1, MatchesHigh: 2, MatchesSkipped: 1})},
 		},
 		ids:      "F10 R1 R2 R4 R6 R7",
-		alerting: 6, silent: 0, alerts: 6,
+		alerting: 6, silent: 0, alerts: 7,
 	}
 }
 
