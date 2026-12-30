@@ -13,9 +13,15 @@ is past it) and writes, next to itself:
   fired, each with its key, the times of its first and last event and the lines it caught; and how the started matches
   ended: fired, skipped, expired, or open when their key was purged (purged_open; purged counts the keys).
 
-Before it writes anything it proves the two sequence logs: small logs whose results are derived by hand, a minimum for
-each kind of ending, and the reference with one mistake planted at a time, each of which must change some match. A log
-that fails stays unwritten; the message names what it misses.
+Before it writes anything it proves the two sequence logs. The reference must agree with small logs worked out by hand.
+In each of the four runs some matches must fire, some be skipped, some expire and some be open when their key is purged;
+in each log one match of `every` must end exactly at `within`; and with two streams some event must be construct-late.
+Last, the reference gets one mistake planted at a time, and each must change some match. If any of this fails, no file
+is written and the message names it.
+
+In the sequence logs a key's time to live is as long as `within`, so both can end at the same instant, and the purge
+goes first: a match open then counts as open at a purge, not as expired. No check runs this generator: when the
+reference changes, run it again by hand and commit what it writes.
 
 Lines are 1-based file lines: the oracle's arrival index i is line i + 1 (one record per line, no blank lines);
 the end of input is line len(log) + 1. Comparisons use lines, never Seq: the oracle numbers only buffered events.
@@ -164,7 +170,8 @@ LIMIT_TIMER = "items.append((p.first_ts + self.spec.within, 1,"
 AFTER_THE_WINNER = "if q.first_ord > p.last_pos_ord]"
 INSTANT_ORDER = 'eng.buffer.append((ev["ts"], (decl[name], stream_seq[name]), ev))'
 # Mistakes an engine could make in a sequence, each as the replacements that plant it in the reference's text. The
-# generated logs are good only if every one of them changes some match. When a new log misses one, the log is wrong.
+# generated logs are good only if every one of them changes some match. When a log misses one, change the log or its
+# rule, never this list.
 FAULTS = {
     "`within` excludes its end": [(LIMIT_CHECK, 'if ev["ts"] - p.first_ts >= spec.within:')],
     "`within` is 1 ms too long": [
@@ -428,13 +435,16 @@ def runs_that_catch_each_fault(fixtures, rules):
     caught = {}
     for fault, replacements in FAULTS.items():
         faulty = count_outcomes(load_executor(f"cep_oracle_executor: {fault}", replacements))
-        caught[fault] = [
-            f"{name} {mode}"
-            for (name, events, want), rule in zip(fixtures, rules, strict=True)
-            for mode in ("every", "once")
-            if matches_by_key(run_sequence(faulty, rule, events, every=mode == "every")[0])
-            != matches_by_key(want[mode])
-        ]
+        caught[fault] = []
+        for (name, events, want), rule in zip(fixtures, rules, strict=True):
+            for mode in ("every", "once"):
+                try:
+                    run, _, _ = run_sequence(faulty, rule, events, every=mode == "every")
+                except Exception as err:
+                    err.add_note(f"{name} {mode}, with a planted fault: {fault}")
+                    raise
+                if matches_by_key(run) != matches_by_key(want[mode]):
+                    caught[fault].append(f"{name} {mode}")
     return caught
 
 
@@ -453,7 +463,7 @@ def sequence_fixtures():
         assert (sl, cl) == (sl_once, cl_once), f"{name}: lateness depends on the rule"
         for mode, run in (("every", every), ("once", once)):
             for count in ("fired", "skipped", "expired", "purged_open"):
-                assert run[count] > 0, f"{name} {mode}: no match {count}"
+                assert run[count] > 0, f"{name} {mode}: {count} is 0"
         exact = sum(m["end"] - m["start"] == SEQUENCE_WITHIN_MS for m in every["matches"])
         assert exact > 0, f"{name}: no match ends exactly at `within`"
         # One input is never construct-late in playback: its own clock is the rule's.
