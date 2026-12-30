@@ -482,7 +482,7 @@ func projectInto(sel []proj, row expr.Row, vals []event.Value) error
 
 | Case | Inputs | Rule | What it is for |
 |---|---|---|---|
-| `oracle3` | one stream, delay 2 s | `every a -> b -> c`: b's value equals a's, c's differs from a's | skips and expiries on one input, three steps |
+| `oracle3` | one stream, delay 2 s | `every a -> b -> c`: b is any event, c's value equals a's | skips and expiries on one input, three steps |
 | `oracle4` | B with delay 3 s, A with 1 s, declared in this order | `every a = A -> b = B`: b's value equals a's | the merge, order at one instant, construct-late |
 
 Each is run twice, with `every` and with `once` (`for_each` true and false), and with a time to live equal to `within`, so that a key lives more than once.
@@ -493,36 +493,43 @@ Each is run twice, with `every` and with `once` (`for_each` true and false), and
 
 *Dates:* on a grid of 500 ms, and one date in seven 1 ms later. B is declared **before** A in `oracle4`, B lags by 1.5 s and is half as frequent. **This matters more than the floors.** On dates that are free to the millisecond, the logs of this plan's first draft met every floor, and the QA review showed that a reference with a wrong limit or a wrong order gave the same results on them: 400 to 600 events held one pair of one key's events at one instant, and no match that ended exactly at `within`.
 
+*The rule of `oracle3`* was another one at first: b's value equal to a's, c's different. The blind review of b5 showed what it hides, whatever the seed: no event fits both b and c, and b's value always equals a's. So a matcher that fills two steps with one event, or that reads the capture before the one it names, gave the same results. The rule above shows both.
+
 *The proof that the logs are good, inside the generator.* It loads the reference again with one fault planted at a time and runs the four cases. Unless every fault changes at least one of the four results, it writes nothing and names the fault:
 
-| Planted in the reference | Caught by (seeds 20261230 and 20261300) |
+| Planted in the reference | Caught by (seeds 20261307 for `oracle3`, 20261231 for `oracle4`) |
 |---|---|
-| `within` excludes its end | `oracle4` every; `oracle3` both |
-| `within` 1 ms too long | `oracle3` both |
+| `within` excludes its end | `oracle3` every; `oracle4` both |
+| `within` 1 ms too long | `oracle3` every |
 | `within` counted from the last capture | `oracle3` both |
-| ttl 1 ms early | both with `once` |
+| ttl 1 ms early | `oracle3` once; `oracle4` both |
 | at one instant: streams reversed | `oracle4` both |
 | at one instant: order of arrival, not of streams | `oracle4` both |
-| at one instant: a stream's own events reversed | `oracle3` both |
+| at one instant: a stream's own events reversed | `oracle3` both; `oracle4` every |
 | the latest start wins | all four |
 | the skip drops only the winner, or only up to its start | both with `every` |
 | an event that completes also starts | `oracle3` every |
 | a construct-late event is processed | `oracle4` both |
+| one event fills two steps of a match | `oracle3` both |
+| a condition reads the capture before it, and not the one it names | `oracle3` both |
+| an instant is closed when the clock reaches it, and not when it passes it | `oracle4` both |
 
-This table was run outside the repository on this base's `executor.py`; of the first twelve seeds tried, eleven catch all of them. The plants are text replacements that must match exactly once, so a change of the reference breaks them in the open; the QA review's script has them ready. One more fault cannot show in S4.1b: a skip that compares times and not the order. It needs a match that waits, so S4.1c adds it.
+A fault counts as caught only when a match changes, not when a count alone does. Of the 144 pairs of the first twelve seeds of each log, 17 catch all fifteen, and four of those meet every floor too. The plants are text replacements that must match exactly once, so a change of the reference breaks them in the open. One more fault cannot show in S4.1b: a skip that compares times and not the order. It needs a match that waits, so S4.1c adds it. And one cannot show on these two rules: an event that is given only to the oldest match it fits. Row D1 of the registry holds it.
 
 *The balance.* For each run: **starts = fired + skipped + expired + open when their key was purged.** The generator asserts it. *Skipped* has two parts: the matches that leave the key in `_emit`, and those that were ready on the winner's own event, `len(completed) - 1` for each alert. The second part was missing in this plan's first draft (50 instead of 67 on its log), and the engine counts both (design part 1 §7). Count in a subclass or in the loaded copy; `executor.py` is not changed.
 
 *The result file:* seeds, streams, delays, within, ttl, `stream_late`, `construct_late`, matches as `{key, start, end, lines}`, and `fired`, `skipped`, `expired`, `purged_open`, `purged` (keys).
 
-*Floors, asserted before writing:* fired, skipped and expired above 0 in all four runs; construct-late above 0 in both runs of `oracle4`; at least one match that ends exactly at `within` in each log (2 and 4 with these seeds, under `every`). The numbers:
+*Floors, asserted before writing:* fired, skipped, expired and open at a purge above 0 in all four runs; construct-late above 0 in both runs of `oracle4`; at least one match that ends exactly at `within` in each log under `every`. The numbers:
 
-| Run | fired | skipped | expired | open at a purge | construct-late |
-|---|---|---|---|---|---|
-| `oracle4` every | 74 | 81 | 211 | 32 | 10 |
-| `oracle4` once | 29 | 29 | 71 | 13 | 10 |
-| `oracle3` every | 72 | 135 | 73 | 5 | 0 |
-| `oracle3` once | 4 | 10 | 8 | 1 | 0 |
+| Run | fired | skipped | expired | open at a purge | construct-late | ends exactly at `within` |
+|---|---|---|---|---|---|---|
+| `oracle4` every | 74 | 98 | 201 | 34 | 11 | 5 |
+| `oracle4` once | 27 | 37 | 77 | 12 | 11 | 2 |
+| `oracle3` every | 90 | 138 | 36 | 9 | 0 | 3 |
+| `oracle3` once | 10 | 15 | 5 | 1 | 0 | 0 |
+
+*For b14b.* Some faults change only a count or a late line, never a match, so b14b compares fired, skipped, the purged keys and both lists of late lines too. "Expired" and "open at a purge" have no counter in the engine. Time to live and `within` end at the same instant here, and the purge goes first.
 
 *Until b14b,* rows N5, N6, K10, K11, K15, K16, Z5, Z6 and W1 hold the same edges by hand.
 
