@@ -51,11 +51,12 @@ func (r *Runtime) gate(app AppID) (*appState, error) {
 	return a, nil
 }
 
-// enqueue hands it to the intake. This is the one place where an arrival takes its stamp: before it waits, so the time
-// a held-up router (a sink that hangs, a full mailbox) needs to reach it makes no event late. A sender that waits for
-// room keeps the stamp from before its wait. Waiting senders are served in the order they came, so the stamps in the
-// intake are in order but for the moment between a caller's reading the clock and its item's being queued: the router
-// raises one that comes out of order to the last (raiseStamp), so no lock holds the callers apart here.
+// enqueue hands it to the intake. This is the one place where an arrival takes its stamp: before it waits, so what it
+// then waits in the intake for a held-up router (a sink that hangs, a full mailbox), or for room there, makes it no
+// later. What its source holds back meanwhile can still be late: tick gives it an interval, SEMANTICS §2.1 the limit.
+// Waiting senders are served in the order they came, so the stamps in the intake are in order but for the moment
+// between a caller's reading the clock and its item's being queued: the router raises one that comes out of order to
+// the last (raiseStamp), so no lock holds the callers apart here.
 func (r *Runtime) enqueue(ctx context.Context, it item) error {
 	if err := ctx.Err(); err != nil { // an expired context queues nothing: select would pick at random
 		return err

@@ -59,7 +59,8 @@ func (s *Source) push(ctx context.Context, it queuedEntry) error {
 	}
 }
 
-// Push blocks until the pump takes the row, Close is called or ctx ends; ErrClosed after Close.
+// Push blocks until the pump takes the row, Close is called or ctx ends; ErrClosed after Close. A row that waits in the
+// buffer has not arrived yet: it arrives when the pump hands it to the engine.
 func (s *Source) Push(ctx context.Context, batchID string, fill func(cepio.RowWriter) error) error {
 	if fill == nil {
 		return errors.New("inmemory: Push with a nil fill")
