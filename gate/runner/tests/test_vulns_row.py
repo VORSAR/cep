@@ -446,7 +446,7 @@ class TotalCap(support.GateTest):
 ENTRIES = 24  # 24 members of about MEMBER_CAP each: 96 MiB decompressed from a zip of a few hundred KiB
 
 
-def bomb() -> bytes:
+def decompression_bomb_zip() -> bytes:
     """A zip in the database's layout whose every listed entry decompresses to just under MEMBER_CAP (whitespace
     around a well-formed entry), so no single member is refused."""
     ids = [f"GO-2099-{n:04d}" for n in range(ENTRIES)]
@@ -468,7 +468,7 @@ class EntriesReadUnderADecompressionBomb(unittest.TestCase):
         # deflate packs 4 MiB of whitespace into about 4 KiB, so a 64 MiB zip can list some 16,000 such entries, tens
         # of GiB if held at once, and the row would die by the kernel's OOM kill with no named line. Here 24 entries:
         # the peak stays under four members, far below their sum (about 96 MiB).
-        data = bomb()
+        data = decompression_bomb_zip()
         self.assertLess(len(data), 1 << 20)
         copy = vulns.VulndbCopy("/nonexistent", zip=zipfile.ZipFile(io.BytesIO(data)))
         tracemalloc.start()
