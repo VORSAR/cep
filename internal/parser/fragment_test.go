@@ -68,12 +68,12 @@ func TestEveryQuotedRuleFragmentParses(t *testing.T) {
 	}
 	pins := map[string]docCensus{
 		// A document commit that adds, removes or marks a span moves its pin, as the corpus pin moves.
-		"docs/language/SPEC.md": {ruleLike: 85, markers: map[string]int{
+		"docs/language/SPEC.md": {ruleLike: 86, markers: map[string]int{
 			"cep": 15, "cep-meta": 22, "cep-invalid": 4, "text": 13,
 			"fence go": 1, "fence cep": 2, "fence cep-body": 1, "fence cep-patternbody": 1, "fence cep-rule": 1,
 			"fence cep-trivia": 1, "fence text": 2,
 		}},
-		"docs/language/SEMANTICS.md": {ruleLike: 63, markers: map[string]int{
+		"docs/language/SEMANTICS.md": {ruleLike: 65, markers: map[string]int{
 			"cep": 16, "cep-meta": 17, "cep-invalid": 3, "text": 15,
 		}},
 		"docs/language/errors.md": {ruleLike: 63, markers: map[string]int{
