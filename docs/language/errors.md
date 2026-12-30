@@ -132,15 +132,15 @@ Rule: SEMANTICS §1.1/§11.12 — inside `and not <Stream>[…] for <duration>`<
 Cause: a missing value makes the operator false and counts as no (as the condition of `ifThenElse` it is an expression error), so an event that did arrive does not count and the absence fires; under `not` the event counts when it should not, and the alert is hidden. An attribute is handled when the same condition tests it for null, or when `coalesce` gives it a fallback that is never null.
 Example: an absence over `Reply[granted]`, where `granted` is an optional `bool`, fires although a reply came with `granted` missing. If any reply is enough, wrap `granted` in `coalesce` with the fallback `true`; if only a granted one is, with the fallback `false`.
 Message names each attribute that can make the value null and is not handled.
-Fix: wrap with `coalesce(attr, '<sentinel>')`, or guard with `attr is not null`<!--cep:expr-->.
+Fix: wrap with `coalesce(attr, <fallback>)`, or guard with `attr is not null`<!--cep:expr-->.
 
 ### E-NULL-002 Null-blind predicate over a nullable attribute (lint) **[static]**
 Rule: SEMANTICS §1.1 — `!=`, `in` and `not in` evaluate false when the operand is null; over a nullable attribute that is usually a missed event, not an intent.
-Fix: `coalesce(x, '<sentinel>')` before the operator, or guard with `is null`.
+Fix: `coalesce(x, <fallback>)` before the operator, or guard with `is null`.
 
 ### E-NULL-003 A value that can be null bound to a non-optional output attribute **[static]**
 Rule: SEMANTICS §1.1, SPEC §4.2 — an output stream's non-optional attribute always holds a value, so a select item that can be null (an `optional` attribute, or arithmetic or a function over one; `coalesce` only when every argument can be) may not be bound to it *(owner, 2026-11-06, S3.2b-1 D4)*.
-Fix: wrap it in `coalesce(x, '<sentinel>')`, or declare the output attribute `optional`.
+Fix: wrap it in `coalesce(x, <fallback>)`, or declare the output attribute `optional`.
 
 ### E-REGEX-001 Unsupported regex construct **[static]**
 Rule: SEMANTICS §5.2 — regex is linear-time (RE2 class): no backreferences, no lookaround.
