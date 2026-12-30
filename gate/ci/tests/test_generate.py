@@ -476,10 +476,10 @@ class GoCache(unittest.TestCase):
 class Canary(unittest.TestCase):
     """The weekly canary's workflow: the T4 jobs exactly as the gate runs them."""
 
-    ROWS = [*ROWS, row("deps", "lint", ("T4",)), row("determinism-macos", "determinism-macos", ("T4",))]
+    CANARY_ROWS = [*ROWS, row("deps", "lint", ("T4",)), row("determinism-macos", "determinism-macos", ("T4",))]
 
     def setUp(self):
-        targets = dict(generate.targets(self.ROWS))
+        targets = dict(generate.targets(self.CANARY_ROWS))
         self.gate, self.text = targets[".github/workflows/gate.yml"], targets[CANARY_WORKFLOW]
         self.jobs = jobs_of(self.text)
 
@@ -487,8 +487,10 @@ class Canary(unittest.TestCase):
         return self.jobs[job].split("\n      - ")[1:]
 
     def test_the_canary_is_a_target_beside_the_gate(self):
-        self.assertEqual([p for p, _ in generate.targets(self.ROWS)], [".github/workflows/gate.yml", CANARY_WORKFLOW])
-        self.assertEqual(self.text, generate.render_canary(list(self.ROWS)))
+        self.assertEqual(
+            [p for p, _ in generate.targets(self.CANARY_ROWS)], [".github/workflows/gate.yml", CANARY_WORKFLOW]
+        )
+        self.assertEqual(self.text, generate.render_canary(list(self.CANARY_ROWS)))
 
     def test_triggers_permissions_and_concurrency(self):
         head = self.text[: self.text.index("\njobs:\n")]
@@ -592,4 +594,4 @@ class Canary(unittest.TestCase):
         )
 
     def test_the_same_registry_gives_the_same_bytes(self):
-        self.assertEqual(generate.render_canary(list(reversed(list(reversed(self.ROWS))))), self.text)
+        self.assertEqual(generate.render_canary(list(reversed(list(reversed(self.CANARY_ROWS))))), self.text)
