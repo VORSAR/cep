@@ -86,8 +86,8 @@ type Config struct {
 	TickEvery time.Duration // live idle ticks from an internal ticker; 0: none
 	Now       func() int64  // wall ms; nil: time.Now
 	// MaxAhead is how far past its arrival a live event may be dated; 0: one hour. An event dated later is refused at
-	// intake, as a payload that fails its schema is: one far-off date would raise its stream's watermark for good, and
-	// every correct event after it would be late. A replay has no arrival clock of its own and never judges this.
+	// intake, as a payload that fails its schema is: admitted, it would wait in its rules, and hold memory, until the
+	// clock reaches its date. A replay has no arrival clock of its own and never judges this.
 	MaxAhead time.Duration
 	// RecordQueue is each recording's queue, in records, plus one slot per starting row of the app (App.Loads); 0: 65,536.
 	// At a full queue the router waits for the recorder to take a record, at most 100 ms per record; if it takes none in
