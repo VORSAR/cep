@@ -60,10 +60,10 @@ The blind panel's findings on the design (29 lines, some raised by two reviewers
 
 | # | From | Severity | Finding | Disposition |
 |---|---|---|---|---|
-| A1 | architecture review | should-fix | with both the bound and `idle after` shorter than the step of a source's timestamps, the new quiet rule makes good events late: 20 of 60 in the reviewer's run, none with the clock before the sprint; the texts spoke of "much older" records only | the texts say it, a clock test holds the boundary (#136); whether the rule changes goes to the owner with the open question of decision 11 |
+| A1 | architecture review | should-fix | with both the bound and `idle after` shorter than the step of a source's timestamps, the new quiet rule makes good events late: 20 of 60 in the reviewer's run, none with the clock before the sprint; the texts spoke of "much older" records only | the texts say it, a clock test holds the boundary (#136); the rule stays ([the owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 15) |
 | A2 | architecture review | later | the fix line of the null errors gives a text as the fallback; for a yes/no it leads to a type error | fixed, in E-NULL-001 to E-NULL-003 (#136) |
 | A3 | architecture review | later | the refusal of an event dated too far ahead, and the nesting limit, are in no architecture document | fixed: ADR-0004 and the walkthrough (#136) |
-| Q1 | break-it | later now, a missed detection from S4.1b on | with the engine's default settings there is no clock tick, so `idle after` does nothing live: a quiet stream's last event waits for ever, and nothing says so | goes to the owner with the clock's questions ([the note](s4-1-clock-ahead.md)), before S4.1b |
+| Q1 | break-it | later now, a missed detection from S4.1b on | with the engine's default settings there is no clock tick, so `idle after` does nothing live: a quiet stream's last event waits for ever, and nothing says so | one tick a second by default ([the owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 14), built before S4.1b's first job |
 | Q2 | break-it | later | the message for a bare `text_invisibles` in a pattern's `select` names nothing to write instead | fixed (#137) |
 | Q3 | break-it | later | a stream that declares `text_invisibles` optional gets a second, wrong finding inside an absence | fixed (#137) |
 
@@ -85,7 +85,7 @@ Build (G2)   ☑ every lane at T2 ☑ T3 combine-check exit 0 (T4 in CI holds it
              ☑ conformance cases for every construct shipped or changed — n/a (no pattern runs yet; the refusals are in `internal/validate/testdata`)
              ☑ tests on the real code ☑ every breaker's red test committed (Q2 and Q3; A1's boundary test)
 Review (G3)  ☑ architecture review of the combined diff: no drift
-             ☑ QA break-it run ☑ every finding fixed, or forwarded to the owner (A1's second half, Q1); no blocker
+             ☑ QA break-it run ☑ every finding fixed, or forwarded (Q1, by the owner's decision 14); no blocker
 Verify (G4)  ☑ T4 strict-gate / CI exit 0, run complete ☐ owner's check: the LAW Δ block of this record's pull request
              ☑ every acceptance line met by its named proof (the table above)
 Exit (G5)    ☐ every PR of the plan check's list, ≤ 100 commits each, merged by the owner (#121, #123 to #126, #128 to #135; #136, #137 and #138 with the close)
