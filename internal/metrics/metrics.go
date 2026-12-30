@@ -39,8 +39,8 @@ func NewShard(r *Registry) *Shard {
 	return &Shard{values: make([]int64, len(r.names))}
 }
 
-// Inc adds n to a counter.
-func (s *Shard) Inc(id ID, n int64) { s.values[id] += n }
+// Increase adds n to a counter.
+func (s *Shard) Increase(id ID, n int64) { s.values[id] += n }
 
 // Get is a counter's value on this shard.
 func (s *Shard) Get(id ID) int64 { return s.values[id] }

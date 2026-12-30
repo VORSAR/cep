@@ -41,11 +41,11 @@ func TestSumAddsEachCounterAcrossShardsInDeclarationOrder(t *testing.T) {
 			}
 		}
 	}
-	s1.Inc(streamLate, 3)
-	s1.Inc(streamLate, 4) // 7
-	s2.Inc(streamLate, 5)
-	s2.Inc(constructLate, 2)
-	s3.Inc(purges, 1)
+	s1.Increase(streamLate, 3)
+	s1.Increase(streamLate, 4) // 7
+	s2.Increase(streamLate, 5)
+	s2.Increase(constructLate, 2)
+	s3.Increase(purges, 1)
 	for _, c := range []struct {
 		shard *metrics.Shard
 		name  string
