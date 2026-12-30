@@ -131,7 +131,8 @@ class ArchcheckPlanted(support.DriverTest):
                 self.world.copy(rel)
         for rel in ("tools/importcheck/rules.json", "go.mod", "go.sum"):
             self.world.copy(rel)
-        support.make_purity_targets(self.world)  # the lists' packages exist, so no stale target joins the plant's line
+        # The lists' packages exist, so no stale target joins the plant's line.
+        support.create_purity_target_dirs(self.world)
 
     def test_the_archcheck_row_catches_every_start_up_effect(self):
         for rel, (source, line, _) in STARTUP_PLANTS.items():

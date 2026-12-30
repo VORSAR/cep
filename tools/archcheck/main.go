@@ -331,7 +331,7 @@ func UnusedTargetLines(lists *Lists, root string) ([]string, error) {
 }
 
 // holdsGo reports whether root-relative directory dir holds a Go file. git holds no empty directory, so one without a
-// Go file is a proof world's placeholder (support.make_purity_targets gives each purity package one, for
+// Go file is a proof world's placeholder (support.create_purity_target_dirs gives each purity package one, for
 // StaleTargetLines), and UnusedTargetLines does not judge its targets.
 func holdsGo(root, dir string) bool {
 	entries, err := os.ReadDir(filepath.Join(root, filepath.FromSlash(dir)))

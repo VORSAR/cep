@@ -568,11 +568,11 @@ def copy_hooks(world: World) -> list[str]:
         with open(os.path.join(REPO, rel), "rb") as a, open(copied[-1], "rb") as b:
             if a.read() != b.read():
                 raise AssertionError(f"{rel} is not a byte-for-byte copy")
-    make_purity_targets(world)
+    create_purity_target_dirs(world)
     return copied
 
 
-def make_purity_targets(world: World) -> None:
+def create_purity_target_dirs(world: World) -> None:
     """An empty directory for each package tools/allowlists/purity.json names, so archcheck's stale-target check sees
     the lists as live in a world that holds only some packages. Stale reads
     the file system, so an empty directory is enough, and it adds no file to any row's scope."""

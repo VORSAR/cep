@@ -1515,7 +1515,7 @@ func TestEachModeReportsItsOwnUnusedTargets(t *testing.T) {
 			out: "failed: tools/allowlists/purity.json: internal/model: sync.Mutex" + unused + "GATE_COVERED 1\n",
 		},
 		{
-			// git holds no empty directory, so only a proof world has one: support.make_purity_targets places one per
+			// git holds no empty directory, so only a proof world has one: support.create_purity_target_dirs places one per
 			// purity package so StaleTargetLines sees the list as live.
 			name: "normal mode: a purity package directory holding no Go file is not judged",
 			root: func(t *testing.T) string {
