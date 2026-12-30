@@ -17,7 +17,7 @@ def _raw(*args: str, cwd: str | None = None) -> tuple[int, bytes]:
 
 
 def git(*args: str, cwd: str | None = None) -> tuple[int, str]:
-    """(exit code, stdout stripped); apidiff.py's helper, moved here verbatim in effect."""
+    """git's exit code and its standard output as text, stripped; a non-zero exit is returned, never raised."""
     p = subprocess.run(["git", *args], cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, text=True)
     return p.returncode, p.stdout.strip()
 
