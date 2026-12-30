@@ -3,7 +3,7 @@
 import os
 
 from gate.runner import proc, scope
-from gate.runner.tests import support
+from gate.runner.tests import support, support_rows_go
 
 
 class Base(support.GateTest):
@@ -105,17 +105,8 @@ class Go(Base):
 
 class VetUnits(Base):
     def test_the_formula_on_every_shape(self):
-        # By hand: notests 1, intests 1, xtests 2, both 2, onlyx 1 = 7.
-        self.track("go.mod", "module ex.com/m\n\ngo 1.27.0\n")
-        self.track("notests/a.go", "package notests\n")
-        self.track("intests/a.go", "package intests\n")
-        self.track("intests/a_test.go", "package intests\n")
-        self.track("xtests/a.go", "package xtests\n")
-        self.track("xtests/a_test.go", "package xtests_test\n")
-        self.track("both/a.go", "package both\n")
-        self.track("both/a_test.go", "package both\n")
-        self.track("both/b_test.go", "package both_test\n")
-        self.track("onlyx/a_test.go", "package onlyx_test\n")
+        self.track("go.mod", support_rows_go.MOD)
+        support_rows_go.track_vet_shapes(self)
         got = self.expand("go-vet-units", "./...")
         self.assertEqual(got.count, 7)
         self.assertEqual(len(got.items), 5)

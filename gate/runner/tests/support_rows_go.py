@@ -1,5 +1,6 @@
 """The Go row wrappers' tests' shared worlds: a temporary Go module the pinned go runs over, the unit row's and the race
-row's on it, the wrapper command a row runs, how a registry row names the race wrapper, and a go that logs its calls."""
+row's on it, a package of each shape go vet counts, the wrapper command a row runs, how a registry row names the race
+wrapper, and a go that logs its calls."""
 
 import dataclasses
 import json
@@ -30,6 +31,20 @@ def race_patterns(command):
     start with no dash, and `./...` when there is none."""
     after = command[list(command).index(RACE_WRAPPER) + 1 :]
     return [arg for arg in after if not arg.startswith("-")] or ["./..."]
+
+
+def track_vet_shapes(world):
+    """Track a package of each shape go vet counts: a package and its external test package are one unit each.
+    Counted by hand: notests 1, intests 1, xtests 2, both 2, onlyx 1 = 7."""
+    world.track("notests/a.go", "package notests\n")
+    world.track("intests/a.go", "package intests\n")
+    world.track("intests/a_test.go", "package intests\n")
+    world.track("xtests/a.go", "package xtests\n")
+    world.track("xtests/a_test.go", "package xtests_test\n")
+    world.track("both/a.go", "package both\n")
+    world.track("both/a_test.go", "package both\n")
+    world.track("both/b_test.go", "package both_test\n")
+    world.track("onlyx/a_test.go", "package onlyx_test\n")
 
 
 class GoRows(support.GateTest):
