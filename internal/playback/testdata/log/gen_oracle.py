@@ -16,6 +16,7 @@ Times are int milliseconds since the Unix epoch; the log writes them as RFC 3339
 
 from __future__ import annotations
 
+import dataclasses
 import datetime
 import importlib.util
 import json
@@ -30,8 +31,8 @@ EXECUTOR = HERE.parents[3] / "docs" / "language" / "checks" / "executor.py"
 T0 = int(datetime.datetime(2026, 1, 1, 10, 0, 0, tzinfo=datetime.UTC).timestamp() * 1000)
 
 
-def load_executor():
-    spec = importlib.util.spec_from_file_location("cep_oracle_executor", EXECUTOR)
+def load_executor(name: str = "cep_oracle_executor"):
+    spec = importlib.util.spec_from_file_location(name, EXECUTOR)
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod  # its dataclasses look the module up by name
     spec.loader.exec_module(mod)
@@ -46,12 +47,20 @@ def rfc(ms: int) -> str:
     return d.strftime("%Y-%m-%dT%H:%M:%S.") + f"{ms % 1000:03d}Z"
 
 
-def line(stream: str, ts: int, k: str) -> str:
-    return json.dumps({"stream": stream, "attrs": {"ts": rfc(ts), "k": k}}, separators=(",", ":"))
+def line(stream: str, ts: int, k: str, v: str | None = None, n: int | None = None) -> str:
+    """One record: the lateness and absence logs carry a key only, the sequence logs also a value and a line number."""
+    attrs = {"ts": rfc(ts), "k": k}
+    if v is not None:
+        attrs |= {"v": v, "n": n}
+    return json.dumps({"stream": stream, "attrs": attrs}, separators=(",", ":"))
 
 
 def arrivals_of(events):
     return [(s, {"type": s, "ts": ts, "k": k}) for s, ts, k in events]
+
+
+def sequence_arrivals_of(events):
+    return [(s, {"type": s, "ts": ts, "k": k, "v": v, "n": n}) for s, ts, k, v, n in events]
 
 
 def lateness(spec, events, delays):
@@ -105,6 +114,194 @@ def check_tiny_by_hand():
     assert got == [{"at": 3, "key": "a", "due": T0 + 5 * s}], got
 
 
+@dataclasses.dataclass(frozen=True)
+class SequenceRule:
+    """A sequence and its inputs. The order of `delays` is the declaration order, so at one instant the events of its
+    first stream go first."""
+
+    delays: dict[str, int]
+    steps: list
+
+
+def same_value_as_first(ev, caps):
+    return ev["v"] == caps["a"]["v"]
+
+
+def other_value_than_first(ev, caps):
+    return ev["v"] != caps["a"]["v"]
+
+
+# `a -> b -> c` on one stream, b's value equal to a's and c's different: every event can start a match, extend the open
+# ones and end one, so skips and expiries happen among the events of one input.
+THREE_STEPS = SequenceRule(
+    delays={"A": 2000},
+    steps=[X.Step("a", "A"), X.Step("b", "A", same_value_as_first), X.Step("c", "A", other_value_than_first)],
+)
+# `a = A -> b = B`, b's value equal to a's. B is declared first and has the longer delay: at one instant a B goes before
+# an A, whatever their order of arrival, and an A can be too late for the rule while its own stream still admits it.
+TWO_STREAMS = SequenceRule(
+    delays={"B": 3000, "A": 1000},
+    steps=[X.Step("a", "A"), X.Step("b", "B", same_value_as_first)],
+)
+SEQUENCE_WITHIN = 6000
+# Equal to `within`, so that a quiet key is purged, and lives again, several times in one log.
+SEQUENCE_TTL = 6000
+
+
+def count_outcomes(reference):
+    """Makes the reference's matcher count how each started match ended. The matcher itself is unchanged: the counts
+    are taken around its steps."""
+
+    class CountingEngine(reference._PatternEngine):
+        newest = None
+
+        def __init__(self, spec):
+            super().__init__(spec)
+            self.open_before_event = 0
+            self.skipped = 0
+            self.expired = 0
+            self.purged = 0
+            self.purged_open = 0
+            CountingEngine.newest = self
+
+        def _process(self, ev, ordk):
+            self.open_before_event = len(self.partials.get(self.spec.key(ev), []))
+            super()._process(ev, ordk)
+
+        def _emit(self, k, p):
+            # The matches this event completed have left the key already; all but the winner are skipped.
+            open_now = len(self.partials[k])
+            completed = self.open_before_event - open_now
+            super()._emit(k, p)
+            self.skipped += completed - 1 + open_now - len(self.partials[k])
+
+        def _next_timer(self, upto):
+            timer = super()._next_timer(upto)
+            if timer is not None:  # the walk acts on every timer it is given
+                action, k, _ = timer[6]
+                if action == "discard":
+                    self.expired += 1
+                elif action == "purge":
+                    self.purged += 1
+                    self.purged_open += len(self.partials.get(k, []))
+            return timer
+
+    reference._PatternEngine = CountingEngine
+    return reference
+
+
+COUNTED = count_outcomes(load_executor("cep_oracle_executor_counted"))
+
+
+def run_sequence(reference, rule: SequenceRule, events, every: bool):
+    """The rule over the log, with `every` or with `once`: its matches and counts, the stream-late and the
+    construct-late lines."""
+    spec = X.PatternSpec(
+        steps=rule.steps, within=SEQUENCE_WITHIN, key=lambda ev: ev["k"], for_each=every, ttl=SEQUENCE_TTL
+    )
+    matches, sl, cl = reference.run_pattern_multi(spec, sequence_arrivals_of(events), rule.delays, mode="playback")
+    engine = reference._PatternEngine.newest
+    run = {
+        "matches": [
+            {"key": m["key"], "start": m["match_start"], "end": m["match_end"], "lines": [e["n"] for e in m["chain"]]}
+            for m in matches
+        ],
+        "fired": len(matches),
+        "skipped": engine.skipped,
+        "expired": engine.expired,
+        "purged": engine.purged,
+        "purged_open": engine.purged_open,
+    }
+    ended = run["fired"] + run["skipped"] + run["expired"] + run["purged_open"]
+    return run, [i + 1 for i in sl], [i + 1 for i in cl], engine._spawn - ended
+
+
+def check_sequences_by_hand():
+    """One small log per rule, its matches and counts derived by hand from SEMANTICS §2.1, §2.2, §6.3, §6.5 and §9.
+    One key; seconds after 10:00; L1 is the first line; "a match of L1" is the one L1 starts.
+
+    THREE_STEPS, delay 2 s.
+    L1 x@0, L2 x@1, L3 y@3, L4 x@2: L4 is 1 s behind L3, inside the delay, and goes before it. L2 is b of L1's match,
+      L4 is b of L2's. L3 ends both: the earlier start fires (L1 L2 L3) and the other is skipped, as is L4's match,
+      open and begun before L3. L3 ends a match, so it starts none.
+    L5 y@4, L6 y@6, L7 x@10: L7 is c of L5's match exactly 6 s after its start, so it fires (L5 L6 L7) and L6's match
+      is skipped.
+    L8 y@7: A's time is 10 s and its delay 2 s, so 7 is stream-late.
+    L9 x@11, L10 y@14: neither ends anything. L9's match expires at 17. The key's last event is at 14, so at 20 the
+      key is purged; L10's match, whose limit is 20 too, is still open then, for at one instant the purge goes first.
+    With `once`, the match L1 to L3 is the key's only one: L2's and L4's are skipped, and nothing starts after it.
+
+    TWO_STREAMS, delays 3 s for B and 1 s for A. The rule's clock is 3 s behind the latest date of any stream.
+    L1 A x@0, L2 A y@1, L3 B x@3: L3 is b of L1's match: it fires (L1 L3) and L2's is skipped.
+    L4 A y@5, L5 B y@5: B goes first at one instant, so L5 finds no match open; then L4 starts one.
+    L6 B y@11: b of L4's match exactly 6 s after its start: it fires (L4 L6).
+    L7 A x@7: A's own time is 5 s, so A admits it; the rule's clock is 8 s, so it is construct-late.
+    L8 A x@18: the key's last event is at 11, so it was purged at 17; L8 starts afresh. L9 B x@20 ends it (L8 L9).
+    L10 A y@21, L11 A y@22: L10's match expires at 27; at 28 the key is purged with L11's open.
+    With `once`, L1's match is the key's only one until the purge at 17; then L8's is the only one until 28.
+    """
+
+    def log(*events):
+        return [(s, T0 + sec * 1000, "a", v, i + 1) for i, (s, sec, v) in enumerate(events)]
+
+    def match(start, end, *lines):
+        return {"key": "a", "start": T0 + start * 1000, "end": T0 + end * 1000, "lines": list(lines)}
+
+    three = log(
+        *[("A", 0, "x"), ("A", 1, "x"), ("A", 3, "y"), ("A", 2, "x"), ("A", 4, "y")],
+        *[("A", 6, "y"), ("A", 10, "x"), ("A", 7, "y"), ("A", 11, "x"), ("A", 14, "y")],
+    )
+    two = log(
+        *[("A", 0, "x"), ("A", 1, "y"), ("B", 3, "x"), ("A", 5, "y"), ("B", 5, "y"), ("B", 11, "y")],
+        *[("A", 7, "x"), ("A", 18, "x"), ("B", 20, "x"), ("A", 21, "y"), ("A", 22, "y")],
+    )
+    for name, rule, events, every, sl, cl, matches, counts in (
+        (
+            "three steps, every",
+            THREE_STEPS,
+            three,
+            True,
+            [8],
+            [],
+            [match(0, 3, 1, 2, 3), match(4, 10, 5, 6, 7)],
+            {"skipped": 3, "expired": 1, "purged": 1, "purged_open": 1},
+        ),
+        (
+            "three steps, once",
+            THREE_STEPS,
+            three,
+            False,
+            [8],
+            [],
+            [match(0, 3, 1, 2, 3)],
+            {"skipped": 2, "expired": 0, "purged": 1, "purged_open": 0},
+        ),
+        (
+            "two streams, every",
+            TWO_STREAMS,
+            two,
+            True,
+            [],
+            [7],
+            [match(0, 3, 1, 3), match(5, 11, 4, 6), match(18, 20, 8, 9)],
+            {"skipped": 1, "expired": 1, "purged": 2, "purged_open": 1},
+        ),
+        (
+            "two streams, once",
+            TWO_STREAMS,
+            two,
+            False,
+            [],
+            [7],
+            [match(0, 3, 1, 3), match(18, 20, 8, 9)],
+            {"skipped": 1, "expired": 0, "purged": 2, "purged_open": 0},
+        ),
+    ):
+        want = ({"matches": matches, "fired": len(matches)} | counts, sl, cl, 0)
+        got = run_sequence(COUNTED, rule, events, every)
+        assert got == want, f"{name}, by hand:\n got {got}\nwant {want}"
+
+
 def corpus(seed: int, streams, n: int, keys: str, late_p: float, late_ms: int):
     """n arrivals: a cursor rising by 0–1500 ms; each event jitters behind it by 0–1500 ms, or with probability
     late_p by 0–late_ms ms (so stream-late and construct-late events occur)."""
@@ -125,6 +322,7 @@ def write(name: str, events, want: dict):
 
 def main():
     check_tiny_by_hand()
+    check_sequences_by_hand()
 
     seed1, delays1 = 20261105, {"A": 2000, "B": 0, "C": 5000}
     ev1 = corpus(seed1, list(delays1), 300, "abcd", 0.2, 12000)
