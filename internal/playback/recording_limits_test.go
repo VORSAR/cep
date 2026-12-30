@@ -4,6 +4,7 @@ package playback_test
 // hold and the reader can read back, live and replay agree, and the recording's counts match its lines.
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -178,24 +179,25 @@ rule Fwd
 `
 
 // TestTheDeepestAcceptedPayloadAndObjectRecordAndReplay: the deepest payload SendPayload accepts
-// (9,999 levels, here inside an undeclared member and inside the object attribute) and the deepest object value Send
-// accepts are recorded and replayed to the live run's outputs and counters; one level more is refused by Send.
+// (9,996 levels, here inside an undeclared member and inside the object attribute) and the deepest object value Send
+// accepts are recorded and replayed to the live run's outputs and counters; one level more is rejected and counted by
+// SendPayload, and refused by Send.
 func TestTheDeepestAcceptedPayloadAndObjectRecordAndReplay(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "obj.cep", objectSrc)
 	w := &memoryRecording{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
-	nest := func(n int) string { return strings.Repeat("[", n) + strings.Repeat("]", n) }
-	live.payload(0, fmt.Sprintf(`{"k":"u","x":%s,"ts":%q}`, nest(event.MaxDepth-2), rfc3339Millis(ldT0)))
-	live.payload(0, fmt.Sprintf(`{"k":"o","o":%s,"ts":%q}`, nest(event.MaxDepth-2), rfc3339Millis(ldT0+ldSec)))
+	live.payload(0, fmt.Sprintf(`{"k":"u","x":%s,"ts":%q}`, nestedArray(event.MaxDepth-5), rfc3339Millis(ldT0)))
+	live.payload(0, fmt.Sprintf(`{"k":"o","o":%s,"ts":%q}`, nestedArray(event.MaxDepth-5), rfc3339Millis(ldT0+ldSec)))
+	live.payload(0, fmt.Sprintf(`{"k":"o","o":%s,"ts":%q}`, nestedArray(event.MaxDepth-4), rfc3339Millis(ldT0+ldSec)))
 	typed := func(n int, at int64) event.Event {
-		return event.Event{StreamID: 0, Ts: at, Values: []event.Value{ldStr("t"), {Kind: event.TObject, Obj: nest(n)}, {Kind: event.TTimestamp, T: at}}}
+		return event.Event{StreamID: 0, Ts: at, Values: []event.Value{ldStr("t"), {Kind: event.TObject, Obj: nestedArray(n)}, {Kind: event.TTimestamp, T: at}}}
 	}
-	if err := live.r.Send(live.ctx, 0, typed(event.MaxDepth-2, ldT0+2*ldSec)); err != nil {
-		t.Errorf("Send of an object %d deep (its line %d deep): %v; want accepted", event.MaxDepth-2, event.MaxDepth, err)
+	if err := live.r.Send(live.ctx, 0, typed(event.MaxDepth-5, ldT0+2*ldSec)); err != nil {
+		t.Errorf("Send of an object %d deep: %v; want accepted", event.MaxDepth-5, err)
 	}
-	if err := live.r.Send(live.ctx, 0, typed(event.MaxDepth-1, ldT0+3*ldSec)); err == nil {
-		t.Errorf("Send of an object %d deep (its line %d deep): accepted; want refused", event.MaxDepth-1, event.MaxDepth+1)
+	if err := live.r.Send(live.ctx, 0, typed(event.MaxDepth-4, ldT0+3*ldSec)); err == nil {
+		t.Errorf("Send of an object %d deep: accepted; want refused", event.MaxDepth-4)
 	}
 	res := live.finish()
 	if rs := res.stats.Recording[0]; rs.Failed {
@@ -207,8 +209,63 @@ func TestTheDeepestAcceptedPayloadAndObjectRecordAndReplay(t *testing.T) {
 		t.Errorf("live %d outputs, replay %d; want 3, equal byte for byte", len(res.outs[o]), len(replay.outs[o]))
 	}
 	assertCountersEqual(t, res, replay, len(p.Streams), len(p.Rules))
-	if ss := streamStatsOf(t, res.stats, 0); ss.Unknown != 1 || ss.Rejected != 0 {
-		t.Errorf("live S %+v; want Unknown 1, Rejected 0", ss)
+	if ss := streamStatsOf(t, res.stats, 0); ss.Unknown != 1 || ss.Rejected != 1 {
+		t.Errorf("live S %+v; want Unknown 1, Rejected 1", ss)
+	}
+}
+
+// nestedArray is a JSON array nested n deep.
+func nestedArray(n int) string { return strings.Repeat("[", n) + strings.Repeat("]", n) }
+
+// TestAnAlertHoldingTheDeepestAcceptedEventReadsBack: a log line of an alert whose evidence holds an event wraps the
+// event's attributes in four levels (the line, its attrs, the list, the entry). Around the deepest payload the intake
+// takes, that is a line encoding/json and the log reader's scanner still read; one level more, and neither does.
+func TestAnAlertHoldingTheDeepestAcceptedEventReadsBack(t *testing.T) {
+	t.Parallel()
+	s, err := event.NewSchema("line", []event.Attr{ldAttr("attrs", event.TObject)}, event.ArrivalTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := func(payloadDepth int) []byte { // the payload's own object is one of its levels
+		return []byte(`{"attrs":{"evidence":[{"attrs":{"o":` + nestedArray(payloadDepth-1) + `}}]}}`)
+	}
+	readers := map[string]func([]byte) error{
+		"encoding/json": func(b []byte) error { var v any; return json.Unmarshal(b, &v) },
+		"the log reader's scanner": func(b []byte) error {
+			_, _, err := event.NewDecoder(s).Decode(b, nil)
+			return err
+		},
+	}
+	for name, read := range readers {
+		if err := read(line(event.MaxIntakeDepth)); err != nil {
+			t.Errorf("%s: an alert around a payload %d deep: %v; want it read", name, event.MaxIntakeDepth, err)
+		}
+		if err := read(line(event.MaxIntakeDepth + 1)); err == nil {
+			t.Errorf("%s: an alert around a payload %d deep was read; want the nesting limit's error", name, event.MaxIntakeDepth+1)
+		}
+	}
+}
+
+// TestARecordedEventNestedToTheLogLimitReplays: reading is not held to the intake's limit. A recording's event line
+// nested to the log's own limit (the line and its attrs around an object 9,998 deep) is read and replayed; one level
+// more is refused.
+func TestARecordedEventNestedToTheLogLimitReplays(t *testing.T) {
+	t.Parallel()
+	p := buildProgram(t, "obj.cep", objectSrc)
+	log := func(depth int) string {
+		return ldLog(recordingHeaderLine(ldT0), fmt.Sprintf(`{"arrival":%q,"attrs":{"k":"o","o":%s,"ts":%q},"stream":"S"}`,
+			rfc3339Millis(ldT0), nestedArray(depth), rfc3339Millis(ldT0)))
+	}
+	res := replayWithOutputs(t, p, log(event.MaxDepth-2))
+	if outs := res.outs[streamIndex(t, p, "O")]; len(outs) != 1 || !strings.Contains(outs[0], nestedArray(event.MaxDepth-2)) {
+		t.Errorf("%d outputs; want 1, holding the object %d deep", len(outs), event.MaxDepth-2)
+	}
+	r := ldReader(t, playbackAppOf(p), log(event.MaxDepth-1))
+	if _, err := r.Next(); err != nil {
+		t.Fatalf("the header: %v; want it read", err)
+	}
+	if _, err := r.Next(); err == nil || !strings.Contains(err.Error(), "nested deeper than 10000") {
+		t.Errorf("a line %d deep: %v; want the nesting limit's fault", event.MaxDepth+1, err)
 	}
 }
 

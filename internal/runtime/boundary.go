@@ -16,31 +16,33 @@ import (
 // depends on the recording setting.
 
 // recordable says v can be written to a log line and read back as itself: a string of well-formed UTF-8, an object
-// as its exact JSON text (event.IsRecordableObject; never bytes), a timestamp RFC 3339 can write. Kind, null and NaN
-// are Send's own checks.
-func recordable(v event.Value) error {
+// as its exact JSON text (event.RecordableObjectDepth; never bytes), a timestamp RFC 3339 can write. Kind, null and NaN
+// are Send's own checks. objectDepth is how deep an object nests, 0 for any other value.
+func recordable(v event.Value) (objectDepth int, err error) {
 	if v.Null {
-		return nil
+		return 0, nil
 	}
 	switch v.Kind {
 	case event.TString:
 		if !utf8.ValidString(v.Str) {
-			return errors.New("holds malformed UTF-8, which a recording would replace with U+FFFD")
+			return 0, errors.New("holds malformed UTF-8, which a recording would replace with U+FFFD")
 		}
 	case event.TObject:
 		text, ok := v.Obj.(string)
 		if !ok {
-			return fmt.Errorf("is an object given as %T; give its JSON text", v.Obj)
+			return 0, fmt.Errorf("is an object given as %T; give its JSON text", v.Obj)
 		}
-		if !event.IsRecordableObject(text) {
-			return errors.New("is not one valid JSON object or array in compact form, nested within the log's limit")
+		depth, ok := event.RecordableObjectDepth(text)
+		if !ok {
+			return 0, errors.New("is not one valid JSON object or array in compact form, nested within the log's limit")
 		}
+		return depth, nil
 	case event.TTimestamp:
 		if !event.TimestampInRange(v.T) {
-			return errors.New("is a timestamp outside the years 0000-9999, which RFC 3339 cannot write")
+			return 0, errors.New("is a timestamp outside the years 0000-9999, which RFC 3339 cannot write")
 		}
 	}
-	return nil
+	return 0, nil
 }
 
 // lineBound is a cap on e's recorded line: every string at its worst-case escaped length, every other value at the
@@ -133,15 +135,17 @@ func asDecodeError(err error) *event.DecodeError {
 	return de
 }
 
-// recordedFault is a decoded payload's fault in its recorded form, the cleaned length first, then the depth; nil: none.
+// recordedFault is a decoded payload's fault in what the engine writes of it, nil when it has none: first the length of
+// its recorded form, then a depth that leaves an alert no room to hold the event.
 func recordedFault(name string, payload []byte, info event.Decoded) *event.DecodeError {
 	if n := event.CleanObjectLen(payload); n > payloadLimit(name) { // the recorded form: malformed UTF-8 grows
 		return &event.DecodeError{Reason: event.DecodeSyntax, Msg: fmt.Sprintf(
 			"the payload is %d bytes as a recording keeps it; a recording line holds %d", n, payloadLimit(name))}
 	}
-	if info.Depth > event.MaxDepth-1 {
+	if info.Depth > event.MaxIntakeDepth {
 		return &event.DecodeError{Reason: event.DecodeSyntax, Msg: fmt.Sprintf(
-			"the payload is nested %d deep; a recording line holds %d", info.Depth, event.MaxDepth-1)}
+			"the payload is nested %d deep; the intake takes %d, so that an alert can hold the event", info.Depth,
+			event.MaxIntakeDepth)}
 	}
 	return nil
 }
@@ -188,15 +192,23 @@ func checkEvent(app AppID, a *App, e event.Event) error {
 }
 
 // checkValues checks each value in order: its kind, null and finiteness (checkValue), then that a recording can copy
-// it; the first fault is the error.
+// it, then an object's depth; the first fault is the error.
 func checkValues(app AppID, sch event.Schema, values []event.Value) error {
+	const maxObjectDepth = event.MaxIntakeDepth - 1 // the payload's own object is the level around the value
 	for i, v := range values {
 		at := sch.Attr(i)
 		if err := checkValue(app, sch, i, at, v); err != nil {
 			return err
 		}
-		if err := recordable(v); err != nil {
+		depth, err := recordable(v)
+		if err != nil {
 			return fmt.Errorf("runtime: app %d stream %q: attribute %q %v", app, sch.Stream(), at.Name, err)
+		}
+		if depth > maxObjectDepth {
+			return fmt.Errorf(
+				"runtime: app %d stream %q: attribute %q is an object nested %d deep; the intake takes %d, so that an alert "+
+					"can hold the event",
+				app, sch.Stream(), at.Name, depth, maxObjectDepth)
 		}
 	}
 	return nil
@@ -241,7 +253,7 @@ func CheckRows(table string, attrs []event.Attr, rows [][]event.Value) error {
 			if v.Kind == event.TFloat && !v.Null && (math.IsNaN(v.F) || math.IsInf(v.F, 0)) {
 				return fmt.Errorf("row %d: attribute %s: the float %v is not finite", ri, name, v.F)
 			}
-			if err := recordable(v); err != nil {
+			if _, err := recordable(v); err != nil {
 				return fmt.Errorf("row %d: attribute %s %v", ri, name, err)
 			}
 		}
