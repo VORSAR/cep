@@ -17,7 +17,6 @@ import contextlib
 import os
 import signal
 
-from gate import wait
 from gate.runner.tests import support
 from gate.runner.tests.support_rows import TESTS, PythonRowsTest, files_wrapper
 
@@ -80,21 +79,12 @@ class StoppedPytestsRowLeavesNoHelper(PythonRowsTest):
         return self.start([self.row("pytests", command=files_wrapper("pytests"), expected_scope=TESTS, job="test")])
 
     def assertAllGone(self, w) -> None:
-        """End-of-file on the witness: every process that held it is gone. Only after its start byte was read."""
-        self.assertEqual(w.expected, 1, "no positive witness: the helper's start byte was never read")
-
-        def at_eof() -> bool:
-            try:
-                return os.read(w.fd, 64) == b""
-            except BlockingIOError:
-                return False
-
-        try:
-            wait.until("every process the stopped row started to be gone", at_eof, cap_s=CAP_S)
-        except wait.WaitTimeout:
-            with open(self.pidfile, encoding="ascii") as f:
-                pid = f.read()
-            self.fail(f"pid {pid}, started by the stopped pytests row, is still running {CAP_S}s after the run ended")
+        """Every process that held the witness is gone, or the failure names the helper. Only after its start byte was
+        read: the helper writes its pid before it."""
+        with open(self.pidfile, encoding="ascii") as f:
+            pid = f.read()
+        message = f"pid {pid}, started by the stopped pytests row, is still running {CAP_S}s after the run ended"
+        w.gone(cap_s=CAP_S, message=message)
 
     def stop_by_watchdog(self, h, w) -> None:
         """TERM, then the grace's KILL. Cleanups run on TERM, inside the grace, so the helper

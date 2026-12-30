@@ -1,5 +1,7 @@
 """gate/runner/tests/support.py itself: the world GateTest builds and the witness its fixtures report through."""
 
+import os
+
 from gate import wait
 from gate.runner.tests import support
 
@@ -23,3 +25,14 @@ class Witness(support.GateTest):
             w.started(1, cap_s=0)
         with self.assertRaises(AssertionError):
             w.gone()
+
+    def test_a_process_still_there_at_the_cap_fails_with_the_callers_message(self):
+        w = self.witness("start")
+        holder = os.open(w.path, os.O_WRONLY)
+        self.addCleanup(os.close, holder)
+        os.write(holder, b"s")
+        w.started(1)
+        with self.assertRaisesRegex(wait.WaitTimeout, "every process holding .*/start to be gone"):
+            w.gone(cap_s=0)
+        with self.assertRaisesRegex(AssertionError, "^the holder outlived the row$"):
+            w.gone(cap_s=0, message="the holder outlived the row")
