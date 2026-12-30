@@ -224,6 +224,14 @@ Fix: anchor the absence on a positive event, written `… and not S[…] for D`<
 Rule: SPEC §5.2 — capture names are unique within a rule.
 Fix: rename one step.
 
+### E-PAT-007 Condition on a step that may not have happened yet **[static]**
+Rule: SPEC §5.2 — a step's condition reads its own event and earlier steps; an `and not` condition reads its own event and the first step, because the engine watches for the forbidden event from the first step on.
+Fix: in a step, use only that step and earlier ones; in an `and not`, use only its own event and the first step, or keep the values in a table and check them in the later step.
+
+### E-PAT-008 `chain` out of step order **[static]**
+Rule: SPEC Appendix F — `chain` takes capture names in step order, each once.
+Fix: name the steps in the order the rule writes them, each once.
+
 ### E-NAME-002 Capture shadows a declared name **[static]**
 Rule: SPEC §3.3 — a capture name must not collide with a stream, table or param name.
 Fix: rename the capture.

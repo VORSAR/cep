@@ -1,0 +1,18 @@
+-- expect: E-PAT-007 (step a reads b inside coalesce) @ 12:52
+language cep/0.1;
+
+stream S (k string, note string optional, n int, ts timestamp)
+  time ts watermark bounded 1 min idle after 1 min;
+
+stream Out (k string, ts timestamp);
+
+rule R
+  intent 'Two events of one key with the same note.'
+  partition by k of S ttl 1 hour
+  from every a = S[coalesce(note, '-') == coalesce(b.note, '-')]
+    -> b = S[n > 1]
+  within 5 min
+  after match skip past last
+  late events drop
+  select a.k
+  insert into Out;

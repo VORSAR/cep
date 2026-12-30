@@ -13,8 +13,11 @@ type scope struct {
 	c        *checker
 	slots    []*model.Stream
 	captures map[string]int
-	order    []string // capture names in declaration order, for suggestions
+	order    []string // capture names in declaration order: the first step's comes first
+	steps    []string // slot i's step name; "" for an absence
 	bare     int
+	// ambiguous: two steps share a name (E-PAT-006), so the name does not say which step it means.
+	ambiguous bool
 }
 
 func (c *checker) scopeOf(r *model.Rule) *scope {
@@ -25,14 +28,18 @@ func (c *checker) scopeOf(r *model.Rule) *scope {
 	}
 	for _, el := range r.Body.Pattern.Elements {
 		for _, st := range el.Steps {
-			if _, dup := s.captures[st.Name]; !dup {
+			if _, dup := s.captures[st.Name]; dup {
+				s.ambiguous = true
+			} else {
 				s.captures[st.Name] = len(s.slots)
 				s.order = append(s.order, st.Name)
 			}
 			s.slots = append(s.slots, c.streams[st.Source.Stream])
+			s.steps = append(s.steps, st.Name)
 		}
 		if el.Kind == model.ElemAbsence {
 			s.slots = append(s.slots, c.streams[el.Absence.Stream])
+			s.steps = append(s.steps, "")
 		}
 	}
 	return s

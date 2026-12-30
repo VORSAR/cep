@@ -55,7 +55,7 @@ func TestTextInvisiblesReadsItsOwnElementsEvent(t *testing.T) {
 	pattern := base + "rule P intent 'x' partition by k of S, k of R ttl 1 hour from every a = S[text_invisibles]" +
 		" -> b = R[text_invisibles] and not S[text_invisibles] for 1 min" + patternTail + "a.k insert into Out;\n"
 	qualified := base + "rule P intent 'x' partition by k of S, k of R ttl 1 hour from every a = S" +
-		" -> b = R[a.text_invisibles] and not S[b.text_invisibles] for 1 min" + patternTail + "a.k insert into Out;\n"
+		" -> b = R[a.text_invisibles] and not S[a.text_invisibles] for 1 min" + patternTail + "a.k insert into Out;\n"
 	plain := base + "rule P intent 'x' from S[text_invisibles] select k insert into Out;\n"
 	for _, src := range []string{pattern, qualified, plain} {
 		if got := findings(t, "unit.cep", src, Options{}); len(got) != 0 {
@@ -76,7 +76,7 @@ func TestTextInvisiblesReadsItsOwnElementsEvent(t *testing.T) {
 	}
 	patternApp, qualifiedApp, plainApp := parse(t, pattern), parse(t, qualified), parse(t, plain)
 	bareStep, bareAbsence := filters(patternApp)
-	stepOfA, absenceOfB := filters(qualifiedApp)
+	stepOfA, absenceOfA := filters(qualifiedApp)
 	for _, c := range []struct {
 		name string
 		app  *model.App
@@ -88,7 +88,7 @@ func TestTextInvisiblesReadsItsOwnElementsEvent(t *testing.T) {
 		{"the second step", patternApp, bareStep, 1, []int{1}},
 		{"the absence", patternApp, bareAbsence, 2, []int{2}},
 		{"a's flag in the second step", qualifiedApp, stepOfA, 1, []int{0}},
-		{"b's flag in the absence", qualifiedApp, absenceOfB, 2, []int{1}},
+		{"a's flag in the absence", qualifiedApp, absenceOfA, 2, []int{0}},
 		{"a plain rule", plainApp, plainApp.Rules[0].Body.Source.Filter, 0, []int{0}},
 	} {
 		if got := slotsFlagged(t, c.node, ruleScope(c.app).at(c.at), 3); !slices.Equal(got, c.want) {

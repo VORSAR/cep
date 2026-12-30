@@ -1,0 +1,22 @@
+-- expect: E-PAT-007 (the approval is compared with the send, which comes after the first step) @ 17:67
+language cep/0.1;
+
+stream AgentActions (agentId string, action string, resource string, ts timestamp)
+  time ts watermark bounded 2 min idle after 1 min;
+
+stream HumanApprovals (agentId string, resource string, ts timestamp)
+  time ts watermark bounded 2 min idle after 1 min;
+
+stream Alerts (agentId string, ts timestamp);
+
+rule R
+  intent 'A read, then a send of a resource nobody approved.'
+  partition by agentId of AgentActions, agentId of HumanApprovals ttl 1 hour
+  from every read = AgentActions[action == 'read']
+    -> egress = AgentActions[action == 'send']
+   and not HumanApprovals[agentId == read.agentId and resource == egress.resource] for 5 min
+  within 5 min
+  after match skip past last
+  late events drop
+  select read.agentId
+  insert into Alerts;

@@ -2,6 +2,7 @@ package validate
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/vorsar/cep/internal/event"
 	"github.com/vorsar/cep/internal/model"
@@ -59,7 +60,8 @@ func (c *checker) bindItems(r *model.Rule, sc *scope, target *model.Stream) (map
 // here or earlier, explains it).
 func (c *checker) itemType(r *model.Rule, sc *scope, item *model.SelectItem) (event.Type, bool) {
 	window, pattern := r.Body.Kind == model.BodyWindow, r.Body.Kind == model.BodyPattern
-	if c.skipExpr[&item.Expr] || c.foundPreTypingFinding(&item.Expr, window, pattern) {
+	if c.skipExpr[&item.Expr] || c.foundPreTypingFinding(&item.Expr, window, pattern) ||
+		c.chainOutOfOrder(&item.Expr, sc) {
 		return event.TInvalid, false
 	}
 	e, ok := c.build(&item.Expr, sc)
@@ -67,6 +69,42 @@ func (c *checker) itemType(r *model.Rule, sc *scope, item *model.SelectItem) (ev
 		return event.TInvalid, false
 	}
 	return e.Type(), true
+}
+
+// chainOutOfOrder is E-PAT-008 for the first chain in item that names its steps out of order; true when it reported.
+// Where two steps share a name, E-PAT-006 explains the rule and no order can be judged.
+func (c *checker) chainOutOfOrder(item *model.Expr, sc *scope) bool {
+	found := false
+	walk(item, func(n *model.Expr) {
+		if !found && !sc.ambiguous && n.Kind == model.ExprCall && callName(n) == "chain" {
+			found = c.chainArgs(n, sc)
+		}
+	})
+	return found
+}
+
+// chainArgs is E-PAT-008 for the first argument of the call chain that names a step a second time, or a step the rule
+// writes before the one named last; true when it reported. An argument that is no capture's name is left to build.
+func (c *checker) chainArgs(call *model.Expr, sc *scope) bool {
+	var named []string
+	for i := range call.Args {
+		a := &call.Args[i]
+		slot, ok := sc.captures[a.Name]
+		if a.Kind != model.ExprAttr || a.Qualifier != "" || !ok {
+			continue
+		}
+		if slices.Contains(named, a.Name) {
+			c.report("E-PAT-008", a.Pos, "chain names %s twice: name each step once", a.Name)
+			return true
+		}
+		if len(named) > 0 && slot < sc.captures[named[len(named)-1]] {
+			c.report("E-PAT-008", a.Pos, "chain names %s before %s: name the steps in the order the rule writes them",
+				named[len(named)-1], a.Name)
+			return true
+		}
+		named = append(named, a.Name)
+	}
+	return false
 }
 
 // itemName is the target attribute a select item binds: its alias, or its name when it is an attribute; "" when
