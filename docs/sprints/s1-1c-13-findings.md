@@ -14,13 +14,13 @@
 | --- | --: | --: | --: | --: | --: | --: |
 | G3 — history names in tests | 242 | 8 | 1 | 7 | 0 | 258 |
 | G4 — other weak names in tests | 164 | 16 | 0 | 54 | 0 | 234 |
-| G7 — comments in test files | 164 | 1 | 0 | 5 | 0 | 170 |
+| G7 — comments in test files | 165 | 1 | 0 | 4 | 0 | 170 |
 | G7 — history ids in production comments | 12 | 0 | 0 | 1 | 0 | 13 |
 | G8 — duplication and misplaced code in tests | 77 | 2 | 9 | 34 | 0 | 122 |
 | The renames S1.1c-7 carried | 28 | 0 | 0 | 2 | 0 | 30 |
 | The test names S1.1c-12 left here | 23 | 23 | 2 | 3 | 0 | 51 |
 | AR — the Python proof tools' architecture review | 7 | 3 | 0 | 0 | 0 | 10 |
-| **All** | **717** | **53** | **12** | **106** | **0** | **888** |
+| **All** | **718** | **53** | **12** | **105** | **0** | **888** |
 
 Every commit is on `main` and named by its sha there. [The last table](#the-commits) gives every subject.
 
@@ -307,7 +307,7 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 
 ## G7 — comments in test files
 
-**Fixed (164):**
+**Fixed (165):**
 
 | Commits | Findings |
 | --- | --- |
@@ -345,6 +345,7 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 | `4b7909a7`, `7eb95f2f`, `2a82b8a1` | G7-206 |
 | `4b7909a7`, `f1f49dbf`, `a43e418c`, `6a55cb2e`, `c727c6d0` | G7-6 |
 | `86047490`, `5c6b20a5`, `4dae6f50`, `e525d730`, `32c9f8d6`, `cf0baa29` | G7-13 |
+| S4.1b, "playback: the live-against-replay test compares every counter, and a panic is a difference" | G7-149 |
 
 **Forwarded (1):**
 
@@ -352,7 +353,7 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 | --- | --- | --- | --- |
 | G7-105 | the messages' `ParseFile` (`internal/parser/corpus_test.go`) | S1.1c-15; owner, 2026-12-07 | — |
 
-**On the S4.x list (5):** [the list](#still-to-do-the-list-the-s4x-sprints-pick-from) has them.
+**On the S4.x list (4):** [the list](#still-to-do-the-list-the-s4x-sprints-pick-from) has them.
 
 ## G7 — history ids in production comments
 
@@ -604,7 +605,7 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 
 Every S4.x sprint picks findings from this list and fixes them, until the list is empty: those of the directories it touches first, then others if there is room ([owner, 2026-12-17](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), "The last merges, the open survey findings and the file names", 2, and "The rules for test names before they go on", 6). A finding leaves the list when a commit does what is left or the owner rejects it: its row goes from here to its group's Fixed or Rejected table, with the commit or the reason, and the counts are corrected.
 
-The 106 findings stand by directory, so a sprint that touches a package finds its findings together. The lines are those of `main` @ 9d299dbb. A new name is the survey's proposal; a new file name must also pass the file-name rule, which is on since #105. **S** is a name, a comment or a few lines; **M** is a helper, a file name or many names; **L** drops a test or changes what production code does, so the checks are proven again.
+The 105 findings stand by directory, so a sprint that touches a package finds its findings together. The lines are those of `main` @ 9d299dbb. A new name is the survey's proposal; a new file name must also pass the file-name rule, which is on since #105. **S** is a name, a comment or a few lines; **M** is a helper, a file name or many names; **L** drops a test or changes what production code does, so the checks are proven again.
 
 | Finding | File and line | What is left | Size | Done |
 | --- | --- | --- | --- | --- |
@@ -634,8 +635,7 @@ The 106 findings stand by directory, so a sprint that touches a package finds it
 | G8-133 | `ttl_test.go:105`, `:107`; `onarrival_test.go:19`; `panic_test.go:28` | one inert body and one state without timers for `quiet`, `quietState` and `oaState`; `pnState` holds timers now | M | `b442100d`, `12b5fc8e` |
 | **`internal/plan` (1)** | | | | |
 | G4-145 | `expect_test.go:186` | rename `TestBuildRefusesAThenOffTheRuleTarget` to say that the then names a stream other than the target; its loop holds one case | S | `0790c17a` |
-| **`internal/playback` (5)** | | | | |
-| G7-149 | `equivalence_test.go:225` to `:237` | the wrapper guards `NewSync` alone and says "runtime.Sync panicked": drop it, or guard each step and name the one that panicked | S | — |
+| **`internal/playback` (4)** | | | | |
 | G8-141 | `encode_helpers_test.go:45`, `replay_helpers_test.go:61`; `replay_helpers_test.go:122`, `reader_helpers_test.go:36` | one schema builder for `enSchema` and `ldSchema`, and one reader of a whole log for `ldRecords` and `readAll` | M | `68c71c53`, `f2d12e7e`, `e37fbf48` |
 | G8-144 | `verdict_internal_test.go:93`, `:100`, `:128`, `:136` | one pair of builders: the closures `evs` and `then` repeat `dcEvents` and `dcThen` | S | `0cebca64`, `ae6cf856` |
 | G8-146 | `hotpath_allocs_internal_test.go:57`, `encode_test.go:340`, `encode_roundtrip_test.go:136` | three tests pin `AppendEvent` at no allocation: keep the first | L | `ce3d00ba` |
