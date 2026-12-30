@@ -1,5 +1,5 @@
 """The installer tests' shared bases: a world with an archive path and a cache, main run on it, and a one-tool pin; and
-what a test of exec_gate needs besides."""
+what a test of `exec` needs besides: a stand-in for the pinned interpreter, and an execv that records its calls."""
 
 import io
 import os
@@ -9,6 +9,27 @@ from gate.toolchain.tests import support
 from gate.toolchain.tests.support import Member
 
 UNREACHABLE = "file:///no/such/archive.tar.gz"
+
+
+def pin_stand_in_interpreter(repo: str, cache: str, source: bytes, exec_sha256: dict[str, str] | None = None) -> str:
+    """Write a tools.json that pins only the gate's interpreter, and a cache holding `source` as that python3.15;
+    `exec_sha256` replaces the pinned digests, `source`'s own by default. Returns the interpreter's absolute path."""
+    entry = support.tool_entry(
+        "unused",
+        name="python",
+        version="3.15.2",
+        command="python3.15",
+        exec_sha256=exec_sha256 or {"bin/python3.15": support.sha256(source)},
+        pinned="ab" * 32,
+        url=UNREACHABLE,
+    )
+    support.write_tools(repo, [entry])
+    path = os.path.join(cache, f"python-3.15.2-{'ab' * 6}", "bin", "python3.15")
+    os.makedirs(os.path.dirname(path))
+    with open(path, "wb") as f:
+        f.write(source)
+    os.chmod(path, 0o555)
+    return path
 
 
 class InstallTest(support.ToolchainTest):
@@ -44,24 +65,7 @@ class Exec(InstallTest):
 
     def pin_python(self, *, exec_sha256: dict[str, str] | None = None) -> str:
         """A cache holding only the gate's interpreter; returns the absolute path of the interpreter."""
-        files = exec_sha256 or {"bin/python3.15": support.sha256(self.INTERPRETER)}
-        entry = support.tool_entry(
-            "unused",
-            name="python",
-            version="3.15.2",
-            command="python3.15",
-            exec_sha256=files,
-            pinned="ab" * 32,
-            url=UNREACHABLE,
-        )
-        support.write_tools(self.repo, [entry])
-        home = os.path.join(self.cache, f"python-3.15.2-{'ab' * 6}")
-        os.makedirs(os.path.join(home, "bin"))
-        path = os.path.join(home, "bin", "python3.15")
-        with open(path, "wb") as f:
-            f.write(self.INTERPRETER)
-        os.chmod(path, 0o555)
-        return path
+        return pin_stand_in_interpreter(self.repo, self.cache, self.INTERPRETER, exec_sha256)
 
     def recorder(self) -> tuple[list, object]:
         calls: list[tuple[str, list[str]]] = []
