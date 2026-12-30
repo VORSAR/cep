@@ -68,6 +68,10 @@ func Parse(name, src string) (*Result, error) {
 	if len(tokens) == 0 {
 		return nil, newError(name, "E-PRAG-001", Position{Line: 1, Column: 1}, "the file holds no statement")
 	}
+	// Before any grammar sees the tokens: this one, the filter's own in filterError, and unitMends' second look.
+	if i := tooDeep(tokens); i >= 0 {
+		return nil, newError(name, "E-SYN-005", tokens[i].Pos, nestingMessage(tokens[i]))
+	}
 	peek, err := lexer.Upgrade(&sliceLexer{toks: tokens})
 	if err != nil {
 		return nil, lexError(name, src, err)

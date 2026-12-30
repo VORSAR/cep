@@ -112,6 +112,45 @@ rule R
   insert into O;
 `
 
+// TestARuleNestedTooDeepIsRefusedAndARunningRuleGoesOn: a rule nested 100 levels deep deploys, runs and alerts; one
+// nested so deep that a walk over it would overflow the stack, and end every rule with the process, is one finding at
+// its 101st level, and the running rule goes on.
+func TestARuleNestedTooDeepIsRefusedAndARunningRuleGoesOn(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	nested := func(levels int) string { // the filter's own bracket is the first level
+		return strings.Replace(fcIntParamSrc, "n > ${n}",
+			strings.Repeat("(", levels-1)+"n > ${n}"+strings.Repeat(")", levels-1), 1)
+	}
+	out, bind := fcSink("O")
+	h := fcDeploy(t, ctx, r, "deepest", nested(100), bind)
+	fcStart(t, ctx, h)
+
+	_, err := r.Deploy(ctx, "too deep", nested(200_000))
+	var de *cep.DeployError
+	if !errors.As(err, &de) {
+		t.Fatalf("Deploy: error %T; want a *DeployError", err)
+	}
+	if len(de.Diagnostics) != 1 {
+		t.Fatalf("Deploy: %d findings; want one", len(de.Diagnostics))
+	}
+	if d := de.Diagnostics[0]; d.Code != "E-SYN-005" || d.Line != 12 || d.Col != 109 || d.Fix == "" {
+		t.Errorf("finding %+v; want E-SYN-005 at 12:109 with a fix", d)
+	}
+
+	fcSend(t, ctx, fcInput(t, h, "S"), func(w cepio.RowWriter) error {
+		w.SetString(w.AttrIndex("k"), "a")
+		w.SetInt(w.AttrIndex("n"), 1)
+		w.SetTimestamp(w.AttrIndex("ts"), fcAt(1))
+		return nil
+	})
+	fcStop(t, ctx, h)
+	if got := len(out.Received()); got != 1 {
+		t.Errorf("the running rule alerted %d times; want once", got)
+	}
+}
+
 // TestWithParamIsTheLanguagesLiteral: an override is parsed as the language parses a default; a non-literal
 // is E-PARAM-001 at 0:0; the smallest int parses; an out-of-range float does not.
 func TestWithParamIsTheLanguagesLiteral(t *testing.T) {

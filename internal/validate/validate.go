@@ -2,10 +2,11 @@
 // docs/language/errors.md that a model can show, each at its source position with the catalogue's fix text.
 //
 // Check runs in phases — pragma, names and connectors, params, graph and time, partition and bounds, expressions
-// and select — and a finding poisons what it explains, so later phases skip it: one defect, one finding. The four
-// [static] codes that need a token's text (E-TYPE-001's literals, E-DUR-002, E-STR-002, E-WIN-004) are raised by
-// the parser's lowering instead (parser.LoweringCodes). Check never writes the App it is given: it resolves params
-// in a deep copy, which it returns when no finding refuses the deploy.
+// and select — and a finding poisons what it explains, so later phases skip it: one defect, one finding. Five
+// [static] codes are raised by the parser instead (parser.LoweringCodes): four that need a token's text (E-TYPE-001's
+// literals, E-DUR-002, E-STR-002, E-WIN-004) and E-SYN-005, which must come before anything walks the program
+// recursively, as Check does. Check never writes the App it is given: it resolves params in a deep copy, which it
+// returns when no finding refuses the deploy.
 package validate
 
 import (
