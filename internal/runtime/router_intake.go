@@ -21,6 +21,9 @@ func (rt *router) ingest(it item) {
 		rt.ingestReject(it)
 	case iTick:
 		rt.tickApps(it.now)
+		if it.reply != nil { // the internal ticker's: its next interval starts here
+			it.reply <- reply{}
+		}
 	case iWrite:
 		rt.writeTable(it)
 	case iStats:
