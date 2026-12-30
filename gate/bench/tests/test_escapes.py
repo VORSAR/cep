@@ -2,8 +2,6 @@
 
 import faulthandler
 import os
-import subprocess
-import sys
 import tempfile
 import unittest
 
@@ -217,8 +215,7 @@ class Escapes(unittest.TestCase):
         self.git("init", "-q")
 
     def git(self, *argv: str) -> str:
-        done = subprocess.run(["git", *argv], cwd=self.repo, env=self.env, check=True, capture_output=True)
-        return done.stdout.decode().strip()
+        return support.git(self.repo, self.env, *argv)
 
     def commit(self, files: dict[str, str]) -> str:
         for name, text in {"go.mod": MODULE, **files}.items():
@@ -232,19 +229,8 @@ class Escapes(unittest.TestCase):
         argv = ["--pkg", ".", "--before", before, "--after", after, "--function", function]
         for helper in helpers:
             argv += ["--helper", helper]
-        script = os.path.join(support.REPO, "gate", "bench", "escapes.py")
         out_path = os.path.join(os.path.dirname(self.repo), "escapes.stdout")
-        with open(out_path, "w+b") as out:
-            code = subprocess.run(
-                [sys.executable, "-I", "-B", script, *argv],
-                cwd=self.repo,
-                env=self.env,
-                stdin=subprocess.DEVNULL,
-                stdout=out,
-                stderr=out,
-            ).returncode
-            out.seek(0)
-            return code, out.read().decode("utf-8", errors="replace")
+        return support.tool("escapes", argv, self.repo, self.env, out_path)
 
     def test_a_split_adding_only_leaking_params_is_no_cost(self):
         before = self.commit({"m.go": APPEND_BEFORE})
