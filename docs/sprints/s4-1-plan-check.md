@@ -13,7 +13,7 @@ Entry (G0)   ☑ card complete and approved (Q8; decision 16 of 2026-12-28) ☑ 
 ```
 *At each sprint's G0 the full done-done block ([§13](00-sprint-model.md#13-done-done-the-exit-checklist)) is copied into its record.*
 
-*(Annotated 2026-12-30: [the owner's decisions after the panel](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design) add four fixes to S4.1a (+2.75: 8.25), the five public numbers and the counting tests to S4.1b (+1.5: 12), and the shared part of a condition to S4.1d (+1.25: 8.5). In all 34.75. The tables below keep the sizes the plan was approved with.)*
+*(Annotated 2026-12-30: [the owner's decisions after the panel](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design) add five fixes and a limit to S4.1a (+3.75: 9.25), the five public numbers and the counting tests to S4.1b (+1.5: 12), and the shared part of a condition to S4.1d (+1.25: 8.5). In all 35.75. The tables below keep the sizes the plan was approved with.)*
 
 | Sprint | What works at its end | SP | Built, if it grows like the others (25–30 %) |
 |---|---|---|---|
@@ -147,7 +147,8 @@ The review ran in three steps (the market for the feature, the feature, the desi
 | 5 | a | E-IDLE-001 for every pattern rule | — |
 | 6 | a | the emission stage as a type, and a key per input stream | 4 |
 | 7 | a | the reference's corrections and the named Python checks | — |
-| 7a to 7d | a | *(added 2026-12-30)* the clock's quiet rule · the refusal of a record dated too far ahead · the null check per element · the intake's nesting limit | 5 for the first |
+| 7a to 7d | a | *(added 2026-12-30)* the clock's quiet rule, with its limit at real time · the refusal of a record dated too far ahead · the null check per element · the intake's nesting limit | 5 for the first |
+| 7e | a | *(added 2026-12-30)* an empty value inside an absence found wherever it can turn the result | 7c |
 | 8 | a | the design note after the panel; the ADRs' annotations (**G1**) | the panel |
 | 9 | a | `AppendCapture`, then `chain` at expression level; the close-out | 3, 4, 8 |
 | 10 | b | the refusals: E-PAT-007, E-PAT-008 | 8 |
@@ -354,6 +355,8 @@ X1 (a deploy refusal) and X3 (a panic) are named tests of their own, not registr
 | **24** | b · C, Q | The five public numbers report what a run did, and an `expect` block whose rule lost an output fails and says so → the root package's statistics tests, `internal/playback`'s verdict tests, the `api/` golden. |
 | **25** | b, c · A | With 100 open matches of one key: at most 200 visits per event and one compaction per call (b); one pass per timer group (c) → counters in the test build. |
 | **26** | d · E | Every registry row and the generated logs give the same outputs and counters with a condition's shared part evaluated once and per match → a comparison test; the gain is measured in C2. |
+| **27** | a · clock | After one record dated 10 minutes ahead, a quiet stream's own floor is never past real time less the delay, and a reply on time still cancels its deadline; a source that lags gives the same clock as before → `internal/clock`'s tests, its reference model, a named Python check. |
+| **28** | a · validator | Inside an absence, an optional attribute in a sum, a function, a text search or a yes/no place is refused unless it is tested for null or has a fallback; the same conditions outside an absence give what they gave → `internal/validate`'s tests. |
 
 ### 7.2 The harness checks, by name
 

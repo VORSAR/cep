@@ -1,6 +1,6 @@
-# S4.1 — the design of the pattern engine (after the blind panel, for G1)
+# S4.1 — the design of the pattern engine (approved, G1)
 
-*Step 1 of the full loop ([00-sprint-model.md §6](00-sprint-model.md#6-the-full-loop)): the design that the plan check's [seams](s4-1-plan-check.md#2-seams--signatures-and-stubs) grew into after an independent review of the plan on 2026-12-28 and [the owner's decisions of that day](decisions.md#owner-decisions-2026-12-28--s41s-plan-after-an-independent-review). The blind three-reviewer panel has read it, and its findings are worked in ([below](#what-the-blind-panel-changed)), with [the owner's decisions of 2026-12-30](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design). No code for what it covers is written before G1.*
+*Step 1 of the full loop ([00-sprint-model.md §6](00-sprint-model.md#6-the-full-loop)): the design that the plan check's [seams](s4-1-plan-check.md#2-seams--signatures-and-stubs) grew into after an independent review of the plan on 2026-12-28 and [the owner's decisions of that day](decisions.md#owner-decisions-2026-12-28--s41s-plan-after-an-independent-review). The blind three-reviewer panel has read it, and its findings are worked in ([below](#what-the-blind-panel-changed)), with [the owner's decisions of 2026-12-30](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design). The owner approved it on 2026-12-30 ([decisions](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 12).*
 
 *Code facts cite `main` @ `080412b3c`. **The Plan** (also **P**) is [the plan check](s4-1-plan-check.md); a line number of it refers to its text at `7f04c4ce1`. **Answers Q1 to Q7 and D1 to D4** are decisions 1 to 7 and 8 to 11 of 2026-12-28. **D-2026-12-27 n** and **Q:24xx** are the decisions of 2026-12-27 ([decisions.md](decisions.md#owner-decisions-2026-12-27--s41s-plan-check)). **Spec**, **Sem** and **S** are `docs/language/SPEC.md` and `docs/language/SEMANTICS.md`; **01** is `docs/language/examples/01-agent-kill-switch.cep`. Where this note and the Plan's §2 differ, this note holds.*
 
@@ -13,7 +13,7 @@
 | 5. Tests | the other tests: `once`, failed outputs, the invariants, order between keys, table copies, isolation of shards, the writer, the refusals; and which sprint each belongs to |
 | 6. Capacity | what is measured, so the owner can choose the behaviour at a limit |
 
-**Which sprint builds what** (decisions 13 and 14 of 2026-12-28). S4.1a: the writer, the interfaces, the emission stage, the idle rule, and the four fixes the panel led to; after G1 `AppendCapture` and `chain`. S4.1b: part 1 without E1 and T1, part 2's body, output and refusals, K and K-D. S4.1c: E1, T1, waiting matches and their timers, M and T. S4.1d: reuse, the shared part of a condition (part 1 §13) and part 6.
+**Which sprint builds what** (decisions 13 and 14 of 2026-12-28). S4.1a: the writer, the interfaces, the emission stage, the idle rule, and the five fixes the panel and the review before G1 led to; after G1 `AppendCapture` and `chain`. S4.1b: part 1 without E1 and T1, part 2's body, output and refusals, K and K-D. S4.1c: E1, T1, waiting matches and their timers, M and T. S4.1d: reuse, the shared part of a condition (part 1 §13) and part 6.
 
 ## What changes against the Plan
 
@@ -46,8 +46,8 @@ Considered and dropped: two timers per key in place of one per match. A fired ti
 
 | Finding | | Where it went |
 |---|---|---|
-| A1 records with a stuck timestamp hold a rule's clock still for ever | S | the clock changes, in S4.1a ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 1); C8 in part 6 |
-| A2 one record dated far ahead makes every later one late | S | refused at intake, in S4.1a ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 2) |
+| A1 records with a stuck timestamp hold a rule's clock still for ever | S | the clock changes, in S4.1a ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 1 and 9); C8 in part 6 |
+| A2 one record dated far ahead makes every later one late | S | refused at intake beyond an hour, in S4.1a ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 2); within the hour a design of its own before S4.1b (11) |
 | A3 a failed output does not show in an `expect` block | S | the block fails ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 6); part 2 §9 |
 | A4 a fired timer without a match, and a match past its limit, were passed over in silence | S | both panic: part 1 E2, T1, T2 |
 | A5, B2 "live equals playback" is claimed too widely | S | part 2 §12, sentence 1 |
@@ -55,7 +55,7 @@ Considered and dropped: two timers per key in place of one per match. A fired ti
 | A7 an alert too large for its receiver is lost while the suppression runs | S | the webhook sender, S5.1 ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 4) |
 | A8, C1 the same part of a condition is evaluated once per open match | S | part 1 §13, S4.1d ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 7); bytes per key in C6, saturation in C7 |
 | A9 K's text trusts the agent's session id, and a reloaded allowlist keeps old rows | S | part 3, K |
-| B1 a null test on one element silences the check of another | S | its own fix in S4.1a ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 5) |
+| B1 a null test on one element silences the check of another | S | its own fix in S4.1a ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 5), and a second one for an empty value inside a sum, a function, a text search or a yes/no (10) |
 | B3 no row proves the skip after a **suppressed** alert | S | R7 in part 1 §11 and part 5 §1; the note under part 4's controls |
 | C2 the semantics call the skip "MATCH_RECOGNIZE semantics"; SQL and Flink prefer the first match to start, this engine the first to complete | S | the behaviour stays; part 2 §12, sentence 2, with K26 as its example |
 | C3 no public number shows open, skipped or waiting work | S | five numbers in S4.1b ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 3); part 2 §9 |
