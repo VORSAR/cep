@@ -107,20 +107,6 @@ func rfc3339Inputs() [][]byte {
 	return inputs
 }
 
-// BenchmarkParseRFC3339 measures one pass over every case of rfc3339Cases (valid and invalid, every branch).
-func BenchmarkParseRFC3339(b *testing.B) {
-	inputs := rfc3339Inputs()
-	var sum int64
-	b.ReportAllocs()
-	for b.Loop() {
-		for _, in := range inputs {
-			ms, _ := parseRFC3339(in)
-			sum += ms
-		}
-	}
-	_ = sum
-}
-
 // TestParseRFC3339RefusesEveryInputShorterThanTwentyBytes: rfc3339Head's length check refuses every input shorter
 // than len("2006-01-02T15:04:05Z") = 20 bytes, so rfc3339Fraction's len(t) <= 19 never decides alone (a defensive
 // operand). Every prefix of a valid timestamp shorter than 20 bytes is refused; if that contract changes, this test
