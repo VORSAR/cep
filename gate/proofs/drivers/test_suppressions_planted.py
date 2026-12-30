@@ -78,7 +78,7 @@ class SuppressionsPlanted(support.DriverTest):
     def metadata(self) -> str:
         return f'PERMANENT reason="a planted exemption for the proof" ref={self.ref} sprint={self.marker}'
 
-    def go(self, comment: str) -> None:
+    def plant_go_comment(self, comment: str) -> None:
         """One Go file whose line GO_LINE ends with `comment`."""
         self.world.write(GO, f"package planted\n\nfunc F() {{}} {comment}\n")
 
@@ -117,17 +117,17 @@ class SuppressionsPlanted(support.DriverTest):
     # -------------------------------------------------------------------------------------------------- the cases
 
     def test_a_bare_nolint_is_red_with_the_canonical_form(self):
-        self.go("//nolint")
+        self.plant_go_comment("//nolint")
         self.assertSuppressionsRed(self.run_row(), f"{GO}:{GO_LINE}: {NOT_CANONICAL}", f"{GO}:{GO_LINE}: ")
 
     def test_a_nolint_with_a_space_is_red_with_the_canonical_form(self):
-        self.go(f"// nolint:errcheck // {self.metadata()}")
+        self.plant_go_comment(f"// nolint:errcheck // {self.metadata()}")
         # The text carries the linters as written; only a bare //nolint keeps <linter> literal.
         spaced = NOT_CANONICAL.replace("<linter>", "errcheck")
         self.assertSuppressionsRed(self.run_row(), f"{GO}:{GO_LINE}: {spaced}", f"{GO}:{GO_LINE}: ")
 
     def test_a_canonical_nolint_for_a_linter_not_enabled_is_red(self):
-        self.go(f"//nolint:gosec // {self.metadata()}")
+        self.plant_go_comment(f"//nolint:gosec // {self.metadata()}")
         self.assertSuppressionsRed(self.run_row(), f"{GO}:{GO_LINE}: {NOT_ENABLED}", f"{GO}:{GO_LINE}: ")
 
     def test_an_allowlist_ref_naming_no_heading_is_red(self):
@@ -169,12 +169,12 @@ class SuppressionsPlanted(support.DriverTest):
     # with its metadata is green.
 
     def test_a_revive_directive_is_red(self):
-        self.go("//revive:disable-line:argument-limit")
+        self.plant_go_comment("//revive:disable-line:argument-limit")
         text = FOREIGN.format(linter="revive")
         self.assertSuppressionsRed(self.run_row(), f"{GO}:{GO_LINE}: {text}", f"{GO}:{GO_LINE}: ")
 
     def test_a_nosec_is_red(self):
-        self.go("// #nosec G304")
+        self.plant_go_comment("// #nosec G304")
         text = FOREIGN.format(linter="gosec")
         self.assertSuppressionsRed(self.run_row(), f"{GO}:{GO_LINE}: {text}", f"{GO}:{GO_LINE}: ")
 
@@ -183,7 +183,7 @@ class SuppressionsPlanted(support.DriverTest):
         self.assertSuppressionsRed(self.run_row(), f"{GO}:{GO_LINE}: {LINE_DIRECTIVE}", f"{GO}:{GO_LINE}: ")
 
     def test_an_accepted_nolint_with_metadata_passes(self):
-        self.go(f"//nolint:lll // {self.metadata()}")
+        self.plant_go_comment(f"//nolint:lll // {self.metadata()}")
         run = self.run_row()
         files = support.files_in_scope(self, ROW)
         self.assertIn(GO, files)
