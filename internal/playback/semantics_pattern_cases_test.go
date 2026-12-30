@@ -316,6 +316,20 @@ func TestPatternCaseControls(t *testing.T) {
 	}
 }
 
+// patternRowOf is the row named id.
+func patternRowOf(t testing.TB, id string) patternCase {
+	t.Helper()
+	for _, ns := range patternNamespaces(t) {
+		for _, c := range ns.rows {
+			if c.id == id {
+				return c
+			}
+		}
+	}
+	t.Fatalf("no row %s", id)
+	return patternCase{}
+}
+
 // patternRuns is every row's run and every control's, by name.
 func patternRuns(t testing.TB) (names []string, runs []patternRun) {
 	t.Helper()
@@ -333,7 +347,8 @@ func patternRuns(t testing.TB) (names []string, runs []patternRun) {
 
 // TestPatternCaseComparer: a row's own expectation, taken as a result, is equal to it; and a result with one thing
 // changed is not. The changes are one in each field of an alert and in each counter, each reported once and by its
-// name; a missing alert, one too many, and two in the other order.
+// name; a missing alert, one too many, and two in the other order; and another match that wins at the same time, with
+// every counter equal.
 func TestPatternCaseComparer(t *testing.T) {
 	t.Parallel()
 	names, runs := patternRuns(t)
@@ -361,6 +376,17 @@ func TestPatternCaseComparer(t *testing.T) {
 			plantWrongAlertLists(t, run.want)
 		})
 	}
+	t.Run("another match wins and every count is equal", func(t *testing.T) {
+		t.Parallel()
+		want, got := patternRowOf(t, "plan/D1").want, patternRowOf(t, "plan/D2").want
+		if want.Counters != got.Counters || len(want.Alerts) != len(got.Alerts) || want.Alerts[0].At != got.Alerts[0].At {
+			t.Fatalf("the two rows differ in more than the match that wins:\n%+v\n%+v", want, got)
+		}
+		d := patternDifferences(want, got)
+		if len(d) != 2 || !strings.Contains(d[0], "Identity") || !strings.Contains(d[1], "Evidence") {
+			t.Errorf("the differences reported: %q; want the alert's identity and its evidence", d)
+		}
+	})
 }
 
 // plantWrongAlertLists gives want's alerts with the last left out, with one more, and with each two neighbours swapped.
