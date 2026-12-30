@@ -17,7 +17,7 @@ func (c *checker) nulls(root *model.Expr, sc *scope, inAbsence bool) {
 	handled := nullTested(root, sc)
 	unhandled := func(n *model.Expr) bool {
 		a, ok := elementAttrOf(n, sc)
-		return ok && a.decl.Optional && !handled[a]
+		return ok && a.decl.Optional && !handled[a] && !isInvisiblesFlag(n)
 	}
 	if inAbsence {
 		c.absenceNulls(root, unhandled)
@@ -226,11 +226,17 @@ func (c *checker) callNullRule(n *model.Expr) expr.NullRule {
 	return d.Null
 }
 
+// isInvisiblesFlag: n reads the engine's text_invisibles, which is never null, whatever the stream declares; raw() of
+// that name reads the declared attribute.
+func isInvisiblesFlag(n *model.Expr) bool {
+	return n.Kind == model.ExprAttr && n.Name == event.InvisiblesAttr
+}
+
 // attrMayBeNull: an attribute can be null when it is optional and not the rule's own partition key; the engine's
 // text_invisibles never is, and one that does not resolve is taken to be.
 func attrMayBeNull(n *model.Expr, sc *scope, r *model.Rule) bool {
-	if n.Kind == model.ExprAttr && n.Name == event.InvisiblesAttr {
-		return false // the engine's flag: a non-optional bool, declared or not
+	if isInvisiblesFlag(n) {
+		return false
 	}
 	slot, i, _, ok := sc.Attr(n.Qualifier, n.Name)
 	if !ok {
