@@ -50,10 +50,10 @@ class AgingPlanted(support.DriverTest):
 
     # ---------------------------------------------------------------------------------------------------- the world
 
-    def plant(self, id: str, first_seen: str, **fields: object) -> None:
+    def plant(self, entry_id: str, first_seen: str, **fields: object) -> None:
         """One entry appended to the world's gate/known-issues.json, the two clock fields always present."""
         entry = {
-            "id": id,
+            "id": entry_id,
             "first_seen": first_seen,
             "forward": "",
             "decision": "",
@@ -61,7 +61,7 @@ class AgingPlanted(support.DriverTest):
             "opened": (self.today - timedelta(days=5)).isoformat(),
             **fields,
         }
-        self.assertNotIn(id, {e["id"] for e in self.known["entries"]})
+        self.assertNotIn(entry_id, {e["id"] for e in self.known["entries"]})
         self.known["entries"].append(entry)
         self.world.write(KNOWN, json.dumps(self.known, indent=2, ensure_ascii=False) + "\n")
 
@@ -77,17 +77,17 @@ class AgingPlanted(support.DriverTest):
 
     # ----------------------------------------------------------------------------------------------- the verdicts
 
-    def assertAged(self, run: support.Run, id: str, needle: str) -> None:
+    def assertAged(self, run: support.Run, entry_id: str, needle: str) -> None:
         """Red for the plant: the reason names it, a failed line names it with the rule's words, and every failed
         line is about it (the world is otherwise green); parity passed in the same run."""
         self.assertGateFailed(run)
         record = run.record(JOB, ROW)
         self.assertEqual(record["verdict"], "fail", run.stdout)
         self.assertTrue(record["reason"].startswith("exit 1: "), record)
-        self.assertIn(id, record["reason"], record)
+        self.assertIn(entry_id, record["reason"], record)
         failed = self.failed_lines(run)
-        self.assertTrue(any(id in line and needle in line for line in failed), failed)
-        self.assertEqual([line for line in failed if id not in line], [], failed)
+        self.assertTrue(any(entry_id in line and needle in line for line in failed), failed)
+        self.assertEqual([line for line in failed if entry_id not in line], [], failed)
         self.assertParityPassed(run, JOB)
 
     # -------------------------------------------------------------------------------------------------- the cases
