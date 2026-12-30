@@ -563,21 +563,29 @@ def run_pattern_multi(spec: PatternSpec, arrivals, delays: Dict[str, float],
     min(per-input wms)) — clamped monotonic, never retreats even when an idle
     stream resumes behind it.
 
-    arrivals: the merged log in arrival order — (stream_name, event) pairs; an event
-    may carry "arrival" (its intake stamp; default its ts). In live mode an entry
-    ("tick", now) is a wall tick from the intake: a stream whose time nothing has moved
-    forward for `idle after D` (idle_after) is QUIET, and its floor moves to its own last
-    event time plus the wall time since the event that reached that time arrived, limited
-    to the tick's own time, minus d — monotone; a stream with no event yet uses start for
-    both. The limit: a source ahead of real time keeps no lead. Only an admitted event
-    with a ts over the stream's largest moves its time: a repeated timestamp, or a record
-    behind the largest (stream-late or not), leaves the quiet period running.
+    arrivals: the merged log in arrival order — (stream_name, event) pairs. In live mode
+    an event may carry "arrival", its intake stamp; without one, and always in playback,
+    its ts stands for its arrival.
     delays: {stream_name: d} for every DECLARED input stream (declaration order =
     2.2 stream id). spec.wm_delay is unused here.
 
+    A stream's time: an event moves it at most to the event's own arrival, to
+    reached = min(ts, arrival), and only when that is past the largest reached so far.
+    So a record dated ahead makes no record late that arrives within d of its own ts.
+    It waits itself until the clock passes its date, or for the end of the input. An
+    event that moves nothing — a repeated timestamp, a record behind the largest,
+    stream-late or not — leaves the quiet period running.
+
+    Quiet (live): an entry ("tick", now) is a wall tick from the intake. A stream whose
+    time nothing has moved forward for `idle after D` (idle_after) is QUIET, and its
+    floor moves to its own time plus the wall time since the event that reached it
+    arrived, minus d — monotone; a stream with no event yet uses start for both. A
+    source that lags real time keeps its lag; the floor is never past the tick's own
+    time - d, since no stream's time is past the arrival that reached it.
+
     Admission vs contribution (2.1): a stream's ADMISSION
-    watermark is max(own event times) - d in BOTH modes, so playback admits exactly
-    what live admits. The virtual clock (playback) or idle markers (live) only
+    watermark is its own time - d in BOTH modes, so playback admits exactly what live
+    admits of a log without arrivals. The virtual clock (playback) or the ticks (live) only
     raise a stream's CONTRIBUTION to the construct-level min — so a quiet or EMPTY
     stream never stalls the min while never tightening admission on an
     active stream.
@@ -592,11 +600,11 @@ def run_pattern_multi(spec: PatternSpec, arrivals, delays: Dict[str, float],
     names = list(delays)                       # 2.2: stream id = declaration order
     decl = {n: i for i, n in enumerate(names)}
     stream_wm = {n: -math.inf for n in names}
-    stream_max = {n: -math.inf for n in names}
+    stream_max = {n: -math.inf for n in names}  # a stream's own time: its largest `reached`
     stream_seq = {n: 0 for n in names}
     quiet_after = dict(idle_after or {})
-    last_ts = {n: start for n in names}         # a stream's own largest event time
-    moved_at = {n: start for n in names}        # ... and when it was reached (wall)
+    own_time = {n: start for n in names}        # the same, from start: what the quiet floor runs from
+    moved_at = {n: start for n in names}        # ... and the arrival that reached it (wall)
     floor = {n: -math.inf for n in names}       # the quiet floor (live), monotone
     virtual_now = -math.inf
     wm_c = -math.inf
@@ -611,17 +619,18 @@ def run_pattern_multi(spec: PatternSpec, arrivals, delays: Dict[str, float],
             now = item[1]
             for n in names:
                 if n in quiet_after and now - moved_at[n] >= quiet_after[n]:
-                    estimate = min(now, last_ts[n] + (now - moved_at[n]))
-                    floor[n] = max(floor[n], estimate - delays[n])
+                    floor[n] = max(floor[n], own_time[n] + (now - moved_at[n]) - delays[n])
             wm_c = max(wm_c, min(max(stream_wm[n], floor[n]) for n in names))
             eng.drain(wm_c)
             continue
         name, ev = item
         adm_before = stream_wm[name]           # admission wm: own events only, BOTH modes
         virtual_now = max(virtual_now, ev["ts"])
-        if ev["ts"] > stream_max[name]:        # the stream's time moves forward (never a late event's)
-            stream_max[name] = last_ts[name] = ev["ts"]
-            moved_at[name] = ev.get("arrival", ev["ts"])
+        arrival = ev.get("arrival", ev["ts"]) if mode == "live" else ev["ts"]
+        reached = min(ev["ts"], arrival)       # a date ahead of the arrival moves the stream no further than it
+        if reached > stream_max[name]:         # the stream's time moves forward (never a late event's)
+            stream_max[name] = own_time[name] = reached
+            moved_at[name] = arrival
         stream_wm[name] = max(stream_wm[name], stream_max[name] - delays[name])
         if ev["ts"] < adm_before:              # stream-level lateness: identical in both modes (2.1)
             stream_late.append(i)
