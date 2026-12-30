@@ -1,6 +1,6 @@
 # The live clock: three questions before S4.1b
 
-*For the owner's decision before S4.1b starts. The first is [decision 11 of 2026-12-30](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design); the reviews of S4.1a's combined build raised the other two. Recommendations, not yet decided. The clock's rules are in [SEMANTICS §2.1](../language/SEMANTICS.md) and [ADR-0004](../architecture/adr/ADR-0004-clock-service.md).*
+*Decided by the owner on 2026-12-30, each as recommended ([decisions](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 13 to 15); not built yet. The first question is decision 11 of the same day; the reviews of S4.1a's combined build raised the other two. The clock's rules are in [SEMANTICS §2.1](../language/SEMANTICS.md) and [ADR-0004](../architecture/adr/ADR-0004-clock-service.md).*
 
 ## 1. How far may one record move the clock?
 
