@@ -2538,3 +2538,8 @@ Four answers to multiple-choice questions, and the plan's approval.
     - Rejected: `OutputsFailed`, `MostOpenMatches` and `MatchesDropped`.
 19. **S4.1b runs up to eight agents at once, as its files allow:** every job that shares no file with another runs at the same time, reviewers included. This takes the place of ground rule 17's two for S4.1b; its other parts stand.
     - Rejected: four at most; two, as the plan had it.
+
+*One more the same day, from the blind reviews of the clock's new rule, after an independent recommendation the owner asked for, as recommended:*
+
+20. **The alert limit counts from arrival.** For a plain rule in live mode, `output first every D` counts an alert at its own date or at its arrival, whichever is earlier. A rule alerts at most once per 5 minutes for each agent; at 10:01 a record arrives that is wrongly dated 10:51. Until now its alert held back every alert of that agent until 10:56, and only the count of suppressed alerts showed it; now it holds them back until 10:06, as any other does. The alert still shows the record's own date. It is built in S4.1a, which grows from 10.5 to 11 points. The accepted cost: a sender that repeats one future date gives an alert again each time more than D has passed, always with that date.
+    - Rejected: a limit on how far apart two dates may be, on both sides, since a second sender 10 minutes ahead would then give 122 alerts an hour instead of 12; leaving it, documented.
