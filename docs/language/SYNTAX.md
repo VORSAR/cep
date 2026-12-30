@@ -20,8 +20,9 @@ param kill_window duration = 5 min;
 ## 2. Declarations
 
 ```
-stream AgentActions (agentId string, sessionId string, action string,
-                     resource string, destination string, ts timestamp)
+stream AgentActions (agentId string, sessionId string, eventId string,
+                     action string, resource string, destination string optional,
+                     hasSendGrant bool, ts timestamp)
   time ts watermark bounded 2 min idle after 1 min;
 
 table ApprovedDestinations (destination string) primary key (destination);
@@ -56,30 +57,26 @@ Clause order is fixed; no alternates. `intent` is **required** — a rule withou
 
 ## 4. Patterns
 
-The canonical rule, in full:
+The canonical rule, in full, as it stands in [example 01](examples/01-agent-kill-switch.cep):
 
 ```
 rule AgentKillSwitch
-  intent "Sensitive read, then unapproved egress within 5 minutes,
-          with no human approval in between: disable the agent."
-  partition by agentId of AgentActions, agentId of HumanApprovals
-  ttl 15 min
-  from every read = AgentActions[action == 'read'
-                                 and resource in SensitiveResources]
-    -> egress = AgentActions[sessionId == read.sessionId
-                             and destination not in ApprovedDestinations]
-   and not HumanApprovals[sessionId == read.sessionId] for ${kill_window}
+  intent 'Request containment after a sensitive read and an out-of-policy send in the same session.'
+  partition by agentId of AgentActions ttl 15 min
+  from every read = AgentActions[action == 'read' and resource in SensitiveResources]
+    -> egress = AgentActions[action == 'send' and sessionId == read.sessionId
+                             and (destination is null or destination not in ApprovedDestinations)
+                             and hasSendGrant == false]
   within ${kill_window}
   after match skip past last
   late events drop
-  select read.agentId, read.sessionId,
-         'sensitive-read-then-unapproved-egress' as reason,
+  select read.agentId, read.sessionId, 'sensitive-read-then-unapproved-egress' as reason,
          chain(read, egress) as evidence
   output first every 10 min
   insert into AgentKillSwitch;
 ```
 
-*Reads as: "For every sensitive read, followed by an egress to an unapproved destination, with no human approval for five minutes, all within five minutes: emit a kill-switch event, at most one per agent per ten minutes."*
+*Reads as: "For every sensitive read, followed within five minutes by a send in the same session, to a destination that is missing or not approved, and without an exception: emit a kill-switch event with the time of the send, at most one per agent per ten minutes."* (The first form of the rule waited five minutes for an approval on a second stream; the absence below is that construct.)
 
 - **Step**: `name = Stream[filter]` — named captures only; positional access does not exist.
 - **Restart marker is mandatory**: `every` (spawn a partial per qualifying event) or `once` (at most one match per partition instance). Siddhi made `every` optional — that silent default was a trap; here the author always writes one. *(Ledger.)*

@@ -10,21 +10,19 @@
 
 ### The use case (chosen)
 
-*(Amended 2026-12-28, [owner](../sprints/decisions.md#owner-decisions-2026-12-28--s41s-plan-after-an-independent-review), decisions 1, 2, 9 and 10: the use case is shown by two examples. **The kill switch** is a sensitive read followed, in the same session, by a send that is out of policy; it is stamped at the send, reads its approval from a trusted field of the send event, and asks to disable the agent. **The overdue example** is a request with no matching acknowledgment by its deadline; it fires in silence and escalates. The sentence and the illustrative rule below show the first form, in which the alert waited five minutes from the read and any approval in the session cancelled it, also after the send; that timed behaviour stays as conformance cases. The engine reports and responds after a call has run; it does not hold a call.)*
+*(Amended 2026-12-28, [owner](../sprints/decisions.md#owner-decisions-2026-12-28--s41s-plan-after-an-independent-review), decisions 1, 2, 9 and 10: the use case is shown by two examples. **The kill switch** is a sensitive read followed, in the same session, by a send that is out of policy; it is stamped at the send, reads its approval from a trusted field of the send event, and asks to disable the agent. **The overdue example** is a request with no matching acknowledgment by its deadline; it fires in silence and escalates. The sentence and the illustrative rule below are the kill switch's. In its first form the alert waited five minutes from the read and any approval in the session cancelled it, also after the send; that timed behaviour stays as conformance cases. The engine reports and responds after a call has run; it does not hold a call.)*
 
 > **Sensitive read → unapproved egress → kill switch.**
-> An enterprise AI agent reads from a sensitivity-labeled resource, then within 5 minutes makes an outbound tool call to a destination not on the approved list, **and no human-approval event arrives in between** → the engine emits a `AgentKillSwitch` event carrying the full evidence chain, which (a) calls an IAM system's webhook to disable the agent identity, and (b) sends an escalation email to the security team.
+> An enterprise AI agent reads from a sensitivity-labeled resource, then within 5 minutes, in the same session, sends data to a destination not on the approved list, **and the gateway found no exception for that send** → the engine emits an `AgentKillSwitch` event that carries the time of the send and the full evidence chain, which (a) calls an IAM system's webhook to disable the agent identity, and (b) sends an escalation email to the security team.
 
-Why this one: it is the Salesloft-Drift-shaped attack (every call individually legitimate; only the sequence is damning); it requires the engine's three differentiating constructs at once — **followed-by, absence detection, `within`** — plus per-agent partitioned state; and it needs *no* windows, joins, aggregations, or LLM, which keeps the slice honest and thin. *(Amended 2026-10-31, owner: four windows — `sort`, `cron`, `delay`, `batch` — added to MVP scope; see the FA2 row below. The kill-switch rule itself still uses none.)* Alternates considered and set aside for the pack later: identity-velocity anomaly (needs baselines/FA6), gone-dark heartbeat (too trivial to headline).
+Why this one: it is the Salesloft-Drift-shaped attack (every call individually legitimate; only the sequence is damning); it requires two of the engine's three differentiating constructs, **followed-by** and **`within`**, plus per-agent partitioned state (the third, **absence detection**, is the overdue example's); and it needs *no* windows, joins, aggregations, or LLM, which keeps the slice honest and thin. *(Amended 2026-10-31, owner: four windows — `sort`, `cron`, `delay`, `batch` — added to MVP scope; see the FA2 row below. The kill-switch rule itself still uses none.)* Alternates considered and set aside for the pack later: identity-velocity anomaly (needs baselines/FA6), gone-dark heartbeat (too trivial to headline).
 
 ### Illustrative rule (syntax not final)
 
 ```
 define stream AgentActions (agentId string, sessionId string, action string,
-                            resource string, destination string);
-define stream HumanApprovals (agentId string, sessionId string, approvedAction string);
--- (amended 2026-10-31: agentId added — every stream consumed in a partition block
---  must carry the partition key; red-team finding RT-08)
+                            resource string, destination string, hasSendGrant bool);
+-- hasSendGrant: set by the gateway, true when an exception for exactly this send was in force
 define table SensitiveResources (resource string, label string);
 define table ApprovedDestinations (destination string);
 
@@ -34,12 +32,12 @@ define table ApprovedDestinations (destination string);
 define stream AgentKillSwitch (agentId string, sessionId string,
                                reason string, evidence object);
 
-partition with (agentId of AgentActions, agentId of HumanApprovals)
+partition with (agentId of AgentActions)
 begin
   from every e1=AgentActions[action == 'read' and resource in SensitiveResources]
-       -> e2=AgentActions[sessionId == e1.sessionId
-                          and not (destination in ApprovedDestinations)]
-          and not HumanApprovals[sessionId == e1.sessionId] for 5 min
+       -> e2=AgentActions[action == 'send' and sessionId == e1.sessionId
+                          and (destination is null or not (destination in ApprovedDestinations))
+                          and hasSendGrant == false]
        within 5 min
   select e1.agentId, e1.sessionId,
          'sensitive-read-then-unapproved-egress' as reason,
@@ -49,7 +47,7 @@ begin
 end;
 ```
 
-The same rule must be expressible through the Go builder API (headline interface, O2) with guaranteed parity.
+In the language as it is today the rule is [example 01](../language/examples/01-agent-kill-switch.cep). The same rule must be expressible through the Go builder API (headline interface, O2) with guaranteed parity.
 
 ### Everything required (the slice, by feature area)
 

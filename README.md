@@ -107,19 +107,24 @@ events and prints the alert that comes out.
 
 The consent check above looks at one event at a time. The rule the first
 milestone is built around looks at a sequence. An agent reads something
-sensitive, then sends data to a destination that isn't approved, within five
-minutes, and no human approves it in between. When that happens, the plan is
+sensitive. Within five minutes, in the same session, it sends data to a
+destination that isn't approved, and nobody has allowed that one send. The
+alert carries the time of the send, with both events as evidence. That first
+send has already gone out; the point is to stop the next one. So the plan is
 for cep to disable the agent through an IAM webhook and email the security
 team.
 
+Whether a send was allowed is a field your gateway sets on the send itself,
+`hasSendGrant`: `true` means somebody had allowed exactly that one. So the rule
+needs no second stream of approvals, and doesn't wait for one.
+
 ```
 rule AgentKillSwitch
-  partition by agentId of AgentActions, agentId of HumanApprovals ttl 15 min
-  from every read = AgentActions[action == 'read'
-                                 and resource in SensitiveResources]
-    -> egress = AgentActions[sessionId == read.sessionId
-                             and coalesce(destination, 'unknown') not in ApprovedDestinations]
-   and not HumanApprovals[sessionId == read.sessionId] for ${kill_window}
+  partition by agentId of AgentActions ttl 15 min
+  from every read = AgentActions[action == 'read' and resource in SensitiveResources]
+    -> egress = AgentActions[action == 'send' and sessionId == read.sessionId
+                             and (destination is null or destination not in ApprovedDestinations)
+                             and hasSendGrant == false]
   within ${kill_window}
   ...
 ```
