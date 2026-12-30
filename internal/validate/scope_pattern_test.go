@@ -89,6 +89,9 @@ func TestPatternScopeAndIdle(t *testing.T) {
 		{name: "a step after an absence names the step after it: the absence is no step",
 			from: key + "a = S and not R for 1 min -> b = S[n == c.n] -> c = S",
 			want: []refusal{{"E-PAT-007", "c.n", 1, "step b's condition uses c, a step that comes after it: use only b and the steps before it"}}},
+		{name: "in a pair, the member written first names the other",
+			from: oneKey + "(a = S[n > b.n] and b = S[n > a.n])",
+			want: []refusal{{"E-PAT-007", "b.n", 1, "step a's condition uses b, a step that comes after it: use only a and the steps before it"}}},
 
 		{name: "a step names itself and the steps before it",
 			from: oneKey + "a = S[a.n > 1] -> b = S[n > a.n and b.n > 2] -> c = S[n > a.n and n > b.n and not a.text_invisibles]"},
