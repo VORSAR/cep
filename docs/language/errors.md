@@ -128,7 +128,10 @@ Rule: SPEC §3.3 — attributes, functions, window kinds, annotation keys and si
 Message carries the nearest valid name. Fix: use the suggestion or declare the name.
 
 ### E-NULL-001 Null-hazard comparison in an absence predicate **[static]**
-Rule: SEMANTICS §1.1/§11.12 — comparisons over schema-`optional` attributes inside `and not <Stream>[…] for <duration>`<!--cep-meta:chainelem--> require explicit null handling.
+Rule: SEMANTICS §1.1/§11.12 — inside `and not <Stream>[…] for <duration>`<!--cep-meta:chainelem--> a value that can be null requires explicit null handling: as an operand of a comparison, a membership test or a text operator, whether it is a schema-`optional` attribute itself or a sum or function over one; and, for a yes/no value, as the whole condition, as an operand of `and`, `or` or `not`, and as the condition of `ifThenElse`.
+Cause: a missing value makes the operator false and counts as no (as the condition of `ifThenElse` it is an expression error), so an event that did arrive does not count and the absence fires; under `not` the event counts when it should not, and the alert is hidden. An attribute is handled when the same condition tests it for null, or when `coalesce` gives it a fallback that is never null.
+Example: an absence over `Reply[granted]`, where `granted` is an optional `bool`, fires although a reply came with `granted` missing. If any reply is enough, wrap `granted` in `coalesce` with the fallback `true`; if only a granted one is, with the fallback `false`.
+Message names each attribute that can make the value null and is not handled.
 Fix: wrap with `coalesce(attr, '<sentinel>')`, or guard with `attr is not null`<!--cep:expr-->.
 
 ### E-NULL-002 Null-blind predicate over a nullable attribute (lint) **[static]**
