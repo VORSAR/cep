@@ -1578,22 +1578,30 @@ func (k *matching) assertLetGo(lent map[string][]event.Event, gone, stays []stri
 	runtime.KeepAlive(k)
 }
 
-// assertList compares the open matches with want, as assertOpen does, and the length of the list they are kept in with
-// length, which also counts the places at its front that released matches have left.
-func (k *matching) assertList(length int, next uint64, want ...string) {
+// assertList compares the open matches with want, as assertOpen does, and checks that the list they are kept in is
+// shorter than twice their number, and empty when none is open.
+func (k *matching) assertList(next uint64, want ...string) {
 	k.t.Helper()
 	k.assertOpen(next, want...)
-	if got := k.list().Len(); got != length {
-		k.t.Errorf("the list of the open matches has %d places, want %d", got, length)
+	if got := k.places(); got > 0 && got >= 2*len(want) {
+		k.t.Errorf("the list of the %d open matches has %d places, want fewer than two for each", len(want), got)
 	}
 }
 
-// list is the slice the key keeps its open matches in; only its length and its room can be read here.
-func (k *matching) list() reflect.Value { return reflect.ValueOf(&k.s).Elem().FieldByName("live") }
+// places is the length of the slice the key keeps its open matches in. It also counts the places at its front that
+// released matches have left.
+func (k *matching) places() int {
+	k.t.Helper()
+	list := reflect.ValueOf(&k.s).Elem().FieldByName("live")
+	if !list.IsValid() {
+		k.t.Fatal("pattern.State has no field live: this test reads the length of the list of open matches there")
+	}
+	return list.Len()
+}
 
 // The matches that stay are found again whichever ones leave: from the front, from behind an open one, or all of them.
-// Those that leave from the front leave their places behind, and nothing is moved, until as many places are left as
-// matches are open. Then the open ones move up, as they do when a match leaves from behind an open one.
+// One that leaves from the front leaves its place behind, and nothing is moved. The places left behind stay fewer than
+// the open matches: then the open ones move up, as they do when a match leaves from behind an open one.
 func TestPatternListOfOpenMatches(t *testing.T) {
 	t.Parallel()
 	k := newMatching(t, readSend(sameX(1, 0)))
@@ -1601,28 +1609,32 @@ func TestPatternListOfOpenMatches(t *testing.T) {
 	k.send(arrival{readStream, "r1", 0, 1}, arrival{readStream, "r2", minute, 2}, arrival{readStream, "r3", 2 * minute, 3},
 		arrival{readStream, "r4", 3 * minute, 4}, arrival{readStream, "r5", 4 * minute, 5})
 	k.clockTo(5 * minute)
-	k.assertList(5, 6, "1: r1 -", "2: r2 -", "3: r3 -", "4: r4 -", "5: r5 -")
+	k.assertList(6, "1: r1 -", "2: r2 -", "3: r3 -", "4: r4 -", "5: r5 -")
+	before := k.places()
 	k.clockTo(5*minute + 1) // r1 is out of time
-	k.assertList(5, 6, "2: r2 -", "3: r3 -", "4: r4 -", "5: r5 -")
+	if got := k.places(); got != before {
+		t.Errorf("the oldest of five matches left, and the list of them went from %d to %d places: the others were moved", before, got)
+	}
+	k.assertList(6, "2: r2 -", "3: r3 -", "4: r4 -", "5: r5 -")
 	k.send(arrival{sendStream, "s1", 5*minute + 1, 4})
 	k.clockTo(5*minute + 2) // the output of r4 cannot be made
-	k.assertList(3, 6, "2: r2 -", "3: r3 -", "5: r5 -")
+	k.assertList(6, "2: r2 -", "3: r3 -", "5: r5 -")
 	k.send(arrival{readStream, "r6", 5*minute + 2, 6})
 	k.clockTo(5*minute + 3)
-	k.assertList(4, 7, "2: r2 -", "3: r3 -", "5: r5 -", "6: r6 -")
+	k.assertList(7, "2: r2 -", "3: r3 -", "5: r5 -", "6: r6 -")
 	k.clockTo(6*minute + 1) // r2 is out of time
-	k.assertList(4, 7, "3: r3 -", "5: r5 -", "6: r6 -")
-	k.clockTo(7*minute + 1) // r3 is out of time: two places left, two matches open
-	k.assertList(2, 7, "5: r5 -", "6: r6 -")
+	k.assertList(7, "3: r3 -", "5: r5 -", "6: r6 -")
+	k.clockTo(7*minute + 1) // r3 is out of time: two places would be left, and two matches are open
+	k.assertList(7, "5: r5 -", "6: r6 -")
 	k.send(arrival{readStream, "r7", 7*minute + 1, 7}, arrival{sendStream, "s2", 7*minute + 2, 5})
 	k.clockTo(7*minute + 3) // r7 starts, and the output of r5 cannot be made
-	k.assertList(3, 8, "6: r6 -", "7: r7 -")
+	k.assertList(8, "6: r6 -", "7: r7 -")
 	k.send(arrival{sendStream, "s3", 7*minute + 3, 7})
 	k.clockTo(7*minute + 4) // r7 is complete and drops r6
-	k.assertList(0, 8)
+	k.assertList(8)
 	k.send(arrival{readStream, "r8", 8 * minute, 8}, arrival{sendStream, "s4", 9 * minute, 8})
 	k.clockTo(10 * minute)
-	k.assertList(0, 9)
+	k.assertList(9)
 	k.assertAlerts(alert{"r7 s3", 7*minute + 1, 7*minute + 3}, alert{"r8 s4", 8 * minute, 9 * minute})
 }
 

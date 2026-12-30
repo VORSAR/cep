@@ -144,6 +144,7 @@ func (p *Program) start(s *State, ck *clock.Instance, out Out) {
 //
 // A marked match behind an open one takes a compaction. So does a list with as many empty places at its front as open
 // matches: that moves no more matches than have left since the last one, and the list stays within twice their number.
+// The room of its largest moment stays the key's until the key is purged; the matches and their events do not.
 func (s *State) release(ck *clock.Instance) {
 	for s.marks > 0 && s.live[s.head].marked {
 		s.free(s.live[s.head], ck)

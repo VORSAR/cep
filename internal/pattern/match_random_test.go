@@ -10,6 +10,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/vorsar/cep/internal/event"
@@ -27,14 +28,15 @@ const (
 
 type randomStep struct{ stream, asks int }
 
-// condition is the step's condition as the program gets it.
-func (s randomStep) condition(slot int) condition {
+// condition is the step's condition as the program gets it; it counts the nulls it gives.
+func (s randomStep) condition(slot int, nulls *int) condition {
 	return func(row expr.Row) (event.Value, error) {
 		x := row.Value(slot, attrX).I
 		switch {
 		case s.asks == asksFirstX:
 			return yesNo(x == row.Value(0, attrX).I), nil
 		case s.asks == nullOnTwo && x == 2:
+			*nulls++
 			return event.Value{Kind: event.TBool, B: true, Null: true}, nil
 		case s.asks == failsOnTwo && x == 2:
 			return yesNo(true), errors.New("a division by zero")
@@ -72,10 +74,10 @@ func randomReading(r *rand.Rand) reading {
 	return rd
 }
 
-func (rd *reading) config() pattern.Config {
+func (rd *reading) config(nulls *int) pattern.Config {
 	var steps []pattern.Step
 	for slot, s := range rd.steps {
-		steps = append(steps, step(s.stream, s.condition(slot)))
+		steps = append(steps, step(s.stream, s.condition(slot, nulls)))
 	}
 	cfg := sequence(rd.within, steps...)
 	cfg.Once = rd.once
@@ -198,21 +200,54 @@ func (rd *reading) justLate() int {
 	return n
 }
 
+// holds says what the log holds of all that the rules are about. nulls and failures are how often a condition of the
+// program gave them, and ordered is whether the events arrived in the order of their times.
+func (rd *reading) holds(want result, nulls int, failures uint64, ordered bool) map[string]bool {
+	every := *rd
+	every.once = false
+	alerts, steps := len(want.alerts), len(rd.steps)
+	asksFirst := func(s randomStep) bool { return s.asks == asksFirstX }
+	return map[string]bool{
+		"an alert of one step":                      alerts > 0 && steps == 1,
+		"an alert of three steps":                   alerts > 0 && steps == 3,
+		"more than one alert of several steps":      alerts > 1 && steps > 1,
+		"an alert that once lets no other follow":   rd.once && alerts < len(every.read().alerts),
+		"a match that an accepted one drops":        want.dropped > 0,
+		"a match that runs out of time":             want.expired > 0,
+		"an output that cannot be made":             len(want.failed) > 0,
+		"a condition that fails":                    failures > 0,
+		"a condition that gives null":               nulls > 0,
+		"an alert that hangs on its first event":    alerts > 0 && slices.ContainsFunc(rd.steps[1:], asksFirst),
+		"a last event at the end of the time":       slices.ContainsFunc(want.alerts, func(a alert) bool { return a.end-a.start == rd.within }),
+		"a last event 1 ms after it":                rd.justLate() > 0,
+		"a last event with another at its instant":  rd.levelWithEnd(want.alerts),
+		"an event that arrives after a younger one": !ordered,
+	}
+}
+
+// levelWithEnd says whether an alert's last event shares its instant with an event that comes after it.
+func (rd *reading) levelWithEnd(alerts []alert) bool {
+	for i, a := range rd.log[1:] {
+		if a.at == rd.log[i].at && slices.ContainsFunc(alerts, func(got alert) bool { return strings.HasSuffix(got.captured, rd.log[i].id) }) {
+			return true
+		}
+	}
+	return false
+}
+
 // Both readings give the same alerts and the same outputs that could not be made, in the same order, and the same two
-// counts of matches. The counts at the end say that the logs hold what the rules are about: a generator that no longer makes it would test nothing.
+// counts of matches. The counts at the end say that the logs hold what the rules are about: a generator that no longer
+// makes it would test nothing.
 func TestPatternAgainstASecondReading(t *testing.T) {
 	t.Parallel()
 	const logs = 3000
 	seen := map[string]int{}
-	see := func(what string, is bool) {
-		if is {
-			seen[what]++
-		}
-	}
 	for seed := range uint64(logs) {
 		rd := randomReading(rand.New(rand.NewPCG(seed, 1)))
-		k := newMatching(t, rd.config())
+		nulls := 0
+		k := newMatching(t, rd.config(&nulls))
 		k.send(rd.log...) // in the order they arrive, which is not that of their times
+		ordered := slices.IsSortedFunc(rd.log, func(a, b arrival) int { return cmp.Compare(a.at, b.at) })
 		slices.SortStableFunc(rd.log, func(a, b arrival) int { return cmp.Or(cmp.Compare(a.at, b.at), cmp.Compare(a.stream, b.stream)) })
 		for i := range rd.log {
 			if took := rd.ahead(i); rd.unmade[i] && len(took) == len(rd.steps) {
@@ -226,19 +261,17 @@ func TestPatternAgainstASecondReading(t *testing.T) {
 			t.Fatalf("seed %d: %+v\ngives the alerts %v and the failed outputs %v,\nwant %v and %v", seed, rd, k.alerts, k.failed,
 				want.alerts, want.failed)
 		}
-		see("an alert", len(want.alerts) > 0)
-		see("more than one alert of several steps", len(want.alerts) > 1 && len(rd.steps) > 1)
-		see("a match that an accepted one drops", want.dropped > 0)
-		see("a match that runs out of time", want.expired > 0)
-		see("an output that cannot be made", len(want.failed) > 0)
-		see("a condition that fails", k.p.Stats().FailedConditions > 0)
-		see("a last event at the end of the time", slices.ContainsFunc(want.alerts, func(a alert) bool { return a.end-a.start == rd.within }))
-		see("a last event 1 ms after it", rd.justLate() > 0)
+		for what, is := range rd.holds(want, nulls, k.p.Stats().FailedConditions, ordered) {
+			n := seen[what]
+			if is {
+				n++
+			}
+			seen[what] = n // 0 too, so that what no log holds is reported
+		}
 	}
-	for _, what := range []string{"an alert", "more than one alert of several steps", "a match that an accepted one drops", "a match that runs out of time",
-		"an output that cannot be made", "a condition that fails", "a last event at the end of the time", "a last event 1 ms after it"} {
-		if seen[what] < logs/20 {
-			t.Errorf("%d of %d logs have %s, want one in twenty at least", seen[what], logs, what)
+	for what, n := range seen {
+		if n < logs/20 {
+			t.Errorf("%d of %d logs have %s, want one in twenty at least", n, logs, what)
 		}
 	}
 }
