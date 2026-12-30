@@ -92,28 +92,41 @@ func (s *bodySpec) project(out event.Schema, items []model.SelectItem) error {
 func (s *bodySpec) compile() (*body, error) {
 	b := &body{target: s.target, nattrs: s.nattrs, tsIdx: s.tsIdx}
 	b.emit = emission{every: s.every, stats: &b.stats}
-	build := func(n model.Expr) (expr.Expr, error) {
-		e, err := expr.BuildRunnable(n, s.scope)
-		if nr, ok := errors.AsType[*expr.NotRunnableError](err); ok {
-			return nil, fmt.Errorf("%s: %w", nr.What, ErrUnsupported)
-		}
-		return e, err
-	}
 	if s.filter.Kind != "" {
-		f, err := build(s.filter)
+		f, err := buildRunnable(s.filter, s.scope)
 		if err != nil {
 			return nil, err
 		}
 		b.filter = f
 	}
-	for _, ps := range s.sel {
-		e, err := build(ps.node)
+	sel, err := compileItems(s.sel, s.scope)
+	if err != nil {
+		return nil, err
+	}
+	b.sel = sel
+	return b, nil
+}
+
+// buildRunnable compiles n over sc; a construct this release cannot run is ErrUnsupported by name.
+func buildRunnable(n model.Expr, sc expr.Scope) (expr.Expr, error) {
+	e, err := expr.BuildRunnable(n, sc)
+	if nr, ok := errors.AsType[*expr.NotRunnableError](err); ok {
+		return nil, fmt.Errorf("%s: %w", nr.What, ErrUnsupported)
+	}
+	return e, err
+}
+
+// compileItems compiles the select items over sc, each body its own trees.
+func compileItems(items []projSpec, sc expr.Scope) ([]proj, error) {
+	var sel []proj
+	for _, ps := range items {
+		e, err := buildRunnable(ps.node, sc)
 		if err != nil {
 			return nil, err
 		}
-		b.sel = append(b.sel, proj{idx: ps.idx, e: e, widen: ps.widen})
+		sel = append(sel, proj{idx: ps.idx, e: e, widen: ps.widen})
 	}
-	return b, nil
+	return sel, nil
 }
 
 // Anchor is a rate limit's per-key mark (SEMANTICS §8): the time its last emitted output counted with. It lives in the
@@ -209,23 +222,31 @@ func (b *body) passes() bool {
 	return true
 }
 
-// project is OnEvent's select loop over b.row: each select item's value goes to its slot of vals, an int widened to
-// a float where the item says so; an expression error stops it and fails it. The event passed the filter, so an output
-// was due: it counts as a failed output, and as an event dropped for this rule only.
+// project is OnEvent's select over b.row into vals. An expression error fails it. The event passed the filter, so an
+// output was due: it counts as a failed output, and as an event dropped for this rule only.
 func (b *body) project(vals []event.Value) bool {
-	for _, p := range b.sel {
-		v, err := p.e.Eval(&b.row)
+	if err := projectInto(b.sel, &b.row, vals); err != nil {
+		b.stats.Errored++
+		b.stats.FailedOutputs++
+		return false
+	}
+	return true
+}
+
+// projectInto evaluates sel over row into vals, an int widened to a float where the item says so. An expression error
+// stops it: the items before it are written, and the caller counts it.
+func projectInto(sel []proj, row expr.Row, vals []event.Value) error {
+	for _, p := range sel {
+		v, err := p.e.Eval(row)
 		if err != nil {
-			b.stats.Errored++
-			b.stats.FailedOutputs++
-			return false
+			return err
 		}
 		if p.widen && v.Kind == event.TInt {
 			v = event.Value{Kind: event.TFloat, F: float64(v.I), Null: v.Null}
 		}
 		vals[p.idx] = v
 	}
-	return true
+	return nil
 }
 
 // emission is the last stage of a rule's body, one per body: the rate limit (SEMANTICS §8), then the output's own copy
