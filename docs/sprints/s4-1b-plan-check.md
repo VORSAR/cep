@@ -1,10 +1,10 @@
 # S4.1b — plan check (2026-12-30; after two blind reviews; approved by the owner the same day)
 
-*How S4.1b is built: the pull requests, their tests and pins, and the first jobs in full. It takes the place of what [the plan check of S4.1](s4-1-plan-check.md) says about S4.1b; [§6](#6-what-this-replaces-in-the-plan-check) lists each place. "Plan check" below is that file, "design" is [s4-1-design.md](s4-1-design.md), and a bare § is a section of this file. Line numbers are of `78f58e544`, the head of #141 before its rebase, whose content is `main`'s once #141 is merged. Text marked **(inferred)** was reasoned and not checked against code or run. Two blind reviews, architecture and QA, are worked in; [§8](#8-where-the-reviews-findings-went) says where each finding went.*
+*How S4.1b is built: the pull requests, their tests and pins, and the first jobs in full. It takes the place of what [the plan check of S4.1](s4-1-plan-check.md) says about S4.1b; [§6](#6-what-this-replaces-in-the-plan-check) lists each place. "Plan check" below is that file, "design" is [s4-1-design.md](s4-1-design.md), and a bare § is a section of this file. Line numbers are of `b053cc330`, `main` with #141 merged. Text marked **(inferred)** was reasoned and not checked against code or run. Two blind reviews, architecture and QA, are worked in; [§8](#8-where-the-reviews-findings-went) says where each finding went.*
 
 ```
 Sprint S4.1b — Sequences: the kill switch fires in playback · routine: full · SP 13.0 · cap 13 points and 2 weeks
-Entry (G0)   ☑ approved (the owner, 2026-12-30, 24) ☐ dependencies merged: S4.1a closed, #138, #140 and #141 on `main`, main green
+Entry (G0)   ☑ approved (the owner, 2026-12-30, 24) ☑ dependencies merged: S4.1a closed, #138, #140 and #141 on `main` ☐ main green (the owner reports it)
              ☑ fits the cap ☑ test material: making it is b5 to b8 ☑ plan check reviewed by the architect and by QA (§8)
              ☐ `gate/current-sprint`: S4.1b with b13, the pull request that switches sequences on, and the sprint's record with it
 ```
