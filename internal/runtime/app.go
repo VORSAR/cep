@@ -32,7 +32,7 @@ type appState struct {
 	// opened is set by Activate's last step (startAppGoroutines) once the app's flushers and recorder run; a failed
 	// Drain's restore reads it, so the input never opens before they run.
 	opened    atomic.Bool
-	start     int64              // the router's stamp when it installed the app: the Ingest's and the header's
+	start     int64              // the stamp of the app's Add: the Ingest's and the header's
 	srcCtx    context.Context    // the source context, made at Add; Drain cancels it
 	cancelSrc context.CancelFunc //
 	runMu     sync.Mutex         // guards runs, waited and holds

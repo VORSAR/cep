@@ -15,7 +15,7 @@ type Config struct {
 	RecordQueue int              // each recording's queue; 0: 65,536
 	TickEvery   time.Duration    // how often the clock moves on when no event comes; 0: one second; negative: never
 	MaxAhead    time.Duration    // how far past its arrival a live event may be dated, else it is rejected; 0: one hour
-	Now         func() time.Time // the wall clock; nil: the engine's default
+	Now         func() time.Time // the wall clock, read by each sender, so by several at once; nil: the engine's default
 }
 
 // defaultTickEvery is TickEvery's default. Only a tick moves the clock of a live stream that falls quiet, so without

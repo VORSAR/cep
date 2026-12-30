@@ -113,9 +113,8 @@ func TestDrainBarrier(t *testing.T) {
 
 	// 3.
 	rtSend(t, ctx, r, 1, rtEv(0, rtAt(0), rtStr("b")))
-	// Send returns once queued; the router stamps the arrival when it takes the event. A Stats call is an intake barrier:
-	// once it returns, b has been stamped at T0 + 20 s, so moving the clock now cannot restamp it (moving the clock first
-	// would make b look freshly active at the tick).
+	// Send stamps b, T0 + 20 s, before it queues it, so moving the clock now cannot restamp it (moving the clock first
+	// would make b look freshly active at the tick). Once Stats returns, b has passed the intake.
 	if _, err := r.Stats(ctx); err != nil {
 		t.Fatalf("Stats (an intake barrier): %v", err)
 	}

@@ -85,7 +85,7 @@ func (c *steppingClock) handedOut() []int64 {
 }
 
 // stampQueueClock is a Config.Now that hands out a recording's stamps in order: the header's start, then each event's
-// arrival. The router reads the clock once at Start and once per event, so misread names every other read.
+// arrival. The runtime reads the clock once at Start and once per event, so misread names every other read.
 type stampQueueClock struct {
 	mu     sync.Mutex
 	stamps []int64

@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -477,6 +478,73 @@ func TestLiveEqualsReplay(t *testing.T) {
 	}
 	if total.Suppressed == 0 || total.Errored == 0 || total.KeyErrors == 0 || total.Purged == 0 || late == 0 || ahead == 0 || closer == 0 || outs[eqOK] == 0 || outs[eqOG] == 0 || outs[eqOD] == 0 {
 		t.Errorf("the generator does not exercise the comparison: totals %+v, stream-late %d, dated ahead %d, decided by an arrival %d, outputs per stream %v", total, late, ahead, closer, outs)
+	}
+}
+
+// eqStalled runs recs live with the clock standing at each record's own time as it is handed in, and with sinks that
+// hang until all of them are: once a sink holds an output and its queue of one another, the router waits with the next,
+// and what follows waits in the intake. The clock is ten minutes on when the sinks let go.
+func eqStalled(t testing.TB, recs []playback.Record, n int) *eqResult {
+	t.Helper()
+	res, letGo := newEqResult(), make(chan struct{})
+	open := sync.OnceFunc(func() { close(letGo) })
+	defer open()
+	var mu sync.Mutex
+	sink := func(e event.Event) error { <-letGo; mu.Lock(); res.add(e); mu.Unlock(); return nil }
+	var now atomic.Int64
+	now.Store(recs[0].Time)
+	p := eqPlan(t, false)
+	r, err := runtime.Start(runtime.Config{Shards: n, SinkQueue: 1, Now: now.Load}, []runtime.App{runtime.FromPlan(p, freshTables(t, p),
+		[]runtime.SinkBinding{{Stream: eqOK, Sink: sink}, {Stream: eqOG, Sink: sink}, {Stream: eqOD, Sink: sink}})})
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	defer func() {
+		open()
+		if err := r.Close(ctx); err != nil {
+			t.Errorf("Close: %v", err)
+		}
+	}()
+	for _, rec := range recs {
+		switch rec.Kind {
+		case playback.RecEvent:
+			now.Store(rec.Arrival)
+		case playback.RecTick:
+			now.Store(rec.Time)
+		case playback.RecStop:
+			now.Add(10 * ldMin)
+			open()
+		}
+		if _, err := feedRecords(ctx, r, []playback.Record{rec}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st, err := r.Stats(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	res.streamLate, res.rules = lateRow(st.Streams[0]), st.Rules[0]
+	return res
+}
+
+// TestLiveEqualsReplayAcrossAStall: 40 logs, handed in while the sinks hang, give their replay's outputs and counters:
+// what waits in a stalled engine keeps the times it was handed in at. The logs' table writes are left out, since one
+// returns only once the router has applied it.
+func TestLiveEqualsReplayAcrossAStall(t *testing.T) {
+	t.Parallel()
+	for seed := range uint64(40) {
+		log := eqGenerateDated(seed, seed%2 == 1)
+		recs := slices.DeleteFunc(readAllRecords(t, buildProgram(t, "eq.cep", liveReplaySrc), log),
+			func(r playback.Record) bool { return r.Kind == playback.RecTable })
+		for _, n := range []int{1, 4} {
+			if d := eqDiff(eqStalled(t, recs, n), eqSync(t, eqPlan(t, false), recs), true); d != "" {
+				t.Fatalf("seed %d, %d shards: stalled live vs Sync: %s\nrecording:\n%s", seed, n, d, log)
+			}
+		}
 	}
 }
 

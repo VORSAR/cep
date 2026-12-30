@@ -538,7 +538,7 @@ func TestDrainWithARunThatIgnoresCancel(t *testing.T) {
 	lcRemove(t, ctx, r, id)
 }
 
-// TestAnAddedAppsHeaderCarriesItsInstallStamp: the router stamps the app at install; the header carries that stamp
+// TestAnAddedAppsHeaderCarriesItsInstallStamp: Add stamps the app as it hands it in; the header carries that stamp
 // (t0+1h at Add, not t0 at New).
 func TestAnAddedAppsHeaderCarriesItsInstallStamp(t *testing.T) {
 	t.Parallel()
@@ -559,7 +559,7 @@ func TestAnAddedAppsHeaderCarriesItsInstallStamp(t *testing.T) {
 	got := d.header
 	d.mu.Unlock()
 	if want := rtT0 + int64(time.Hour/time.Millisecond); got != want {
-		t.Errorf("Header stamp %d; want %d (the router's stamp at Add, t0+1h)", got, want)
+		t.Errorf("Header stamp %d; want %d (Add's stamp, t0+1h)", got, want)
 	}
 }
 

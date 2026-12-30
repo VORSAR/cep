@@ -84,7 +84,9 @@ type Config struct {
 	Intake    int           // the router's intake queue; 0: 1024
 	SinkQueue int           // per sink binding; 0: 1024
 	TickEvery time.Duration // live idle ticks from an internal ticker; 0: none
-	Now       func() int64  // wall ms; nil: time.Now
+	// Now is the wall clock in ms; nil: time.Now. Each caller that hands in an event or an app reads it on its own
+	// goroutine, and the ticker on another, so it is called from several goroutines at once.
+	Now func() int64
 	// MaxAhead is how far past its arrival a live event may be dated; 0: one hour. An event dated later is refused at
 	// intake, as a payload that fails its schema is: admitted, it would wait in every rule with a clock, and hold
 	// memory, until that clock reaches its date. A replay has no arrival clock of its own and never judges this.

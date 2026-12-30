@@ -53,19 +53,19 @@ func (rt *router) ingestBatchEnd(it item) {
 	a.rec.put(recItem{kind: rBatchEnd, stream: it.stream, batch: it.batch})
 }
 
-// ingestEvent stamps an event of a live app, runs the ingest step, and queues its record. An event dated too far past
-// its stamp is rejected instead, as a payload that failed its schema is: admitted, it would wait in every rule with a
-// clock, and hold memory, until that clock reaches its date.
+// ingestEvent runs the ingest step for an event of a live app, at the time the event was handed in (raised to the last
+// stamp), and queues its record. An event dated too far past that stamp is rejected instead, as a payload that failed
+// its schema is: admitted, it would wait in every rule with a clock, and hold memory, until that clock reaches its
+// date.
 func (rt *router) ingestEvent(it item) {
-	r := rt.r
 	a := rt.inputApp(it.app, it.ev.StreamID)
 	if a == nil {
 		return
 	}
-	stamp := rt.raiseStamp(r.cfg.Now())
-	sch, limit := a.app.Schemas[it.ev.StreamID], r.cfg.maxAheadMs()
+	stamp := rt.raiseStamp(it.now)
+	sch, limit := a.app.Schemas[it.ev.StreamID], rt.r.cfg.maxAheadMs()
 	if sch.TimeAttr() == event.ArrivalTime {
-		it.ev.Ts = stamp // live stamping at ingest
+		it.ev.Ts = stamp // a stream stamped on arrival
 	} else if isAhead(it.ev.Ts, stamp, limit) {
 		a.reject(it.ev.StreamID, stamp, aheadFault(sch, it.ev.Ts, stamp, limit))
 		return
@@ -95,12 +95,11 @@ func aheadFault(sch event.Schema, ts, stamp, limit int64) *event.DecodeError {
 
 // ingestReject rejects an input of a live app that failed its stream's schema or the format's limits.
 func (rt *router) ingestReject(it item) {
-	r := rt.r
 	a := rt.inputApp(it.app, it.stream)
 	if a == nil {
 		return
 	}
-	a.reject(it.stream, rt.raiseStamp(r.cfg.Now()), it.fault)
+	a.reject(it.stream, rt.raiseStamp(it.now), it.fault)
 }
 
 // reject records an input of stream refused for fault, at its arrival stamp, and counts it in the ingest step.
