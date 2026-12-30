@@ -51,6 +51,18 @@ def stored(data: dict[str, bytes]) -> bytes:
     return buf.getvalue()
 
 
+def failing_stamp_write(error: BaseException) -> contextlib.AbstractContextManager:
+    """While open, vulndb_fetch's write of stamp.json raises `error`; its other files are written as ever."""
+    real = vulndb_fetch._write_json
+
+    def write_json(root: str, name: str, value: object) -> None:
+        if name == vulndb_fetch.STAMP:
+            raise error
+        real(root, name, value)
+
+    return mock.patch.object(vulndb_fetch, "_write_json", write_json)
+
+
 class StampWriteFailure(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory(prefix="vulndb-")
@@ -75,14 +87,7 @@ class StampWriteFailure(unittest.TestCase):
         # beside the old stamp would red the row with an integrity fault ("the zip's sha256 is not the stamp's") that
         # the `vulndb` waiver may not silence, until a later fetch succeeded.
         get, _ = serving(GOOD)
-        real = vulndb_fetch._write_json
-
-        def write_json(root: str, name: str, value: object) -> None:
-            if name == vulndb_fetch.STAMP:
-                raise OSError(28, "No space left on device")
-            real(root, name, value)
-
-        with mock.patch.object(vulndb_fetch, "_write_json", write_json), self.assertRaises(vulndb_fetch.FetchError):
+        with failing_stamp_write(OSError(28, "No space left on device")), self.assertRaises(vulndb_fetch.FetchError):
             vulndb_fetch.fetch(self.root, get=get, now=lambda: NOW)
         self.assertEqual((self.read(vulndb_fetch.ZIP), self.read(vulndb_fetch.STAMP)), (OLD_ZIP, OLD_STAMP))
         self.assertIsNotNone(self.read(vulndb_fetch.ERROR), "fetch-error.txt must name the failure")
@@ -196,14 +201,7 @@ class FetchRefusals(unittest.TestCase):
 
     def test_a_stamp_write_that_fails_with_no_earlier_copy_leaves_no_zip(self):
         get, _ = serving(GOOD)
-        real = vulndb_fetch._write_json
-
-        def write_json(root: str, name: str, value: object) -> None:
-            if name == vulndb_fetch.STAMP:
-                raise OSError(28, "No space left on device")
-            real(root, name, value)
-
-        with mock.patch.object(vulndb_fetch, "_write_json", write_json), self.assertRaises(vulndb_fetch.FetchError):
+        with failing_stamp_write(OSError(28, "No space left on device")), self.assertRaises(vulndb_fetch.FetchError):
             vulndb_fetch.fetch(self.root, get=get, now=lambda: NOW)
         self.assertEqual(sorted(os.listdir(self.root)), ["fetch-error.txt"])
         self.assertIn("No space left on device", json.loads(self.read("fetch-error.txt"))["error"])
@@ -221,15 +219,8 @@ class FetchRefusals(unittest.TestCase):
 
     def test_an_interrupt_at_the_stamp_write_restores_the_earlier_zip(self):
         get, _ = serving(GOOD)
-        real = vulndb_fetch._write_json
-
-        def write_json(root: str, name: str, value: object) -> None:
-            if name == vulndb_fetch.STAMP:
-                raise KeyboardInterrupt
-            real(root, name, value)
-
         self.plant_old_copy()
-        with mock.patch.object(vulndb_fetch, "_write_json", write_json), self.assertRaises(KeyboardInterrupt):
+        with failing_stamp_write(KeyboardInterrupt()), self.assertRaises(KeyboardInterrupt):
             vulndb_fetch.fetch(self.root, get=get, now=lambda: NOW)
         self.assertEqual(sorted(os.listdir(self.root)), ["stamp.json", "vulndb.zip"])
         self.assertEqual((self.read("vulndb.zip"), self.read("stamp.json")), (OLD_ZIP, OLD_STAMP))
