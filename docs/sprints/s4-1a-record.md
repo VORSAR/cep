@@ -27,7 +27,25 @@
 
 ## Measured results
 
-*(filled as each acceptance line of [the plan check, §7.1](s4-1-plan-check.md#71-acceptance) is met: lines 9, 10 and 11 are this sprint's)*
+Each acceptance line of [the plan check, §7.1](s4-1-plan-check.md#71-acceptance) that is this sprint's, with its proof on `main`:
+
+| Line | What holds | Proof | PR |
+|---|---|---|---|
+| 9 | a pattern rule without `idle after` on a stream it reads is refused; a plain rule is not | `operands_test.go`'s rows `pattern_without_absence` (red first) and `one_step_pattern`, `testdata/e-idle-001-pattern-no-absence.cep` | #124 |
+| 10 | the writer's move changes no byte and no error; an alert's evidence has its exact text | `internal/event/encode_test.go`, `internal/expr/chain_test.go` | #126, #135 |
+| 11 | the reference gives what the design derives | 20 new checks in `test_semantics.py` for matches in progress, `once` and one-step patterns; three corrections in `executor.py` | #125 |
+| 20 | a stream that only repeats a timestamp, or gets late records, goes quiet | `TestStreamRegistryRecordsThatMoveNoTimeDoNotHoldOffTheQuietFloor`, the reference model, two checks "2.1 · quiet" | #129 |
+| 21 | one live event dated a year ahead is refused; the ten after it are on time; the replay counts the same | `TestARowDatedAYearAheadIsRejectedLiveAndInTheReplay`, `TestOneEventDatedAYearAheadLeavesTheEventsAfterItOnTime` | #128 |
+| 22 | a null test on one element does not cover another of the same stream | `TestNullTestHandlesTheAttributeOfOneElement` | #131 |
+| 23 | the deepest payload the intake accepts gives an alert both readers read | `TestAnAlertHoldingTheDeepestAcceptedEventReadsBack` | #132 |
+| 27 | a quiet stream's own floor is never past real time less the delay; a reply on time cancels | `TestStreamRegistryARecordDatedAheadNeverRunsTheQuietFloorAheadOfRealTime`, `TestRuleClockAReplyCancelsItsTimerDespiteARecordDatedAhead`, a check "2.1 · quiet" | #129 |
+| 28 | a value that can be null inside an absence is refused wherever it can turn the result | `TestNullableOperandInAnAbsenceIsRefused`, `TestNullableYesNoInAnAbsenceIsRefused`, `TestHandledNullInAnAbsenceIsAccepted` | #134 |
+
+The reference has 73 checks, 50 before the sprint.
+
+**Speed.** The event writer, shared now by recordings, sinks and evidence: a small event 80.2 → 83.1 ns (+3.6 %, under rule 13a's 5 %), recording one 158.8 → 158.1 ns, allocations unchanged (medians of 10 alternating runs). The first version of the shared pieces was 7 % slower; `2c4102d56` passes them an event's parts and not the event.
+
+**The combined build** (the seven open branches together, before their merges): `go build` and `go test ./...` exit 0, the 73 checks pass.
 
 ## Scope changes
 
@@ -42,6 +60,16 @@ The blind panel's findings on the design (29 lines, some raised by two reviewers
 
 | # | From | Severity | Finding | Disposition |
 |---|---|---|---|---|
+| A1 | architecture review | should-fix | with both the bound and `idle after` shorter than the step of a source's timestamps, the new quiet rule makes good events late: 20 of 60 in the reviewer's run, none with the clock before the sprint; the texts spoke of "much older" records only | the texts say it, a clock test holds the boundary (#136); whether the rule changes goes to the owner with the open question of decision 11 |
+| A2 | architecture review | later | the fix line of the null errors gives a text as the fallback; for a yes/no it leads to a type error | fixed, in E-NULL-001 to E-NULL-003 (#136) |
+| A3 | architecture review | later | the refusal of an event dated too far ahead, and the nesting limit, are in no architecture document | fixed: ADR-0004 and the walkthrough (#136) |
+| Q1 | break-it | later now, a missed detection from S4.1b on | with the engine's default settings there is no clock tick, so `idle after` does nothing live: a quiet stream's last event waits for ever, and nothing says so | goes to the owner with the clock's questions ([the note](s4-1-clock-ahead.md)), before S4.1b |
+| Q2 | break-it | later | the message for a bare `text_invisibles` in a pattern's `select` names nothing to write instead | fixed (#137) |
+| Q3 | break-it | later | a stream that declares `text_invisibles` optional gets a second, wrong finding inside an absence | fixed (#137) |
+
+**The architecture review** (the combined diff, with a pattern body written in a scratch copy against this sprint's interfaces) found no blocker: the interfaces carry the body the design describes, and 300 random runs, live against replay, gave equal alerts and counters. **The break-it** found no blocker and no should-fix: 25,000 random live runs against a model written from SEMANTICS §2.1, 40,000 absence conditions against their real evaluation with none missed, 30,000 captured events read back, 7,000 programs of plain rules against the engine before the sprint with equal outputs, and 66 planted faults of which 62 were caught; the other four change no result.
+
+**Known, and left as they are:** an optional attribute that is the rule's own partition key is reported inside an absence, although an event without it never reaches the rule. `abs(v) is not null and abs(v) == 1` is refused, since only a test of the attribute itself counts. Both refuse a rule that would be right; neither lets a wrong one through.
 
 ## Done-done
 
@@ -53,21 +81,25 @@ Entry (G0)   ☑ card complete and approved (the plan check; owner, 2026-12-28, 
              ☑ test material exists, or making it is an item ☑ `gate/current-sprint` set, the opening pull request
 Design (G1)  ☑ architecture + the-fool findings resolved ☑ QA testability findings resolved
              ☑ owner decisions recorded ☑ ADRs written for lasting decisions (ADR-0004, ADR-0011 and ADR-0013 annotated)
-Build (G2)   ☐ every lane at T2 ☐ T3 combine-check exit 0 (T4 in CI holds it)
-             ☐ conformance cases for every construct shipped or changed
-             ☐ tests on the real code ☐ every breaker's red test committed
-Review (G3)  ☐ architecture review of the combined diff: no drift
-             ☐ QA break-it run ☐ every finding fixed, forwarded (owner consent for blockers) or rejected with reason
-Verify (G4)  ☐ T4 strict-gate / CI exit 0, run complete ☐ owner's check passed
-             ☐ every acceptance line met by its named proof
-Exit (G5)    ☐ every PR of the plan check's list, ≤ 100 commits each, merged by the owner
-             ☐ main CI green on the merge commit
-             ☐ sprint record + five-line retro ☐ known issues ☐ sprint-plan §Status line
-             ☐ documents reconciled (plan + reasons only) ☐ memory updated
-             ☐ worktrees removed ☐ points and duration recorded
-             ☐ the row closed in gate/sprints.json as in the plan table
+Build (G2)   ☑ every lane at T2 ☑ T3 combine-check exit 0 (T4 in CI holds it: 16 of 16 jobs on every pull request)
+             ☑ conformance cases for every construct shipped or changed — n/a (no pattern runs yet; the refusals are in `internal/validate/testdata`)
+             ☑ tests on the real code ☑ every breaker's red test committed (Q2 and Q3; A1's boundary test)
+Review (G3)  ☑ architecture review of the combined diff: no drift
+             ☑ QA break-it run ☑ every finding fixed, or forwarded to the owner (A1's second half, Q1); no blocker
+Verify (G4)  ☑ T4 strict-gate / CI exit 0, run complete ☐ owner's check: the LAW Δ block of this record's pull request
+             ☑ every acceptance line met by its named proof (the table above)
+Exit (G5)    ☐ every PR of the plan check's list, ≤ 100 commits each, merged by the owner (#121, #123 to #126, #128 to #135; #136, #137 and #138 with the close)
+             ☐ main CI green on the merge commit (the owner reports it)
+             ☑ sprint record + five-line retro ☑ known issues (none) ☑ sprint-plan §Status line
+             ☑ documents reconciled (plan + reasons only) ☑ memory updated
+             ☐ worktrees removed (fourteen are; the last three after the merges) ☑ points and duration recorded (9.25 SP; 2026-12-27 to 2026-12-30)
+             ☑ the row closed in gate/sprints.json as in the plan table
 ```
 
 ## Retro
 
-*(at the close)*
+1. **Worked — small pull requests from the first day.** Fourteen (#122 to #135), eleven of them under 500 added lines.
+2. **Worked — a second, independent review of the design before G1.** It corrected the design's counts, its sentences for the semantics and its part on capacity before any matching code exists.
+3. **Missed — two pull requests never reached `main`.** #122 and #127 were based on other branches, and were merged after those had merged. Their commits came back with #130 and #133.
+4. **Friction — the sprint grew from 5.5 to 9.25 points** by six correctness fixes in the clock, the intake and the validator that the reviews led to. Each was the owner's choice, but none was foreseen at the plan check.
+5. **Change next sprint.** Every pull request is based on `main`, and after each merge `git cherry` must show nothing missing from it.
