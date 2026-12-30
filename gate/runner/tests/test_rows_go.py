@@ -20,7 +20,7 @@ from unittest import mock
 from gate.runner import registry, testorder
 from gate.runner.rows import cpu as cpu_row
 from gate.runner.rows import race as race_row
-from gate.runner.tests import support, support_rows
+from gate.runner.tests import support, support_rows, support_rows_go
 from gate.runner.tests.support_rows_go import LOGGED_GO, RACE_WRAPPER, GoRows, Unit, race_patterns, wrapper
 
 GO_KILL_MARGIN_S = 60  # cmd/go kills a test binary a minute after its -timeout (cmd/go/internal/test, testKillTimeout)
@@ -120,16 +120,7 @@ class Vet(GoRows):
         return self.reason("vet")
 
     def test_the_real_count_equals_the_formula_on_every_shape(self):
-        # Counted by hand: notests 1, intests 1, xtests 2, both 2, onlyx 1 = 7.
-        self.track("notests/a.go", "package notests\n")
-        self.track("intests/a.go", "package intests\n")
-        self.track("intests/a_test.go", "package intests\n")
-        self.track("xtests/a.go", "package xtests\n")
-        self.track("xtests/a_test.go", "package xtests_test\n")
-        self.track("both/a.go", "package both\n")
-        self.track("both/a_test.go", "package both\n")
-        self.track("both/b_test.go", "package both_test\n")
-        self.track("onlyx/a_test.go", "package onlyx_test\n")
+        support_rows_go.track_vet_shapes(self)
         self.assertEqual(self.vet(), "covered 7")
 
     def test_narrowed_to_two_of_three_units_is_red(self):
