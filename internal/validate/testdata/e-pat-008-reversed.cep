@@ -1,0 +1,17 @@
+-- expect: E-PAT-008 (the evidence lists b before a) @ 16:24
+language cep/0.1;
+
+stream S (k string, kind string, ts timestamp)
+  time ts watermark bounded 1 min idle after 1 min;
+
+stream Out (k string, evidence object, ts timestamp);
+
+rule R
+  intent 'An open, then a close on the same key.'
+  partition by k of S ttl 1 hour
+  from every a = S[kind == 'open'] -> b = S[kind == 'close']
+  within 5 min
+  after match skip past last
+  late events drop
+  select a.k, chain(b, a) as evidence
+  insert into Out;

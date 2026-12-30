@@ -41,7 +41,8 @@ func (c *checker) checkExpressions() {
 }
 
 func (c *checker) filter(root *model.Expr, sc *scope, inAbsence bool) {
-	if root.Kind == "" || c.skipExpr[root] || c.foundPreTypingFinding(root, false, false) {
+	if root.Kind == "" || c.skipExpr[root] || c.foundPreTypingFinding(root, false, false) ||
+		c.readsAheadOfTime(root, sc, inAbsence) {
 		return
 	}
 	e, ok := c.build(root, sc)
@@ -54,6 +55,40 @@ func (c *checker) filter(root *model.Expr, sc *scope, inAbsence bool) {
 	}
 	c.nulls(root, sc, inAbsence)
 	c.regex(root)
+}
+
+// readsAheadOfTime is E-PAT-007 for the first name in a pattern's condition that reads a step which may not have
+// happened when the condition is judged; true when it reported. A step's condition is judged on the step's own event,
+// so a later step has none yet. An absence's is judged on every event of its stream from the first step on, wherever
+// the rule writes the absence, so only the first step is certain to have one. Steps are compared by slot, which an
+// absence between two of them does not change. A name no step has is left to build.
+func (c *checker) readsAheadOfTime(root *model.Expr, sc *scope, inAbsence bool) bool {
+	if len(sc.order) == 0 {
+		return false // no step to name
+	}
+	last := sc.bare // the last slot the condition may read
+	if inAbsence {
+		last = sc.captures[sc.order[0]]
+	}
+	var ahead *model.Expr
+	walk(root, func(n *model.Expr) {
+		if slot, ok := sc.captures[n.Qualifier]; ok && slot > last && ahead == nil {
+			ahead = n
+		}
+	})
+	if ahead == nil {
+		return false
+	}
+	if named := ahead.Qualifier; inAbsence {
+		c.report("E-PAT-007", ahead.Pos, `this "and not" condition uses %s, but a %s event can arrive before %s happens: `+
+			"use only %s, or keep the values in a table and check them in the %s step", named, sc.slots[sc.bare].Name, named,
+			sc.order[0], named)
+	} else {
+		own := sc.steps[sc.bare]
+		c.report("E-PAT-007", ahead.Pos, "step %s's condition uses %s, a step that comes after it: use only %s and the "+
+			"steps before it", own, named, own)
+	}
+	return true
 }
 
 // foundPreTypingFinding reports the findings that must precede typing; true when it found one, so Build is skipped. The
