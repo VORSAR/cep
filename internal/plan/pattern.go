@@ -7,7 +7,9 @@ import (
 	"github.com/vorsar/cep/internal/event"
 	"github.com/vorsar/cep/internal/expr"
 	"github.com/vorsar/cep/internal/model"
+	"github.com/vorsar/cep/internal/partition"
 	"github.com/vorsar/cep/internal/pattern"
+	"github.com/vorsar/cep/internal/table"
 )
 
 // patternRule describes a rule with a pattern body. Whatever is wrong with it is an error here, before any shard has a
@@ -28,6 +30,7 @@ func patternRule(app *model.App, p *App, ids map[string]int, r *model.Rule) (Rul
 	if err := pr.key(p.Streams, spec.sources(), &r.Partition); err != nil {
 		return Rule{}, err
 	}
+	pr.NewBody = newPatternBody(spec, r.Name)
 	return pr, nil
 }
 
@@ -137,16 +140,26 @@ func (s *patternSpec) compile() (pattern.Config, *patternBody, error) {
 	if err != nil {
 		return pattern.Config{}, nil, err
 	}
-	b := &patternBody{sel: sel}
 	if err := pattern.Check(cfg); err != nil {
 		return pattern.Config{}, nil, err
 	}
+	b := &patternBody{sel: sel, target: s.output.target, tsIdx: s.output.tsIdx, buf: make([]event.Value, s.output.nattrs)}
+	b.emit = emission{every: s.output.every, stats: &b.stats}
 	return cfg, b, nil
 }
 
-// patternBody is a pattern rule on one shard. It makes no output yet.
-type patternBody struct {
-	sel []proj
+// newPatternBody is the NewBody of rule name: each call compiles spec again, so no two bodies share an expression, a
+// buffer or a program.
+func newPatternBody(spec *patternSpec, name string) func(emit func(event.Event)) partition.Body {
+	return func(emit func(event.Event)) partition.Body {
+		cfg, b, err := spec.compile()
+		if err != nil {
+			panic(fmt.Sprintf("plan: rule %s: a pattern Build accepted failed to compile again: %v", name, err)) //nolint:forbidigo,lll // PERMANENT reason="a pattern Build accepted compiles again the same way; a failure is a programming fault" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S4.1a
+		}
+		b.prog = pattern.New(cfg)
+		b.emit.emit = emit
+		return b
+	}
 }
 
 // patternScope is what a pattern rule's expressions see. Each step and each absence has a slot, numbered from 0 in the
@@ -210,4 +223,125 @@ func (s *patternScope) Bare() (int, bool) { return s.bare, s.bare >= 0 }
 
 func (s *patternScope) Table(name string) (int, event.Type, bool) {
 	return (&scope{app: s.app}).Table(name)
+}
+
+// patternState is what one key holds of a pattern rule: its open matches and the rate limit's mark. The timers it
+// implies are those of the matches.
+type patternState struct {
+	pattern.State
+	anchor Anchor
+}
+
+// Walk yields the parts of the open matches, then the mark once it is set.
+func (s *patternState) Walk(fn func(component, key string, state any)) {
+	s.State.Walk(fn)
+	if s.anchor.Set {
+		fn("anchor", "", s.anchor.At)
+	}
+}
+
+// matchRow is what a select reads: every slot is an event the completed match captured.
+type matchRow struct {
+	caps   []event.Event   // by slot; the program's own, lent for the length of one output
+	tables *table.Snapshot // of the event that completed the match, or of the advance that fired its timer
+}
+
+func (r *matchRow) Value(slot, attr int) event.Value { return r.caps[slot].Values[attr] }
+func (r *matchRow) Invisibles(slot int) bool         { return r.caps[slot].Invisibles }
+func (r *matchRow) Event(slot int) event.Event       { return r.caps[slot] }
+func (r *matchRow) Table(id int) *table.Version      { return r.tables.Table(id) }
+
+// patternBody is a pattern rule on one shard: its program matches, and output makes the event of each match. Between
+// two calls it holds nothing of a key, an event or a match. It hands every discard to the program and so does not embed
+// partition.TimerFree, whose empty OnDiscard would keep matches open after their time.
+type patternBody struct {
+	prog   *pattern.Program
+	sel    []proj
+	target int
+	tsIdx  int // the target's ts attribute, or -1
+	emit   emission
+	buf    []event.Value // the values of the output being made, reused: an emitted output gets its own copy
+	row    matchRow
+	cur    *patternState // the state of the key being handled; nil between calls
+	stats  Stats         // Suppressed and FailedOutputs; the program counts the rest
+}
+
+var (
+	_ partition.Body    = (*patternBody)(nil)
+	_ partition.OpState = (*patternState)(nil)
+	_ Counted           = (*patternBody)(nil)
+)
+
+// Stats are the counts of the outputs and of the matching.
+func (b *patternBody) Stats() Stats { return withMatching(b.stats, b.prog.Stats()) }
+
+// withMatching is outputs with the counts that a program keeps itself put in.
+func withMatching(outputs Stats, matching pattern.Stats) Stats {
+	outputs.Errored = matching.Errored
+	outputs.MatchesHigh = matching.MatchesHigh
+	outputs.MatchesSkipped = matching.MatchesSkipped
+	return outputs
+}
+
+func (b *patternBody) NewState(*partition.Instance) partition.OpState {
+	return &patternState{State: b.prog.NewState()}
+}
+
+// OnEvent hands a released event to the program. The conditions it evaluates, and the outputs of the matches it
+// completes, read their tables as they were when the event was ingested.
+func (b *patternBody) OnEvent(in *partition.Instance, e event.Event) {
+	s := b.hold(in, e.Tables)
+	defer b.release()
+	b.prog.OnEvent(&s.State, in.Clock, e, &b.row, b.output)
+}
+
+// OnTimers hands a group of the key's timers to the program. An output they complete reads tables, which can be newer
+// than those of any event of its match.
+func (b *patternBody) OnTimers(in *partition.Instance, fires []partition.Timer, tables any) {
+	s := b.hold(in, tables)
+	defer b.release()
+	b.prog.OnTimers(&s.State, in.Clock, fires, b.output)
+}
+
+// OnDiscard hands the matches whose time has passed to the program. None of them has an output.
+func (b *patternBody) OnDiscard(in *partition.Instance, refs []uint64) {
+	b.prog.OnDiscard(&in.Op.(*patternState).State, in.Clock, refs)
+}
+
+// OnPurge does nothing: an output already emitted is never taken back.
+func (b *patternBody) OnPurge(*partition.Instance) {}
+
+// hold keeps, for one call of the program, the key's state and the tables its outputs read.
+func (b *patternBody) hold(in *partition.Instance, tables any) *patternState {
+	b.cur = in.Op.(*patternState)
+	b.row.tables, _ = tables.(*table.Snapshot)
+	return b.cur
+}
+
+// release lets go of what hold kept; deferred, so that a panic leaves nothing of one key to the next.
+func (b *patternBody) release() { b.cur, b.row = nil, matchRow{} }
+
+// output makes the event of match m and emits it through the rate limit; it is the program's pattern.Out. The event is
+// dated at the match's end and counts with the limit at that same time, which the rule's clock has passed, and not with
+// how far the match's last event reaches (partition.Instance.Reached), as a plain rule's does. false: a select item
+// could not be evaluated, so the match is lost, and the limit's mark stays where it was. true: the event was made,
+// whether or not the limit held it back.
+func (b *patternBody) output(m pattern.Match) bool {
+	b.row.caps = m.Captures
+	defer b.dropMatch()
+	if err := projectInto(b.sel, &b.row, b.buf); err != nil {
+		b.stats.FailedOutputs++
+		return false
+	}
+	if b.tsIdx >= 0 {
+		b.buf[b.tsIdx] = event.Value{Kind: event.TTimestamp, T: m.End}
+	}
+	b.emit.out(&b.cur.anchor, m.End, event.Event{StreamID: b.target, Ts: m.End, Values: b.buf})
+	return true
+}
+
+// dropMatch lets go of a match's captures and of the values made from them, a failed output's included.
+func (b *patternBody) dropMatch() {
+	b.row.caps = nil
+	clear(b.buf)
 }

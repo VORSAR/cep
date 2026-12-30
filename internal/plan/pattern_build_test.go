@@ -235,6 +235,7 @@ func TestPatternBuild(t *testing.T) {
 		}
 	})
 	t.Run("a rule it accepts", acceptedPattern)
+	t.Run("a configuration for each body", separateConfigurations)
 }
 
 // assertPatternRefused fails unless patternRule refuses app's rule with exactly the text want, and as something this
@@ -322,6 +323,39 @@ func acceptedPattern(t *testing.T) {
 		Steps: []pattern.Step{{Stream: 2, Slot: 0}, {Stream: 0, Slot: 1}, {Stream: 2, Slot: 2}}}, "Steps[1] Steps[2]")
 }
 
+// separateConfigurations: every body has conditions and select expressions compiled for it alone, since an expression may
+// keep memory from one evaluation to the next and each shard has its own body.
+func separateConfigurations(t *testing.T) {
+	t.Parallel()
+	app := checkedPattern(t, readThenSend, "read.n > 1")
+	p, ids := planStreams(t, app)
+	spec, err := newPatternSpec(app, p, ids, &app.Rules[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	one, oneBody, err := spec.compile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, otherBody, err := spec.compile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if &one.Steps[0] == &other.Steps[0] {
+		t.Error("two configurations share their steps")
+	}
+	for i := range one.Steps {
+		if one.Steps[i].Filter == other.Steps[i].Filter {
+			t.Errorf("two configurations share the condition of step %d", i)
+		}
+	}
+	for i := range oneBody.sel {
+		if oneBody.sel[i].e == otherBody.sel[i].e {
+			t.Errorf("two bodies share the expression of select item %d", i)
+		}
+	}
+}
+
 // TestPatternSpecGivesAnAbsenceItsTimeAndItsPlaceInTheWrittenOrder: an absence is no step, and one that stands between
 // two steps takes the slot between theirs, as in the scope their conditions are compiled with.
 func TestPatternSpecGivesAnAbsenceItsTimeAndItsPlaceInTheWrittenOrder(t *testing.T) {
@@ -364,4 +398,25 @@ func assertConfig(t *testing.T, app *model.App, want pattern.Config, filtered st
 	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("the configuration without its conditions is\n%+v\nwant\n%+v", cfg, want)
 	}
+}
+
+// TestPatternBodyOfARecipeThatStopsCompilingPanics: Build has compiled the same recipe before any shard asks for a
+// body, so a failure there is a fault in the engine: it names the rule and never gives a body that matches nothing.
+func TestPatternBodyOfARecipeThatStopsCompilingPanics(t *testing.T) {
+	t.Parallel()
+	app := checkedPattern(t, readThenSend, "read.n > 1")
+	p, ids := planStreams(t, app)
+	spec, err := newPatternSpec(app, p, ids, &app.Rules[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec.within = 0
+	defer func() {
+		const want = "plan: rule SendAfterRead: a pattern Build accepted failed to compile again: pattern: Within is 0 ms, " +
+			"want more than 0"
+		if got := recover(); got != want {
+			t.Errorf("NewBody panicked with %v, want %q", got, want)
+		}
+	}()
+	newPatternBody(spec, "SendAfterRead")(func(event.Event) {})
 }
