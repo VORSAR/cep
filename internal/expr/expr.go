@@ -9,7 +9,7 @@
 //
 // Build reads only the model's expression node (the fenced edge expr → model, ARCHITECTURE §3): names resolve
 // through the planner's Scope, ${param} references are resolved before Build, and tables are handed in by the
-// planner. The text, chain and count nodes are typed here but not executable yet; their Eval reports that.
+// planner. The text and count nodes are typed here but not executable yet; their Eval reports that.
 package expr
 
 import (
@@ -37,7 +37,8 @@ type Row interface {
 	Table(id int) *table.Version
 }
 
-// Expr is one compiled expression.
+// Expr is one compiled expression. It may keep memory from one evaluation to the next (chain does), so it belongs to
+// the one shard it was built for: two goroutines never evaluate it at a time.
 type Expr interface {
 	Eval(row Row) (event.Value, error) // an error is a per-rule event error (SEMANTICS §10)
 	Type() event.Type
@@ -301,15 +302,18 @@ func (b *builder) call(n model.Expr) (Expr, error) {
 
 // chain's arguments are capture names, not values (Appendix F).
 func (b *builder) chain(d *Descriptor, n model.Expr) (Expr, error) {
-	for _, a := range n.Args {
+	entries := make([]chainEntry, len(n.Args))
+	for i, a := range n.Args {
 		if a.Kind != model.ExprAttr || a.Qualifier != "" {
 			return nil, fnErr("chain takes capture names, got %s", a.Kind)
 		}
-		if _, ok := b.scope.Capture(a.Name); !ok {
+		slot, ok := b.scope.Capture(a.Name)
+		if !ok {
 			return nil, placeErrorAt(nameErr("capture", a.Name), a.Pos.Line, a.Pos.Col)
 		}
+		entries[i] = chainEntry{step: a.Name, slot: slot, schema: b.scope.Schema(slot)}
 	}
-	return &later{typ: event.TObject, what: "chain()"}, nil
+	return &chain{entries: entries}, nil
 }
 
 // placeErrorAt places err at line:col.

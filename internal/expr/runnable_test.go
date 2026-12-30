@@ -9,9 +9,9 @@ import (
 	"github.com/vorsar/cep/internal/model"
 )
 
-// TestBuildRunnableRefusesAConstructThisReleaseCannotRun: BuildRunnable refuses, with a *NotRunnableError naming the construct, an expression that holds
-// a node this release cannot evaluate — a text operator, count(), chain() — wherever it sits in the tree;
-// it builds everything else exactly as Build does.
+// TestBuildRunnableRefusesAConstructThisReleaseCannotRun: BuildRunnable refuses, with a *NotRunnableError naming the
+// construct, an expression that holds a node this release cannot evaluate — a text operator, count() — wherever it
+// sits in the tree; it builds everything else, chain() included, exactly as Build does.
 func TestBuildRunnableRefusesAConstructThisReleaseCannotRun(t *testing.T) {
 	textOp := text("has_ci", attrRef("s"), model.TextOperand{Strings: []string{"x"}})
 	refused := []struct {
@@ -23,7 +23,6 @@ func TestBuildRunnableRefusesAConstructThisReleaseCannotRun(t *testing.T) {
 		{"a text operator under `or`", or(textOp, compareExpr("==", attrRef("n"), lit(1))), "a text operator"},
 		{"count", call("count"), "count()"},
 		{"count in arithmetic", arith("+", call("count"), lit(1)), "count()"},
-		{"chain", call("chain", attrRef("read"), attrRef("egress")), "chain()"},
 	}
 	for _, c := range refused {
 		t.Run(c.name, func(t *testing.T) {
@@ -44,6 +43,7 @@ func TestBuildRunnableRefusesAConstructThisReleaseCannotRun(t *testing.T) {
 		compareExpr("==", attrRef("n"), lit(1)),
 		and(compareExpr(">", attrRef("n"), lit(0)), not(isNull(attrRef("s"), false))),
 		call("coalesce", attrRef("s"), lit("x")),
+		call("chain", attrRef("read"), attrRef("egress")),
 	}
 	for _, node := range runnable {
 		if _, err := expr.BuildRunnable(node, testScope); err != nil {
