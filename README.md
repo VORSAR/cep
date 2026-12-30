@@ -157,6 +157,12 @@ approved.
 A restart forgets half-finished sequences: if the read came before it and the
 send comes after it, there is no alert.
 
+One very busy agent can slow down all the others, because each new event of an
+agent is checked against every sequence that agent has open. In a test, one agent
+sent 45,000 reads at once. The engine was busy for about 20 seconds, and alerts
+of other agents were lost, because their events came through too late. A limit
+for this comes before v0.1.0.
+
 The full file is
 [docs/language/examples/01-agent-kill-switch.cep](docs/language/examples/01-agent-kill-switch.cep),
 with four tests in it. To run them:
