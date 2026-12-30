@@ -31,7 +31,7 @@ const patternsRun = false
 // patternNamespaces is every namespace of the registry: a new file of rows adds its own here, and nowhere else.
 func patternNamespaces(t testing.TB) []patternNamespace {
 	t.Helper()
-	return []patternNamespace{planPatternCases(t)}
+	return []patternNamespace{planPatternCases(t), examplePatternCases(t)}
 }
 
 // patternNamespace is one file's rows with what they must add up to, so that no row is dropped, and no expected alert
