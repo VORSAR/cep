@@ -43,9 +43,9 @@ class Harness(support.GateTest):
         # pass sometimes, or it would prove the harness broken rather than the test flaky.
         code, counts, out, _ = self.harness(f"{PLANTS}.plant_order", f"{PLANTS}.plant_hash", f"{PLANTS}.plant_clean")
         order = counts[f"{PLANTS}.plant_order.Order.test_needs_first"]
-        seed = counts[f"{PLANTS}.plant_hash.Hash.test_even"]
+        hash_passes = counts[f"{PLANTS}.plant_hash.Hash.test_even"]
         self.assertTrue(0 < order < 50, order)
-        self.assertTrue(0 < seed < 50, seed)
+        self.assertTrue(0 < hash_passes < 50, hash_passes)
         self.assertEqual(counts[f"{PLANTS}.plant_order.Order.test_first"], 50)
         self.assertEqual(counts[f"{PLANTS}.plant_clean.Clean.test_one"], 50)
         self.assertEqual(counts[f"{PLANTS}.plant_clean.Clean.test_two"], 50)
