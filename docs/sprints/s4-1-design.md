@@ -499,7 +499,7 @@ Today's `plan.row` ignores the slot (`internal/plan/body.go:145`); used for a pa
 1. bind `b.row.caps = m.Captures`, and in one deferred call clear the row's captures and `clear(b.buf)`: on every way out, an error and a panic included, the body holds nothing of the match (as the plain body, `body.go:177-181`);
 2. evaluate each `select` item into `b.buf` (widening ints as the plain body does, `body.go:210-222`). An error → `b.stats.FailedOutputs++`, return **false**. Nothing else has happened: the rate limit's mark is untouched;
 3. when `b.tsIdx >= 0`: `b.buf[b.tsIdx] = event.Value{Kind: event.TTimestamp, T: m.End}`;
-4. pass `event.Event{StreamID: b.target, Ts: m.End, Values: buf}` to `b.emit.out(&b.cur.anchor, …)`, which clones the values it emits (`body.go:236`);
+4. call `b.emit.out(&b.cur.anchor, m.End, event.Event{StreamID: b.target, Ts: m.End, Values: buf})`, which clones the values it emits. Its second argument is the time the rate limit counts with: for a pattern the match's end, which the rule's clock has reached (#141);
 5. return **true**, whether or not the rate limit held the output back. A suppressed output is a completed match: the skip and `once` apply (R1). With `once` this can never spend the one alert on a suppressed output, because a fresh state has no mark and a failed output does not set one.
 
 **Which tables an output reads:** on an event, that event's; at a timer, those carried by the message that moved the clock, which may be newer than any captured event's. A condition has always read its own event's. Stated in the semantics, with `TestPatternSnapshotAtCompletion`. A decision that must not change later (an authorization) is carried in the event, never read from a table at output time.
@@ -512,8 +512,8 @@ type emission struct {
 	emit  func(event.Event)
 	stats *Stats // the owning body's own Stats; set when the body is made, never nil
 }
-// out is today's emitOrSuppress (internal/plan/body.go:228-238), moved without a change.
-func (s *emission) out(a *Anchor, e event.Event)
+// out was emitOrSuppress, moved without a change in #133; at, the time the rate limit counts with, came with #141.
+func (s *emission) out(a *Anchor, at int64, e event.Event)
 ```
 Both body kinds hold one. A second copy of the rule is refused in review. The plain body's benchmark may not lose 5 % (ground rule 13a).
 
