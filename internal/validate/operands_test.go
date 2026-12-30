@@ -104,7 +104,8 @@ func TestEachConditionOperandDecides(t *testing.T) {
 		{name: "is_null_over_a_call_named_like_an_attribute", rules: "stream Q (k string, abs int optional, ts timestamp)" +
 			idleTimeClause + "rule P intent 'x' from Q[abs(abs) is null or abs != 1] select k insert into Out;\n", want: "E-NULL-002"},
 		{name: "text_operator_inside_absence", rules: "rule P intent 'x' partition by k of S, k of R ttl 1 hour from every a = R" +
-			" and not S[note has_ci 'x'] for 1 min" + patternTail + "a.k insert into Out;\n"},
+			" and not S[note has_ci 'x'] for 1 min" + patternTail + "a.k insert into Out;\n", want: "E-NULL-001",
+			msg: "text operator has_ci over the optional attribute note inside an absence"},
 		{name: "not_equal_outside_absence", rules: "rule P intent 'x' from S[note != 'x'] select k insert into Out;\n",
 			want: "E-NULL-002"},
 		{name: "less_outside_absence", rules: "rule P intent 'x' from S[note < 'x'] select k insert into Out;\n"},
