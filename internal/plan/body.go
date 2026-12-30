@@ -51,7 +51,8 @@ func (s *scope) Table(name string) (int, event.Type, bool) {
 	return 0, event.TInvalid, false
 }
 
-// bodySpec is a plain rule's operator chain before compiling: filter, projection, emission.
+// bodySpec is a plain rule's operator chain before compiling: filter, projection, emission. A pattern uses its last two
+// parts and has a scope of its own (patternSpec), so its bodySpec is never compiled as a whole.
 type bodySpec struct {
 	filter model.Expr // Kind "": none
 	sel    []projSpec
