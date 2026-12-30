@@ -241,9 +241,9 @@ class Summary(unittest.TestCase):
         # The registry the summary holds each job's records to: the real pyfloor row alone, so
         # a lint job that records its parity and pyfloor rows recorded every row.
         with open(os.path.join(REPO, "gate", "registry.json"), encoding="utf-8") as f:
-            law = json.load(f)
-        law["rows"] = [row for row in law["rows"] if row["id"] == "pyfloor"]
-        write(os.path.join(self.repo, "gate", "registry.json"), json.dumps(law))
+            registry = json.load(f)
+        registry["rows"] = [row for row in registry["rows"] if row["id"] == "pyfloor"]
+        write(os.path.join(self.repo, "gate", "registry.json"), json.dumps(registry))
         self.artifacts = os.path.join(self.tmp, "artifacts")
         self.candidate = os.path.join(self.tmp, "candidate")
         self.summary = write(os.path.join(self.tmp, "step-summary.md"), "# before\n")
