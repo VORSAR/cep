@@ -823,6 +823,32 @@ func TestPatternSkipsPastTheLastEvent(t *testing.T) {
 	})
 }
 
+// A match that started after the winner's last event stays open, and only `once` drops it too. The clock hands over a
+// key's events in their order, so a match completed by an event never meets a later start: here the test itself hands
+// the program an event of the past, to see that the skip compares the two events.
+func TestPatternSkipEndsAtTheLastEvent(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		cfg  pattern.Config
+		open []string
+	}{
+		{"every", readSend(sameX(1, 0)), []string{"2: r2 -"}},
+		{"once", once(readSend(sameX(1, 0))), nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			k := newMatching(t, c.cfg)
+			for _, a := range []arrival{{readStream, "r1", 0, 1}, {readStream, "r2", 2 * minute, 2}, {sendStream, "s1", minute, 1}} {
+				k.p.OnEvent(&k.s, k.ck, k.event(a), nil, k.out)
+				k.checkState()
+			}
+			k.assertAlerts(alert{"r1 s1", 0, minute})
+			k.assertOpen(3, c.open...)
+		})
+	}
+}
+
 // A match whose output cannot be made is lost alone: the next one that is ready gets its turn on the same event, the
 // others stay open, and the event may still start a match.
 func TestPatternOutputThatCannotBeMade(t *testing.T) {
