@@ -85,18 +85,18 @@ type patternAlert struct {
 type patternCounters struct {
 	ConstructLate, Purged, KeyErrors, Panics int64
 	Suppressed, Errored, OutboxHigh          int64
-	FailedOutputs                            int64 // matches lost because their output could not be made
+	FailedOutputs                            int64 // outputs that were due and could not be made
 	MatchesHigh                              int64 // the most matches one key held open at once
 	MatchesSkipped                           int64 // matches dropped because another match of their key was accepted
 }
 
-// patternCountersOf is the one place where a row's counters are read from the engine's. The runtime does not report
-// FailedOutputs, MatchesHigh and MatchesSkipped, so they stay 0; TestPatternCaseCountersAreTheWholeRuleStats fails as
-// soon as it reports a counter that is not read here.
+// patternCountersOf is the one place where a row's counters are read from the engine's.
+// TestPatternCaseCountersAreTheWholeRuleStats fails when the runtime reports a counter that is not read here.
 func patternCountersOf(rs runtime.RuleStats) patternCounters {
 	return patternCounters{
 		ConstructLate: rs.ConstructLate, Purged: rs.Purged, KeyErrors: rs.KeyErrors, Panics: rs.Panics,
 		Suppressed: rs.Suppressed, Errored: rs.Errored, OutboxHigh: rs.OutboxHigh,
+		FailedOutputs: rs.FailedOutputs, MatchesHigh: rs.MatchesHigh, MatchesSkipped: rs.MatchesSkipped,
 	}
 }
 
@@ -244,7 +244,7 @@ func replayForPatternResult(t testing.TB, program, log string) patternResult {
 }
 
 // patternAlertOf reads an output of a stream with schema s: the time attribute ts, the one object as the evidence, and
-// everything else as the identity.
+// everything else as the identity, a ts that holds no time included.
 func patternAlertOf(t testing.TB, s event.Schema, e event.Event) patternAlert {
 	t.Helper()
 	a := patternAlert{Stream: s.Stream(), At: e.Ts}
@@ -255,7 +255,7 @@ func patternAlertOf(t testing.TB, s event.Schema, e event.Event) patternAlert {
 			t.Fatalf("attribute %s of %v: %v", s.Attr(i).Name, e, err)
 		}
 		switch {
-		case s.Attr(i).Name == "ts":
+		case s.Attr(i).Name == "ts" && v.Kind == event.TTimestamp && !v.Null:
 			a.Stamp = v.T
 		case v.Kind == event.TObject:
 			a.Evidence += string(text)
@@ -273,6 +273,30 @@ func streamLateOf(st runtime.Stats) (late int64) {
 		late += s.Late
 	}
 	return late
+}
+
+// TestPatternAlertWithoutItsTime: an output whose ts is null, or is no timestamp, does not read like the output that
+// has its time there, even when the right number stands in the value.
+func TestPatternAlertWithoutItsTime(t *testing.T) {
+	t.Parallel()
+	p := buildProgram(t, "alert.cep", xpSrc)
+	s := p.Streams[p.Rules[0].Target].Schema
+	alertWith := func(ts event.Value) patternAlert {
+		e := event.Event{StreamID: p.Rules[0].Target, Ts: ldT0, Values: make([]event.Value, s.NumAttrs())}
+		for i := range e.Values {
+			e.Values[i] = event.Value{Kind: s.Attr(i).Type, Null: true}
+			if s.Attr(i).Name == "ts" {
+				e.Values[i] = ts
+			}
+		}
+		return patternAlertOf(t, s, e)
+	}
+	right := alertWith(event.Value{Kind: event.TTimestamp, T: ldT0})
+	for _, wrong := range []event.Value{{Kind: event.TTimestamp, T: ldT0, Null: true}, {Kind: event.TInt, T: ldT0}} {
+		if got := alertWith(wrong); got == right {
+			t.Errorf("ts %+v reads like the time itself: %+v", wrong, got)
+		}
+	}
 }
 
 // TestPatternCases: each row gives its whole result, and each namespace holds the rows it names, as many that alert and
