@@ -567,8 +567,9 @@ def run_pattern_multi(spec: PatternSpec, arrivals, delays: Dict[str, float],
     may carry "arrival" (its intake stamp; default its ts). In live mode an entry
     ("tick", now) is a wall tick from the intake: a stream whose time nothing has moved
     forward for `idle after D` (idle_after) is QUIET, and its floor moves to its own last
-    event time plus the wall time since the event that reached that time arrived, minus d
-    — monotone; a stream with no event yet uses start for both. Only an admitted event
+    event time plus the wall time since the event that reached that time arrived, limited
+    to the tick's own time, minus d — monotone; a stream with no event yet uses start for
+    both. The limit: a source ahead of real time keeps no lead. Only an admitted event
     with a ts over the stream's largest moves its time: a repeated timestamp, or a record
     behind the largest (stream-late or not), leaves the quiet period running.
     delays: {stream_name: d} for every DECLARED input stream (declaration order =
@@ -610,7 +611,8 @@ def run_pattern_multi(spec: PatternSpec, arrivals, delays: Dict[str, float],
             now = item[1]
             for n in names:
                 if n in quiet_after and now - moved_at[n] >= quiet_after[n]:
-                    floor[n] = max(floor[n], last_ts[n] + (now - moved_at[n]) - delays[n])
+                    estimate = min(now, last_ts[n] + (now - moved_at[n]))
+                    floor[n] = max(floor[n], estimate - delays[n])
             wm_c = max(wm_c, min(max(stream_wm[n], floor[n]) for n in names))
             eng.drain(wm_c)
             continue

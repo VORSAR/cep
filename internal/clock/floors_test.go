@@ -1,8 +1,8 @@
 package clock_test
 
 // The stream registry's floors: a stream is quiet once nothing has moved its time forward for idle after, and its
-// contribution then runs from its own last event time at wall speed; a stream never seen runs from the deployment's
-// start; contributions only rise; EndOfInput raises everything to +∞.
+// contribution then runs from its own last event time at wall speed, never ahead of real time; a stream never seen runs
+// from the deployment's start; contributions only rise; EndOfInput raises everything to +∞.
 
 import (
 	"slices"
@@ -248,6 +248,205 @@ func TestStreamRegistryQuietStartsExactlyAtIdleAfter(t *testing.T) {
 			t.Parallel()
 			runQuietSteps(t, tc.steps)
 		})
+	}
+}
+
+// quietFloor is the quiet floor of a registry's one stream, as its walk shows it.
+func quietFloor(reg *clock.StreamRegistry) int64 {
+	var floor int64
+	reg.Walk(func(_, _ string, state any) { floor = state.(clock.StreamState).Floor })
+	return floor
+}
+
+// One record dated 10 min ahead of its arrival, among good ones every 10 s. It takes the stream's time to 11:00 at wall
+// 1:00, so no good record moves that time before 11:10 and the stream is quiet from 2:00 on. Its quiet floor never
+// passes the tick's own time minus d, so the contribution waits at the record's admission watermark, 11:00 − 2:00 =
+// 9:00, until real time minus d reaches it. The good records lost are those of the 8 min before 9:00.
+func TestStreamRegistryARecordDatedAheadNeverRunsTheQuietFloorAheadOfRealTime(t *testing.T) {
+	t.Parallel()
+	const delay = 2 * minute
+	reg := clock.NewStreamRegistry([]clock.StreamSpec{{Name: "S", Delay: delay, IdleAfter: 1 * minute}}, 0)
+	prev := negInf
+	var lost, wantLost []int64
+	for wall := int64(0); wall <= 25*minute; wall += 10 * second {
+		ts := wall
+		if wall == 1*minute {
+			ts = 11 * minute
+		}
+		if late, _ := reg.ObserveEvent(0, ts, wall); late || ts < reg.Contribution(0) {
+			lost = append(lost, wall)
+		}
+		if wall > 1*minute && wall < 9*minute {
+			wantLost = append(wantLost, wall)
+		}
+		reg.ObserveTick(wall, nil)
+		if got := quietFloor(reg); got > wall-delay {
+			t.Fatalf("tick %d: quiet floor %d, want at most the tick's time minus d, %d", wall, got, wall-delay)
+		}
+		want := wall - delay
+		if wall >= 1*minute {
+			want = max(want, 9*minute)
+		}
+		got := reg.Contribution(0)
+		if got < prev {
+			t.Fatalf("tick %d: the contribution fell %d → %d", wall, prev, got)
+		}
+		if got != want {
+			t.Fatalf("tick %d: contribution %d, want %d", wall, got, want)
+		}
+		prev = got
+	}
+	if !slices.Equal(lost, wantLost) {
+		t.Errorf("good records lost at %v, want %v", lost, wantLost)
+	}
+}
+
+// contributionsEvery5s runs one stream (d 2 min, idle after 1 min, start = wall 0) for 10 min: every 5 s the record
+// that arrives then, if stamp gives one, and a tick behind it. It returns the contribution after each tick, by its wall
+// time.
+func contributionsEvery5s(stamp func(wall int64) (ts int64, arrives bool)) map[int64]int64 {
+	reg := clock.NewStreamRegistry([]clock.StreamSpec{{Name: "S", Delay: 2 * minute, IdleAfter: 1 * minute}}, 0)
+	got := map[int64]int64{}
+	for wall := int64(0); wall <= 10*minute; wall += 5 * second {
+		if ts, arrives := stamp(wall); arrives {
+			reg.ObserveEvent(0, ts, wall)
+		}
+		reg.ObserveTick(wall, nil)
+		got[wall] = reg.Contribution(0)
+	}
+	return got
+}
+
+// A source whose records arrive 30 s after their time keeps that lag once it falls silent: its floor stays 30 s behind
+// the tick's time minus d, never at it.
+func TestStreamRegistryALaggingSourceKeepsItsLagOnceQuiet(t *testing.T) {
+	t.Parallel()
+	got := contributionsEvery5s(func(wall int64) (int64, bool) {
+		return wall - 30*second, wall <= 1*minute && wall%(10*second) == 0
+	})
+	for wall := int64(0); wall <= 10*minute; wall += 5 * second {
+		var want int64
+		switch {
+		case wall < 1*minute: // the newest record's admission watermark: a record every 10 s, 30 s old
+			want = wall - wall%(10*second) - 30*second - 2*minute
+		case wall < 2*minute: // the last record, 0:30 at 1:00, and not quiet: 0:30 − 2:00
+			want = -90 * second
+		default: // quiet: 0:30 + (wall − 1:00) − 2:00
+			want = wall - 150*second
+		}
+		if got[wall] != want {
+			t.Errorf("tick %d: contribution %d, want %d", wall, got[wall], want)
+		}
+	}
+}
+
+// A source stuck on one timestamp, repeated every 50 s, passes a deadline at 5:00 at the first tick strictly past
+// d + 5:00 = 7:00.
+func TestStreamRegistryAStuckSourcePassesADeadlineAtDelayPastIt(t *testing.T) {
+	t.Parallel()
+	got := contributionsEvery5s(func(wall int64) (int64, bool) { return 0, wall%(50*second) == 0 })
+	for wall := int64(0); wall <= 10*minute; wall += 5 * second {
+		if passed := got[wall] > 5*minute; passed != (wall > 7*minute) {
+			t.Errorf("tick %d: contribution %d, past 5:00 is %v, want %v", wall, got[wall], passed, !passed)
+		}
+	}
+}
+
+// delivery is one item the walk delivered and the wall time it was delivered at.
+type delivery struct {
+	wall int64
+	item item
+}
+
+const replySeq = 9 // the seq of the event that answers awaitReply's request
+
+// awaitReply runs one rule over one stream (d 2 min, idle after 1 min, start = wall 0) for 10 min. A request of time 0
+// arrives at wall 0; its release starts a timer due at 5:00, which the reply's release cancels. Every 5 s the event that
+// arrives then, if there is one, and a tick behind it. It returns what the walk delivered, and the events the rule
+// refused as late; the clock ends past the timer's due, so a timer that did not fire was cancelled.
+func awaitReply(t *testing.T, arrivals map[int64]event.Event) (delivered []delivery, refused []evKey) {
+	t.Helper()
+	w := newWorld(t, false, []clock.StreamSpec{{Name: "S", Delay: 2 * minute, IdleAfter: 1 * minute}}, 0, 0)
+	k := w.rc.NewInstance()
+	w.rec.onEvent = func(in *clock.Instance, e event.Event) {
+		switch e.Seq {
+		case 1:
+			in.Schedule(5*minute, clock.Completion, 1)
+		case replySeq:
+			in.Cancel(clock.Completion, 1)
+		}
+	}
+	w.arrive(k, ev(0, 0, 1), 0)
+	for wall := int64(0); wall <= 10*minute; wall += 5 * second {
+		var got []item
+		if e, arrives := arrivals[wall]; arrives {
+			streamLate, constructLate, released := w.arrive(k, e, wall)
+			if streamLate {
+				t.Fatalf("wall %d: %+v is stream-late, want admitted", wall, evKeyOf(e))
+			}
+			if constructLate {
+				refused = append(refused, evKeyOf(e))
+			}
+			got = released
+		}
+		for _, it := range append(got, w.tick(wall)...) {
+			delivered = append(delivered, delivery{wall, it})
+		}
+	}
+	if w.rc.Clock() <= 5*minute {
+		t.Fatalf("the clock ended at %d, want it past the timer's due", w.rc.Clock())
+	}
+	return delivered, refused
+}
+
+// A reply that arrives on time cancels its request's timer, whether or not a record dated 3 min ahead of its arrival
+// came before it. That record alone moves the stream's time (to 3:10, at wall 0:10), and the quiet floor stays at the
+// tick's time minus d: 1:55 when the reply of 4:00 arrives at 4:00. The reply starts a new quiet period; from 5:00 on
+// the floor is 4:00 + (wall − 4:00) − 2:00.
+func TestRuleClockAReplyCancelsItsTimerDespiteARecordDatedAhead(t *testing.T) {
+	t.Parallel()
+	reply := ev(0, 4*minute, replySeq)
+	for _, tc := range []struct {
+		name     string
+		arrivals map[int64]event.Event
+		want     []delivery
+	}{
+		{"no record dated ahead", map[int64]event.Event{4 * minute: reply}, []delivery{
+			{125 * second, released(0, 0, 0, 1)},               // quiet from 1:00: 2:05 − 2:00 is past 0
+			{365 * second, released(0, 0, 4*minute, replySeq)}, // 6:05 − 2:00 is past 4:00
+		}},
+		{"a record dated ahead", map[int64]event.Event{10 * second: ev(0, 190*second, 2), 4 * minute: reply}, []delivery{
+			{10 * second, released(0, 0, 0, 1)},           // the record's admission watermark, 3:10 − 2:00
+			{315 * second, released(0, 0, 190*second, 2)}, // 5:15 − 2:00 is past 3:10
+			{365 * second, released(0, 0, 4*minute, replySeq)},
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, refused := awaitReply(t, tc.arrivals)
+			if len(refused) != 0 {
+				t.Errorf("late for the rule: %+v, want none", refused)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("delivered %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+// The timer of a source that runs 30 s ahead of real time and falls silent fires at the first tick strictly past
+// d + 5:00, as it does for a source on time: the lead brings it forward by nothing.
+func TestRuleClockASilentSourceAheadOfRealTimeFiresNoEarlier(t *testing.T) {
+	t.Parallel()
+	// 1:30 arrives at 1:00; quiet from 2:00, the floor is the tick's time − 2:00
+	got, refused := awaitReply(t, map[int64]event.Event{1 * minute: ev(0, 90*second, 2)})
+	want := []delivery{
+		{125 * second, released(0, 0, 0, 1)},
+		{215 * second, released(0, 0, 90*second, 2)},
+		{425 * second, fired(0, 5*minute, clock.Completion, 1)}, // 7:05, not 6:35
+	}
+	if len(refused) != 0 || !slices.Equal(got, want) {
+		t.Errorf("delivered %+v, late for the rule %+v; want %+v and none", got, refused, want)
 	}
 }
 
