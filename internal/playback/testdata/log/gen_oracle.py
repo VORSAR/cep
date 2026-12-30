@@ -1,13 +1,21 @@
 """Writes the oracle fixtures that internal/playback/oracle_test.go compares the engine against.
 
 Run from anywhere with the pinned interpreter: python3.15 -I -B -X utf8 gen_oracle.py
-It imports docs/language/checks/executor.py by path (playback mode: an instant is finalized only once the watermark
+It loads docs/language/checks/executor.py by path (playback mode: an instant is finalized only once the watermark
 is past it) and writes, next to itself:
 
 - oracle1.jsonl + oracle1.want.json: a fixed-seed corpus over three streams through run_pattern_multi with a spec
   that opens no partials (its one step matches no event type). Want: the stream-late and construct-late lines.
 - oracle2.jsonl + oracle2.want.json: the pattern `A, not X for D` (X never occurs) over streams A and B (B is
   filler). Want: the lateness lines and every completion as (line of the walk that emitted it, key, due).
+- oracle3.jsonl + oracle3.want.json: `a -> b -> c` on one stream; oracle4.jsonl + oracle4.want.json: `a -> b` over two
+  streams with different delays. Want: the lateness lines and, under "every" and "once", the matches in the order they
+  fired, each with its key, the times of its first and last event and the lines it caught; and how the started matches
+  ended: fired, skipped, expired, or open when their key was purged (purged_open; purged counts the keys).
+
+Before it writes anything it proves the two sequence logs: small logs whose results are derived by hand, a minimum for
+each kind of ending, and the reference with one mistake planted at a time, each of which must change some match. A log
+that fails stays unwritten; the message names what it misses.
 
 Lines are 1-based file lines: the oracle's arrival index i is line i + 1 (one record per line, no blank lines);
 the end of input is line len(log) + 1. Comparisons use lines, never Seq: the oracle numbers only buffered events.
@@ -18,12 +26,12 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
-import importlib.util
 import json
 import math
 import pathlib
 import random
 import sys
+import types
 
 HERE = pathlib.Path(__file__).resolve().parent
 EXECUTOR = HERE.parents[3] / "docs" / "language" / "checks" / "executor.py"
@@ -31,11 +39,17 @@ EXECUTOR = HERE.parents[3] / "docs" / "language" / "checks" / "executor.py"
 T0 = int(datetime.datetime(2026, 1, 1, 10, 0, 0, tzinfo=datetime.UTC).timestamp() * 1000)
 
 
-def load_executor(name: str = "cep_oracle_executor"):
-    spec = importlib.util.spec_from_file_location(name, EXECUTOR)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = mod  # its dataclasses look the module up by name
-    spec.loader.exec_module(mod)
+def load_executor(name: str = "cep_oracle_executor", replacements=()):
+    """The reference as a module of its own, each (old, new) replaced in its text. A text that is not there exactly
+    once is an error: the replacement would plant nothing, or more than it says."""
+    source = EXECUTOR.read_text(encoding="utf-8")
+    for old, new in replacements:
+        found = source.count(old)
+        assert found == 1, f"{name}: {found} places in {EXECUTOR.name} read {old!r}, want exactly one"
+        source = source.replace(old, new)
+    mod = types.ModuleType(name)
+    sys.modules[name] = mod  # its dataclasses look the module up by name
+    exec(compile(source, str(EXECUTOR), "exec", dont_inherit=True), mod.__dict__)
     return mod
 
 
@@ -143,10 +157,45 @@ TWO_STREAMS = SequenceRule(
     delays={"B": 3000, "A": 1000},
     steps=[X.Step("a", "A"), X.Step("b", "B", same_value_as_first)],
 )
-SEQUENCE_WITHIN = 6000
+SEQUENCE_WITHIN_MS = 6000
 # Equal to `within`, so that a quiet key is purged, and lives again, several times in one log.
-SEQUENCE_TTL = 6000
-DATE_GRID = 500
+SEQUENCE_TTL_MS = 6000
+DATE_GRID_MS = 500
+
+LIMIT_CHECK = 'if ev["ts"] - p.first_ts > spec.within:'
+LIMIT_TIMER = "items.append((p.first_ts + self.spec.within, 1,"
+AFTER_THE_WINNER = "if q.first_ord > p.last_pos_ord]"
+INSTANT_ORDER = 'eng.buffer.append((ev["ts"], (decl[name], stream_seq[name]), ev))'
+# Mistakes an engine could make in a sequence, each as the replacements that plant it in the reference's text. The
+# generated logs are good only if every one of them changes some match. When a new log misses one, the log is wrong.
+FAULTS = {
+    "`within` excludes its end": [(LIMIT_CHECK, 'if ev["ts"] - p.first_ts >= spec.within:')],
+    "`within` is 1 ms too long": [
+        (LIMIT_CHECK, 'if ev["ts"] - p.first_ts > spec.within + 1:'),
+        (LIMIT_TIMER, "items.append((p.first_ts + self.spec.within + 1, 1,"),
+    ],
+    "`within` counts from the last capture": [
+        (LIMIT_CHECK, 'if ev["ts"] - p.last_pos_ts > spec.within:'),
+        (LIMIT_TIMER, "items.append((p.last_pos_ts + self.spec.within, 1,"),
+    ],
+    "the ttl ends 1 ms early": [
+        ("items.append((self.last_act[k] + self.spec.ttl, 1,", "items.append((self.last_act[k] + self.spec.ttl - 1, 1,")
+    ],
+    "at one instant, the last declared stream goes first": [
+        (INSTANT_ORDER, 'eng.buffer.append((ev["ts"], (-decl[name], stream_seq[name]), ev))')
+    ],
+    "at one instant, the order of arrival counts": [(INSTANT_ORDER, 'eng.buffer.append((ev["ts"], (0, i), ev))')],
+    "at one instant, a stream's last event goes first": [
+        (INSTANT_ORDER, 'eng.buffer.append((ev["ts"], (decl[name], -stream_seq[name]), ev))')
+    ],
+    "the latest start wins": [
+        ("completed.sort(key=lambda q: (q.first_ts, q.seq))", "completed.sort(key=lambda q: (-q.first_ts, -q.seq))")
+    ],
+    "the skip drops only the winner": [(AFTER_THE_WINNER, "if q is not p]")],
+    "the skip stops at the winner's start": [(AFTER_THE_WINNER, "if q.first_ord > p.first_ord]")],
+    "an event that completes a match also starts one": [("consumed = True", "consumed = False")],
+    "a construct-late event is processed": [('if ev["ts"] < wm_c:   # 2.1 construct-late', "if False:   #")],
+}
 
 
 def count_outcomes(reference):
@@ -198,7 +247,7 @@ def run_sequence(reference, rule: SequenceRule, events, every: bool):
     """The rule over the log, with `every` or with `once`: its matches and counts, the stream-late and the
     construct-late lines. Every match the rule started must have ended in one of the counted ways."""
     spec = X.PatternSpec(
-        steps=rule.steps, within=SEQUENCE_WITHIN, key=lambda ev: ev["k"], for_each=every, ttl=SEQUENCE_TTL
+        steps=rule.steps, within=SEQUENCE_WITHIN_MS, key=lambda ev: ev["k"], for_each=every, ttl=SEQUENCE_TTL_MS
     )
     matches, sl, cl = reference.run_pattern_multi(spec, sequence_arrivals_of(events), rule.delays, mode="playback")
     engine = reference._PatternEngine.newest
@@ -220,7 +269,7 @@ def run_sequence(reference, rule: SequenceRule, events, every: bool):
 
 def check_sequences_by_hand():
     """One small log per rule, its matches and counts derived by hand from SEMANTICS §2.1, §2.2, §6.3, §6.5 and §9.
-    One key; seconds after 10:00; L1 is the first line; "a match of L1" is the one L1 starts.
+    One key; seconds after 10:00; L1 is the first line; L1's match is the one L1 starts.
 
     THREE_STEPS, delay 2 s.
     L1 x@0, L2 x@1, L3 y@3, L4 x@2: L4 is 1 s behind L3, inside the delay, and goes before it. L2 is b of L1's match,
@@ -331,19 +380,19 @@ def sequence_corpus(seed: int, streams, n: int, keys: str):
         cursor += rng.randint(0, 1500)
         behind = rng.randint(0, 10000) if rng.random() < 0.15 else rng.randint(0, 1500)
         stream = rng.choice(streams)
-        ts = (cursor - behind) // DATE_GRID * DATE_GRID + (1 if rng.random() < 1 / 7 else 0)
+        ts = (cursor - behind) // DATE_GRID_MS * DATE_GRID_MS + (1 if rng.random() < 1 / 7 else 0)
         out.append((stream, ts, rng.choice(keys), rng.choice("xy")))
     return out
 
 
-def thin_and_delay(events, stream: str, other: str, by: int):
-    """Every second event of `stream` becomes one of `other`; the rest are dated `by` ms earlier."""
+def thin_and_delay(events, stream: str, other: str, by_ms: int):
+    """Every second event of `stream` becomes one of `other`; the rest are dated `by_ms` earlier."""
     out = []
     seen = 0
     for s, ts, k, v in events:
         if s == stream:
             seen += 1
-            s, ts = (s, ts - by) if seen % 2 == 0 else (other, ts)
+            s, ts = (s, ts - by_ms) if seen % 2 == 0 else (other, ts)
         out.append((s, ts, k, v))
     return out
 
@@ -353,9 +402,33 @@ def numbered(events):
     return [(*e, i + 1) for i, e in enumerate(events)]
 
 
+def matches_by_key(run):
+    """What a comparison with an engine sees: each key's matches in order, with their times and the lines they caught.
+    The order between keys, and the counts, are left out."""
+    out = {}
+    for m in run["matches"]:
+        out.setdefault(m["key"], []).append((m["start"], m["end"], m["lines"]))
+    return out
+
+
+def runs_that_catch_each_fault(fixtures, rules):
+    """For each planted fault, the runs in which it changes a match."""
+    caught = {}
+    for fault, replacements in FAULTS.items():
+        faulty = count_outcomes(load_executor(f"cep_oracle_executor: {fault}", replacements))
+        caught[fault] = [
+            f"{name} {mode}"
+            for (name, events, want), rule in zip(fixtures, rules, strict=True)
+            for mode in ("every", "once")
+            if matches_by_key(run_sequence(faulty, rule, events, every=mode == "every")[0])
+            != matches_by_key(want[mode])
+        ]
+    return caught
+
+
 def sequence_fixtures():
     """The generated sequence logs and what the reference gives for them, as (name, events, want), once the logs have
-    shown that they hold what they are for."""
+    shown that they hold what they are for; and the runs that catch each planted fault."""
     seed3, seed4 = 20261300, 20261230
     ev3 = numbered(sequence_corpus(seed3, ["A"], 400, "ab"))
     ev4 = numbered(thin_and_delay(sequence_corpus(seed4, ["A", "B"], 600, "abc"), "B", "A", 1500))
@@ -369,7 +442,7 @@ def sequence_fixtures():
         for mode, run in (("every", every), ("once", once)):
             for count in ("fired", "skipped", "expired"):
                 assert run[count] > 0, f"{name} {mode}: no match {count}"
-        exact = sum(m["end"] - m["start"] == SEQUENCE_WITHIN for m in every["matches"])
+        exact = sum(m["end"] - m["start"] == SEQUENCE_WITHIN_MS for m in every["matches"])
         assert exact > 0, f"{name}: no match ends exactly at `within`"
         # One input is never construct-late in playback: its own clock is the rule's.
         assert (len(cl) > 0) == (len(rule.delays) > 1), f"{name}: {len(cl)} construct-late"
@@ -377,15 +450,19 @@ def sequence_fixtures():
             "seed": seed,
             "streams": [{"name": k, "delay": v} for k, v in rule.delays.items()],
             "events": len(events),
-            "within": SEQUENCE_WITHIN,
-            "ttl": SEQUENCE_TTL,
+            "within": SEQUENCE_WITHIN_MS,
+            "ttl": SEQUENCE_TTL_MS,
             "stream_late": sl,
             "construct_late": cl,
             "every": every,
             "once": once,
         }
         out.append((name, events, want))
-    return out
+
+    caught = runs_that_catch_each_fault(out, [rule for _, _, rule, _ in logs])
+    missed = [fault for fault, runs in caught.items() if not runs]
+    assert not missed, f"the logs cannot tell the reference from one in which {'; or '.join(missed)}"
+    return out, caught
 
 
 def write(name: str, events, want: dict):
@@ -396,7 +473,7 @@ def write(name: str, events, want: dict):
 def main():
     check_tiny_by_hand()
     check_sequences_by_hand()
-    sequences = sequence_fixtures()  # proven before anything is written
+    sequences, caught = sequence_fixtures()  # proven before anything is written
 
     seed1, delays1 = 20261105, {"A": 2000, "B": 0, "C": 5000}
     ev1 = corpus(seed1, list(delays1), 300, "abcd", 0.2, 12000)
@@ -441,6 +518,8 @@ def main():
         for mode in ("every", "once"):
             counts = ", ".join(f"{v} {k}" for k, v in want[mode].items() if k != "matches")
             print(f"{name} {mode}: {len(events)} events, {len(want['construct_late'])} construct-late, {counts}")
+    for fault, runs in caught.items():
+        print(f"caught by {', '.join(runs)}: {fault}")
 
 
 if __name__ == "__main__":
