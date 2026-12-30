@@ -458,7 +458,7 @@ PLANTED = {e["id"]: e for e in (PLANTED_XEXP, PLANTED_OOO, PLANTED_MUT)}
 BINARY = frozenset({"stdlib"})  # the binary scan's pseudo-modules
 
 
-def both_pseudo(entry_id: str) -> dict:
+def stdlib_and_toolchain_entry(entry_id: str) -> dict:
     return db_entry(
         entry_id,
         ("stdlib", semver({"introduced": "0"}, {"fixed": "1.27.5"})),
@@ -476,12 +476,14 @@ class PseudoModules(unittest.TestCase):
         self.assertEqual(vulndb.findings({}, frozenset(), "go1.27.0", [e], pseudo=BINARY), ([], []))
 
     def test_the_engine_scan_still_judges_toolchain(self):
-        got, faults = vulndb.findings({}, frozenset(), "go1.27.4", [both_pseudo("GO-2099-0102")])
+        got, faults = vulndb.findings({}, frozenset(), "go1.27.4", [stdlib_and_toolchain_entry("GO-2099-0102")])
         self.assertEqual(faults, [])
         self.assertEqual([(f.module, f.version) for f in got], [("stdlib", "go1.27.4"), ("toolchain", "go1.27.4")])
 
     def test_a_binary_scan_judges_stdlib(self):
-        got, faults = vulndb.findings({}, frozenset(), "go1.27.0", [both_pseudo("GO-2099-0103")], pseudo=BINARY)
+        got, faults = vulndb.findings(
+            {}, frozenset(), "go1.27.0", [stdlib_and_toolchain_entry("GO-2099-0103")], pseudo=BINARY
+        )
         self.assertEqual(faults, [])
         self.assertEqual(got, [vulndb.Finding("GO-2099-0103", "stdlib", "go1.27.0", "1.27.5", True)])
 
