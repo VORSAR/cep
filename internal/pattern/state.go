@@ -10,14 +10,25 @@ import (
 
 // State is what one key holds of the rule. Program.NewState makes it: the zero State is not one.
 type State struct {
-	p    *Program   // the program that made it
-	live []*partial // the open matches in the order they started, which is also the order of their start numbers
-	next uint64     // the start number of the next match; the first is 1, and none is given twice
-	done bool       // a match of a `once` rule was accepted: the key starts and completes no other
+	p     *Program   // the program that made it
+	live  []*partial // the open matches from head on, read through open; the places before head are nil
+	head  int        // the place of the oldest open match
+	marks int        // how many open matches are marked; 0 when a call has returned
+	next  uint64     // the start number of the next match; the first is 1, and none is given twice
+	done  bool       // a match of a `once` rule was accepted: the key starts and completes no other
 }
 
 // NewState is the state of a key that has seen no event.
 func (p *Program) NewState() State { return State{p: p, next: 1} }
+
+// open are the open matches in the order they started, which is also the order of their start numbers.
+func (s *State) open() []*partial { return s.live[s.head:] }
+
+// mark has the call release m, an open match that is not marked yet, before it returns.
+func (s *State) mark(m *partial) {
+	m.marked = true
+	s.marks++
+}
 
 // partial is one open match of a key: some of its steps have their event, and it waits for the next one. While it is
 // open the key's clock holds one timer for it, the Discard at its limit, under its start number.
@@ -80,7 +91,7 @@ type PartialState struct {
 // start number in decimal, a PartialState); ("spawn", "", the next start number), always; ("once", "", true) when a
 // match of a `once` rule was accepted. fn copies what it keeps.
 func (s *State) Walk(fn func(component, key string, state any)) {
-	for _, m := range s.live {
+	for _, m := range s.open() {
 		fn("partial", strconv.FormatUint(m.spawn, 10), PartialState{
 			Spawn: m.spawn, Start: m.anchor, Last: m.last, Next: m.nextStep, Captures: m.caps,
 		})
@@ -93,7 +104,7 @@ func (s *State) Walk(fn func(component, key string, state any)) {
 
 // Timers appends every timer the key's state implies (partition.OpState): the Discard of each open match.
 func (s *State) Timers(dst []clock.Timer) []clock.Timer {
-	for _, m := range s.live {
+	for _, m := range s.open() {
 		dst = append(dst, clock.Timer{Due: s.p.limit(m), Kind: clock.Discard, Ref: m.spawn})
 	}
 	return dst
