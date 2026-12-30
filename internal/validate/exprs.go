@@ -10,8 +10,8 @@ import (
 )
 
 // checkExpressions is phase 6: every filter and select item is typed by expr (E-TYPE-001, E-FN-001, E-NAME-001) after
-// the checks that must come first (E-TBL-001, a callable's placement); then the null lints, the regex pre-scan and
-// the select binding.
+// the checks that must come first (E-TBL-001, a callable's placement, the steps a condition or a chain names); then the
+// null lints, the regex pre-scan and the select binding.
 func (c *checker) checkExpressions() {
 	for _, r := range c.rules() {
 		if c.poisoned[r] {
