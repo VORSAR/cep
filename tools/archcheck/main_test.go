@@ -151,12 +151,11 @@ func TestImportRulesAllowOnlyTheListedImports(t *testing.T) {
 		}
 		wantOne(t, checkSource(t, "internal/parser/x_test.go", "package parser_test\n"+goleak), "third-party")
 	})
-	t.Run("expr's tests may also build tables, its production code may not", func(t *testing.T) {
-		// A test_fences entry: test files only, these identifiers only.
+	t.Run("expr's tests may also build tables", func(t *testing.T) {
+		// A test_fences entry: test files only (TestExprTableFence has the production code), these identifiers only.
 		imp := "import \"" + modulePrefix + "internal/table\"\n"
 		build := "func f() (*table.Table, error) { return table.New(\"T\", nil, nil) }\n"
 		wantNone(t, checkSource(t, "internal/expr/x_test.go", "package expr_test\n"+imp+build))
-		wantOne(t, checkSource(t, "internal/expr/x.go", "package expr\n"+imp+"var _ = table.New\nvar _ *table.Version\n"), "fence: internal/expr may use table.Version")
 		wantOne(t, checkSource(t, "internal/expr/x_test.go", "package expr_test\n"+imp+"var _ = table.Walk\n"), "fence: internal/expr may use table.Version")
 		model := "import \"" + modulePrefix + "internal/model\"\nvar _ = model.Param{}\n"
 		wantOne(t, checkSource(t, "internal/expr/x_test.go", "package expr_test\n"+model), "fence: internal/expr may use model.Expr")
@@ -399,8 +398,8 @@ func TestExprTableFence(t *testing.T) {
 	t.Run("table.Version is allowed", func(t *testing.T) {
 		wantNone(t, checkSource(t, "internal/expr/x.go", "package expr\n"+imp+"func f(v *table.Version) int { return v.Len() }\n"))
 	})
-	t.Run("table.New is red", func(t *testing.T) {
-		wantOne(t, checkSource(t, "internal/expr/x.go", "package expr\n"+imp+"func f() { _, _ = table.New(\"T\", nil, nil) }\n"), "fence: internal/expr may use table.Version")
+	t.Run("table.New is red, also beside an allowed table.Version", func(t *testing.T) {
+		wantOne(t, checkSource(t, "internal/expr/x.go", "package expr\n"+imp+"func f(_ *table.Version) { _, _ = table.New(\"T\", nil, nil) }\n"), "fence: internal/expr may use table.Version")
 	})
 	t.Run("table.Table is red", func(t *testing.T) {
 		wantOne(t, checkSource(t, "internal/expr/x.go", "package expr\n"+imp+"func f(t *table.Table) error { return t.Upsert(nil) }\n"), "fence: internal/expr may use table.Version")
