@@ -90,20 +90,6 @@ func TestSameValueIsTheExpectEquality(t *testing.T) {
 func TestFirstDivergenceNamesAnotherOrderOnlyWhenEachThenRecordHasItsOwnOutput(t *testing.T) {
 	t.Parallel()
 	target := mustSchema(t, "O", event.ArrivalTime, event.Attr{Name: "v", Type: event.TInt})
-	evs := func(vs ...int64) []event.Event {
-		out := make([]event.Event, len(vs))
-		for i, v := range vs {
-			out[i] = event.Event{Values: []event.Value{intValue(v)}}
-		}
-		return out
-	}
-	then := func(vs ...int64) []plan.ThenRecord {
-		out := make([]plan.ThenRecord, len(vs))
-		for j, v := range vs {
-			out[j] = plan.ThenRecord{Line: 50 + j, Col: 2, Attrs: []int{0}, Values: []event.Value{intValue(v)}}
-		}
-		return out
-	}
 	cases := []struct {
 		name      string
 		o         []event.Event
@@ -111,9 +97,9 @@ func TestFirstDivergenceNamesAnotherOrderOnlyWhenEachThenRecordHasItsOwnOutput(t
 		want      string
 		line, col int
 	}{
-		{"a then-record whose output an earlier one took", evs(1, 2), then(1, 1),
+		{"a then-record whose output an earlier one took", dcEvents(1, 2), dcThen(1, 1),
 			"then-record 2 has no output: expected {v: 1}; the nearest output is 2: v is 2, expected 1", 51, 2},
-		{"a first then-record that matches nothing", evs(1, 2), then(3, 2),
+		{"a first then-record that matches nothing", dcEvents(1, 2), dcThen(3, 2),
 			"then-record 1 has no output: expected {v: 3}; the nearest output is 1: v is 1, expected 3", 50, 2},
 	}
 	for _, c := range cases {
