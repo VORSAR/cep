@@ -11,8 +11,8 @@ import (
 
 // nulls: a comparison over a schema-optional attribute is false when it is null (SEMANTICS §1.1). Inside an
 // absence that inverts the detection, so every comparison is E-NULL-001; elsewhere `!=`, `in` and `not in` are
-// the lint E-NULL-002. An attribute the filter tests with `is [not] null` is handled; one wrapped in coalesce is no
-// direct operand.
+// the lint E-NULL-002. An element's attribute the filter tests with `is [not] null` is handled; one wrapped in
+// coalesce is no direct operand.
 func (c *checker) nulls(root *model.Expr, sc *scope, inAbsence bool) {
 	handled := nullTested(root, sc)
 	walk(root, func(n *model.Expr) {
@@ -23,12 +23,25 @@ func (c *checker) nulls(root *model.Expr, sc *scope, inAbsence bool) {
 	})
 }
 
+// elementAttr is one attribute of one element: two elements that read one stream share the attribute's declaration, and
+// a null in one's event says nothing about the other's.
+type elementAttr struct {
+	slot int
+	decl *model.Attr
+}
+
+// elementAttrOf resolves an attribute reference to its element and declaration; false when it names none.
+func elementAttrOf(n *model.Expr, sc *scope) (elementAttr, bool) {
+	slot, _, _, ok := sc.Attr(n.Qualifier, n.Name)
+	return elementAttr{slot: slot, decl: sc.attr(n)}, ok
+}
+
 // nullTested is the attributes root tests with `is [not] null`, complete before any comparison is judged.
-func nullTested(root *model.Expr, sc *scope) map[*model.Attr]bool {
-	handled := map[*model.Attr]bool{}
+func nullTested(root *model.Expr, sc *scope) map[elementAttr]bool {
+	handled := map[elementAttr]bool{}
 	walk(root, func(n *model.Expr) {
 		if n.Kind == model.ExprIsNull && isAttr(n.Args[0]) {
-			if a := sc.attr(&n.Args[0]); a != nil {
+			if a, ok := elementAttrOf(&n.Args[0], sc); ok {
 				handled[a] = true
 			}
 		}
@@ -43,13 +56,13 @@ func nullBlind(n *model.Expr, inAbsence bool) bool {
 }
 
 // optionalOperands names, in argument order, n's direct attribute operands that are optional and not handled.
-func optionalOperands(n *model.Expr, sc *scope, handled map[*model.Attr]bool) []string {
+func optionalOperands(n *model.Expr, sc *scope, handled map[elementAttr]bool) []string {
 	var offenders []string
 	for i := range n.Args {
 		if !isAttr(n.Args[i]) {
 			continue
 		}
-		if a := sc.attr(&n.Args[i]); a != nil && a.Optional && !handled[a] {
+		if a, ok := elementAttrOf(&n.Args[i], sc); ok && a.decl.Optional && !handled[a] {
 			offenders = append(offenders, dotted(n.Args[i]))
 		}
 	}
