@@ -130,7 +130,7 @@ const (
 
 // DrainResult is what a drain barrier reports.
 type DrainResult struct {
-	Pending int64   // body timers left unfired after the barrier, TTL timers excepted (drained_pending)
+	Pending int64   // outputs that still waited for time after the barrier (partition.Rule.Pending; drained_pending)
 	Runs    []error // per Run goroutine, in Run order: its return, with context.Canceled read as nil
 }
 
