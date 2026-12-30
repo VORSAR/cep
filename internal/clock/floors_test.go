@@ -152,6 +152,47 @@ func TestStreamRegistryRecordsThatMoveNoTimeDoNotHoldOffTheQuietFloor(t *testing
 	}
 }
 
+// A source that stamps whole minutes and sends every 10 s repeats its largest timestamp five times a minute, and a
+// repeat does not keep the stream awake. With d or idle after at least the minute, no event is late for the rule. With
+// both shorter, the floor passes the minute at the tick of its 30th second, and the events of its 40th and 50th are
+// late for the rule: 2 of 6 in each of 10 minutes.
+func TestRuleClockACoarseSourceNeedsABoundOrAnIdleAfterOfItsStep(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name        string
+		delay, idle int64
+		wantLate    int
+	}{
+		{"both shorter, no bound", 0, 30 * second, 20},
+		{"both shorter", 10 * second, 30 * second, 20},
+		{"idle after of the step", 0, 1 * minute, 0},
+		{"bound of the step", 1 * minute, 30 * second, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t, false, []clock.StreamSpec{{Name: "S", Delay: tc.delay, IdleAfter: tc.idle}}, 0, 0)
+			k := w.rc.NewInstance()
+			late := 0
+			for wall, seq := int64(0), uint64(1); wall < 10*minute; wall += second {
+				if wall%(10*second) == 0 {
+					streamLate, ruleLate, _ := w.arrive(k, ev(0, wall/minute*minute, seq), wall)
+					if streamLate {
+						t.Fatalf("the event at wall %d is late for its stream", wall)
+					}
+					if ruleLate {
+						late++
+					}
+					seq++
+				}
+				w.tick(wall)
+			}
+			if late != tc.wantLate {
+				t.Errorf("%d events late for the rule, want %d", late, tc.wantLate)
+			}
+		})
+	}
+}
+
 // quietStep is one input to a stream and the contribution it leaves: an event (ts, arriving at wall) or a tick.
 type quietStep struct {
 	tick bool
