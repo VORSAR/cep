@@ -116,8 +116,8 @@ func (s *bodySpec) compile() (*body, error) {
 	return b, nil
 }
 
-// Anchor is a rate limit's per-key mark (SEMANTICS §8); it lives in the body's OpState (ADR-0006 §2), so a purge or
-// a reset clears it with the state.
+// Anchor is a rate limit's per-key mark (SEMANTICS §8): the time its last emitted output counted with. It lives in the
+// body's OpState (ADR-0006 §2), so a purge or a reset clears it with the state.
 type Anchor struct {
 	At  int64
 	Set bool
@@ -190,7 +190,7 @@ func (b *body) OnEvent(in *partition.Instance, e event.Event) {
 	if b.tsIdx >= 0 {
 		vals[b.tsIdx] = event.Value{Kind: event.TTimestamp, T: e.Ts}
 	}
-	b.emit.out(&in.Op.(*state).anchor, event.Event{StreamID: b.target, Ts: e.Ts, Values: vals})
+	b.emit.out(&in.Op.(*state).anchor, in.Reached, event.Event{StreamID: b.target, Ts: e.Ts, Values: vals})
 }
 
 // passes is OnEvent's filter over b.row: every event passes a rule with no filter; an expression error fails it,
@@ -235,16 +235,19 @@ type emission struct {
 	stats *Stats // the owning body's own, set when the body is made: never nil
 }
 
-// out emits e or suppresses it: with D > 0, an output with Ts <= At + D (saturating; ties included) is suppressed and
-// counted; otherwise it is emitted and the anchor moves to its Ts. e.Values is the body's projection buffer: an
-// emitted output gets its own copy, so a suppressed one allocates nothing.
-func (s *emission) out(a *Anchor, e event.Event) {
+// out emits e or suppresses it. at is the time e counts with: with D > 0, an output with at <= At + D (saturating; ties
+// included) is suppressed and counted; otherwise it is emitted and the anchor moves to at. A plain rule passes how far
+// its event reaches (partition.Instance.Reached), so an event dated ahead of its arrival neither gets past an interval
+// by its date nor starts one there, which would silence its key until that date. A rule that completes later than its
+// events, as a pattern does, passes the time of completion. e keeps its own Ts either way. e.Values is the body's
+// projection buffer: an emitted output gets its own copy, so a suppressed one allocates nothing.
+func (s *emission) out(a *Anchor, at int64, e event.Event) {
 	if s.every > 0 {
-		if a.Set && e.Ts <= addSat(a.At, s.every) {
+		if a.Set && at <= addSat(a.At, s.every) {
 			s.stats.Suppressed++
 			return
 		}
-		a.At, a.Set = e.Ts, true
+		a.At, a.Set = at, true
 	}
 	e.Values = slices.Clone(e.Values)
 	s.emit(e)

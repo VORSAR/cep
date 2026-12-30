@@ -5,9 +5,11 @@ package runtime_test
 
 import (
 	"fmt"
+	"math"
 	"testing"
 
 	"github.com/vorsar/cep/internal/event"
+	"github.com/vorsar/cep/internal/runtime"
 )
 
 // TestFirstEverySuppressesTiesOlderEventsAndExactlyTheIntervalsEnd: SEMANTICS §8, outputs reaching the rate limit in arrival order, on the Sync path,
@@ -36,5 +38,34 @@ func TestFirstEverySuppressesTiesOlderEventsAndExactlyTheIntervalsEnd(t *testing
 	}
 	if sup := s.Stats().Rules[0][0].Suppressed; sup != 4 {
 		t.Errorf("Suppressed %d, want 4", sup)
+	}
+}
+
+// TestFirstEveryHoldsToTheEndOfTimeWhenItsIntervalPassesTheLargestInstant: an alert less than the interval before the
+// largest int64 suppresses everything after it, the largest instant included: the end of its interval saturates and does
+// not wrap below it. The first event is dated ahead of its arrival, so the interval starts at that arrival.
+func TestFirstEveryHoldsToTheEndOfTimeWhenItsIntervalPassesTheLargestInstant(t *testing.T) {
+	t.Parallel()
+	const top = math.MaxInt64
+	p := buildProgram(t, "keyed.cep", keyedAlertProgram)
+	var got []int64
+	s, err := runtime.NewSync(runtime.FromPlan(p, freshTables(t, p), nil), top-10*rtMin, false,
+		func(e event.Event) { got = append(got, e.Ts) })
+	if err != nil {
+		t.Fatalf("NewSync: %v", err)
+	}
+	for _, x := range []struct{ date, arrival int64 }{
+		{top - 2*rtMin, top - 3*rtMin}, {top - rtMin, top - rtMin}, {top, top - rtMin}, {top, top},
+	} {
+		e := keyedEvent("a", 500, x.date)
+		if late, _ := stepSyncEvent(s, &e, x.arrival); late {
+			t.Fatalf("the event dated %d below the top is late", top-x.date)
+		}
+	}
+	if len(got) != 1 || got[0] != top-2*rtMin {
+		t.Errorf("outputs dated %v; want one, dated %d", got, int64(top-2*rtMin))
+	}
+	if sup := s.Stats().Rules[0][0].Suppressed; sup != 3 {
+		t.Errorf("Suppressed %d, want 3", sup)
 	}
 }

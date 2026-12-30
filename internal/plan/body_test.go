@@ -311,11 +311,11 @@ func TestRatePanicResetStartsFresh(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pr.Offer(partition.Single(strValue("a")), keyedEvent(0, "a"))
+	pr.Offer(partition.Single(strValue("a")), keyedEvent(0, "a"), t0)
 	if pr.Stats().Panics != 1 {
 		t.Fatalf("Panics %d after the planted emit, want 1 (the key reset)", pr.Stats().Panics)
 	}
-	pr.Offer(partition.Single(strValue("a")), keyedEvent(minute, "a"))
+	pr.Offer(partition.Single(strValue("a")), keyedEvent(minute, "a"), t0+minute)
 	if len(out) != 1 || out[0].Ts != t0+minute {
 		t.Errorf("outputs %+v after the reset, want a@1 min (no stale anchor)", out)
 	}
@@ -355,13 +355,13 @@ func TestAPurgeClearsTheRateLimitAnchor(t *testing.T) {
 	ev := func(at int64) event.Event {
 		return event.Event{StreamID: 0, Ts: t0 + at, Values: []event.Value{strValue("a"), {Kind: event.TTimestamp, T: t0 + at}}}
 	}
-	pr.Offer(partition.Single(strValue("a")), ev(0))
+	pr.Offer(partition.Single(strValue("a")), ev(0), t0)
 	pr.Apply(clock.WMAdvance{StreamID: 0, Contribution: t0 + 10*minute + 1, Moved: true})
 	pr.Advance(nil)
 	if pr.Stats().Purged != 1 {
 		t.Fatalf("Purged %d, want 1", pr.Stats().Purged)
 	}
-	pr.Offer(partition.Single(strValue("a")), ev(5*minute))
+	pr.Offer(partition.Single(strValue("a")), ev(5*minute), t0+5*minute)
 	if len(out) != 2 || out[1].Ts != t0+5*minute {
 		t.Errorf("outputs %v, want a@0 and a@5 min (a purge clears the anchor)", out)
 	}

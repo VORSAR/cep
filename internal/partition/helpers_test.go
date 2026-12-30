@@ -226,7 +226,7 @@ func (w *world) advance() {
 func (w *world) arrive(c int64, key event.Value, e event.Event) (constructLate bool) {
 	w.t.Helper()
 	w.apply(c)
-	constructLate = w.r.Offer(partition.Single(key), e)
+	constructLate = w.r.Offer(partition.Single(key), e, e.Ts)
 	w.advance()
 	return constructLate
 }

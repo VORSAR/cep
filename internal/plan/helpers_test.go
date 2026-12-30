@@ -166,7 +166,7 @@ func (x *ruleRun) offer(e event.Event) {
 			}
 		}
 	}
-	if late := x.pr.Offer(partition.Single(key), e); late {
+	if late := x.pr.Offer(partition.Single(key), e, e.Ts); late {
 		x.t.Errorf("Offer(ts %d) was construct-late on an on-arrival rule (an on-arrival rule admits every event)", e.Ts)
 	}
 }

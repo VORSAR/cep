@@ -56,7 +56,7 @@ func TestApplyReportsTheClockAndDoesNotWalk(t *testing.T) {
 	t.Parallel()
 	b := &body{}
 	w := newWorld(t, 10*minute, b, 0, 1)
-	if late := w.r.Offer(partition.Single(str("a")), ev(0, minute, 1)); late {
+	if late := w.r.Offer(partition.Single(str("a")), ev(0, minute, 1), minute); late {
 		t.Fatal("construct-late at clock −∞")
 	}
 	if w.r.Apply(clock.WMAdvance{StreamID: 0, Contribution: 2 * minute, Moved: true}) {
@@ -110,11 +110,11 @@ func TestRuleOfferPanicsOnANullAWrongTypeOrANaNKey(t *testing.T) {
 	t.Parallel()
 	w := newWorldKeyed(t, event.TFloat, 5*minute, &body{}, 0)
 	w.arrive(0, event.Value{Kind: event.TFloat, F: 1}, ev(0, 0, 1))
-	mustPanic(t, "Offer of a null key", func() { w.r.Offer(partition.Single(event.Value{Kind: event.TFloat, Null: true}), ev(0, 0, 2)) })
-	mustPanic(t, "Offer of an int key on a float rule", func() { w.r.Offer(partition.Single(event.Value{Kind: event.TInt, I: 1}), ev(0, 0, 3)) })
-	mustPanic(t, "Offer of a string key on a float rule", func() { w.r.Offer(partition.Single(str("1")), ev(0, 0, 4)) })
-	mustPanic(t, "Offer of a NaN key", func() { w.r.Offer(partition.Single(event.Value{Kind: event.TFloat, F: math.NaN()}), ev(0, 0, 5)) })
-	mustPanic(t, "Offer of a second NaN key", func() { w.r.Offer(partition.Single(event.Value{Kind: event.TFloat, F: math.NaN()}), ev(0, 0, 6)) })
+	mustPanic(t, "Offer of a null key", func() { w.r.Offer(partition.Single(event.Value{Kind: event.TFloat, Null: true}), ev(0, 0, 2), 0) })
+	mustPanic(t, "Offer of an int key on a float rule", func() { w.r.Offer(partition.Single(event.Value{Kind: event.TInt, I: 1}), ev(0, 0, 3), 0) })
+	mustPanic(t, "Offer of a string key on a float rule", func() { w.r.Offer(partition.Single(str("1")), ev(0, 0, 4), 0) })
+	mustPanic(t, "Offer of a NaN key", func() { w.r.Offer(partition.Single(event.Value{Kind: event.TFloat, F: math.NaN()}), ev(0, 0, 5), 0) })
+	mustPanic(t, "Offer of a second NaN key", func() { w.r.Offer(partition.Single(event.Value{Kind: event.TFloat, F: math.NaN()}), ev(0, 0, 6), 0) })
 	if w.r.Len() != 1 {
 		t.Errorf("Len %d after the refused offers, want 1 (a refused key leaves no instance)", w.r.Len())
 	}

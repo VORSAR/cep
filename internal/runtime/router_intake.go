@@ -162,6 +162,7 @@ func (rt *router) event(a *appState, e *event.Event, arrival int64, info event.D
 		return true, adv
 	}
 	adm := reg.Admission(e.StreamID)
+	reached := min(e.Ts, a.ing.stamp)       // the ingest step has raised the stamp to e's arrival
 	tables, _ := e.Tables.(*table.Snapshot) // the event's own snapshot: its walk's timers read it too
 	for i := range rt.offers {
 		rt.offers[i] = rt.offers[i][:0]
@@ -181,7 +182,7 @@ func (rt *router) event(a *appState, e *event.Event, arrival int64, info event.D
 		}
 		m := message{kind: mWalk, app: a.id, adv: adv, tables: tables, admStream: e.StreamID, adm: adm}
 		if len(rt.offers[sid]) > 0 {
-			m.ev, m.offers = *e, rt.offers[sid]
+			m.ev, m.reached, m.offers = *e, reached, rt.offers[sid]
 		}
 		rt.deliver(sid, m)
 	}

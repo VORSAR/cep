@@ -123,6 +123,7 @@ func TestASuppressedOutputAllocatesNothing(t *testing.T) {
 	in := &partition.Instance{Key: partition.Single(event.Value{Kind: event.TString})}
 	in.Op = b.NewState(in)
 	e := boEvent(boNullInt(), boNullBool())
+	in.Reached = e.Ts
 	b.OnEvent(in, e)                                                 // emitted: the key's mark is boT0
 	allocs := testing.AllocsPerRun(200, func() { b.OnEvent(in, e) }) // the same time again: a tie, suppressed
 	if allocs != 0 || n != 1 {
@@ -159,5 +160,52 @@ func TestEachBodyCountsItsOwnSuppressedOutputs(t *testing.T) {
 	}
 	if st := other(); st != (Stats{}) {
 		t.Errorf("the second body's stats %+v after its own first event; want zero (nothing of the first body's)", st)
+	}
+}
+
+// TestTheRateLimitCountsWithTheTimeItIsGivenNotTheOutputsDate: emission.out compares the time it is given with the end of
+// the interval, that instant included, and starts the next interval at it; an emitted output keeps its own date and
+// gets its own copy of its values, and a suppressed one moves nothing.
+func TestTheRateLimitCountsWithTheTimeItIsGivenNotTheOutputsDate(t *testing.T) {
+	t.Parallel()
+	const top = math.MaxInt64
+	for _, c := range []struct {
+		name     string
+		every    int64
+		anchor   Anchor
+		at, date int64
+		emitted  bool
+		after    Anchor
+	}{
+		{"the first output, dated ahead", 100, Anchor{}, 10, 9_000, true, Anchor{At: 10, Set: true}},
+		{"the first output at the time 0", 100, Anchor{}, 0, 0, true, Anchor{At: 0, Set: true}},
+		{"inside the interval, dated past it", 100, Anchor{At: 10, Set: true}, 50, 9_000, false, Anchor{At: 10, Set: true}},
+		{"the interval's end", 100, Anchor{At: 10, Set: true}, 110, 111, false, Anchor{At: 10, Set: true}},
+		{"past the interval, dated inside it", 100, Anchor{At: 10, Set: true}, 111, 50, true, Anchor{At: 111, Set: true}},
+		{"past the interval, dated before the anchor", 100, Anchor{At: 10, Set: true}, 111, 5, true, Anchor{At: 111, Set: true}},
+		{"before the anchor, dated past the interval", 100, Anchor{At: 10, Set: true}, 5, 9_000, false, Anchor{At: 10, Set: true}},
+		{"an interval past the largest instant", 100, Anchor{At: top - 50, Set: true}, top, top, false, Anchor{At: top - 50, Set: true}},
+		{"no limit", 0, Anchor{}, 10, 9_000, true, Anchor{}},
+	} {
+		var out []event.Event
+		var stats Stats
+		s := emission{every: c.every, emit: func(e event.Event) { out = append(out, e) }, stats: &stats}
+		a := c.anchor
+		vals := []event.Value{{Kind: event.TInt, I: 7}}
+		s.out(&a, c.at, event.Event{StreamID: 3, Ts: c.date, Values: vals})
+		vals[0].I = 8 // the body reuses its buffer
+		if a != c.after {
+			t.Errorf("%s: the anchor is %+v; want %+v", c.name, a, c.after)
+		}
+		if !c.emitted {
+			if len(out) != 0 || stats != (Stats{Suppressed: 1}) {
+				t.Errorf("%s: outputs %+v, stats %+v; want none, 1 suppressed", c.name, out, stats)
+			}
+			continue
+		}
+		want := event.Event{StreamID: 3, Ts: c.date, Values: []event.Value{{Kind: event.TInt, I: 7}}}
+		if len(out) != 1 || !reflect.DeepEqual(out[0], want) || stats != (Stats{}) {
+			t.Errorf("%s: outputs %+v, stats %+v; want %+v and no suppression", c.name, out, stats, want)
+		}
 	}
 }

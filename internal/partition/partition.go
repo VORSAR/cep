@@ -94,6 +94,10 @@ type Instance struct {
 	Op    OpState         // nil until birth, and from a purge until rebirth
 	// the event time of the key's last released event (on arrival: the largest seen); math.MinInt64 before any
 	LastActivity int64
+	// how far the event in Body.OnEvent reaches, and meaningful only there. On arrival it is what Offer was given: the
+	// earlier of the event's date and its arrival. An event the clock released has waited for its date, so it reaches
+	// that date.
+	Reached int64
 
 	pending bool // listed for freeing after a purge (once)
 }
@@ -259,9 +263,11 @@ func (r *Rule) Apply(a clock.WMAdvance) (advanced bool) {
 	return advanced
 }
 
-// Offer buffers e under key, creating the key's instance when it has none. It panics on a
-// part count other than the rule's, a null part, a part of another type or a NaN part: the router checks first.
-func (r *Rule) Offer(key Key, e event.Event) (constructLate bool) {
+// Offer buffers e under key, creating the key's instance when it has none. reached is the earlier of e's date and its
+// arrival: the body of an on-arrival rule sees it as Instance.Reached, and a rule that buffers its events does not use
+// it. It panics on a part count other than the rule's, a null part, a part of another type or a NaN part: the router
+// checks first.
+func (r *Rule) Offer(key Key, e event.Event, reached int64) (constructLate bool) {
 	if key.NumParts() != len(r.keyTypes) {
 		panic(fmt.Sprintf("partition: Offer: a key of %d parts for a rule keyed by %d", key.NumParts(), len(r.keyTypes))) //nolint:forbidigo,lll // PERMANENT reason="the router checks the key's part count before Offer; a mismatch is a programming fault" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 	}
@@ -289,7 +295,7 @@ func (r *Rule) Offer(key Key, e event.Event) (constructLate bool) {
 			r.byKey[k] = in
 			r.byClock[in.Clock] = in
 		}
-		r.arrive(in, e)
+		r.arrive(in, e, reached)
 		return false
 	}
 	if in.Clock.Buffer(e) {
@@ -322,6 +328,7 @@ func (r *Rule) onEvent(ci *clock.Instance, e event.Event) {
 		in.Op = r.body.NewState(in)
 	}
 	in.LastActivity = e.Ts
+	in.Reached = e.Ts
 	if r.ttl > 0 {
 		ci.Schedule(addSat(e.Ts, r.ttl), clock.TTLPurge, 0)
 	}
@@ -329,13 +336,15 @@ func (r *Rule) onEvent(ci *clock.Instance, e event.Event) {
 }
 
 // arrive is an on-arrival rule's event: never buffered, never
-// construct-late; LastActivity is the largest event time seen, and the key's one TTL timer is re-armed from it.
-func (r *Rule) arrive(in *Instance, e event.Event) {
+// construct-late; LastActivity is the largest event time seen, and the key's one TTL timer is re-armed from it, however
+// far the event reaches: that is never past its date, so a key still outlives an interval its rate limit started there.
+func (r *Rule) arrive(in *Instance, e event.Event, reached int64) {
 	defer r.recoverBody(in)
 	if in.Op == nil {
 		in.Op = r.body.NewState(in)
 	}
 	in.LastActivity = max(in.LastActivity, e.Ts)
+	in.Reached = reached
 	if r.ttl > 0 {
 		in.Clock.Schedule(addSat(in.LastActivity, r.ttl), clock.TTLPurge, 0)
 	}

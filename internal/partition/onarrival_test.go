@@ -43,7 +43,7 @@ func TestOnArrivalSeesEventAtOffer(t *testing.T) {
 	t.Parallel()
 	b := &oaBody{}
 	r := oaRule(t, true, 10*minute, b)
-	if late := r.Offer(partition.Single(str("a")), ev(0, 0, 1)); late {
+	if late := r.Offer(partition.Single(str("a")), ev(0, 0, 1), 0); late {
 		t.Fatal("Offer returned construct-late on an on-arrival rule (§7.2)")
 	}
 	wantArrivals(t, b, "new a", "ev a @0")
@@ -66,7 +66,7 @@ func TestOnArrivalBehindClock(t *testing.T) {
 	b := &oaBody{}
 	r := oaRule(t, true, 30*minute, b)
 	oaTo(r, 10*minute)
-	if late := r.Offer(partition.Single(str("a")), ev(0, 5*minute, 1)); late {
+	if late := r.Offer(partition.Single(str("a")), ev(0, 5*minute, 1), 5*minute); late {
 		t.Error("Offer behind the clock returned construct-late on an on-arrival rule (§7.2)")
 	}
 	wantArrivals(t, b, "new a", "ev a @300000")
@@ -81,8 +81,8 @@ func TestOnArrivalLastActivityIsMax(t *testing.T) {
 	t.Parallel()
 	b := &oaBody{}
 	r := oaRule(t, true, 30*minute, b)
-	r.Offer(partition.Single(str("a")), ev(0, 10*minute, 1))
-	r.Offer(partition.Single(str("a")), ev(0, 5*minute, 2))
+	r.Offer(partition.Single(str("a")), ev(0, 10*minute, 1), 10*minute)
+	r.Offer(partition.Single(str("a")), ev(0, 5*minute, 2), 5*minute)
 	wantArrivals(t, b, "new a", "ev a @600000", "ev a @300000")
 	in := find(r, "a")
 	if in == nil || in.LastActivity != 10*minute || !slices.Equal(in.Clock.Timers(nil), []clock.Timer{ttlTimer(40 * minute)}) {
@@ -99,7 +99,7 @@ func TestOnArrivalPurgeAfterTTL(t *testing.T) {
 	t.Parallel()
 	b := &oaBody{}
 	r := oaRule(t, true, 10*minute, b)
-	r.Offer(partition.Single(str("a")), ev(0, 0, 1))
+	r.Offer(partition.Single(str("a")), ev(0, 0, 1), 0)
 	oaTo(r, 10*minute)
 	if r.Stats().Purged != 0 || r.Len() != 1 {
 		t.Fatalf("Purged %d, Len %d at clock 10 min; want 0, 1", r.Stats().Purged, r.Len())
@@ -108,7 +108,7 @@ func TestOnArrivalPurgeAfterTTL(t *testing.T) {
 	if r.Stats().Purged != 1 || r.Len() != 0 {
 		t.Fatalf("Purged %d, Len %d at clock 10 min + 1 ms; want 1, 0", r.Stats().Purged, r.Len())
 	}
-	r.Offer(partition.Single(str("a")), ev(0, 11*minute, 2))
+	r.Offer(partition.Single(str("a")), ev(0, 11*minute, 2), 11*minute)
 	wantArrivals(t, b, "new a", "ev a @0", "purge a", "new a", "ev a @660000")
 }
 
@@ -123,11 +123,11 @@ func TestOnArrivalPanicResetsKey(t *testing.T) {
 		}
 	}}
 	r := oaRule(t, true, 10*minute, b)
-	r.Offer(partition.Single(str("a")), ev(0, 0, 1))
+	r.Offer(partition.Single(str("a")), ev(0, 0, 1), 0)
 	if st := r.Stats(); st.Panics != 1 {
 		t.Errorf("Panics %d, want 1", st.Panics)
 	}
-	r.Offer(partition.Single(str("a")), ev(0, second, 2))
+	r.Offer(partition.Single(str("a")), ev(0, second, 2), second)
 	wantArrivals(t, b, "new a", "ev a @0", "new a", "ev a @1000")
 	if err := r.CheckTimers(); err != nil {
 		t.Error(err)
@@ -161,10 +161,10 @@ func TestOnArrivalOneTTLTimerPerKey(t *testing.T) {
 		if i%3 == 0 {
 			ts -= 1500 // out of order
 		}
-		r.Offer(partition.Single(key("a")), event.Event{StreamID: 0, Ts: ts})
+		r.Offer(partition.Single(key("a")), event.Event{StreamID: 0, Ts: ts}, ts)
 	}
 	for i := range 100 {
-		r.Offer(partition.Single(key("k"+itoa(int64(i)))), event.Event{StreamID: 0, Ts: 0})
+		r.Offer(partition.Single(key("k"+itoa(int64(i)))), event.Event{StreamID: 0, Ts: 0}, 0)
 	}
 	if err := r.CheckTimers(); err != nil {
 		t.Fatal(err)
@@ -182,5 +182,37 @@ func TestOnArrivalOneTTLTimerPerKey(t *testing.T) {
 	})
 	if keys != 101 || timers != 101 {
 		t.Errorf("%d keys with %d TTL timers, want 101 and 101 (one per key)", keys, timers)
+	}
+}
+
+// TestTheBodySeesHowFarEachEventReaches: during OnEvent the instance's Reached is the time the event was offered with on
+// an on-arrival rule, whatever the event's date, and the event's own date on a rule whose clock releases its events.
+// The key's activity and its TTL stay on the largest date.
+func TestTheBodySeesHowFarEachEventReaches(t *testing.T) {
+	t.Parallel()
+	offers := []struct{ date, reached int64 }{{51 * minute, minute}, {2 * minute, 2 * minute}, {40 * minute, 3 * minute}}
+	for _, c := range []struct {
+		name      string
+		onArrival bool
+		want      []int64
+	}{
+		{"on arrival", true, []int64{minute, 2 * minute, 3 * minute}},
+		{"released by the clock, in date order", false, []int64{2 * minute, 40 * minute, 51 * minute}},
+	} {
+		var got []int64
+		r := oaRule(t, c.onArrival, 10*minute, &oaBody{onEvent: func(in *partition.Instance, _ event.Event) {
+			got = append(got, in.Reached)
+		}})
+		for i, o := range offers {
+			r.Offer(partition.Single(str("a")), ev(0, o.date, uint64(i+1)), o.reached)
+		}
+		oaTo(r, 51*minute+1)
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: OnEvent saw Reached %v; want %v", c.name, got, c.want)
+		}
+		in := find(r, "a")
+		if in == nil || in.LastActivity != 51*minute || !slices.Equal(in.Clock.Timers(nil), []clock.Timer{ttlTimer(61 * minute)}) {
+			t.Errorf("%s: instance %+v; want LastActivity 51 min and one TTL timer at 61 min", c.name, in)
+		}
 	}
 }

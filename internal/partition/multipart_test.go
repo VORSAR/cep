@@ -36,7 +36,7 @@ func TestMultiPartKeysAreOneInstancePerTuple(t *testing.T) {
 		mpKey(str("k"), str("a"+kb), str("c"), mpFloat(math.Copysign(0, -1))), // -0.0 is +0.0
 	}
 	for i, k := range offers {
-		r.Offer(k, ev(0, int64(i+1), uint64(i+1)))
+		r.Offer(k, ev(0, int64(i+1), uint64(i+1)), int64(i+1))
 	}
 	if r.Len() != 3 {
 		t.Errorf("%d instances, want 3: (k, a+K, c, 1), (k, a, K+c, 1), (k, a+K, c, 0)", r.Len())
@@ -66,7 +66,7 @@ func TestMultiPartOfferPanicsOnAMalformedKey(t *testing.T) {
 					t.Errorf("Offer(%v) did not panic", key)
 				}
 			}()
-			r.Offer(key, ev(0, 1, 1))
+			r.Offer(key, ev(0, 1, 1), 1)
 		})
 	}
 }
@@ -81,7 +81,7 @@ func TestOfferLeavesRestUntouched(t *testing.T) {
 		t.Fatal(err)
 	}
 	rest := []event.Value{mpFloat(math.Copysign(0, -1)), str("x")}
-	r.Offer(mpKey(str("k"), rest...), ev(0, 1, 1))
+	r.Offer(mpKey(str("k"), rest...), ev(0, 1, 1), 1)
 	if !math.Signbit(rest[0].F) || rest[1] != str("x") {
 		t.Errorf("Rest after Offer: %+v; want it as given (-0.0, x)", rest)
 	}
