@@ -103,7 +103,7 @@ def entry(
     }
 
 
-class Case(unittest.TestCase):
+class AgingCase(unittest.TestCase):
     def aged(self, entries, order=PARENT_ROW_OPEN, marker="S1.1c-3", today=TODAY) -> list[str]:
         return aging.aged(list(entries), order, marker, today=today, read=READ)
 
@@ -115,7 +115,7 @@ class Case(unittest.TestCase):
         return lines[0]
 
 
-class AgeRule(Case):
+class AgeRule(AgingCase):
     """Rule (1): more than two closed rows after `first_seen`'s row, and no decision that names the id."""
 
     def test_two_closed_rows_after_first_seen_are_green(self):
@@ -194,7 +194,7 @@ class AgeRule(Case):
         self.assertOneLine(self.aged([entry("OLD9", "S2.2b", forward="S6.1")], THREE_AFTER), "OLD9", AGE)
 
 
-class SentenceEnd(Case):
+class SentenceEnd(AgingCase):
     """`knownissues.names` names an id that ends a sentence, without its final dot: decisions.md writes "known
     issues S1.1c-3-1 and S1.1c-3-2." style text.
 
@@ -221,7 +221,7 @@ class SentenceEnd(Case):
         self.assertEqual(lines, [])
 
 
-class ForwardRule(Case):
+class ForwardRule(AgingCase):
     """Rule (2): an open entry whose `forward` row has closed, or whose `forward` part the marker has passed."""
 
     def test_a_forward_whose_row_has_closed_is_red(self):
@@ -272,7 +272,7 @@ class ForwardRule(Case):
         self.assertOneLine(lines, "PART1", FORWARD)
 
 
-class CorrectnessRule(Case):
+class CorrectnessRule(AgingCase):
     """Rule (3): a correctness issue open more than 30 days (ground rule 10)."""
 
     def corr(self, days: int, *, correctness: bool = True, today: date = TODAY, **kw) -> list[str]:
@@ -341,7 +341,7 @@ class TodayIsTheUtcDate(unittest.TestCase):
         self.assertTrue(any(differs), "the witness: one zone's local date differs from UTC's")
 
 
-class UnjudgeableEntriesAreNamed(Case):
+class UnjudgeableEntriesAreNamed(AgingCase):
     """What aging cannot judge is named, never a crash or a silent pass."""
 
     def test_an_empty_list_is_green(self):
