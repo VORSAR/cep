@@ -158,26 +158,30 @@ func newPatternBody(spec *patternSpec, name string) func(emit func(event.Event))
 		}
 		b.prog = pattern.New(cfg)
 		b.emit.emit = emit
+		b.out = b.output
 		return b
 	}
 }
 
 // patternScope is what a pattern rule's expressions see. Each step and each absence has a slot, numbered from 0 in the
 // order they are written, which is how the validator numbers them. A step's name stands for its slot; an absence has no
-// name. A bare name reads the one element whose condition it stands in, and nothing in the select.
+// name. A bare name reads the one element whose condition it stands in, and nothing in the select. A step that may have
+// no event yet where the name stands is unknown there: the matcher would read a capture that does not exist.
 type patternScope struct {
 	app      *model.App
 	schemas  []event.Schema // by slot
+	absence  []bool         // by slot
 	captures map[string]int // a step's name: its slot
 	bare     int            // the slot a bare name reads, or noSlot
+	last     int            // the last slot a step's name may read
 }
 
 // noSlot is where a bare name of a pattern's select reads: nowhere.
 const noSlot = -1
 
-// newPatternScope is the scope of a pattern of app that has no element yet; no bare name resolves in it.
+// newPatternScope is the scope of a pattern of app that has no element yet; no name resolves in it.
 func newPatternScope(app *model.App) *patternScope {
-	return &patternScope{app: app, captures: map[string]int{}, bare: noSlot}
+	return &patternScope{app: app, captures: map[string]int{}, bare: noSlot, last: noSlot}
 }
 
 // addStep gives the next slot to the step name, whose events have the schema sch.
@@ -186,17 +190,29 @@ func (s *patternScope) addStep(name string, sch event.Schema) error {
 		return fmt.Errorf("two steps are named %s (E-PAT-006; Build is given only a checked model)", name)
 	}
 	s.captures[name] = len(s.schemas)
-	s.schemas = append(s.schemas, sch)
+	s.schemas, s.absence = append(s.schemas, sch), append(s.absence, false)
 	return nil
 }
 
 // addAbsence gives the next slot to an absence, whose events have the schema sch.
-func (s *patternScope) addAbsence(sch event.Schema) { s.schemas = append(s.schemas, sch) }
+func (s *patternScope) addAbsence(sch event.Schema) {
+	s.schemas, s.absence = append(s.schemas, sch), append(s.absence, true)
+}
 
-// at is the same scope with bare names reading slot, or nothing for noSlot.
+// at is the same scope for the condition of the element in slot, or for the select when slot is noSlot. A step's
+// condition is judged on its own event, so it reads that step and those before it. An absence's is judged from the
+// first step's event on, so of the steps it reads the first alone. The select reads a whole match.
 func (s *patternScope) at(slot int) *patternScope {
 	cp := *s
 	cp.bare = slot
+	switch {
+	case slot == noSlot:
+		cp.last = len(s.schemas) - 1
+	case s.absence[slot]:
+		cp.last = 0
+	default:
+		cp.last = slot
+	}
 	return &cp
 }
 
@@ -214,7 +230,7 @@ func (s *patternScope) Attr(qualifier, name string) (int, int, event.Type, bool)
 
 func (s *patternScope) Capture(name string) (int, bool) {
 	slot, ok := s.captures[name]
-	return slot, ok
+	return slot, ok && slot <= s.last
 }
 
 func (s *patternScope) Schema(slot int) event.Schema { return s.schemas[slot] }
@@ -240,7 +256,8 @@ func (s *patternState) Walk(fn func(component, key string, state any)) {
 	}
 }
 
-// matchRow is what a select reads: every slot is an event the completed match captured.
+// matchRow is what a select reads: every slot is an event the completed match captured. The program's conditions take
+// their tables through it too, and nothing else.
 type matchRow struct {
 	caps   []event.Event   // by slot; the program's own, lent for the length of one output
 	tables *table.Snapshot // of the event that completed the match, or of the advance that fired its timer
@@ -264,6 +281,7 @@ type patternBody struct {
 	row    matchRow
 	cur    *patternState // the state of the key being handled; nil between calls
 	stats  Stats         // Suppressed and FailedOutputs; the program counts the rest
+	out    pattern.Out   // output, bound once: a method value made for each event could cost an allocation each time
 }
 
 var (
@@ -292,7 +310,7 @@ func (b *patternBody) NewState(*partition.Instance) partition.OpState {
 func (b *patternBody) OnEvent(in *partition.Instance, e event.Event) {
 	s := b.hold(in, e.Tables)
 	defer b.release()
-	b.prog.OnEvent(&s.State, in.Clock, e, &b.row, b.output)
+	b.prog.OnEvent(&s.State, in.Clock, e, &b.row, b.out)
 }
 
 // OnTimers hands a group of the key's timers to the program. An output they complete reads tables, which can be newer
@@ -300,7 +318,7 @@ func (b *patternBody) OnEvent(in *partition.Instance, e event.Event) {
 func (b *patternBody) OnTimers(in *partition.Instance, fires []partition.Timer, tables any) {
 	s := b.hold(in, tables)
 	defer b.release()
-	b.prog.OnTimers(&s.State, in.Clock, fires, b.output)
+	b.prog.OnTimers(&s.State, in.Clock, fires, b.out)
 }
 
 // OnDiscard hands the matches whose time has passed to the program. None of them has an output.

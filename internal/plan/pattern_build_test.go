@@ -84,6 +84,8 @@ func TestPatternScope(t *testing.T) {
 		{inRead, "read", "nope", resolved{}},           // no such attribute
 		{inSelect, "Approvals", "granted", resolved{}}, // a stream is not a step
 		{inAbsence, "nobody", "agent", resolved{}},     // no such step
+		{inRead, "send", "n", resolved{}},              // a later step has no event yet
+		{inAbsence, "send", "n", resolved{}},           // nor may it have one for an absence, wherever that is written
 	} {
 		slot, index, typ, ok := sc.at(c.where).Attr(c.qualifier, c.name)
 		if got := (resolved{slot, index, typ, ok}); ok != c.want.ok || (ok && got != c.want) {
@@ -283,6 +285,8 @@ func uncheckedPatterns(t *testing.T) {
 		{"a condition on an attribute nobody declared", func(r *model.Rule) {
 			r.Body.Pattern.Elements[1].Steps[0].Source.Filter = attrOf("read", "nope")
 		}, "E-NAME-001: unknown attribute read.nope"},
+		{"a condition on a later step", func(r *model.Rule) { r.Body.Pattern.Elements[0].Steps[0].Source.Filter = attrOf("send", "file") },
+			"E-NAME-001: unknown attribute send.file"},
 		{"a bare name in the select", func(r *model.Rule) { r.Select[0].Expr = attrOf("", "agent") },
 			"E-NAME-001: unknown attribute agent"},
 		{"two steps of one name", func(r *model.Rule) { r.Body.Pattern.Elements[1].Steps[0].Name = "read" },
