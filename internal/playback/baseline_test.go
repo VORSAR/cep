@@ -283,12 +283,17 @@ func TestTheBlockKeyReadsAWindowRulesSourceAndItsFilterTables(t *testing.T) {
 
 // TestTheBlockKeyReadsEveryStreamAndTableOfAPattern: a pattern has no single source, so blUses reads the stream and
 // the filter's tables of every step, of both steps of an order-free pair, and of an absence. A stream left out would
-// leave its declaration out of the key, and a block would keep its key while the stream it is fed changes.
+// leave its declaration out of the key, and a block would keep its key while the stream it is fed changes. A table counts
+// wherever an expression reads it: under an `and`, in the select list, or as the list of a text operator.
 func TestTheBlockKeyReadsEveryStreamAndTableOfAPattern(t *testing.T) {
 	t.Parallel()
 	source := func(stream, table string) model.Source {
 		return model.Source{Stream: stream, Filter: model.Expr{Kind: model.ExprIn, Table: table}}
 	}
+	text := func(table string) model.Expr {
+		return model.Expr{Kind: model.ExprText, Op: "contains_any", Operand: model.TextOperand{Table: table}}
+	}
+	nested := model.Expr{Kind: model.ExprAnd, Args: []model.Expr{{Kind: model.ExprIn, Table: "T"}, text("U")}}
 	step := func(src model.Source) model.PatternElement {
 		return model.PatternElement{Kind: model.ElemStep, Steps: []model.Step{{Name: "s", Source: src}}}
 	}
@@ -296,19 +301,24 @@ func TestTheBlockKeyReadsEveryStreamAndTableOfAPattern(t *testing.T) {
 		name            string
 		elements        []model.PatternElement
 		streams, tables map[string]bool
+		selected        []model.SelectItem
 	}{
 		{"two steps over two streams", []model.PatternElement{step(source("A", "T")), step(source("B", "U"))},
-			map[string]bool{"Out": true, "A": true, "B": true}, map[string]bool{"T": true, "U": true}},
+			map[string]bool{"Out": true, "A": true, "B": true}, map[string]bool{"T": true, "U": true}, nil},
 		{"a step without a filter", []model.PatternElement{step(source("A", "T")), step(model.Source{Stream: "B"})},
-			map[string]bool{"Out": true, "A": true, "B": true}, map[string]bool{"T": true}},
+			map[string]bool{"Out": true, "A": true, "B": true}, map[string]bool{"T": true}, nil},
 		{"a pair", []model.PatternElement{{Kind: model.ElemPair,
 			Steps: []model.Step{{Name: "a", Source: source("A", "T")}, {Name: "b", Source: source("B", "U")}}}},
-			map[string]bool{"Out": true, "A": true, "B": true}, map[string]bool{"T": true, "U": true}},
+			map[string]bool{"Out": true, "A": true, "B": true}, map[string]bool{"T": true, "U": true}, nil},
 		{"a step and an absence", []model.PatternElement{step(source("A", "T")),
 			{Kind: model.ElemAbsence, Absence: source("B", "U")}},
-			map[string]bool{"Out": true, "A": true, "B": true}, map[string]bool{"T": true, "U": true}},
+			map[string]bool{"Out": true, "A": true, "B": true}, map[string]bool{"T": true, "U": true}, nil},
+		{"tables under an and, in a text operator and in the select list",
+			[]model.PatternElement{step(model.Source{Stream: "A", Filter: nested})},
+			map[string]bool{"Out": true, "A": true}, map[string]bool{"T": true, "U": true, "V": true, "W": true},
+			[]model.SelectItem{{Expr: model.Expr{Kind: model.ExprIn, Table: "V"}}, {Expr: text("W")}}},
 	} {
-		rule := model.Rule{InsertInto: "Out", Body: model.Body{Kind: model.BodyPattern,
+		rule := model.Rule{InsertInto: "Out", Select: c.selected, Body: model.Body{Kind: model.BodyPattern,
 			Pattern: model.Pattern{Restart: "every", Elements: c.elements}}}
 		streams, tables, err := blUses(&rule)
 		if err != nil || !maps.Equal(streams, c.streams) || !maps.Equal(tables, c.tables) {
