@@ -363,7 +363,8 @@ No snapshots/restore (Phase 2 — but `internal/runtime` state lives behind inte
 
 ## 9. Glossary (for agent briefs)
 
-- **Admission watermark** — per stream: the largest `min(event time, arrival)` seen, less `d`; decides stream-lateness. One rule in live and playback: a recording holds the arrivals, and in a fixture an event's time stands for its arrival.
+- **Reached** — how far an event reaches in time: the earlier of its event time and its arrival. In a fixture an event's time stands for its arrival. It moves its stream's admission watermark, and a plain rule's rate limit counts with it.
+- **Admission watermark** — per stream: the largest time an event has reached, `min(event time, arrival)`, less `d`; decides stream-lateness. One rule in live and playback: a recording holds the arrivals, and in a fixture an event's time stands for its arrival.
 - **Contribution** — what a stream lends to a rule's clock: admission wm, raised by idleness (live) or virtual clock (playback).
 - **Construct clock** — per rule instance: clamped min of its inputs' contributions; drives release, timers, TTL.
 - **Partial** — an in-progress pattern match (captures so far, t_first, pending absences).
