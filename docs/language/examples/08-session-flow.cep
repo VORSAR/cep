@@ -11,7 +11,8 @@ stream FlowAlerts (sessionId string, ts timestamp, evidence object);
 -- Block 1 (fire path): s1 reads a public issue at 10:00 and s2 at 10:01. The write of s1 at 10:02 comes before its
 --   private read, so it is no third step. s1 reads a private file at 10:03; the write of s2 at 10:04 finds no private
 --   read in s2; the write of s1 at 10:05 completes 10:00, 10:03, 10:05 -> one alert, for s1 at 10:05.
--- Block 2 (near miss): the same three calls of s1 in order, but the file is public -> no alert.
+-- Block 2 (near miss): the three calls of s1 in the wrong order, the write at 10:02 before the private read at 10:03.
+--   The only write after it, at 10:04, is in s2 -> no alert.
 rule CrossVisibilityFlow
   intent 'Within one session: a public read, then a private read, then a public write.'
   partition by sessionId of ToolCalls ttl 1 hour
@@ -33,8 +34,9 @@ rule CrossVisibilityFlow
            {sessionId: 's1', ts: timestamp '2026-01-01T10:05:00Z',
             evidence: '[{"attrs":{"sessionId":"s1","tool":"get_issue","ts":"2026-01-01T10:00:00.000Z","visibility":"public"},"step":"a","stream":"ToolCalls"},{"attrs":{"sessionId":"s1","tool":"file_read","ts":"2026-01-01T10:03:00.000Z","visibility":"private"},"step":"b","stream":"ToolCalls"},{"attrs":{"sessionId":"s1","tool":"create_pull_request","ts":"2026-01-01T10:05:00.000Z","visibility":"public"},"step":"c","stream":"ToolCalls"}]'} ]
   expect given ToolCalls [ {sessionId: 's1', tool: 'get_issue', visibility: 'public', ts: timestamp '2026-01-01T10:00:00Z'},
-                           {sessionId: 's1', tool: 'file_read', visibility: 'public', ts: timestamp '2026-01-01T10:03:00Z'},
-                           {sessionId: 's1', tool: 'create_pull_request', visibility: 'public', ts: timestamp '2026-01-01T10:05:00Z'} ]
+                           {sessionId: 's1', tool: 'create_pull_request', visibility: 'public', ts: timestamp '2026-01-01T10:02:00Z'},
+                           {sessionId: 's1', tool: 'file_read', visibility: 'private', ts: timestamp '2026-01-01T10:03:00Z'},
+                           {sessionId: 's2', tool: 'create_pull_request', visibility: 'public', ts: timestamp '2026-01-01T10:04:00Z'} ]
          then FlowAlerts [ ]
   select a.sessionId, chain(a, b, c) as evidence
   insert into FlowAlerts;
