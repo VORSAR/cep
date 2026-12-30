@@ -225,11 +225,11 @@ Rule: SPEC §5.2 — capture names are unique within a rule.
 Fix: rename one step.
 
 ### E-PAT-007 Condition on a step that may not have happened yet **[static]**
-Rule: SPEC §5.2 — a step's condition reads its own event and earlier steps; an `and not` condition reads its own event and the first step, because the engine watches for the forbidden event from the first step on.
-Fix: in a step, use only that step and earlier ones; in an `and not`, use only its own event and the first step, or keep the values in a table and check them in the later step.
+Rule: SPEC §5.2 — a step's condition reads its own event, by bare names or by its own capture name, and the steps before it; an `and not` condition reads its own event, by bare names, and the first step, because the engine watches for the forbidden event from the first step on. In a pair, the member written first counts as the earlier one; patterns with pairs do not run yet.
+Fix: in a step, use only that step and the steps before it; in an `and not`, use only its own event and the first step, or keep the values in a table and check them in the later step.
 
 ### E-PAT-008 `chain` out of step order **[static]**
-Rule: SPEC Appendix F — `chain` takes capture names in step order, each once.
+Rule: SPEC Appendix F — `chain` takes capture names in the order the rule writes the steps, each once.
 Fix: name the steps in the order the rule writes them, each once.
 
 ### E-NAME-002 Capture shadows a declared name **[static]**

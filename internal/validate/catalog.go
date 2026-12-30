@@ -57,8 +57,8 @@ var catalog = map[string]Entry{
 	"E-PART-008": {Title: "Partition key of type object", Fix: "key the partition by a scalar attribute."},
 	"E-PAT-006":  {Title: "Duplicate capture name", Fix: "rename one step."},
 	"E-PAT-007": {Title: "Condition on a step that may not have happened yet",
-		Fix: "in a step, use only that step and earlier ones; in an `and not`, use only its own event and the first step, " +
-			"or keep the values in a table and check them in the later step."},
+		Fix: "in a step, use only that step and the steps before it; in an `and not`, use only its own event and the first " +
+			"step, or keep the values in a table and check them in the later step."},
 	"E-PAT-008": {Title: "`chain` out of step order",
 		Fix: "name the steps in the order the rule writes them, each once."},
 	"E-PRAG-002": {Title: "Unsupported language version",
