@@ -2527,3 +2527,14 @@ Four answers to multiple-choice questions, and the plan's approval.
     - Rejected: refusing to deploy a rule that needs ticks when they are off; saying it in the documents only.
 15. **An event that repeats its stream's largest timestamp goes on not keeping the stream awake** (1 stands). For a source with coarse timestamps the larger of the bound and `idle after` must be at least their step; the language texts say so, and a wrong setting shows in the count of late events.
     - Rejected: a repeat keeps the stream awake, since a source stuck on one timestamp would again hold back every absence for ever.
+16. **13 and 14 are built in S4.1a,** which grows from 9.25 to 10.5 points and closes after them; S4.1b keeps its 12 and begins on the corrected clock.
+    - Rejected: as S4.1b's first job, which would take it to 13.25 points, over the limit of 13, so that something had to move out of it.
+
+*Three more the same day, from a check of S4.1b's plan against the code as S4.1a leaves it (17 to 19), all as recommended:*
+
+17. **Three of the five public numbers of 3, and example 12, move from S4.1b to S4.1c:** the events waiting for the clock, how far the clock is behind, and the time since each source last sent; and the rule that looks only at the destination. Checked against the code, S4.1b's work is 13.75 points and not 12, over the limit of 13; it is 12.5 without them, and S4.1c grows from 6 to 7.25. The accepted cost: until S4.1c an operator cannot see that a rule is silent because its clock stands still.
+    - Rejected: moving only the three numbers, which leaves S4.1b at 13 with nothing to spare for what its reviews find.
+18. **The new counters of the Go API are `FailedOutputs`, `MatchesHigh` and `MatchesSkipped`:** the alerts that could not be made, the most matches open at once, and the matches dropped because another match of their key alerted first. They follow the names already there, such as `OutboxHigh`.
+    - Rejected: `OutputsFailed`, `MostOpenMatches` and `MatchesDropped`.
+19. **S4.1b runs up to eight agents at once, as its files allow:** every job that shares no file with another runs at the same time, reviewers included. This takes the place of ground rule 17's two for S4.1b; its other parts stand.
+    - Rejected: four at most; two, as the plan had it.

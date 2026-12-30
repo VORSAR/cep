@@ -1,6 +1,6 @@
 # The live clock: three questions before S4.1b
 
-*Decided by the owner on 2026-12-30, each as recommended ([decisions](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 13 to 15); not built yet. The first question is decision 11 of the same day; the reviews of S4.1a's combined build raised the other two. The clock's rules are in [SEMANTICS §2.1](../language/SEMANTICS.md) and [ADR-0004](../architecture/adr/ADR-0004-clock-service.md).*
+*Decided by the owner on 2026-12-30, each as recommended ([decisions](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 13 to 15), and built in S4.1a: the first in #140, the third in #139. The text below is the question as it was asked. The first question is decision 11 of the same day; the reviews of S4.1a's combined build raised the other two. The clock's rules are in [SEMANTICS §2.1](../language/SEMANTICS.md) and [ADR-0004](../architecture/adr/ADR-0004-clock-service.md).*
 
 ## 1. How far may one record move the clock?
 
@@ -47,7 +47,7 @@ What follows from it:
 - **At `Stop`** the engine still runs its clock past the largest date it accepted, so a record dated ahead can make a waiting absence fire at `Stop`. That is so today, and stays.
 - **A replay of a recording gives the live result:** a recording holds each record's arrival. A recording made before the change can give other results where it holds a record dated ahead.
 - **A hand-written log and an `expect` block do not change:** they have no arrivals, and a record's date stands for it.
-- **If the engine's own clock is slow or is set back,** every sender looks ahead by that much, and alerts come later by it. Nothing is lost.
+- **If the engine's own clock is slow or is set back,** every sender looks ahead by that much, and alerts come later by it. Nothing is lost while it is less than `Config.MaxAhead`, an hour by default; past that, every record is refused and counted. *(Added after the break-it: one case loses records, before this change and after it. A stream that has sent nothing yet runs on the engine's clock alone; if that clock is fast and is then set right, the stream's records are late until real time has caught up.)*
 
 ## 2. Sources with coarse timestamps
 
@@ -74,7 +74,7 @@ The architecture review of S4.1a found a cost of decision 1 of 2026-12-30. A sou
 
 ## What it takes
 
-- **Size:** about 1.25 points (1 for the first question, 0.25 for the third), before S4.1b's first job. S4.1b is sized again at its G0.
+- **Size:** about 1.25 points (1 for the first question, 0.25 for the third), in S4.1a ([decisions](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 16).
 - **Tests, red first:** the guarantee above, on random records with wrong dates; the kill switch's clock with one record 20 minutes ahead; a sender always ahead loses nothing; a source that lags gives the same clock as before; live equals replay with records dated ahead; a default engine whose stream falls quiet lets a timer fire.
 - **Tests that change:** about ten in `internal/clock`, `internal/runtime` and `internal/playback` send records dated ahead of a wall clock that they hold still. They get arrivals that fit their dates.
 - **Texts:** SEMANTICS §2.1, SPEC's change log, ADR-0004, one named check in the Python reference, `Config`'s comments.
