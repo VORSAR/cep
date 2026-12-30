@@ -502,7 +502,9 @@ class Agreement(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(TESTDATA)), sorted([*(f"{i}.json" for i in REAL), "NOTICE.md"]))
         for entry_id in REAL:
             self.assertEqual(real(entry_id)["id"], entry_id)
-        self.assertEqual(len(AGREEMENT), 39)  # the agreement table's row count, pinned
+
+    def test_the_agreement_table_has_39_rows(self):
+        self.assertEqual(len(AGREEMENT), 39)  # a row lost from the table fails no other test
 
     def test_every_row_agrees(self):
         for module, version, entry_id, verdict, mode in AGREEMENT:
