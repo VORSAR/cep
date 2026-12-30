@@ -504,7 +504,7 @@ class TreeCheck(ParityTest):
         write_file(os.path.join(self.home("go"), ".complete"), b"anything\n", 0o444)
         self.assertEqual(self.check(tool, full_tree=True), [])
 
-    def test_an_unreadable_file_differs_rather_than_crashes(self):
+    def test_an_unreadable_file_makes_the_tree_differ_rather_than_crash(self):
         tool = self.tool()
         path = os.path.join(self.home("go"), "src/secret")
         write_file(path, b"x", 0o000)
