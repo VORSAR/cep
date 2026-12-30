@@ -39,13 +39,16 @@ type oracleMatching struct {
 	constructLate []int
 }
 
+// oracleStream is one input of a rule, with its delay in ms.
+type oracleStream struct {
+	Name  string `json:"name"`
+	Delay int64  `json:"delay"`
+}
+
 // oracleSequences is a result file of the generator.
 type oracleSequences struct {
-	Seed    int64 `json:"seed"`
-	Streams []struct {
-		Name  string `json:"name"`
-		Delay int64  `json:"delay"`
-	} `json:"streams"`
+	Seed          int64          `json:"seed"`
+	Streams       []oracleStream `json:"streams"`
 	Events        int            `json:"events"`
 	Within        int64          `json:"within"`
 	TTL           int64          `json:"ttl"`
@@ -239,6 +242,43 @@ func TestOracleSequencesMatch(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestSequenceSkipAtOneInstantOfTwoStreams: the skip drops a match that began before the winner's last event, and at one
+// instant the stream declared first comes first, whatever number an event has on its own stream. The generated log of
+// two streams cannot show it: it declares B first, so no match that begins at an instant is open when a B of that
+// instant ends another.
+//
+// A x at 10:00:00, A y at 10:00:01, B x at 10:00:01, B y at 10:00:02, on lines 1 to 4. B x ends the match of A x. With A
+// declared first the match of A y began before B x: it is skipped, and B y ends nothing. With B declared first A y
+// comes after B x: its match begins when the other is over, and B y ends it.
+func TestSequenceSkipAtOneInstantOfTwoStreams(t *testing.T) {
+	t.Parallel()
+	log := ldLog(
+		`{"stream":"A","attrs":{"ts":"2026-01-01T10:00:00.000Z","k":"a","v":"x","n":1}}`,
+		`{"stream":"A","attrs":{"ts":"2026-01-01T10:00:01.000Z","k":"a","v":"y","n":2}}`,
+		`{"stream":"B","attrs":{"ts":"2026-01-01T10:00:01.000Z","k":"a","v":"x","n":3}}`,
+		`{"stream":"B","attrs":{"ts":"2026-01-01T10:00:02.000Z","k":"a","v":"y","n":4}}`,
+	)
+	first := oracleMatch{Key: "a", Start: ldT0, End: ldT0 + ldSec, Lines: []int{1, 3}}
+	second := oracleMatch{Key: "a", Start: ldT0 + ldSec, End: ldT0 + 2*ldSec, Lines: []int{2, 4}}
+	for _, c := range []struct {
+		name    string
+		streams []oracleStream
+		want    oracleMatching
+	}{
+		{"A is declared first", []oracleStream{{"A", 3000}, {"B", 3000}}, oracleMatching{Matches: []oracleMatch{first}, Skipped: 1, Purged: 1}},
+		{"B is declared first", []oracleStream{{"B", 3000}, {"A", 3000}}, oracleMatching{Matches: []oracleMatch{first, second}, Purged: 1}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			rule := oracleSequences{Streams: c.streams, Within: 6000, TTL: 6000}
+			got := replayForMatching(t, rule.program("every"), log)
+			for _, d := range matchingDifferences(&c.want, &got, log) {
+				t.Error(d)
+			}
+		})
 	}
 }
 
