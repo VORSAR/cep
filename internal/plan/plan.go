@@ -72,8 +72,8 @@ type Stats struct {
 // Counted is a body that reports its Stats.
 type Counted interface{ Stats() Stats }
 
-// ErrUnsupported is a body kind, or an expression, this release cannot run yet: patterns, windows, text operators,
-// count and chain.
+// ErrUnsupported is a body kind, or an expression, this release cannot run yet: patterns, windows, text operators
+// and count.
 var ErrUnsupported = errors.New("plan: this body kind is not built yet")
 
 // Build describes app, which MUST be validate.Check's result (no findings but lints).

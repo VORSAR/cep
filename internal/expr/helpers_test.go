@@ -34,7 +34,13 @@ func (s scope) Attr(q, n string) (int, int, event.Type, bool) {
 
 func (s scope) Capture(n string) (int, bool) { slot, ok := s.captures[n]; return slot, ok }
 
-func (s scope) Schema(slot int) event.Schema { return s.schemas[slot] }
+// Schema is the zero Schema for a slot whose test declares none: enough to type an expression, never to read an event.
+func (s scope) Schema(slot int) event.Schema {
+	if slot >= len(s.schemas) {
+		return event.Schema{}
+	}
+	return s.schemas[slot]
+}
 
 func (s scope) Bare() (int, bool) { return s.bare, s.bare >= 0 }
 
