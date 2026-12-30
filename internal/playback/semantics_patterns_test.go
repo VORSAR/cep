@@ -1,7 +1,7 @@
 package playback_test
 
-// What a pattern's alerts show beyond their content: after which record an alert is out, and in what order the keys
-// alert. Every expected value is worked out by hand from the language's rules.
+// What a pattern's alerts show beyond their content: after which record an alert is out, in what order the keys alert,
+// and which copy of a table a match reads. Every expected value is worked out by hand from the language's rules.
 
 import (
 	"fmt"
@@ -113,6 +113,82 @@ func TestPatternKeyOrder(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			checkPatternRun(t, &c.run)
+		})
+	}
+}
+
+// markedRule is A -> B under one key, on a stream with two minutes of delay, beside a table of names. conditionOnTable
+// ends both steps' conditions, and marked is the one attribute that the select may take from the table.
+func markedRule(conditionOnTable, marked string) string {
+	return fmt.Sprintf(`language cep/0.1;
+
+stream S (id string, k string, kind string, name string, ts timestamp)
+  time ts watermark bounded 2 min idle after 1 min;
+
+table Names (name string) primary key (name);
+
+stream Found (firstId string, lastId string, marked bool, ts timestamp);
+
+rule Found
+  intent 'A pair of events beside a table that changes while they wait.'
+  partition by k of S ttl 15 min
+  from every a = S[kind == 'A'%[1]s]
+    -> b = S[kind == 'B'%[1]s]
+  within 5 min
+  after match skip past last
+  late events drop
+  select a.id as firstId, b.id as lastId, %[2]s as marked
+  insert into Found;
+`, conditionOnTable, marked)
+}
+
+// TestPatternSnapshotAtCompletion: a condition reads the table as it was when its own event arrived, and the select as
+// it was when the event that completed the match arrived. It does not matter how the table stood when the match began,
+// how it stands when the clock lets the events go, or how it changes after the alert is out.
+//
+// A at 10:00 and B at 10:01 wait for the clock until C of another key arrives at 10:03:00.001. Every change of the
+// table stands in the log at the place where it happens. The name n is A's, m is B's, and the select asks for f.
+func TestPatternSnapshotAtCompletion(t *testing.T) {
+	t.Parallel()
+	const (
+		selectReads = "a.kind == 'A' and 'f' in Names"
+		bothRead    = " and name in Names"
+	)
+	line := func(id, key, name string, at int64) string {
+		return patternRecord{stream: "S", attrs: fmt.Sprintf(`"id":"%s","k":"%s","kind":"%s","name":"%s","ts":"%s"`,
+			id, key, strings.ToUpper(id[:1]), name, rfc3339Millis(ldT0+at))}.line()
+	}
+	put := func(name string) string { return `{"table":"Names","op":"put","row":{"name":"` + name + `"}}` }
+	drop := func(name string) string { return `{"table":"Names","op":"delete","row":{"name":"` + name + `"}}` }
+	a, b, c := line("a1", "k1", "n", 0), line("b1", "k1", "m", ldMin), line("c1", "k2", "", 3*ldMin+1)
+	for _, tc := range []struct {
+		name, program string
+		log           []string
+		line          int // the record after which the alert is out: C's; 0: no alert
+		marked        bool
+	}{
+		{"the select: f is there but not when B arrives", markedRule("", selectReads),
+			[]string{put("f"), a, drop("f"), b, put("f"), c, drop("f"), put("n")}, 6, false},
+		{"the select: f is there only when B arrives", markedRule("", selectReads),
+			[]string{a, put("f"), b, drop("f"), c, put("f"), drop("f")}, 5, true},
+		{"the conditions: each name is there only when its event arrives", markedRule(bothRead, "true"),
+			[]string{put("n"), a, drop("n"), put("m"), b, drop("m"), c}, 7, true},
+		{"the first condition: n comes just after A", markedRule(bothRead, "true"),
+			[]string{a, put("n"), put("m"), b, c}, 0, false},
+		{"the last condition: m comes just after B", markedRule(bothRead, "true"),
+			[]string{put("n"), a, b, put("m"), c}, 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var want []alertAfter
+			if tc.line > 0 {
+				want = []alertAfter{{tc.line, patternAlert{Stream: "Found", At: ldT0 + ldMin, Stamp: ldT0 + ldMin,
+					Identity: fmt.Sprintf(`firstId="a1" lastId="b1" marked=%t`, tc.marked)}}}
+			}
+			log := ldLog(tc.log...)
+			if got := alertsByLine(t, tc.program, log); !slices.Equal(got, want) {
+				t.Errorf("the alerts\n%+v\nwant\n%+v\nthe log:\n%s", got, want, log)
+			}
 		})
 	}
 }
