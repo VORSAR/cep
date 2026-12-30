@@ -13,7 +13,7 @@ The SPEC is at revision 15 when the sprint starts. S4.1b's texts make it revisio
 
 ## 1. Scope
 
-The owner's answers of 2026-12-30 ([decisions](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design)) that shape this sprint: 6 (a lost output fails an `expect` block), 17 (what moved), 18 (the names), 19 (up to eight agents, as files allow), 21 (the counting tests go to S4.1c), 22 (what `UnfiredTimers` counts), 23 (one survey finding), 24 (the start).
+The owner's answers of 2026-12-30 ([decisions](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design)) that shape this sprint: 6 (a lost output fails an `expect` block), 17 (what moved), 18 (the names), 19 (up to eight agents, as files allow), 21 (the counting tests go to S4.1c), 22 (what `UnfiredTimers` counts), 23 (one survey finding), 24 (the start), 25 (an agent for the survey findings, beside the jobs and on top of the points).
 
 | Item of the plan check's §0 | What S4.1b builds | Before the reviews | Now | What changed |
 |---|---|---|---|---|
@@ -74,6 +74,8 @@ Each is on `main` directly, never on another branch. Every pattern rule stays re
 | 6 | the blind break-it, two angles, on b13, b14a and b14b together | 2 |
 
 **b13 and b14.** b14a and b14b are written on b13's branch. Their pull requests open on `main` when their branches start (ground rule 19a), marked "merge after b13". Until b13 is merged they show its commits too; then they are rebased. b13 does not merge before the tests of both pass on it and the break-it has read all three. The three then merge one after the other, on the same day.
+
+**The survey findings, beside the jobs** (25). One agent at a time takes small findings from [the list](s1-1c-13-findings.md#still-to-do-the-list-the-s4x-sprints-pick-from), four to six in a pull request, only in files that no job above touches. Its pull requests need nothing and hold up nothing. The first batch: G4-118, G4-121, G4-122, G4-216, G7-5 and G8-108.
 
 **What the break-it finds.** A blocker, or any wrong or missing alert, is fixed **before b13 merges**: in b13, in b14a or b14b, or in a pull request of its own under the refusal. b15 holds only the rest.
 
