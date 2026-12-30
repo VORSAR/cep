@@ -32,7 +32,7 @@ class RealClock(unittest.TestCase):
 
 
 class RealTimers(unittest.TestCase):
-    def test_fires_once_after_its_delay(self):
+    def test_a_real_timer_fires_after_its_delay(self):
         q = queue.SimpleQueue()
         clock.RealTimers().start("t", 0, lambda: q.put("fired"))
         self.assertEqual(wait.get(q, "the timer to fire"), "fired")
