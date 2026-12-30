@@ -1,0 +1,122 @@
+package pattern
+
+import (
+	"github.com/vorsar/cep/internal/clock"
+	"github.com/vorsar/cep/internal/event"
+	"github.com/vorsar/cep/internal/expr"
+)
+
+// row is what a condition reads: the event it is asked about through its own slot, and the captures of one match
+// through theirs.
+type row struct {
+	expr.Row               // the tables of the event being handled: Table comes from here
+	caps     []event.Event // the match's captures, by slot; nil while the first step's condition runs
+	cur      event.Event   // the event being handled
+	curSlot  int           // the slot that cur is read through
+}
+
+// at is the event in slot. A slot that holds no event for this condition is one the validator refuses.
+func (r *row) at(slot int) *event.Event {
+	if slot == r.curSlot {
+		return &r.cur
+	}
+	return &r.caps[slot]
+}
+
+func (r *row) Value(slot, attr int) event.Value { return r.at(slot).Values[attr] }
+func (r *row) Invisibles(slot int) bool         { return r.at(slot).Invisibles }
+func (r *row) Event(slot int) event.Event       { return *r.at(slot) }
+
+// letGo ends an OnEvent, also one that panics: the program keeps nothing of the event, of the tables or of a match, so
+// the next call, which may be another key's, finds nothing of this one.
+func (p *Program) letGo() {
+	p.row = row{}
+	clear(p.ready)
+	p.ready = p.ready[:0]
+	p.errored = false
+}
+
+// meets says whether st takes the event being handled, with caps as the match's captures. Only a yes takes it: a null
+// does not, and neither does a condition that fails, which is counted.
+func (p *Program) meets(st *Step, caps []event.Event) bool {
+	if st.Stream != p.row.cur.StreamID {
+		return false
+	}
+	if st.Filter == nil {
+		return true
+	}
+	p.row.caps, p.row.curSlot = caps, st.Slot
+	v, err := st.Filter.Eval(&p.row)
+	if err != nil {
+		p.countFailure()
+		return false
+	}
+	return !v.Null && v.B
+}
+
+// countFailure counts a condition that returned an error, and its event the first time one does.
+func (p *Program) countFailure() {
+	p.stats.FailedConditions++
+	if !p.errored {
+		p.errored = true
+		p.stats.Errored++
+	}
+}
+
+// advance offers the event to every open match, the oldest first, for the one step it waits for. A match that takes its
+// last event is ready: its Discard is cancelled at once, whatever becomes of its output.
+func (p *Program) advance(s *State, ck *clock.Instance) {
+	for _, m := range s.live {
+		st := &p.cfg.Steps[m.nextStep]
+		if !p.meets(st, m.caps) {
+			continue
+		}
+		m.take(st.Slot, p.row.cur)
+		if m.nextStep == len(p.cfg.Steps) {
+			ck.Cancel(clock.Discard, m.spawn)
+			m.ready = true
+			p.ready = append(p.ready, m)
+		}
+	}
+}
+
+// offer hands a ready match to out and marks it for release, whether its output was made or not.
+func (p *Program) offer(m *partial, out Out) bool {
+	m.marked = true
+	return out(Match{Start: m.anchor.Ts, End: m.last.Ts, Captures: m.caps})
+}
+
+// start opens a match when the event meets the first step's condition. With more steps to come the match waits, and its
+// Discard is scheduled. With one step it is ready at once and holds no timer.
+func (p *Program) start(s *State, ck *clock.Instance, out Out) {
+	first := &p.cfg.Steps[0]
+	if !p.meets(first, nil) {
+		return
+	}
+	m := &partial{anchor: orderOf(&p.row.cur), caps: make([]event.Event, p.cfg.Slots), spawn: s.next}
+	s.next++
+	m.take(first.Slot, p.row.cur)
+	s.live = append(s.live, m)
+	if m.nextStep == len(p.cfg.Steps) {
+		m.ready = true
+		p.offer(m, out)
+		return
+	}
+	ck.Schedule(p.limit(m), clock.Discard, m.spawn)
+}
+
+// release drops the marked matches in one pass, which keeps the others in their order, and cancels the timer of each
+// one that still waited for a step.
+func (s *State) release(ck *clock.Instance) {
+	kept := s.live[:0]
+	for _, m := range s.live {
+		switch {
+		case !m.marked:
+			kept = append(kept, m)
+		case !m.ready:
+			ck.Cancel(clock.Discard, m.spawn)
+		}
+	}
+	clear(s.live[len(kept):])
+	s.live = kept
+}

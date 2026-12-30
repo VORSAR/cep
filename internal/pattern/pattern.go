@@ -46,7 +46,8 @@ type Match struct {
 // made, and this match alone is lost.
 type Out func(m Match) bool
 
-// Stats are a Program's counters since New, over all its keys.
+// Stats are a Program's counters since New, over all its keys. The matches are not counted yet: MatchesHigh and
+// MatchesSkipped stay 0.
 type Stats struct {
 	FailedConditions uint64 // evaluations of a condition that returned an error
 	Errored          uint64 // events on which at least one evaluation returned an error
@@ -54,26 +55,53 @@ type Stats struct {
 	MatchesSkipped   uint64 // open matches dropped because another match of their key was accepted
 }
 
-// OnEvent takes a released event of the key that s and ck belong to; tables is where a condition reads its tables. No
-// event is matched yet: s stays as it is, nothing is scheduled on ck and out is never called.
-func (p *Program) OnEvent(s *State, ck *clock.Instance, e event.Event, tables expr.Row, out Out) {}
-
-// OnTimers takes a group of the key's timers that fired together. The program schedules no timer yet, so one that
-// reaches it is a fault and panics: partition counts the panic and resets the key, and the timer is never dropped in
-// silence.
-func (p *Program) OnTimers(s *State, ck *clock.Instance, fires []clock.Timer, out Out) {
-	panic("pattern: a timer reached a program that schedules none") //nolint:forbidigo,lll // PERMANENT reason="a timer the program did not schedule is a fault partition recovers as the body's panic, resetting the key" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S4.1a
+// OnEvent takes a released event of the key that s and ck belong to; tables is where a condition reads its tables. The
+// caller's clock hands over a key's events in their order and discards an open match before it releases an event past
+// the match's limit.
+//
+// The open matches come first: each may take the event for the step it waits for. Those that are complete with it go
+// to out, the oldest first. Then the event may start a match of its own, unless a match was accepted on it.
+func (p *Program) OnEvent(s *State, ck *clock.Instance, e event.Event, tables expr.Row, out Out) {
+	p.row.Row, p.row.cur = tables, e
+	defer p.letGo()
+	p.advance(s, ck)
+	accepted := false
+	for _, m := range p.ready {
+		accepted = p.offer(m, out) || accepted
+	}
+	if !accepted {
+		p.start(s, ck, out)
+	}
+	s.release(ck)
 }
 
-// OnDiscard takes the matches of the key whose Within has passed, by the numbers their timers carry. No match is opened
-// yet, so there is none to discard.
-func (p *Program) OnDiscard(s *State, ck *clock.Instance, refs []uint64) {}
+// OnTimers takes a group of the key's timers that fired together and are no discards. The program schedules none, so
+// one that reaches it is a fault and panics: partition counts the panic and resets the key, and the timer is never
+// dropped in silence.
+func (p *Program) OnTimers(s *State, ck *clock.Instance, fires []clock.Timer, out Out) {
+	panic("pattern: OnTimers: a timer that is no discard, and the program schedules none") //nolint:forbidigo,lll // PERMANENT reason="a timer the program did not schedule is a fault partition recovers as the body's panic, resetting the key" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S4.1a
+}
+
+// OnDiscard drops the key's matches whose Within has passed. refs are their start numbers, in ascending order.
+func (p *Program) OnDiscard(s *State, ck *clock.Instance, refs []uint64) {
+	i := 0
+	for _, ref := range refs {
+		for i < len(s.live) && s.live[i].spawn < ref {
+			i++
+		}
+		if i < len(s.live) && s.live[i].spawn == ref {
+			s.live[i].marked = true
+		}
+	}
+	s.release(ck)
+}
 
 // Stats is a copy of the program's counters.
 func (p *Program) Stats() Stats { return p.stats }
 
-// Walk yields the parts of the key's state (partition.OpState). Nothing is matched yet, so there are none.
+// Walk yields the parts of the key's state (partition.OpState). The open matches are not among them yet.
 func (s *State) Walk(fn func(component, key string, state any)) {}
 
-// Timers appends every timer the key's state implies (partition.OpState). Nothing is matched yet, so there are none.
+// Timers appends every timer the key's state implies (partition.OpState). The discards of the open matches are not
+// among them yet.
 func (s *State) Timers(dst []clock.Timer) []clock.Timer { return dst }
