@@ -13,6 +13,8 @@ Entry (G0)   ☑ card complete and approved (Q8; decision 16 of 2026-12-28) ☑ 
 ```
 *At each sprint's G0 the full done-done block ([§13](00-sprint-model.md#13-done-done-the-exit-checklist)) is copied into its record.*
 
+*(Annotated 2026-12-30: [the owner's decisions after the panel](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design) add four fixes to S4.1a (+2.75: 8.25), the five public numbers and the counting tests to S4.1b (+1.5: 12), and the shared part of a condition to S4.1d (+1.25: 8.5). In all 34.75. The tables below keep the sizes the plan was approved with.)*
+
 | Sprint | What works at its end | SP | Built, if it grows like the others (25–30 %) |
 |---|---|---|---|
 | **S4.1a** the seams and the evidence | nothing new for a rule's author, but one refusal: a pattern rule whose stream declares no `idle after` | 5.5 | about 7 |
@@ -145,6 +147,7 @@ The review ran in three steps (the market for the feature, the feature, the desi
 | 5 | a | E-IDLE-001 for every pattern rule | — |
 | 6 | a | the emission stage as a type, and a key per input stream | 4 |
 | 7 | a | the reference's corrections and the named Python checks | — |
+| 7a to 7d | a | *(added 2026-12-30)* the clock's quiet rule · the refusal of a record dated too far ahead · the null check per element · the intake's nesting limit | 5 for the first |
 | 8 | a | the design note after the panel; the ADRs' annotations (**G1**) | the panel |
 | 9 | a | `AppendCapture`, then `chain` at expression level; the close-out | 3, 4, 8 |
 | 10 | b | the refusals: E-PAT-007, E-PAT-008 | 8 |
@@ -309,8 +312,8 @@ Unless said otherwise: 01's shape, key = agent, `within 5 min`, `for 5 min`, `ev
 |---|---|---|
 | `plan/` (this section) | 36: D1, D2, E1 to E5, M3, G3, F1 to F3, F5 to F7, N1 to N8, X2, X4, X5, V2, W1, Y1, Y2, Z1 to Z6 | 54: A1 to A9, B1 to B4, J1 to J3, C1 to C5, E6, E7, F4, G1, G2, H1 to H4, I1, I2, K1 to K3, L1, M1, M2, M6, V1, V3 to V15, Y3 |
 | `examples/` (the design's part 4) | 26: K01 to K26 (K17 and K18 on example 12) | 31: M01 to M14, T01 to T17 |
-| `restart/` (the design's part 5) | 5: F10, R1, R2, R4, R6 | 6: F8, F9, F11, F12, R3, R5 |
-| **Rows** | **67** | **91** |
+| `restart/` (the design's part 5) | 6: F10, R1, R2, R4, R6, R7 | 8: F8, F9, F11, F12, R3, R5, R8, R9 |
+| **Rows** | **68** | **93** |
 
 X1 (a deploy refusal) and X3 (a panic) are named tests of their own, not registry rows.
 
@@ -326,7 +329,7 @@ X1 (a deploy refusal) and X3 (a panic) are named tests of their own, not registr
 |---|---|---|
 | **1** | b · Q, C | Example 01, the kill switch, passes its four expects: fire stamped at the send, 10:03, with the full `evidence`; a send with a grant → nothing; two reads and no send → nothing; two sessions in which the **second** session sends first → its alert, at 10:02 → **conformance runner** (`TestCorpus`), and the T4 `notbuilt` row. Red first against the stub. Plants: the stamp at the deadline (block 1); the grant ignored (2); `action == 'send'` dropped (3); the session ignored (4). Block 4 is row K26. The skip is not provable here, since the rate limit hides a second alert: it is K12, the other order, with a suppressed count of 0. |
 | **2** | b · Q, C | 08's expects: N3's fire path and near miss → **conformance runner**. Plant: the step filter ignored. |
-| **2a** | b, c · Q | Every registry row passes in Go → **`internal/playback/pattern_cases_test.go`**, in the namespaces and numbers of §6: 67 rows with S4.1b, 158 with S4.1c. Each row compares the identities, the times, the order, the evidence and the counters, not a number of alerts. The test pins, per namespace, the set of ids, how many rows expect an alert, how many expect none, and the total of expected alerts, so a row can be neither dropped nor weakened in silence; a plant that swaps one row's winner and leaves every count alone must turn it red. **A row that expects nothing has a control:** another row, or the same log with one stated change (a record removed, added or moved), run in a fresh app, with its own full result, which must fire. Removing a record is not enough for every row: ten of the examples' twenty silent rows have no part that fires (K02 has no send at all). The design's part 4 lists each control. Checks that look before the end of a log, V8 among them, assert the empty prefix. |
+| **2a** | b, c · Q | Every registry row passes in Go → **`internal/playback/pattern_cases_test.go`**, in the namespaces and numbers of §6: 68 rows with S4.1b, 161 with S4.1c *(R7 to R9 added after the panel)*. Each row compares the identities, the times, the order, the evidence and the counters, not a number of alerts. The test pins, per namespace, the set of ids, how many rows expect an alert, how many expect none, and the total of expected alerts, so a row can be neither dropped nor weakened in silence; a plant that swaps one row's winner and leaves every count alone must turn it red. **A row that expects nothing has a control:** another row, or the same log with one stated change (a record removed, added or moved), run in a fresh app, with its own full result, which must fire. Removing a record is not enough for every row: ten of the examples' twenty silent rows have no part that fires (K02 has no send at all). The design's part 4 lists each control. Checks that look before the end of a log, V8 among them, assert the empty prefix. |
 | **3** | d · D | The 25 checks of §7.2 pass in Go → **`internal/playback/semantics_patterns_test.go`** through the driver, one named subtest each, each with an assertion that fails on the stub; the test pins the 25 names. |
 | **4** | d · E | Spawning allocates nothing once a key is warm → **`testing.AllocsPerRun` pins in the `unit` row** (the mechanism ADR-0010's `allocgate` names): spawn + expire, spawn + defeat, spawn + skip, on one key; a key's first match is counted with its birth. In `internal/pattern`, and through the body in `internal/plan`. Red today by construction (§0.6). A double release panics. |
 | **5** | b, c · Q | `partition.Rule.CheckTimers` after each completed outside operation in `internal/plan`'s tests (never inside a callback, where the clock has taken a group off its list): the pending timers equal those `State.Timers` derives; the test asserts it saw a pending discard (b) and a pending completion (c). Plant: one missed `Cancel`. |
@@ -344,6 +347,13 @@ X1 (a deploy refusal) and X3 (a panic) are named tests of their own, not registr
 | **17** | d · E | The measurements C1 to C9 of the design's part 6 are in the record, each with its end state and operation counts checked → the benchmarks; then the owner's choice (decision 4 of 2026-12-28). |
 | **18** | b · Q | A send whose record lacks the grant field never reaches the rule: `Stats.Streams["AgentActions"].Rejected` rises by one and nothing fires; with an explicit `false` it fires → `TestPatternMissingGrantIsRejected`. Plant: the field declared `optional`, where the alert is equally silent and only the counter tells (decision 9 of 2026-12-28). |
 | **19** | b · Q | The evidence limits of the design's part 5 §4: the depth check in every run, the two 9 MiB inputs in CI's full tier → `TestPatternEvidenceBounds` (decision 11 of 2026-12-28). |
+| **20** | a · clock | A stream whose events only repeat a timestamp, or arrive late, counts as quiet after its `idle after`: a due absence fires at the same time with and without them → `internal/clock`'s tests, its reference model, two named Python checks. |
+| **21** | a · intake | One live event dated a year ahead, then ten normal ones: ten processed, `Rejected` 1, `Late` 0; a recording of it replays to the same counts → the root package's and `internal/runtime`'s tests. |
+| **22** | a · validator | Two elements of one stream, a null test on one: the finding names the other → `internal/validate`'s tests. |
+| **23** | a · intake | The deepest payload the intake accepts gives an alert line that both `encoding/json` and the log reader read → `internal/runtime`'s and `internal/playback`'s tests. |
+| **24** | b · C, Q | The five public numbers report what a run did, and an `expect` block whose rule lost an output fails and says so → the root package's statistics tests, `internal/playback`'s verdict tests, the `api/` golden. |
+| **25** | b, c · A | With 100 open matches of one key: at most 200 visits per event and one compaction per call (b); one pass per timer group (c) → counters in the test build. |
+| **26** | d · E | Every registry row and the generated logs give the same outputs and counters with a condition's shared part evaluated once and per match → a comparison test; the gain is measured in C2. |
 
 ### 7.2 The harness checks, by name
 
@@ -385,7 +395,7 @@ In the directories touched, 21 of the 106 are open. **Taken, all size S (9):** G
 8. *(draft 3)* **The test material was derived from a reference that is wrong in three places.** *Mitigation:* the expected results were derived by hand, twice and separately, before any run; the reference is corrected first, each correction shown red (item 4a); a reference result never updates an expected value.
 9. *(draft 3)* **The kill switch trusts a field the gateway sets.** A wrong `hasSendGrant` is outside what the engine can see. *Mitigation:* the field is required, a record without it is refused and counted (decision 9 of 2026-12-28), and the example says what the producer must guarantee.
 
-10. *(draft 4)* **S4.1b grows past 13.** *Mitigation:* it is sized at 10.5, so the usual growth brings it to about 13.5. What may move out with the owner's consent is example 12 and item 7 (0.5); the tests that protect the core do not move.
+10. *(draft 4)* **S4.1b grows past 13.** *Mitigation:* it is sized at 10.5, so the usual growth brings it to about 13.5 *(12 since 2026-12-30, so about 15; its size is judged again at its G0)*. What may move out with the owner's consent is example 12 and item 7 (0.5); the tests that protect the core do not move.
 
 **Order:** S4.1a, with the panel and G1 inside it → S4.1b → S4.1c → S4.1d. What drives it: the core needs the design approved; `chain` has to land before 01 and 08 can leave the not-built list; a sequence needs no completion timer, so the kill switch comes first; reuse waits until both halves of the core are proven without it.
 
