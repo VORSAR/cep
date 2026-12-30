@@ -69,9 +69,11 @@ const (
 	aThenB = "every a = S[kind == 'a'] -> b = S[kind == 'b']"
 	// aThenBIfN is aThenB with a second condition that fails for a match whose a has 0 for n.
 	aThenBIfN = "every a = S[kind == 'a'] -> b = S[kind == 'b' and 10 / a.n > 1]"
+	// tenMinutes is a rate limit longer than any of the logs here.
+	tenMinutes = "output first every 10 min"
 )
 
-// pairOf builds rule Pair as Build will once it accepts patterns.
+// pairOf is rule Pair of the program text describes, as patternRule builds it.
 func pairOf(t *testing.T, text pairText) Rule {
 	t.Helper()
 	res, err := parser.Parse("pair.cep", text.program())
@@ -251,8 +253,8 @@ func (x *shardRun) assertFound(want ...found) {
 		f := found{first: e.Values[0].Str, last: e.Values[1].Str, at: e.Ts - boT0, known: e.Values[3].B}
 		got = append(got, f)
 		ev, _ := e.Values[4].Obj.(string)
-		if strings.Count(ev, `"id":`) != 2 || strings.Index(ev, `"id":"`+f.first+`"`) < 0 ||
-			strings.Index(ev, `"id":"`+f.last+`"`) < strings.Index(ev, `"id":"`+f.first+`"`) {
+		first, last := strings.Index(ev, `"id":"`+f.first+`"`), strings.Index(ev, `"id":"`+f.last+`"`)
+		if strings.Count(ev, `"id":`) != 2 || first < 0 || last < first {
 			x.t.Errorf("the evidence of %+v is %s, want its two events in their order", f, ev)
 		}
 		if e.StreamID != x.rule.Target || e.Values[5] != (event.Value{Kind: event.TTimestamp, T: e.Ts}) {
@@ -281,7 +283,7 @@ func numberOf(n int64) event.Value { return event.Value{Kind: event.TInt, I: n} 
 
 // minutesOf is an instant in minutes after boT0, for a message.
 func minutesOf(ms int64) string {
-	return fmt.Sprintf("%.5g min", float64(ms-boT0)/float64(matchMinute))
+	return fmt.Sprintf("%.5g min", (float64(ms)-float64(boT0))/float64(matchMinute))
 }
 
 // minute is the instant m minutes after boT0.
@@ -297,7 +299,7 @@ type inS struct {
 	id      string
 	zeroN   bool   // n is 0 and not 1: a condition that divides by it fails
 	zeroM   bool   // m is 0 and not 1: no alert can be made of a match that starts with it
-	ok      string // yes, no, or empty: null
+	ok      string // yes, no, or empty: a null, whose payload says yes
 }
 
 func (s inS) event() event.Event {
@@ -313,7 +315,7 @@ func (s inS) event() event.Event {
 	}
 	ts := minute(s.min) + s.ms
 	return event.Event{Ts: ts, Values: []event.Value{textOf(s.k), textOf(s.id[:1]), textOf(s.id), numberOf(n), numberOf(m),
-		{Kind: event.TBool, B: s.ok == "yes", Null: s.ok == ""}, {Kind: event.TTimestamp, T: ts}}}
+		{Kind: event.TBool, B: s.ok != "no", Null: s.ok == ""}, {Kind: event.TTimestamp, T: ts}}}
 }
 
 // inOrder is a log of S.
@@ -369,4 +371,152 @@ func TestPatternTimerAgreement(t *testing.T) {
 	}
 	x.assertFound(found{first: "a1", last: "b1", at: 2 * matchMinute})
 	x.assertCounts(Stats{Errored: 1, FailedOutputs: 1, MatchesHigh: 2, MatchesSkipped: 1}, partition.Stats{Purged: 1})
+}
+
+// TestPatternFailureIsolation: a condition that fails costs one match one event, and an alert that cannot be made costs
+// one match. Each has its own count, and neither touches the other matches of the key.
+func TestPatternFailureIsolation(t *testing.T) {
+	t.Parallel()
+	t.Run("both on one event", func(t *testing.T) {
+		t.Parallel()
+		// On b1 the condition fails for a1 and a2: two evaluations, one event. The alert of a3 cannot be made, so a4 is
+		// offered on the same event. Its alert drops a1 and a2, which were still open; a3 was lost before.
+		x := startPair(t, pairText{chain: aThenBIfN})
+		x.arrive(inOrder(inS{min: 0, id: "a1", zeroN: true}, inS{min: 1, id: "a2", zeroN: true}, inS{min: 2, id: "a3", zeroM: true},
+			inS{min: 3, id: "a4"}, inS{min: 4, id: "b1"})...)
+		x.clockTo(minute(5))
+		x.assertFound(found{first: "a4", last: "b1", at: 4 * matchMinute})
+		x.assertCounts(Stats{Errored: 1, FailedOutputs: 1, MatchesHigh: 4, MatchesSkipped: 2}, partition.Stats{})
+	})
+	t.Run("a condition, and the same match again", func(t *testing.T) {
+		t.Parallel()
+		x := startPair(t, pairText{chain: "every a = S[kind == 'a'] -> b = S[kind == 'b' and 10 / n > 1]"})
+		x.arrive(inOrder(inS{min: 0, id: "a1"}, inS{min: 1, id: "b1", zeroN: true}, inS{min: 2, id: "b2"})...)
+		x.clockTo(minute(3))
+		x.assertFound(found{first: "a1", last: "b2", at: 2 * matchMinute})
+		x.assertCounts(Stats{Errored: 1, MatchesHigh: 1}, partition.Stats{})
+	})
+	t.Run("an alert, and the rate limit after it", func(t *testing.T) {
+		t.Parallel()
+		// The lost alert at 1 starts no interval, so the one at 3 comes out. That one does, and holds back the one at 5.
+		x := startPair(t, pairText{chain: aThenB, limit: tenMinutes})
+		x.arrive(inOrder(inS{min: 0, id: "a1", zeroM: true}, inS{min: 1, id: "b1"}, inS{min: 2, id: "a2"}, inS{min: 3, id: "b2"},
+			inS{min: 4, id: "a3"}, inS{min: 5, id: "b3"})...)
+		x.clockTo(minute(6))
+		x.assertFound(found{first: "a2", last: "b2", at: 3 * matchMinute})
+		x.assertCounts(Stats{Suppressed: 1, FailedOutputs: 1, MatchesHigh: 1}, partition.Stats{})
+	})
+}
+
+// TestPatternPanicReset: a panic while key x is handled costs x all it holds, its rate limit's mark included, and is
+// counted once. Key y of the same shard keeps its open match and completes it. The next match of x is its own: its
+// alert holds none of the events from before the panic.
+func TestPatternPanicReset(t *testing.T) {
+	t.Parallel()
+	t.Run("in a condition", func(t *testing.T) {
+		t.Parallel()
+		x := startPair(t, pairText{chain: aThenB, limit: tenMinutes})
+		short := inS{min: 2, id: "b1"}.event()
+		short.Values = short.Values[:1] // it has its key and no kind, so the condition reads past its end
+		x.arrive(inS{min: 0, id: "a1"}.event(), inS{min: 1, k: "y", id: "a9"}.event(), short, inS{min: 3, id: "a2"}.event())
+		x.assertReset()
+		x.arrive(inOrder(inS{min: 4, id: "b2"}, inS{min: 5, k: "y", id: "b9"})...)
+		x.clockTo(minute(6))
+		x.assertFound(found{first: "a2", last: "b2", at: 4 * matchMinute}, found{first: "a9", last: "b9", at: 5 * matchMinute})
+		x.assertCounts(Stats{MatchesHigh: 1}, partition.Stats{Panics: 1})
+	})
+	t.Run("in an output", func(t *testing.T) {
+		t.Parallel()
+		x := startPair(t, pairText{chain: aThenB, limit: tenMinutes})
+		x.arrive(inOrder(inS{min: 0, id: "a1"}, inS{min: 1, id: "a3"}, inS{min: 1, k: "y", id: "a9"}, inS{min: 2, id: "b1"})...)
+		emit := x.body.emit.emit
+		x.body.emit.emit = nil // calling it panics
+		x.arrive(inS{min: 3, id: "a2"}.event())
+		x.body.emit.emit = emit
+		x.assertReset()
+		// The lost alert at 2 had set the rate limit's mark. The mark went with the key, or this alert would be held back.
+		x.arrive(inOrder(inS{min: 4, id: "b2"}, inS{min: 5, k: "y", id: "b9"})...)
+		x.clockTo(minute(6))
+		x.assertFound(found{first: "a2", last: "b2", at: 4 * matchMinute}, found{first: "a9", last: "b9", at: 5 * matchMinute})
+		x.assertCounts(Stats{MatchesHigh: 2}, partition.Stats{Panics: 1})
+	})
+}
+
+// assertReset checks the keys right after the panic: x has no state and no timer, only the event that waits for its
+// date, and y still has its match.
+func (x *shardRun) assertReset() {
+	x.t.Helper()
+	in := x.key("x")
+	if in == nil {
+		x.t.Fatal("key x is gone, and its waiting event with it")
+	}
+	if timers := in.Clock.Timers(nil); in.Op != nil || len(timers) != 0 || len(in.Clock.Events(nil)) != 1 {
+		x.t.Errorf("key x has the state %+v, the timers %+v and the events %+v; want none, none and one", in.Op, timers,
+			in.Clock.Events(nil))
+	}
+	if got := x.open("y"); !slices.Equal(got, []string{"a9"}) {
+		x.t.Errorf("key y has the open matches of %v, want that of a9", got)
+	}
+}
+
+// askAndAnswer are two streams, each with two attributes that the key takes, then an id and its date.
+func askAndAnswer(asks, answers string) string {
+	const clause = ", id string, ts timestamp)\n  time ts watermark bounded 1 min idle after 1 min;\n"
+	return "stream Asks (" + asks + clause + "stream Answers (" + answers + clause
+}
+
+// inTwo is an event of one of the two: stream 0 is Asks and 1 is Answers.
+func inTwo(stream int, min int64, id string, one, two event.Value) event.Event {
+	return event.Event{StreamID: stream, Ts: minute(min),
+		Values: []event.Value{one, two, textOf(id), {Kind: event.TTimestamp, T: minute(min)}}}
+}
+
+const askThenAnswer = "every a = Asks -> b = Answers"
+
+// TestPatternKeysOfTwoStreams: an event of each stream finds its match by its own stream's key attributes, part by part
+// in the order of the partition clause. In each log the answers that differ in one part have keys of their own.
+func TestPatternKeysOfTwoStreams(t *testing.T) {
+	t.Parallel()
+	const ask, answer = 0, 1
+	null := event.Value{Kind: event.TString, Null: true}
+	for _, c := range []struct {
+		name      string
+		streams   string
+		key       string
+		log       []event.Event
+		want      found
+		keys      int
+		keyErrors int
+	}{
+		// Asks has the callee first and the clause the caller. p asks q, under the key (p, q). The answers of r to p, of q
+		// to r and of q to p have the keys (p, r), (r, q) and (p, q).
+		{"parts in another order on each stream", askAndAnswer("callee string, caller string", "callee string, caller string"),
+			"(caller, callee) of Asks, (callee, caller) of Answers", []event.Event{
+				inTwo(ask, 0, "a1", textOf("q"), textOf("p")), inTwo(answer, 1, "b1", textOf("p"), textOf("r")),
+				inTwo(answer, 2, "b2", textOf("r"), textOf("q")), inTwo(answer, 3, "b3", textOf("p"), textOf("q")),
+			}, found{first: "a1", last: "b3", at: 3 * matchMinute}, 3, 0},
+		{"parts of two types", askAndAnswer("agent string, attempt int", "agent string, attempt int"),
+			"(agent, attempt) of Asks, (agent, attempt) of Answers", []event.Event{
+				inTwo(ask, 0, "a1", textOf("x"), numberOf(1)), inTwo(answer, 1, "b1", textOf("x"), numberOf(2)),
+				inTwo(answer, 2, "b2", textOf("x"), numberOf(1)),
+			}, found{first: "a1", last: "b2", at: 2 * matchMinute}, 2, 0},
+		// The router keeps an event with a null part from the rule, so the open match does not see b1.
+		{"a part that may be null on one stream", askAndAnswer("agent string, host string", "agent string, host string optional"),
+			"(agent, host) of Asks, (agent, host) of Answers", []event.Event{
+				inTwo(ask, 0, "a1", textOf("x"), textOf("h")), inTwo(answer, 1, "b1", textOf("x"), null),
+				inTwo(answer, 2, "b2", textOf("x"), textOf("h")),
+			}, found{first: "a1", last: "b2", at: 2 * matchMinute}, 1, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			x := startPair(t, pairText{streams: c.streams, key: c.key, chain: askThenAnswer, share: "1"})
+			x.arrive(c.log...)
+			x.clockTo(minute(4))
+			x.assertFound(c.want)
+			x.assertCounts(Stats{MatchesHigh: 1}, partition.Stats{})
+			if x.part.Len() != c.keys || x.keyErrors != c.keyErrors {
+				t.Errorf("%d keys and %d key errors, want %d and %d", x.part.Len(), x.keyErrors, c.keys, c.keyErrors)
+			}
+		})
+	}
 }
