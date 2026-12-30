@@ -162,8 +162,9 @@ that can say "A followed by B within T, and no C", which is why cep exists.
   pattern wrong once doesn't get trusted again.
 - **A rule language that reads like SQL.** It follows Siddhi's streaming SQL,
   tidied up, with its known gaps fixed. Anything cep can't run is rejected when
-  you deploy it, with a line and column, rather than quietly doing the wrong
-  thing.
+  you deploy it, rather than quietly doing the wrong thing. A mistake in a rule
+  comes with its line and column. Something that isn't built yet is named, with
+  the rule or stream it's in, but without a position.
 - **LLMs are optional.** The plan is to let a model judge the few matches the
   rules have already narrowed down. Everything works without one, and the hot
   path never waits on a model call.
