@@ -156,12 +156,15 @@ func outputWithoutTime(t *testing.T) {
 }
 
 // failedOutput: a select item that cannot be evaluated costs its match alone. It is counted, the rate limit's mark
-// stays where it was, the item evaluated before it leaves nothing behind, and the next match has its output.
+// stays where it was, the item evaluated before it leaves nothing behind, and the next match, which the same event may
+// complete and which then reads the same tables, has its output.
 func failedOutput(t *testing.T) {
 	t.Parallel()
 	r := outputRule("OI", selectAs(stepAttr("a", "k"), "k"), quotient())
 	r.OutputFirstEvery.Ms = 10 * matchMinute
 	x := startOutputs(t, r)
+	tables := table.NewSet(nil).Snapshot()
+	x.body.row.tables = tables
 	if x.body.output(pairAt(1, 0)) {
 		t.Error("output returned true for a division by zero, want false: the match is lost")
 	}
@@ -169,6 +172,9 @@ func failedOutput(t *testing.T) {
 		t.Errorf("outputs %+v and the mark %+v after a failed output, want neither", x.out, x.state.anchor)
 	}
 	x.assertHoldsNothing(t, "a failed output")
+	if x.body.row.tables != tables {
+		t.Error("the tables of the event are gone before its next match")
+	}
 	if !x.body.output(pairAt(2, 4)) {
 		t.Error("output returned false for the next match, want true")
 	}
