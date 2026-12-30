@@ -47,7 +47,7 @@ Each is on `main` directly, never on another branch. Every pattern rule stays re
 |---|---|---|---|---|
 | **b1** | live = replay compares every counter; three counters that read 0; the `expect` verdict | 0.75 | — | 350 |
 | **b2** | the skeleton of `internal/pattern`, the alias, the race row | 0.25 | — | 300 |
-| **b3** | E-PAT-007, E-PAT-008, and all language texts (revision 16) | 1.0 | merges after b1, so that the text on `expect` is true | 450 |
+| **b3** | E-PAT-007, E-PAT-008, and all language texts (revision 16) | 1.0 | merges after b1 and b6, so that the texts on `expect` and on example 01 are true | 450 |
 | **b4** | the lift in `internal/plan/body.go` | 0.25 | — | 80 |
 | **b5** | generated sequence logs (fixtures only) | 0.5 | — | 350, and data files |
 | **b6** | examples 01 and 08, their goldens, the block key, the texts that quote 01 | 0.5 | — | 300 |
@@ -102,7 +102,7 @@ In step 1 no file appears twice: b3 owns everything under `docs/language/` excep
 
 *First commit: live = replay sees every counter.* Today `eqDiff` compares five counters by name (`internal/playback/equivalence_test.go:326`) and not `Panics`. The QA review planted a panic on every seventh number in a body: alerts were lost and the test stayed green. The fix is drafted, outside the repository, and applies to this base. `eqDiff` then compares the whole `RuleStats` with only `OutboxHigh` set to 0, and a panic on either side is a difference. So the three new counters are compared with no edit of their own, `MatchesHigh` too, since it is a number per key and does not depend on the shard count. The same commit holds the one survey finding S4.1b fixes, G7-149, a guard in this test that names the wrong step ([the owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 23); b1 takes it off [the list](s1-1c-13-findings.md#still-to-do-the-list-the-s4x-sprints-pick-from). In the same commit `eqLive` binds a sink to every derived stream, not to the ids 2, 3 and 4: b14a's program has other ids.
 
-*Then builds.* `FailedOutputs`, `MatchesHigh`, `MatchesSkipped` (decision 18), from a body's statistics to the public `RuleStats`. They read 0 until b13. An `expect` block fails when an output of its rule could not be made, and says how many.
+*Then builds.* `FailedOutputs`, `MatchesHigh`, `MatchesSkipped` (decision 18), from a body's statistics to the public `RuleStats`. The last two read 0 until b13. An `expect` block fails when an output of its rule could not be made, and says how many. That holds for **every rule** ([decision 26](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design)): a plain rule whose `select` fails counts the event in `Errored` and the lost output in `FailedOutputs`; a failing filter counts only `Errored`, and fails no block.
 
 | File | Change |
 |---|---|
@@ -112,21 +112,23 @@ In step 1 no file appears twice: b3 owns everything under `docs/language/` excep
 | `internal/runtime/sync.go:146-150` | the same three for a replay. Keep the broadcast line net `g2-120` anchors on |
 | `stats.go:18`, `:48-49` | the public fields with their doc comments, and `statsFrom` |
 | `api/exports.golden:62-64` | by hand: this file is a law and has no writer |
+| `internal/plan/body.go`, `project` | a failed select item counts in `FailedOutputs` too |
 | `internal/playback/expect.go:14-19`, `:125-136` | `Counts.FailedOutputs`; `blockCounts` fills it. Keep `fault("%w", inPlayback{err})`, the anchor of `G10-19` |
 | `internal/playback/verdict.go:15-38`, `:180-192` | see below |
 | `internal/playback/equivalence_test.go` | the first commit, above |
 
-*The units* (design part 2 §9): `FailedOutputs`, matches lost because their output could not be made. `MatchesHigh`, the most open matches of **one key** since the start, and not of the rule. `MatchesSkipped`, matches dropped by the skip.
+*The units* (design part 2 §9): `FailedOutputs`, outputs that were due and could not be made. `MatchesHigh`, the most open matches of **one key** since the start, and not of the rule. `MatchesSkipped`, matches dropped by the skip.
 
 *The verdict.* `firstDivergence` returns "equal" at `verdict.go:21`, before it looks at any count. It must look at `FailedOutputs` before that return, and name the number beside a mismatch or a panic too: "1 output could not be made", "2 outputs could not be made". `messages.go` needs no change, since it carries `plan.Stats` whole.
 
-*The word "dropped".* An event with a failed condition is not dropped for a pattern rule, so `drops` (`:180-192`) must say something else there: "1 event with a failed condition". Neither `drops` nor `firstDivergence` gets the rule, and `plan.Rule` has no kind. `runBlock` does have `rule.OnArrival`, false only for a rule that matches released events. Carry it inside `Counts`, as an unexported field that is **true for a pattern**, `pattern: !rule.OnArrival`: the signature and its four direct callers in `verdict_internal_test.go` stay as they are, and a plain rule's `Counts` still equal the literals that today's tests compare them with.
+*The word "dropped".* An event on which a condition could not be evaluated is not dropped for a pattern rule, so `drops` (`:180-192`) must say something else there: "on 1 event a condition could not be evaluated". ("A failed condition" reads like a condition that was false.) Neither `drops` nor `firstDivergence` gets the rule, and `plan.Rule` has no kind. `runBlock` does have `rule.OnArrival`, false only for a rule that matches released events. Carry it inside `Counts`, as an unexported field that is **true for a pattern**, `pattern: !rule.OnArrival`: the signature and its four direct callers in `verdict_internal_test.go` stay as they are, and a plain rule's `Counts` still equal the literals that today's tests compare them with.
 
 *Tests.*
 
 | Test | Proves |
 |---|---|
 | `TestExpectFailedOutput` in `internal/playback/expect_failed_output_test.go` (new) | outputs equal and one failed → the block fails with the number, an empty list with an empty result included; beside a mismatch and beside a panic the number is named too; a suppressed output alone, a failed condition alone, and a clean block after a failing one pass; none failed → the old texts, byte for byte. It uses a hand-made body that implements `plan.Counted`, since no pattern runs yet |
+| `TestExpectFailsWhenAPlainRuleLosesItsOutput`, same file (new) | a real plain rule that divides by zero in its `select` fails its block, beside a good output too; the same division in its filter fails none |
 | `TestEveryCounterIsCompared` in `internal/playback/equivalence_test.go` (new) | `eqDiff` reports a difference in each field of `RuleStats` but `OutboxHigh`, and a panic that both sides have. Red on today's `eqDiff` |
 | `TestRuleStatsSumEachBodysCountedStats`, `internal/runtime/sync_test.go:218`, extended | a replay carries each field |
 | `TestRouterStatsSumsEveryShardsPart`, `internal/runtime/stats_internal_test.go:29`, extended | shards with 3 and 5 give `MatchesHigh` 5, and the other two add up |
@@ -209,6 +211,8 @@ No corpus file and no program under `docs/language/eval/generated/` names a late
 *Builds:* the rows of §6 as data, before the engine runs them.
 
 *Files:* b7: `internal/playback/semantics_pattern_cases_test.go` (types, runner, comparer, pins) and `semantics_pattern_cases_plan_test.go` (D1, D2, E1 to E5, M3, G3, F1 to F3, F5 to F7, N1 to N8, X2, X4, X5, V2, W1, Y1, Y2, Z1 to Z6: 36). b8: `semantics_pattern_cases_examples_test.go` (K01 to K16, K19 to K26: 24) and the restart rows F10, R1, R2, R4, R6, R7.
+
+*Two rows were sharpened by b7's review.* E2's second start stands at the instant of the first end, so that a skip which compares times and not the order gives a second alert. X2 has two starts whose condition fails on one event, so that a body which counts evaluations and not events differs.
 
 *A row's expectation* is written whole: identities, times, order, evidence bytes, and the **whole `RuleStats`**, `MatchesSkipped` and `MatchesHigh` included. They are derived by hand. 22 rows have these two numbers already, derived by the QA review and equal on the reference: D1, D2, E1 to E5, M3, F1 to F3, F5, W1, N4 to N6, N8, K12, K13, K20, K26, R7. The other 44 are derived in b7 and b8.
 
@@ -386,7 +390,7 @@ errors.md, after E-PAT-006:
 > Rule: SPEC §5.2 — a step's condition reads its own event and earlier steps; an `and not` condition reads its own event and the first step, because the engine watches for the forbidden event from the first step on.
 > Fix: in a step, use only that step and earlier ones; in an `and not`, use only its own event and the first step, or keep the values in a table and check them in the later step.
 
-*Messages.* In a step: `step b's condition uses c, a step that comes after it: use only b and the steps before it`. In an absence, the owner's wording of 2026-12-27: `this "and not" condition uses egress, but a HumanApprovals event can arrive before egress happens: use only read, or keep the values in a table and check them in the egress step`.
+*Messages.* In the first step: `step a's condition uses c, which may not have happened yet: use only step a`. In another: `step b's condition uses c, which may not have happened yet: use only step b and the steps before it`. In an absence: `this "and not" condition uses egress, but an event of HumanApprovals can arrive before egress happens: use only that event and step read, or keep the values in a table and check them in step egress`. *(Reworded after b3's review. The first named "the steps before it" where there are none; "comes after it" is untrue in a pair; the third, shown to the owner on 2026-12-27, forbade the absence its own event.)*
 
 *What it judges.* The qualifier of every node of the filter, function arguments and `capture.text_invisibles` included. Judged on slots of `scope.captures` (`scope.go:12-46`), never on positions in the text: an absence between two steps does not shift them. In a step with slot s, a capture slot above s is refused. In an absence, every capture slot but the first step's is refused; an absence reads its own event through bare names. An unknown qualifier stays E-NAME-001. In a group, the first step is S4.2's to define; until then "first" is the first one written, and plan refuses the rule anyway **(inferred)**.
 
@@ -516,7 +520,7 @@ Each is run twice, with `every` and with `once` (`for_each` true and false), and
 | a condition reads the capture before it, and not the one it names | `oracle3` both |
 | an instant is closed when the clock reaches it, and not when it passes it | `oracle4` both |
 
-A fault counts as caught only when a match changes, not when a count alone does. Of the 144 pairs of the first twelve seeds of each log, 17 catch all fifteen, and four of those meet every floor too. The plants are text replacements that must match exactly once, so a change of the reference breaks them in the open. One more fault cannot show in S4.1b: a skip that compares times and not the order. It needs a match that waits, so S4.1c adds it. And one cannot show on these two rules: an event that is given only to the oldest match it fits. Row D1 of the registry holds it.
+A fault counts as caught only when a match changes, not when a count alone does. Of the 144 pairs of the first twelve seeds of each log, 17 catch all fifteen, and four of those meet every floor too. The plants are text replacements that must match exactly once, so a change of the reference breaks them in the open. One more fault cannot show in S4.1b: a skip that drops a match which started after the winner's last event at the same instant. It needs a match that waits, so S4.1c adds it. The opposite one, a skip that spares a match which started before the winner's last event at the same instant, shows: row E2 of the registry holds it. And one cannot show on these two rules: an event that is given only to the oldest match it fits. Row D1 of the registry holds it.
 
 *The balance.* For each run: **starts = fired + skipped + expired + open when their key was purged.** The generator asserts it. *Skipped* has two parts: the matches that leave the key in `_emit`, and those that were ready on the winner's own event, `len(completed) - 1` for each alert. The second part was missing in this plan's first draft (50 instead of 67 on its log), and the engine counts both (design part 1 §7). Count in a subclass or in the loaded copy; `executor.py` is not changed.
 
@@ -544,7 +548,7 @@ A fault counts as caught only when a match changes, not when a count alone does.
 3. **13.0 points, the limit.** The usual growth is about a quarter, so it may end between 16 and 17. The findings of two reviews are in the size now; those of the break-it are not. What could go next, with the owner's word, is item 7 (0.25: the two-stream keys), as risk 10 of the plan check says. The tests that protect the matcher do not move.
 4. **For some hours `main` runs patterns without their live tests,** between b13 and b14b. That is why the tests of b14a and b14b must pass on b13's branch first, and a break-it blocker is fixed before b13 merges.
 5. **`MatchesHigh` is a number per key.** A rule with a million keys of one open match each shows 1. The doc comment must say so, or it is read as the size of the state.
-6. **A lost output fails a block that was green.** No example has one today (their rules are plain and count `Errored`), so b1 changes no result; a user's file may turn red from b13 on, for a pattern rule only.
+6. **A lost output fails a block that was green.** No example has one, so b1 changes no result here; a user's file may turn red from b1 on, for any rule that loses an alert (decision 26). b15's release notes say so.
 7. **Late records at the default tick.** The public engine ticks once a second by the wall clock. A root test that leaves the tick on is flaky by construction: use `fcNew`.
 8. **Two pins that no list named were found late:** `scope_test.go:58` and `gate/proofs/drivers/test_regen_baseline.py:233`, the second only in CI's full tier. There may be more. b3 and b13 run the whole test suite before their first review.
 
@@ -583,7 +587,7 @@ A fault counts as caught only when a match changes, not when a count alone does.
 
 ## 7. The owner's answers
 
-All on 2026-12-30, as recommended ([decisions](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 21 to 24): the counting tests go to S4.1c; `UnfiredTimers` counts only alerts that were still waiting for time; of the survey findings this sprint fixes the one it needs; and it starts when #138, #140 and #141 are merged.
+All on 2026-12-30, as recommended ([decisions](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 21 to 24, and 25 and 26 since): the counting tests go to S4.1c; `UnfiredTimers` counts only alerts that were still waiting for time; of the survey findings this sprint fixes the one it needs; and it starts when #138, #140 and #141 are merged. One agent works on the survey findings all the time, beside the jobs. A lost alert fails the `expect` block of every rule.
 
 *For information:* the texts of E-PAT-007 for a step and of E-PAT-008 (§4.1) are new and follow decision 2 of 2026-12-27; they are shown with b3.
 
