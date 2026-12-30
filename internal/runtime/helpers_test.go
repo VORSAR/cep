@@ -19,8 +19,6 @@ import (
 	"math"
 	goruntime "runtime"
 	"slices"
-	"sort"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -240,21 +238,6 @@ func (l *rtLog) count() int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return len(l.all)
-}
-
-// dump renders the log for a failure message, keys sorted.
-func (l *rtLog) dump() string {
-	m := l.snapshot()
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	var b strings.Builder
-	for _, k := range keys {
-		fmt.Fprintf(&b, "\n\t%s: %v", k, m[k])
-	}
-	return b.String()
 }
 
 // rtState is a recording body's per-key state: it implies exactly the timers it scheduled and has not seen fire.
