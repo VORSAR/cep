@@ -306,12 +306,10 @@ sequenceDiagram
     SH->>CLK: Observe/advance
     SH->>PAT: release ≤ clock (ordered)
     PAT->>PAT: open partial (every read=...)
-    Note over PAT: absence watch starts at t_first
-    SRC->>ING: POST AgentActions {send, no destination}
+    SRC->>ING: POST AgentActions {send, outside}
     ING->>SH: route(a1, event)
-    SH->>PAT: release → egress step matches
-    Note over CLK: later event moves wm past t_first+5min
-    CLK->>PAT: fire completion (absence un-defeated)
+    Note over CLK: a later event moves wm past the send
+    SH->>PAT: release → egress step matches, the match is complete
     PAT->>RL: match {chain(read,egress)}
     RL->>SNK: emit (first in 10 min)
     SNK->>SNK: POST ${IAM_WEBHOOK} (retry/backoff)
