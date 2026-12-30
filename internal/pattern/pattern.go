@@ -37,7 +37,8 @@ type Config struct {
 	Slots    int       // len(Steps) + len(Absences): each has a slot of its own, from 0
 }
 
-// Match is a completed match. It is lent to Out: Captures is reused once Out has returned, so Out copies what it keeps.
+// Match is a completed match. It is lent to Out, and Captures is emptied after Out has returned: Out copies what it
+// keeps.
 type Match struct {
 	Start    int64         // the time of the first captured event
 	End      int64         // the time of the last captured event or the end of the longest absence, the later of the two

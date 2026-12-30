@@ -139,17 +139,20 @@ func (p *Program) start(s *State, ck *clock.Instance, out Out) {
 	ck.Schedule(p.limit(m), clock.Discard, m.spawn)
 }
 
-// release drops the marked matches in one pass, which keeps the others in their order, and cancels the timer of each
-// one that still waited for a step.
+// release drops the marked matches in one pass, which keeps the others in their order. It cancels the timer of each one
+// that still waited for a step, and empties its captures: they were lent to out and to Walk, and whoever still has them
+// would keep the events in memory.
 func (s *State) release(ck *clock.Instance) {
 	kept := s.live[:0]
 	for _, m := range s.live {
-		switch {
-		case !m.marked:
+		if !m.marked {
 			kept = append(kept, m)
-		case !m.ready:
+			continue
+		}
+		if !m.ready {
 			ck.Cancel(clock.Discard, m.spawn)
 		}
+		clear(m.caps)
 	}
 	clear(s.live[len(kept):])
 	s.live = kept
