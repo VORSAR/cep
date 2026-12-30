@@ -310,6 +310,89 @@ def _():
     assert run(ahead=True, reply=False) == (due, []), run(ahead=True, reply=False)
 
 
+@check("2.1 · wrong date", "one record dated 20 min ahead of its arrival makes nothing late: the send that arrives on "
+                           "time completes its match when it would without the record, which itself waits, not lost")
+def _():
+    spec = PatternSpec(steps=[Step("a", "A"), Step("b", "B")],
+                       within=10 * MIN, key=lambda e: "k")
+    wrong = ("S1", ev("X", 21 * MIN, arrival=1 * MIN))
+    send = ("S1", ev("B", 4 * MIN, arrival=4 * MIN))
+
+    def run(with_wrong):
+        """A@10:00, maybe X dated 10:21 at 10:01, B@10:04 on time, a tick every 5 s: the matches, each with the first
+        tick that gives it, and the late records."""
+        log, found = [("S1", ev("A", 0, arrival=0))], []
+        for now in range(5 * SEC, 6 * MIN + 1, 5 * SEC):
+            if with_wrong and now == 1 * MIN:
+                log.append(wrong)
+            if now == 4 * MIN:
+                log.append(send)
+            log.append(("tick", now))
+            ms, sl, cl = run_pattern_multi(spec, log, {"S1": 30 * SEC}, mode="live", eos=False,
+                                           idle_after={"S1": 1 * MIN})
+            found += [(now, m["match_end"]) for m in ms[len(found):]]
+        return found, [log[i][1]["type"] for i in sl + cl]
+
+    # d = 30 s. X moves the stream to its arrival, 10:01, and no further: S1's own wm is 10:00:30. Quiet from 10:02 on,
+    # the floor is 10:01 + (tick - 10:01) - d = tick - d, 10:03:25 at the last tick before B: B is kept. It moves the
+    # stream on to 10:04 (past 10:01, though X's date is later), so the quiet period starts again there. Quiet at
+    # 10:05:00: the floor is 10:04 + 1:00 - d = 10:04:30, strictly past 10:04, and B completes the match.
+    on_time = ([(5 * MIN, 4 * MIN)], [])
+    assert run(with_wrong=False) == on_time, run(with_wrong=False)
+    assert run(with_wrong=True) == on_time, run(with_wrong=True)
+    # X itself, for a rule that matches it: at 10:01 the clock is 20 min 30 s short of its date, so it waits. The end
+    # of the input releases it.
+    x_rule = PatternSpec(steps=[Step("x", "X")], within=1 * MIN, key=lambda e: "k")
+    ms, sl, cl = run_pattern_multi(x_rule, [wrong], {"S1": 30 * SEC}, mode="live", eos=False)
+    assert (ms, sl, cl) == ([], [], []), (ms, sl, cl)
+    ms, sl, cl = run_pattern_multi(x_rule, [wrong], {"S1": 30 * SEC}, mode="live")
+    assert ([m["match_end"] for m in ms], sl, cl) == ([21 * MIN], [], []), (ms, sl, cl)
+    # What counts is the time X reaches, not its date. The engine's clock is set back, and X arrives at 09:59:30: that is
+    # behind A's 10:00 and moves nothing, so the quiet period runs on from 10:00. d = 0: at the tick of 10:00:45 the
+    # stream is not quiet, its clock is still 10:00, and a B dated 10:00:20 is kept.
+    set_back = [("S1", ev("A", 0, arrival=0)), ("S1", ev("X", 21 * MIN, arrival=-30 * SEC)),
+                ("tick", 45 * SEC), ("S1", ev("B", 20 * SEC, arrival=45 * SEC))]
+    ms, sl, cl = run_pattern_multi(spec, set_back, {"S1": 0}, mode="live", idle_after={"S1": 1 * MIN})
+    assert ([m["match_end"] for m in ms], sl, cl) == ([20 * SEC], [], []), (ms, sl, cl)
+    # In playback a record's date stands for its arrival, whatever stamp it carries: X moves the clock to 10:20:30, and
+    # B (index 1) is behind it.
+    ms, sl, cl = run_pattern_multi(spec, [wrong, send], {"S1": 30 * SEC})
+    assert (ms, sl, cl) == ([], [1], []), (ms, sl, cl)
+
+
+@check("2.1 · wrong date", "a source always 30 s ahead of its arrivals loses nothing, and its match comes 30 s later "
+                           "than that of the same source on time")
+def _():
+    spec = PatternSpec(steps=[Step("a", "A"), Step("b", "B")],
+                       within=10 * MIN, key=lambda e: "k")
+
+    def run(lead, last):
+        """A record every 10 s from 10:00 until `last`, each dated `lead` after its arrival: A at 10:00, B at 10:04,
+        else X; a tick every 5 s. The matches, each with the first tick that gives it, and the late records."""
+        kinds = {0: "A", 4 * MIN: "B"}
+        log, found = [], []
+        for now in range(0, 7 * MIN + 1, 5 * SEC):
+            if now <= last and now % (10 * SEC) == 0:
+                log.append(("S1", ev(kinds.get(now, "X"), now + lead, arrival=now)))
+            log.append(("tick", now))
+            ms, sl, cl = run_pattern_multi(spec, log, {"S1": 1 * MIN}, mode="live", eos=False,
+                                           idle_after={"S1": 1 * MIN})
+            found += [(now, m["match_end"]) for m in ms[len(found):]]
+        return found, [log[i][1]["ts"] for i in sl + cl]
+
+    # d = 1 min, and the source goes on sending: it is never quiet, and its own wm is its last arrival - d, on time or
+    # ahead. On time B is dated 10:04, and the first record that takes the wm strictly past it arrives at 10:05:10
+    # (10:04:10). Ahead B is dated 10:04:30, and that record arrives at 10:05:40 (10:04:40).
+    assert run(0, 7 * MIN) == ([(5 * MIN + 10 * SEC, 4 * MIN)], []), run(0, 7 * MIN)
+    ahead = run(30 * SEC, 7 * MIN)
+    assert ahead == ([(5 * MIN + 40 * SEC, 4 * MIN + 30 * SEC)], []), ahead
+    # B is its last record: quiet from 10:05 on, the floor is 10:04 + (tick - 10:04) - d = tick - d. The first tick
+    # that takes it strictly past B's date is 10:05:05 on time and 10:05:35 ahead.
+    assert run(0, 4 * MIN) == ([(5 * MIN + 5 * SEC, 4 * MIN)], []), run(0, 4 * MIN)
+    ahead = run(30 * SEC, 4 * MIN)
+    assert ahead == ([(5 * MIN + 35 * SEC, 4 * MIN + 30 * SEC)], []), ahead
+
+
 @check("2.1 · pending timer", "an event at the very instant of a key's pending timer, arriving after the "
                               "clock reached that instant, is admitted and processed before the timer")
 def _():
