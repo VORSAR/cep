@@ -95,15 +95,15 @@ def next_patch(version: str) -> str:
     return f"{parts[0]}.{parts[1]}.{parts[2] + 1}"
 
 
-def osv(id: str, *affected: tuple[str, list[dict]], modified: str) -> dict:
+def osv(advisory_id: str, *affected: tuple[str, list[dict]], modified: str) -> dict:
     """One OSV entry in the database's shape: each affected block a module and its SEMVER events."""
     return {
         "schema_version": "1.3.1",
-        "id": id,
+        "id": advisory_id,
         "modified": modified,
         "published": modified,
         "aliases": [],
-        "summary": f"A planted advisory ({id}) for the vulns proof",
+        "summary": f"A planted advisory ({advisory_id}) for the vulns proof",
         "details": "Synthetic: no real advisory holds this id.",
         "affected": [
             {
@@ -114,7 +114,7 @@ def osv(id: str, *affected: tuple[str, list[dict]], modified: str) -> dict:
             for module, events in affected
         ],
         "references": [],
-        "database_specific": {"url": f"https://pkg.go.dev/vuln/{id}", "review_status": "REVIEWED"},
+        "database_specific": {"url": f"https://pkg.go.dev/vuln/{advisory_id}", "review_status": "REVIEWED"},
     }
 
 
@@ -383,9 +383,9 @@ class VulnsPlanted(support.DriverTest):
         targets = {**self.built(), "stdlib": self.go_version, "toolchain": self.go_version}
         entries, expected = [], []
         for n, (module, version) in enumerate(sorted(targets.items()), start=1):
-            id, fixed = f"GO-2099-{n:04d}", next_patch(version)
-            entries.append(osv(id, (module, fixed_at(fixed)), modified=self.modified()))
-            expected.append(f"vulns: {id} {module} {version}: fixed in {fixed}")
+            advisory_id, fixed = f"GO-2099-{n:04d}", next_patch(version)
+            entries.append(osv(advisory_id, (module, fixed_at(fixed)), modified=self.modified()))
+            expected.append(f"vulns: {advisory_id} {module} {version}: fixed in {fixed}")
         self.plant_copy(database(entries, modified=self.modified()))
         self.assertRedLines(self.run_row(), expected, exactly=True)
 
