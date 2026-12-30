@@ -46,6 +46,12 @@ def tool_bin(name: str) -> str:
     return os.path.join(home, tool["path_dir"])
 
 
+def teeth_fixture_text(name: str) -> str:
+    """The text of a file of gate/runner/testdata/teeth, the fixture test_instruments_pin describes."""
+    with open(os.path.join(GATE, "runner", "testdata", "teeth", name), encoding="utf-8") as f:
+        return f.read()
+
+
 def masked(summary: str, run_dir: str) -> str:
     """A summary with its `run:` line made run-independent, so runs in two directories compare byte for byte."""
     line = f"\nrun: {run_dir}\n"

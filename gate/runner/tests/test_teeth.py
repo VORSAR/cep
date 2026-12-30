@@ -13,7 +13,6 @@ from the driver's source alone, so these fixtures use the driver's own methods o
 """
 
 import json
-import os
 import unittest
 
 from gate.runner import allowlists, law, registry, teeth
@@ -474,31 +473,23 @@ class TeethCountsWhatRuns(unittest.TestCase):
         self.assertTrue(faults, f"{cases} counted from a class unittest never loads")
 
 
-TEETH = os.path.join(support.GATE, "runner", "testdata", "teeth")
-
-
-def teeth_fixture(name: str) -> dict:
-    with open(os.path.join(TEETH, name), encoding="utf-8") as f:
-        return json.load(f)
-
-
 class PinTiesAProofToItsRow(unittest.TestCase):
     """The pin ties a proof to its instrument's row: an instrument naming another row's driver as its proof is red, on
     test_instruments_pin's own fixture."""
 
     def test_an_instrument_borrowing_another_rows_driver_is_red(self):
-        manifest, rows, world = teeth_fixture("law.json"), teeth_fixture("registry.json"), teeth_fixture("world.json")
-        with open(os.path.join(TEETH, "teeth.json"), encoding="utf-8") as f:
-            targets = frozenset(e.target for e in allowlists.load(f.read(), "teeth").entries)
+        manifest = json.loads(support.teeth_fixture_text("law.json"))
+        world = json.loads(support.teeth_fixture_text("world.json"))
+        teeth_list = allowlists.load(support.teeth_fixture_text("teeth.json"), "teeth")
         by_id = {i["id"]: i for i in manifest["instruments"]}
         by_id["docsync"]["proofs"] = by_id["lawdelta"]["proofs"]  # docsync's own driver gone, lawdelta's borrowed
         counted = {path: (c["cases"], c["faults"]) for path, c in world["counted"].items()}
         faults = teeth.pin(
             law.load_manifest(json.dumps(manifest)),
-            registry.loads(json.dumps(rows)),
+            registry.loads(support.teeth_fixture_text("registry.json")),
             frozenset(world["tracked"]),
             counted,
-            targets,
+            frozenset(e.target for e in teeth_list.entries),
         )
         self.assertTrue(faults, "the docsync instrument passes on the lawdelta row's driver")
 

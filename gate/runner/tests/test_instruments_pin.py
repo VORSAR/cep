@@ -22,21 +22,14 @@ import unittest
 from gate.runner import allowlists, law, registry, teeth
 from gate.runner.tests import support
 
-TESTDATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "testdata", "teeth")
-
-
-def read(name: str) -> dict:
-    with open(os.path.join(TESTDATA, name), encoding="utf-8") as f:
-        return json.load(f)
-
 
 class Pin(unittest.TestCase):
     def setUp(self):
-        self.law = read("law.json")
-        self.registry = read("registry.json")
-        self.world = read("world.json")
-        with open(os.path.join(TESTDATA, "teeth.json"), encoding="utf-8") as f:
-            self.teeth = frozenset(e.target for e in allowlists.load(f.read(), "teeth").entries)
+        self.law = json.loads(support.teeth_fixture_text("law.json"))
+        self.registry = json.loads(support.teeth_fixture_text("registry.json"))
+        self.world = json.loads(support.teeth_fixture_text("world.json"))
+        teeth_list = allowlists.load(support.teeth_fixture_text("teeth.json"), "teeth")
+        self.teeth = frozenset(e.target for e in teeth_list.entries)
 
     def instrument(self, id: str) -> dict:
         return next(i for i in self.law["instruments"] if i["id"] == id)
@@ -156,9 +149,9 @@ class UnnamedDrivers(unittest.TestCase):
     strength rule too."""
 
     def test_a_tracked_driver_no_instrument_names(self):
-        manifest = law.load_manifest(json.dumps(read("law.json")))
+        manifest = law.load_manifest(support.teeth_fixture_text("law.json"))
         tracked = {
-            *read("world.json")["tracked"],
+            *json.loads(support.teeth_fixture_text("world.json"))["tracked"],
             "gate/proofs/drivers/test_parity_hash.py",
             "gate/proofs/drivers/support.py",
             "gate/proofs/drivers/__init__.py",
