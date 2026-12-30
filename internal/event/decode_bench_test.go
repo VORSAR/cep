@@ -6,7 +6,7 @@ import (
 
 // The leaf benchmarks of the decoder: each reaches one function and the helpers a split
 // gives it, makes one pass over a fixed list per iteration, and keeps its name, so a split commit's measure is
-// comparable with the original's. BenchmarkParseRFC3339 lives in rfc3339_operands_test.go.
+// comparable with the original's.
 
 // BenchmarkDecoderValue: (*Decoder).value over benchPayload's precomputed spans, every attribute: the eight keys,
 // the absent optional and the reserved slot, 10 accepts.
@@ -161,4 +161,18 @@ func BenchmarkScannerFaults(b *testing.B) {
 			_, _ = sc.document(d, spans, &info)
 		}
 	}
+}
+
+// BenchmarkParseRFC3339 measures one pass over every case of rfc3339Cases (valid and invalid, every branch).
+func BenchmarkParseRFC3339(b *testing.B) {
+	inputs := rfc3339Inputs()
+	var sum int64
+	b.ReportAllocs()
+	for b.Loop() {
+		for _, in := range inputs {
+			ms, _ := parseRFC3339(in)
+			sum += ms
+		}
+	}
+	_ = sum
 }
