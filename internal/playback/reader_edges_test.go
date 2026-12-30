@@ -19,7 +19,7 @@ func TestAnOffsetTimestampOutsideTheEncodableYearsKeepsTheRoundTrip(t *testing.T
 	app := readerApp(t)
 	for _, ts := range []string{"0000-01-01T00:00:00+00:01", "9999-12-31T23:59:59.999-00:01"} {
 		line := `{"stream":"A","attrs":{"ts":"` + ts + `","k":"a"}}`
-		recs, err := readAll(t, app, line+"\n")
+		recs, err := ldRecords(t, app, line+"\n")
 		if len(recs) != 1 {
 			t.Logf("%s: the reader refuses it (%v): the round trip holds for this case", ts, err)
 			continue
@@ -30,7 +30,7 @@ func TestAnOffsetTimestampOutsideTheEncodableYearsKeepsTheRoundTrip(t *testing.T
 			t.Errorf("ts %s: the Reader accepts the event (Ts %d ms) but AppendEvent refuses it: %v; want every event the Reader accepts to encode back (the round trip)", ts, e.Ts, err)
 			continue
 		}
-		back, err := readAll(t, app, string(out)+"\n")
+		back, err := ldRecords(t, app, string(out)+"\n")
 		if len(back) != 1 || back[0].Event.Ts != e.Ts {
 			t.Errorf("ts %s: round trip %s read back as %v, %v", ts, out, back, err)
 		}

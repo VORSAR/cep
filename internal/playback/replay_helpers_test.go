@@ -62,7 +62,7 @@ func ldSchema(t testing.TB, name string, timeAttr int, attrs ...event.Attr) even
 	t.Helper()
 	s, err := event.NewSchema(name, attrs, timeAttr)
 	if err != nil {
-		t.Fatalf("NewSchema(%s): %v", name, err)
+		t.Fatalf("NewSchema(%q): %v", name, err)
 	}
 	return s
 }
