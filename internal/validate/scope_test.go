@@ -98,7 +98,7 @@ func TestTextInvisiblesReadsItsOwnElementsEvent(t *testing.T) {
 }
 
 // TestTextInvisiblesInASelect: a plain rule's select takes the bare flag; a pattern's takes only a capture's, and
-// refuses the bare name as E-NAME-001 at the name, naming the capture whose stream declares it.
+// refuses the bare name as E-NAME-001 at the name, suggesting a capture's flag, declared or not.
 func TestTextInvisiblesInASelect(t *testing.T) {
 	t.Parallel()
 	const streams = "stream Q (k string, text_invisibles bool, ts timestamp)" + idleTimeClause +
@@ -112,9 +112,9 @@ func TestTextInvisiblesInASelect(t *testing.T) {
 			"rule P intent 'x' from S select k, text_invisibles as f insert into F;\n" + plainRuleIntoOut},
 		{name: "a capture's", src: pattern("S", "a.text_invisibles as f")},
 		{name: "bare in a pattern", src: pattern("S", "text_invisibles as f"), at: "text_invisibles as f",
-			msg: "unknown attribute text_invisibles"},
+			msg: "did you mean a.text_invisibles?"},
 		{name: "bare under not in a pattern", src: pattern("S", "not text_invisibles as f"), at: "text_invisibles as f",
-			msg: "unknown attribute text_invisibles"},
+			msg: "did you mean a.text_invisibles?"},
 		{name: "bare in a pattern over a stream that declares it", src: pattern("Q", "text_invisibles as f"),
 			at: "text_invisibles as f", msg: "did you mean a.text_invisibles?"},
 	} {

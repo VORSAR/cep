@@ -166,9 +166,9 @@ func (c *checker) captureHint(xe *expr.Error, sc *scope, at model.Pos) bool {
 		return false
 	}
 	if _, _, found := strings.Cut(xe.Name, "."); !found && sc.bare < 0 {
-		// A bare name in a pattern select: the capture that has it, if one does.
+		// A bare name in a pattern select: the capture that has it, if one does; every capture has the engine's flag.
 		for _, cname := range sc.order {
-			if attrOf(sc.slots[sc.captures[cname]], xe.Name) != nil {
+			if xe.Name == event.InvisiblesAttr || attrOf(sc.slots[sc.captures[cname]], xe.Name) != nil {
 				c.report("E-NAME-001", at, "unknown attribute %s; a pattern select names a capture's: did you mean %s.%s?",
 					xe.Name, cname, xe.Name)
 				return true
