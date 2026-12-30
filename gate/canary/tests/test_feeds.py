@@ -14,7 +14,7 @@ import unittest
 
 from gate.canary import feeds
 from gate.canary.candidate import CanaryError, DigestMismatch
-from gate.canary.tests import support as fs
+from gate.canary.tests import support as canary_support
 
 GO = "https://go.dev/dl/?mode=json&include=all"
 GH = "https://api.github.com/repos/{}/releases?per_page={}"
@@ -37,7 +37,7 @@ def headers(**fields: str) -> email.message.Message:
 
 class FakeGet:
     def __init__(self) -> None:
-        recorded = fs.feeds()
+        recorded = canary_support.feeds()
         self.answers = {
             URLS[name]: (200, headers(content_type="application/json"), json.dumps(recorded[name]).encode())
             for name in URLS
@@ -57,13 +57,13 @@ class Fetch(unittest.TestCase):
         self.get = FakeGet()
 
     def fetch(self):
-        return self.feeds.fetch(fs.pinned(), token="tok-123", get=self.get)
+        return self.feeds.fetch(canary_support.pinned(), token="tok-123", get=self.get)
 
     def test_one_request_per_feed_and_every_tool_keyed(self):
         got = self.fetch()
         self.assertEqual(sorted(url for url, _ in self.get.calls), sorted(URLS.values()))
         self.assertEqual(set(got), {"python", "python-floor", "go", "golangci-lint", "ruff", "lark"})
-        recorded = fs.feeds()
+        recorded = canary_support.feeds()
         for name in got:
             with self.subTest(tool=name):
                 self.assertEqual(got[name], recorded[name])
@@ -127,7 +127,7 @@ class Downloader(unittest.TestCase):
         sink.write(BODY)
 
     def test_matching_digest_gives_the_downloaded_file(self):
-        path = feeds.downloader(self.dir, self.fetch)(URL, fs.sha(BODY))
+        path = feeds.downloader(self.dir, self.fetch)(URL, canary_support.sha(BODY))
         self.assertEqual(self.fetched, [URL])
         with open(path, "rb") as f:
             self.assertEqual(f.read(), BODY)
@@ -145,7 +145,7 @@ class Downloader(unittest.TestCase):
             raise OSError("connection reset")
 
         with self.assertRaisesRegex(OSError, "connection reset"):
-            feeds.downloader(self.dir, broken)(URL, fs.sha(BODY))
+            feeds.downloader(self.dir, broken)(URL, canary_support.sha(BODY))
         self.assertEqual(os.listdir(self.dir), [])
 
 

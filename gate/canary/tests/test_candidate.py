@@ -15,7 +15,7 @@ import unittest
 
 from gate.canary import candidate
 from gate.canary.candidate import CanaryError, DigestMismatch, Upgrade
-from gate.canary.tests import support as fs
+from gate.canary.tests import support as canary_support
 from gate.toolchain import manifest
 
 BUILD = "build 20261026 → 20261110"
@@ -27,22 +27,22 @@ HEX64 = re.compile(r"[0-9a-f]{64}")
 
 class CandidateTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.pins = fs.pinned()
-        self.feeds = fs.feeds()
-        self.archive = fs.FakeArchive(self, self.pins)
+        self.pins = canary_support.pinned()
+        self.feeds = canary_support.feeds()
+        self.archive = canary_support.FakeArchive(self, self.pins)
 
     def build(self) -> candidate.Candidate:
         return candidate.build(copy.deepcopy(self.pins), self.feeds, self.archive)
 
     def entry(self, cand: candidate.Candidate, name: str, platform: str = "linux-amd64") -> dict:
-        return fs.tool(cand.tools, name)["platforms"][platform]
+        return canary_support.tool(cand.tools, name)["platforms"][platform]
 
     def assert_loads(self, cand: candidate.Candidate) -> None:
         with tempfile.TemporaryDirectory(prefix="canary-candidate-") as d:
             path = os.path.join(d, "tools.json")
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(cand.tools, f)
-            for platform in fs.PLATFORMS:
+            for platform in canary_support.PLATFORMS:
                 with self.subTest(platform=platform):
                     self.assertEqual(len(manifest.load(path, platform)), 6)
 
@@ -57,7 +57,7 @@ class CandidateTest(unittest.TestCase):
                 "filename": f"{version}.{goos}-{arch}.tar.gz",
                 "kind": "archive",
                 "os": goos,
-                "sha256": fs.sha(f"{version}{goos}".encode()),
+                "sha256": canary_support.sha(f"{version}{goos}".encode()),
                 "version": version,
             }
             for goos, arch in (("darwin", "arm64"), ("linux", "amd64"))
@@ -70,7 +70,9 @@ class CandidateTest(unittest.TestCase):
             for triple in ("aarch64-apple-darwin", "x86_64-unknown-linux-gnu"):
                 name = f"cpython-{v}+{tag}-{triple}-install_only.tar.gz"
                 url = f"{PBS}/{tag}/cpython-{v}%2B{tag}-{triple}-install_only.tar.gz"
-                assets.append({"browser_download_url": url, "digest": "sha256:" + fs.sha(url.encode()), "name": name})
+                assets.append(
+                    {"browser_download_url": url, "digest": "sha256:" + canary_support.sha(url.encode()), "name": name}
+                )
         return {"assets": assets, "draft": False, "prerelease": False, "tag_name": tag, **flags}
 
     def pbs_prepend(self, release: dict) -> None:
@@ -79,10 +81,13 @@ class CandidateTest(unittest.TestCase):
         self.feeds["python-floor"] = copy.deepcopy(feed)
 
     def lark_release(self, version: str, *, yanked: bool = False) -> str:
-        url = f"https://files.pythonhosted.org/packages/0f/9e/{fs.sha(version.encode())[:60]}/lark-{version}.tar.gz"
+        url = (
+            f"https://files.pythonhosted.org/packages/0f/9e/{canary_support.sha(version.encode())[:60]}"
+            f"/lark-{version}.tar.gz"
+        )
         files = [
             {
-                "digests": {"sha256": fs.sha(url.encode())},
+                "digests": {"sha256": canary_support.sha(url.encode())},
                 "filename": f"lark-{version}.tar.gz",
                 "packagetype": "sdist",
                 "url": url,
@@ -119,27 +124,33 @@ class TodaysFeeds(CandidateTest):
         cand = self.build()
         for name in ("go", "golangci-lint", "lark"):
             with self.subTest(tool=name):
-                self.assertEqual(fs.tool(cand.tools, name), fs.tool(self.pins, name))
-        self.assertEqual({fs.tool_of(url) for url in self.archive.urls()}, {"python", "python-floor", "ruff"})
+                self.assertEqual(canary_support.tool(cand.tools, name), canary_support.tool(self.pins, name))
+        self.assertEqual(
+            {canary_support.tool_of(url) for url in self.archive.urls()}, {"python", "python-floor", "ruff"}
+        )
 
     def test_ruff_upgrade_entry_from_the_feed_and_the_archive(self):
         cand = self.build()
-        ruff = fs.tool(cand.tools, "ruff")
+        ruff = canary_support.tool(cand.tools, "ruff")
         linux = ruff["platforms"]["linux-amd64"]
         self.assertEqual(ruff["version"], "0.17.5")
         self.assertEqual(linux["url"], RUFF_LINUX)
         self.assertEqual(linux["archive_sha256"], RUFF_LINUX_DIGEST)
         self.assertEqual(linux["strip"], "ruff-x86_64-unknown-linux-gnu/")
-        self.assertEqual(linux["exec_sha256"], {"ruff": fs.sha(fs.member_data(RUFF_LINUX, "ruff"))})
+        self.assertEqual(
+            linux["exec_sha256"], {"ruff": canary_support.sha(canary_support.member_data(RUFF_LINUX, "ruff"))}
+        )
         self.assertRegex(linux["tree_sha256"], HEX64)
-        self.assertNotEqual(linux["tree_sha256"], fs.tool(self.pins, "ruff")["platforms"]["linux-amd64"]["tree_sha256"])
+        self.assertNotEqual(
+            linux["tree_sha256"], canary_support.tool(self.pins, "ruff")["platforms"]["linux-amd64"]["tree_sha256"]
+        )
         self.assertIn((RUFF_LINUX, RUFF_LINUX_DIGEST), self.archive.calls)
 
     def test_python_build_standalone_build_tag_upgrade_url_and_name(self):
         # The build tag sits twice in the url; 20261110 shipping the same 3.15.2 is an upgrade.
         cand = self.build()
         self.assertIn(Upgrade("python", "3.15.2", "3.15.2", BUILD), cand.upgrades)
-        python = fs.tool(cand.tools, "python")
+        python = canary_support.tool(cand.tools, "python")
         self.assertEqual(python["version"], "3.15.2")
         self.assertEqual(
             python["platforms"]["linux-amd64"]["url"],
@@ -169,7 +180,7 @@ class LineRule(CandidateTest):
 
     def add_golangci(self, *tags: str) -> None:
         feed = self.feeds["golangci-lint"]
-        new = [fs.gh_release(feed, "v2.15.0", t, rename=("2.15.0", t[1:])) for t in tags]
+        new = [canary_support.gh_release(feed, "v2.15.0", t, rename=("2.15.0", t[1:])) for t in tags]
         self.feeds["golangci-lint"] = [*new, *feed]
 
     def test_newer_line_is_listed_never_tried(self):
@@ -184,14 +195,16 @@ class LineRule(CandidateTest):
         cand = self.build()
         self.assertIn("golangci-lint v2.16.0", cand.newer_lines)
         self.assertNotIn("golangci-lint", [u.name for u in cand.upgrades])
-        self.assertEqual(fs.tool(cand.tools, "golangci-lint"), fs.tool(self.pins, "golangci-lint"))
+        self.assertEqual(
+            canary_support.tool(cand.tools, "golangci-lint"), canary_support.tool(self.pins, "golangci-lint")
+        )
         self.assertFalse([u for u in self.archive.urls() if "golangci" in u])
 
     def test_golangci_upgrade_strip_has_no_structural_fault(self):
         # The version is v2.15.1, the strip and file name carry 2.15.1 without the v.
         self.add_golangci("v2.15.1")
         cand = self.build()
-        lint = fs.tool(cand.tools, "golangci-lint")
+        lint = canary_support.tool(cand.tools, "golangci-lint")
         self.assertEqual(lint["version"], "v2.15.1")
         self.assertEqual(lint["platforms"]["linux-amd64"]["strip"], "golangci-lint-2.15.1-linux-amd64/")
         self.assertEqual(lint["platforms"]["darwin-arm64"]["strip"], "golangci-lint-2.15.1-darwin-arm64/")
@@ -214,7 +227,7 @@ class LineRule(CandidateTest):
                 self.add_golangci(*tags)
                 cand = self.build()
                 self.assertEqual(bool(tags), "golangci-lint" in [u.name for u in cand.upgrades])  # witness
-                self.assertIs(fs.tool(cand.tools, "golangci-lint").get("go_built"), True)
+                self.assertIs(canary_support.tool(cand.tools, "golangci-lint").get("go_built"), True)
                 self.assertEqual([t["name"] for t in cand.tools["tools"] if "go_built" in t], ["golangci-lint"])
                 self.assert_clean(cand)
                 self.assert_loads(cand)
@@ -223,10 +236,10 @@ class LineRule(CandidateTest):
         self.feeds["go"] = [self.go_release("go1.28.0"), self.go_release("go1.27.5"), *self.feeds["go"]]
         cand = self.build()
         self.assertIn(Upgrade("go", "go1.27.4", "go1.27.5"), cand.upgrades)
-        go = fs.tool(cand.tools, "go")
+        go = canary_support.tool(cand.tools, "go")
         self.assertEqual(go["version"], "go1.27.5")
         self.assertEqual(go["platforms"]["linux-amd64"]["url"], "https://go.dev/dl/go1.27.5.linux-amd64.tar.gz")
-        self.assertEqual(go["platforms"]["linux-amd64"]["archive_sha256"], fs.sha(b"go1.27.5linux"))
+        self.assertEqual(go["platforms"]["linux-amd64"]["archive_sha256"], canary_support.sha(b"go1.27.5linux"))
         self.assertEqual(go["platforms"]["linux-amd64"]["strip"], "go/")
         self.assertIn("go go1.28.0", cand.newer_lines)
         self.assertFalse([u for u in self.archive.urls() if "go1.28" in u])
@@ -242,7 +255,7 @@ class Stability(CandidateTest):
 
     def test_prerelease_first_in_feed_takes_the_stable_on_the_line(self):
         self.feeds["ruff"] = [
-            fs.gh_release(self.feeds["ruff"], "0.17.5", "0.17.6", prerelease=True),
+            canary_support.gh_release(self.feeds["ruff"], "0.17.5", "0.17.6", prerelease=True),
             *self.feeds["ruff"],
         ]
         cand = self.build()
@@ -250,7 +263,10 @@ class Stability(CandidateTest):
         self.assertFalse([u for u in self.archive.urls() if "0.17.6" in u])
 
     def test_draft_first_in_feed_is_skipped(self):
-        self.feeds["ruff"] = [fs.gh_release(self.feeds["ruff"], "0.17.5", "0.17.6", draft=True), *self.feeds["ruff"]]
+        self.feeds["ruff"] = [
+            canary_support.gh_release(self.feeds["ruff"], "0.17.5", "0.17.6", draft=True),
+            *self.feeds["ruff"],
+        ]
         self.assertIn(Upgrade("ruff", "0.17.3", "0.17.5"), self.build().upgrades)
 
     def test_go_not_stable_is_never_taken(self):
@@ -266,7 +282,7 @@ class Stability(CandidateTest):
         cand = self.build()
         self.assertIn(Upgrade("python", "3.15.2", "3.15.2", BUILD), cand.upgrades)
         self.assertIn(Upgrade("python-floor", "3.12.16", "3.12.16", "build 20261026 → 20261117"), cand.upgrades)
-        self.assertNotIn("rc1", json.dumps(fs.tool(cand.tools, "python")))
+        self.assertNotIn("rc1", json.dumps(canary_support.tool(cand.tools, "python")))
         self.assertFalse([u for u in self.archive.urls() if "rc1" in u])
 
     def test_python_build_standalone_patch_move_is_named(self):
@@ -275,7 +291,7 @@ class Stability(CandidateTest):
         cand = self.build()
         python = next(u for u in cand.upgrades if u.name == "python")
         self.assertEqual((python.pinned, python.latest), ("3.15.2", "3.15.3"))
-        entry = fs.tool(cand.tools, "python")
+        entry = canary_support.tool(cand.tools, "python")
         self.assertEqual(entry["version"], "3.15.3")
         self.assertEqual(
             entry["platforms"]["linux-amd64"]["url"],
@@ -291,13 +307,13 @@ class Stability(CandidateTest):
         url = self.lark_release("1.3.2")
         cand = self.build()
         self.assertIn(Upgrade("lark", "1.3.1", "1.3.2"), cand.upgrades)
-        lark = fs.tool(cand.tools, "lark")
+        lark = canary_support.tool(cand.tools, "lark")
         self.assertEqual((lark["version"], lark["version_line"]), ("1.3.2", "1.3.2"))
-        for platform in fs.PLATFORMS:
+        for platform in canary_support.PLATFORMS:
             with self.subTest(platform=platform):
                 entry = lark["platforms"][platform]
                 self.assertEqual(entry["url"], url)
-                self.assertEqual(entry["archive_sha256"], fs.sha(url.encode()))
+                self.assertEqual(entry["archive_sha256"], canary_support.sha(url.encode()))
                 self.assertEqual(entry["strip"], "lark-1.3.2/")
         self.assert_clean(cand)
         self.assert_loads(cand)
@@ -348,14 +364,14 @@ class Structural(unittest.TestCase):
     strip is named."""
 
     def setUp(self) -> None:
-        self.pins = fs.pinned()
+        self.pins = canary_support.pinned()
         self.cand = copy.deepcopy(self.pins)
 
     def faults(self, *upgraded: str) -> list[str]:
         return candidate.structural_faults(self.pins, self.cand, frozenset(upgraded))
 
     def upgrade_golangci(self, strip_version: str = "2.15.1") -> None:
-        lint = fs.tool(self.cand, "golangci-lint")
+        lint = canary_support.tool(self.cand, "golangci-lint")
         lint["version"] = "v2.15.1"
         lint["version_line"] = "golangci-lint has version 2.15.1 built with go1.27.4"
         for platform, entry in lint["platforms"].items():
@@ -369,7 +385,7 @@ class Structural(unittest.TestCase):
 
     def test_moved_path_dir_is_named(self):
         # A moved path_dir is a break, never "pins to update" (the sort reads this list).
-        fs.tool(self.cand, "ruff")["path_dir"] = "bin"
+        canary_support.tool(self.cand, "ruff")["path_dir"] = "bin"
         self.cand_upgrade_ruff()
         faults = self.faults("ruff")
         self.assertEqual(len(faults), 1, faults)
@@ -377,7 +393,7 @@ class Structural(unittest.TestCase):
         self.assertIn("bin", faults[0])
 
     def cand_upgrade_ruff(self) -> None:
-        ruff = fs.tool(self.cand, "ruff")
+        ruff = canary_support.tool(self.cand, "ruff")
         ruff["version"] = "0.17.5"
         for entry in ruff["platforms"].values():
             entry["url"] = entry["url"].replace("0.17.3", "0.17.5")
@@ -402,14 +418,14 @@ class Structural(unittest.TestCase):
         self.assertTrue([f for f in faults if ".version changed" in f], faults)
 
     def test_python_build_standalone_build_tag_in_both_url_places_is_clean(self):
-        python = fs.tool(self.cand, "python")
+        python = canary_support.tool(self.cand, "python")
         for entry in python["platforms"].values():
             entry["url"] = entry["url"].replace("20261026", "20261110")
         self.assertEqual(self.faults("python"), [])
 
     def test_exec_key_added_is_named(self):
         self.cand_upgrade_ruff()
-        fs.tool(self.cand, "ruff")["platforms"]["linux-amd64"]["exec_sha256"]["ruff-server"] = "c" * 64
+        canary_support.tool(self.cand, "ruff")["platforms"]["linux-amd64"]["exec_sha256"]["ruff-server"] = "c" * 64
         faults = self.faults("ruff")
         self.assertEqual(len(faults), 1, faults)
         self.assertTrue(faults[0].startswith("canary: ruff.platforms.linux-amd64.exec_sha256"), faults)
@@ -417,7 +433,7 @@ class Structural(unittest.TestCase):
 
     def test_version_argv_change_is_named(self):
         self.cand_upgrade_ruff()
-        fs.tool(self.cand, "ruff")["version_argv"] = ["ruff", "version"]
+        canary_support.tool(self.cand, "ruff")["version_argv"] = ["ruff", "version"]
         faults = self.faults("ruff")
         self.assertEqual(len(faults), 1, faults)
         self.assertTrue(faults[0].startswith("canary: ruff.version_argv changed: "), faults)
@@ -429,7 +445,7 @@ class Structural(unittest.TestCase):
         self.assertTrue(faults[0].startswith("canary: lark"), faults)
 
     def test_tool_added_is_named(self):
-        extra = copy.deepcopy(fs.tool(self.pins, "ruff"))
+        extra = copy.deepcopy(canary_support.tool(self.pins, "ruff"))
         extra["name"] = "ruff-next"
         self.cand["tools"].append(extra)
         faults = self.faults()
@@ -451,9 +467,9 @@ class Structural(unittest.TestCase):
 # listed in newer_lines; its patch and build-tag moves within 3.12 are upgrades as for python.
 class FloorHasNoNewerLine(unittest.TestCase):
     def setUp(self) -> None:
-        self.pins = fs.pinned()
-        self.feeds = fs.feeds()
-        self.archive = fs.FakeArchive(self, self.pins)
+        self.pins = canary_support.pinned()
+        self.feeds = canary_support.feeds()
+        self.archive = canary_support.FakeArchive(self, self.pins)
 
     def test_the_floor_lists_no_newer_line_though_the_feed_offers_one(self):
         offered = {
@@ -471,14 +487,14 @@ class FloorHasNoNewerLine(unittest.TestCase):
 # The errors feeds.downloader, the real archive seam, raises: build names each with the tool and the platform.
 class BuildNamesTheSeamsErrors(unittest.TestCase):
     def setUp(self) -> None:
-        self.pins = fs.pinned()
-        self.archive = fs.FakeArchive(self, self.pins)
+        self.pins = canary_support.pinned()
+        self.archive = canary_support.FakeArchive(self, self.pins)
 
     def build_with(self, error: Exception) -> str:
         ruff = "https://github.com/astral-sh/ruff/releases/download/0.17.5/ruff-x86_64-unknown-linux-gnu.tar.gz"
         self.archive.fail[ruff] = error
         with self.assertRaises(CanaryError) as cm:
-            candidate.build(copy.deepcopy(self.pins), fs.feeds(), self.archive)
+            candidate.build(copy.deepcopy(self.pins), canary_support.feeds(), self.archive)
         self.assertIn(ruff, self.archive.urls(), "build reached the ruff download")
         return str(cm.exception)
 
