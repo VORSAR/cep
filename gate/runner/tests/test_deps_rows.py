@@ -238,7 +238,7 @@ class GoSum(support.GateTest):
         )
 
 
-LIST_M = (
+GO_LIST_M_WITH_REPLACE = (
     '{"Path": "example.com/main", "Main": true, "Dir": "/w"}\n'
     '{"Path": "example.com/dep", "Version": "v1.2.0", "Replace": {"Path": "example.com/dep", "Version": "v1.0.0",'
     ' "Dir": "/cache/example.com/dep@v1.0.0"}, "Dir": "/cache/example.com/dep@v1.0.0"}\n'
@@ -256,7 +256,11 @@ class LoadModules(support.GateTest):
             # gomods.run, answered by argv: the loader is the deps row's load_modules.
             argv = list(argv)
             if argv[:3] == ["go", "list", "-m"]:
-                return LIST_M if cwd == "." else '{"Path": "example.com/proofs", "Main": true, "Dir": "/p"}\n'
+                return (
+                    GO_LIST_M_WITH_REPLACE
+                    if cwd == "."
+                    else '{"Path": "example.com/proofs", "Main": true, "Dir": "/p"}\n'
+                )
             if argv[:3] == ["go", "mod", "graph"]:
                 return "example.com/main example.com/dep@v1.2.0\n" if cwd == "." else ""
             if argv[:2] == ["go", "list"] and argv[-1] == "./...":
