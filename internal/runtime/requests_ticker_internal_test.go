@@ -189,6 +189,45 @@ func TestTicksGoOnWhileTheIntakeStaysFull(t *testing.T) {
 	})
 }
 
+// The router answers every tick, whatever apps there are, or the ticker would stand still for good, for every app: five
+// seconds go by before the first app is there, then two apps have the ticks, then one of them is drained and removed.
+func TestTicksGoOnWhateverAppsThereAre(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		ctx := hourCtx(t)
+		var now atomic.Int64
+		now.Store(startPlus(0))
+		r, err := New(Config{Shards: 1, TickEvery: time.Second, Now: now.Load})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { closeOrFail(t, r) })
+		pass(&now, 5)
+		recorded := func() (AppID, *stampRecorder) {
+			rec, app := &stampRecorder{}, passThroughApp(t, func(event.Event) error { return nil })
+			app.Recorder = rec
+			return addAndActivate(t, ctx, r, app), rec
+		}
+		_, stays := recorded()
+		removed, leaves := recorded()
+		pass(&now, 2)
+		if _, err := r.Drain(ctx, removed); err != nil {
+			t.Fatalf("Drain: %v", err)
+		}
+		pass(&now, 2)
+		if err := r.Remove(ctx, removed); err != nil {
+			t.Fatalf("Remove: %v", err)
+		}
+		pass(&now, 3)
+		if got, want := ticksOf(t, stays.log()), []int64{6, 7, 8, 9, 10, 11, 12}; !slices.Equal(got, want) {
+			t.Errorf("the app that stays has ticks at %v s; want %v", got, want)
+		}
+		if got, want := ticksOf(t, leaves.log()), []int64{6, 7}; !slices.Equal(got, want) {
+			t.Errorf("the app that is removed has ticks at %v s; want %v", got, want)
+		}
+	})
+}
+
 // Close ends the ticker wherever it stands: between two ticks, with a tick that waits for room in the intake, and with
 // one that waits there for the router. In the last two the router stands still, so Close meets its deadline; the second
 // one returns nil once every goroutine is gone, the ticker's too.
