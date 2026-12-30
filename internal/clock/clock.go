@@ -49,7 +49,7 @@ func saturatingAdd(a, b int64) int64 {
 
 type stream struct {
 	spec    StreamSpec
-	maxTs   int64 // the largest event time admitted, dated ahead of its arrival or not; only the drain uses it
+	maxTs   int64 // the largest event time admitted, dated ahead of its arrival or not; −∞ before any. The drain passes it
 	adm     int64 // admission watermark: lastTs − d; −∞ before any event
 	lastTs  int64 // the stream's time: the largest min(event time, arrival) admitted (the start before any event)
 	movedAt int64 // the intake stamp of the event that last moved lastTs forward (the start before any event)

@@ -54,8 +54,8 @@ func (rt *router) ingestBatchEnd(it item) {
 }
 
 // ingestEvent stamps an event of a live app, runs the ingest step, and queues its record. An event dated too far past
-// its stamp is rejected instead, as a payload that failed its schema is: admitted, it would wait in its
-// rules, and hold memory, until the clock reaches its date.
+// its stamp is rejected instead, as a payload that failed its schema is: admitted, it would wait in every rule with a
+// clock, and hold memory, until that clock reaches its date.
 func (rt *router) ingestEvent(it item) {
 	r := rt.r
 	a := rt.inputApp(it.app, it.ev.StreamID)
