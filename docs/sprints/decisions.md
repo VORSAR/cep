@@ -2504,7 +2504,7 @@ Four answers to multiple-choice questions, and the plan's approval.
    - Rejected: fix it with S4.1c, the first sprint where it can cause a wrong alert.
 6. **An `expect` block fails when an alert of its rule could not be made,** and says how many. Otherwise a test that expects no alert passes because the alert was lost, for example by a division by zero. Built in S4.1b with the counter for failed outputs.
    - Rejected: name the number only when the block fails for another reason.
-7. **Speed with many open matches: both proposals.** Plain tests that count the work done, in S4.1b (0.5 point), and the part of a condition that is the same for every open match evaluated once per event, in S4.1d, where speed is measured before and after (1 to 1.5 points). Results do not change, only the work.
+7. **Speed with many open matches: both proposals.** Plain tests that count the work done, in S4.1b (0.5 point), and the part of a condition that is the same for every open match evaluated once per event, in S4.1d, where speed is measured before and after (1 to 1.5 points). Results do not change, only the work. *(Changed the same day by 21: the counting tests are in S4.1c.)*
    - Rejected: only the counting tests; neither.
 8. **The intake accepts records nested at most 9,996 levels deep, three fewer than before.** An alert's evidence wraps its event, so an event at the old limit gave an alert no JSON reader accepts. A record above the limit is refused and counted, as before. Its own small pull request in S4.1a.
    - Rejected: keep 9,999 and say so in the guide.
@@ -2543,3 +2543,14 @@ Four answers to multiple-choice questions, and the plan's approval.
 
 20. **The alert limit counts from arrival.** For a plain rule in live mode, `output first every D` counts an alert at its own date or at its arrival, whichever is earlier. A rule alerts at most once per 5 minutes for each agent; at 10:01 a record arrives that is wrongly dated 10:51. Until now its alert held back every alert of that agent until 10:56, and only the count of suppressed alerts showed it; now it holds them back until 10:06, as any other does. The alert still shows the record's own date. It is built in S4.1a, which grows from 10.5 to 11 points. The accepted cost: a sender that repeats one future date gives an alert again each time more than D has passed, always with that date.
     - Rejected: a limit on how far apart two dates may be, on both sides, since a second sender 10 minutes ahead would then give 122 alerts an hour instead of 12; leaving it, documented.
+
+*Four more the same day, before S4.1b starts, after two blind reviews of [its plan](s4-1b-plan-check.md), all as recommended:*
+
+21. **The tests that count the work at 100 open matches move from S4.1b to S4.1c** (changes 7). The reviews added one point of tests that would catch a wrong or a missing alert, and took S4.1b from 12.5 to 13.5 points, over the limit of 13. It is 13 without the counting tests, and S4.1c grows from 7.25 to 7.75. They guard speed and not whether an alert is right, and S4.1c changes the same loops. The accepted cost: until S4.1c no test notices a slow loop.
+    - Rejected: 13.5 points; moving the tests of keys over two streams and of very large alerts, since such rules run from S4.1b on, and a wrong key mixes two agents.
+22. **`StopReport.UnfiredTimers` counts only alerts that were still waiting for time.** An agent read one file, harmlessly, and the engine is stopped: 0 and not 1. Built in S4.1b before any pattern runs.
+    - Rejected: counting every open match, since a busy system would report thousands at each stop and a lost alert could not be told from them; leaving it to S4.2, since the number would change its meaning after people have seen it.
+23. **Of the 106 survey findings S4.1b fixes one, G7-149:** the test that compares a live run with its replay ignored a crash inside a rule, so lost alerts could go unseen. The other small ones wait for S4.1c and S4.1d, which have room.
+    - Rejected: four findings, 0.35 point, which takes the sprint past 13 again.
+24. **S4.1b starts as soon as #138, #140 and #141 are merged,** without another question. Patterns stay refused until all its parts are in and tested.
+    - Rejected: showing the plan once more first.
