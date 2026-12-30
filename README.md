@@ -154,6 +154,9 @@ of the program is as in [example_test.go](example_test.go).
 `ApprovedDestinations` starts empty too: until you fill it, no destination is
 approved.
 
+A restart forgets half-finished sequences: if the read came before it and the
+send comes after it, there is no alert.
+
 The full file is
 [docs/language/examples/01-agent-kill-switch.cep](docs/language/examples/01-agent-kill-switch.cep),
 with four tests in it. To run them:

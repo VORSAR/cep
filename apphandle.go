@@ -63,6 +63,9 @@ func (a *AppHandle) Start(ctx context.Context) error {
 
 // Stop quiets the app's ticks, closes its sources, drains it and reports. A stopped app stays stopped: a restart is
 // a new Deploy. Stop on a stopped app returns the same report.
+//
+// A restart forgets half-finished sequences: a match that still waits for an event at the stop raises no alert, and
+// the new Deploy starts without it. The stopped app keeps the events of such matches in memory until Undeploy.
 func (a *AppHandle) Stop(ctx context.Context) (StopReport, error) {
 	res, err := a.rt.Drain(ctx, a.id)
 	rep := StopReport{UnfiredTimers: res.Pending}
