@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/vorsar/cep/internal/clock"
@@ -518,5 +519,61 @@ func TestPatternKeysOfTwoStreams(t *testing.T) {
 				t.Errorf("%d keys and %d key errors, want %d and %d", x.part.Len(), x.keyErrors, c.keys, c.keyErrors)
 			}
 		})
+	}
+}
+
+// TestPatternBodyIsolation: two bodies of one rule, each on its own shard and both with a key x.
+func TestPatternBodyIsolation(t *testing.T) {
+	t.Parallel()
+	t.Run("in turn", shardsInTurn)
+	t.Run("at the same time", shardsAtOnce)
+}
+
+// shardsInTurn hands the two shards one event each, turn by turn. b1 comes to both at the same date, and only one of
+// them watches it. The second shard's last alert cannot be made, which the first does not count.
+func shardsInTurn(t *testing.T) {
+	t.Parallel()
+	r := pairOf(t, pairText{chain: aThenB})
+	one, other := startShard(t, r), startShard(t, r)
+	one.watch("b1")
+	oneLog := inOrder(inS{min: 0, id: "a1"}, inS{min: 1, id: "c1"}, inS{min: 2, id: "b1"}, inS{min: 3, id: "a2"}, inS{min: 4, id: "b2"})
+	otherLog := inOrder(inS{min: 0, id: "c2"}, inS{min: 1, id: "a3"}, inS{min: 2, id: "b1"}, inS{min: 3, id: "a4", zeroM: true}, inS{min: 4, id: "b3"})
+	for i := range oneLog {
+		one.arrive(oneLog[i])
+		other.arrive(otherLog[i])
+	}
+	one.clockTo(minute(5))
+	other.clockTo(minute(5))
+	one.assertFound(found{first: "a1", last: "b1", at: 2 * matchMinute, known: true}, found{first: "a2", last: "b2", at: 4 * matchMinute})
+	other.assertFound(found{first: "a3", last: "b1", at: 2 * matchMinute})
+	one.assertCounts(Stats{MatchesHigh: 1}, partition.Stats{})
+	other.assertCounts(Stats{FailedOutputs: 1, MatchesHigh: 1}, partition.Stats{})
+}
+
+// shardsAtOnce runs the two shards in goroutines of their own, as a deployment does. Under the race detector, whatever
+// the bodies share is reported, also what an expression keeps deep inside from one evaluation to the next.
+func shardsAtOnce(t *testing.T) {
+	t.Parallel()
+	const pairs = 50
+	r := pairOf(t, pairText{chain: aThenBIfN})
+	shards := []*shardRun{startShard(t, r), startShard(t, r)}
+	want := make([][]found, len(shards))
+	var running sync.WaitGroup
+	for i, x := range shards {
+		var log []event.Event
+		for n := range int64(pairs) {
+			f := found{first: fmt.Sprintf("a%d of %d", n, i), last: fmt.Sprintf("b%d of %d", n, i), at: (2*n + 1) * matchMinute}
+			want[i] = append(want[i], f)
+			log = append(log, inOrder(inS{min: 2 * n, id: f.first}, inS{min: 2*n + 1, id: f.last})...)
+		}
+		running.Go(func() {
+			x.arrive(log...)
+			x.clockTo(minute(2 * pairs))
+		})
+	}
+	running.Wait()
+	for i, x := range shards {
+		x.assertFound(want[i]...)
+		x.assertCounts(Stats{MatchesHigh: 1}, partition.Stats{})
 	}
 }
