@@ -16,12 +16,12 @@ MARKER = "gate/current-sprint"
 NOTBUILT = "conformance/notbuilt.json"
 SPRINTS = "gate/sprints.json"
 FILES_LISTED_FOR_THE_FIRST_DUE_SPRINT = {
-    "01-agent-kill-switch.cep": "a pattern body",
-    "08-session-flow.cep": "a pattern body",
+    "torture/comments.cep": "a timed absence",
 }
-FILES_LISTED_BEFORE_THE_ROW_AFTER = {
+FILES_LISTED_UP_TO_THE_SECOND_DUE_SPRINT = {
     **FILES_LISTED_FOR_THE_FIRST_DUE_SPRINT,
-    "torture/comments.cep": "a pattern body",
+    "05-text-operators.cep": "a text operator",
+    "06-once-and-group.cep": "a logical and group",
 }
 
 
@@ -74,8 +74,8 @@ class NotBuiltExpired(support.DriverTest):
             self.assertEqual([line for line in failed if name in line], [], failed)
 
     def test_a_marker_at_the_listed_sprint_expires_its_files(self):
-        self.marker("S4.1b\n")
-        self.assertExpired(self.run_row(), "S4.1b", FILES_LISTED_FOR_THE_FIRST_DUE_SPRINT)
+        self.marker("S4.1c\n")
+        self.assertExpired(self.run_row(), "S4.1c", FILES_LISTED_FOR_THE_FIRST_DUE_SPRINT)
 
     def test_a_marker_before_every_listed_sprint_passes(self):
         self.marker("S1.1c-1\n")
@@ -84,8 +84,8 @@ class NotBuiltExpired(support.DriverTest):
         self.assertEqual(run.tail(), ["GATE PASSED", "exit: 0"], run.stdout)
 
     def test_a_marker_past_the_listed_sprint_expires_its_files(self):
-        self.marker("S4.2\n")
-        self.assertExpired(self.run_row(), "S4.2", FILES_LISTED_BEFORE_THE_ROW_AFTER)
+        self.marker("S7\n")
+        self.assertExpired(self.run_row(), "S7", FILES_LISTED_UP_TO_THE_SECOND_DUE_SPRINT)
 
     def test_no_marker_is_a_fail(self):
         os.remove(os.path.join(self.world.repo, MARKER))
@@ -101,7 +101,7 @@ class NotBuiltExpired(support.DriverTest):
 
         self.marker("S1.1c-1\n")
         self.entries(stage_only)
-        self.assertFailReason(self.run_row(), NOTBUILT, "01-agent-kill-switch.cep")
+        self.assertFailReason(self.run_row(), NOTBUILT, "05-text-operators.cep")
 
     def test_an_entry_naming_a_part_is_a_fail(self):
         def a_part(entries):

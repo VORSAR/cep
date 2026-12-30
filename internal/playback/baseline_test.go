@@ -34,10 +34,10 @@ const (
 	blBaseline = "../../conformance/baseline"
 	blSpec     = "../../docs/language/SPEC.md"
 	blFormat   = 1
-	// blWantFiles and blWantBlocks are the corpus's files and the blocks of its built files (07: 6, 09: 4, 10: 5). A
-	// corpus change moves them; the public API cannot count blocks, so this package pins them.
+	// blWantFiles and blWantBlocks are the corpus's files and the blocks of its built files (01: 4, 07: 6, 08: 2,
+	// 09: 4, 10: 5). A corpus change moves them; the public API cannot count blocks, so this package pins them.
 	blWantFiles  = 12
-	blWantBlocks = 15
+	blWantBlocks = 21
 )
 
 // blHeader is a baseline file's first line.

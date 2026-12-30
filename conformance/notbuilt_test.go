@@ -11,7 +11,7 @@ import (
 
 // TestParseNotBuiltRefusesMalformedListsAndReadsTheRealFile pins the loader of conformance/notbuilt.json (a law
 // path): each fault gives its exact error text, an unknown key is the decoder's own error, and the real file parses
-// with its nine entries. The expected texts were written before the loader existed.
+// with its seven entries. The expected texts were written before the loader existed.
 func TestParseNotBuiltRefusesMalformedListsAndReadsTheRealFile(t *testing.T) {
 	t.Parallel()
 	bad := []struct {
@@ -72,8 +72,8 @@ func TestParseNotBuiltRefusesMalformedListsAndReadsTheRealFile(t *testing.T) {
 	t.Run("the real file", func(t *testing.T) {
 		t.Parallel()
 		got := loadNotBuilt(t)
-		if len(got) != 9 {
-			t.Fatalf("%s: %d entries, want 9: %v", notBuiltPath, len(got), got)
+		if len(got) != 7 {
+			t.Fatalf("%s: %d entries, want 7: %v", notBuiltPath, len(got), got)
 		}
 		for file, e := range got {
 			if e.File != file {

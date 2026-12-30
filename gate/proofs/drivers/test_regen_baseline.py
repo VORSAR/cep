@@ -221,7 +221,7 @@ class RegenBaseline(support.DriverTest):
         # nothing before it: one alert (a3, 1.0, 00:00:01), as its then-list says, so Tier 1 stays green. HighRisk's
         # four keys hold the file's pragma and params, the streams and tables HighRisk uses and HighRisk itself, none
         # of which changed (StagingAlerts is not one HighRisk uses): no verdict. The new block's key is new:
-        # additive-new-block, recorded. TestBaseline counts one block more, so the world's blWantBlocks moves 15 -> 16,
+        # additive-new-block, recorded. TestBaseline counts one block more, so the world's blWantBlocks moves 21 -> 22,
         # as a developer adding a block would move it.
         stored_09 = self.stored_lines("09-params-and-quoting.cep")
         path = os.path.join(self.world.repo, EX09)
@@ -230,9 +230,9 @@ class RegenBaseline(support.DriverTest):
         self.world.write(EX09, text.replace(LAST_LINE_09, LAST_LINE_09 + STAGING_RULE))
         test = support.read_text(os.path.join(self.world.repo, BASELINE_TEST))
         # The constant is blWantBlocks (the file's bl prefix; fixture edit at T4, named in the record).
-        want = re.compile(r"\bblWantBlocks(\s*)=(\s*)15\b")
+        want = re.compile(r"\bblWantBlocks(\s*)=(\s*)21\b")
         self.assertEqual(len(want.findall(test)), 1, "the wantBlocks anchor moved")
-        self.world.write(BASELINE_TEST, want.sub(r"blWantBlocks\1=\g<2>16", test))
+        self.world.write(BASELINE_TEST, want.sub(r"blWantBlocks\1=\g<2>22", test))
         before = self.snapshot()
 
         code, printed = self.regen()
@@ -253,7 +253,7 @@ class RegenBaseline(support.DriverTest):
         self.assertEqual((new["rule"], new["block"], len(new["outputs"])), ("StagingRisk", 1, 1))
         self.assertEqual(new["counts"], {"errored": 0, "key_errors": 0, "late": 0, "panics": 0})
         # The gate's own reader of the baseline accepts what was recorded: the baseline row (TestBaseline, with the
-        # world's blWantBlocks at 16) passes on the recorded tree (a pass on a row, not the
+        # world's blWantBlocks at 22) passes on the recorded tree (a pass on a row, not the
         # tool's word alone).
         self.world.commit()
         run = self.world.run(registry=self.world.registry(support.registry_row("baseline")))

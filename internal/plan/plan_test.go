@@ -2,13 +2,14 @@ package plan_test
 
 // plan.Build over examples 07 and 09 and a partitioned, timed program — streams, schemas, delays, Derived, tables;
 // per rule Inputs, KeyAttr, KeyType, TTL, OnArrival; 09's interval from ${lookback} (1 h 30 min), shown by the built
-// body's behaviour; examples 01, 02 and 05 are refused with ErrUnsupported. Expected values are read off the program
-// text by hand (SPEC §4.2: a source stream's time clause; `time arrival` and `ascending` have no bound).
+// body's behaviour; example 01's pattern rule; and the constructs that are refused with ErrUnsupported. Expected values
+// are read off the program text by hand (SPEC §4.2: a source stream's time clause; `time arrival` and `ascending` have no bound).
 
 import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/vorsar/cep/internal/event"
@@ -186,16 +187,47 @@ func TestBuildPlansIntKeysIdleAfterAscendingAndArrivalStreams(t *testing.T) {
 	}
 }
 
-// TestBuildRefusesWhatThisReleaseCannotRun: Build refuses with ErrUnsupported a body kind this release cannot run (01: a pattern;
-// 02: a cron window) and a plain rule whose filter or select uses an expression it cannot run yet (05: text
-// operators).
+// TestBuildPlansExample01sPattern: the kill switch reads one stream, keyed by agentId with a ttl of 15 min. Its events
+// wait in the rule's clock, since a pattern is matched in the order of their dates, and its four expect blocks are kept.
+func TestBuildPlansExample01sPattern(t *testing.T) {
+	t.Parallel()
+	p := buildChecked(t, "01-agent-kill-switch.cep", readExample(t, "01-agent-kill-switch.cep"))
+	if len(p.Rules) != 1 || len(p.Expects) != 4 {
+		t.Fatalf("%d rules and %d expect blocks, want 1 and 4", len(p.Rules), len(p.Expects))
+	}
+	r := p.Rules[0]
+	if r.Name != "AgentKillSwitch" || r.Target != 1 || !slices.Equal(r.Inputs, []int{0}) || r.OnArrival {
+		t.Errorf("rule %q reads %v into %d, on arrival %v; want AgentKillSwitch reading [0] into 1, not on arrival", r.Name, r.Inputs, r.Target, r.OnArrival)
+	}
+	if !reflect.DeepEqual(r.KeyAttrs, [][]int{{0}}) || !slices.Equal(r.KeyTypes, []event.Type{event.TString}) || r.TTL != 15*minute {
+		t.Errorf("KeyAttrs %v, KeyTypes %v, TTL %d; want [[0]] (agentId), [string], 15 min", r.KeyAttrs, r.KeyTypes, r.TTL)
+	}
+}
+
+// TestBuildRefusesWhatThisReleaseCannotRun: Build refuses with ErrUnsupported, naming the rule and the construct, a
+// window body (02), a pattern with an `and` group (06) or with a timed absence (01 with one added), and a plain rule
+// whose filter or select uses an expression that cannot run yet (05: text operators). It returns no plan with the error.
 func TestBuildRefusesWhatThisReleaseCannotRun(t *testing.T) {
 	t.Parallel()
-	for _, file := range []string{"01-agent-kill-switch.cep", "02-cron-digest.cep", "05-text-operators.cep"} {
-		app := checkedModel(t, file, readExample(t, file))
-		p, err := tryBuild(t, app)
+	const within = "  within ${kill_window}\n"
+	killSwitch := readExample(t, "01-agent-kill-switch.cep")
+	if n := strings.Count(killSwitch, within); n != 1 {
+		t.Fatalf("example 01 has %d lines %q, want 1", n, within)
+	}
+	absence := strings.Replace(killSwitch, within, "    and not AgentActions[action == 'revoke'] for 3 min\n"+within, 1)
+	for _, c := range []struct{ name, src, rule, construct string }{
+		{"a window", readExample(t, "02-cron-digest.cep"), "DailyDigest", "a window body"},
+		{"a group", readExample(t, "06-once-and-group.cep"), "BadRollout", "a logical and group"},
+		{"a timed absence", absence, "AgentKillSwitch", "a timed absence"},
+		{"a text operator", readExample(t, "05-text-operators.cep"), "SuspiciousPromptText", "a text operator"},
+	} {
+		p, err := tryBuild(t, checkedModel(t, c.name, c.src))
 		if !errors.Is(err, plan.ErrUnsupported) || p != nil {
-			t.Errorf("Build(%s) = %v, %v; want nil and ErrUnsupported", file, p, err)
+			t.Errorf("%s: Build = %v, %v; want nil and ErrUnsupported", c.name, p, err)
+			continue
+		}
+		if want := "plan: rule " + c.rule + ": " + c.construct + ": " + plan.ErrUnsupported.Error(); err.Error() != want {
+			t.Errorf("%s: Build: %q, want %q", c.name, err, want)
 		}
 	}
 }

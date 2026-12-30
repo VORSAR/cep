@@ -65,8 +65,11 @@ type Rule struct {
 
 // Stats are one rule's emission counters on one shard. Every body NewBody returns implements Counted.
 type Stats struct {
-	Suppressed     uint64 // outputs the rate limit suppressed (suppressed_outputs, SEMANTICS §8)
-	Errored        uint64 // events an expression error dropped for this rule (SEMANTICS §10)
+	Suppressed uint64 // outputs the rate limit suppressed (suppressed_outputs, SEMANTICS §8)
+	// Errored are the events on which an expression of this rule failed, each counted once (SEMANTICS §10). A plain rule
+	// drops such an event. In a pattern a condition that fails is a no for the one match, or the new start, that asked:
+	// any other may still take the event. A pattern's select that fails is not counted here.
+	Errored        uint64
 	FailedOutputs  uint64 // outputs that were due and could not be made; a plain rule's event counts in Errored too
 	MatchesHigh    uint64 // the most open matches of one key since the start: never a sum over the keys
 	MatchesSkipped uint64 // matches dropped because another match of their key was accepted
@@ -75,8 +78,8 @@ type Stats struct {
 // Counted is a body that reports its Stats.
 type Counted interface{ Stats() Stats }
 
-// ErrUnsupported is a body kind, or an expression, this release cannot run yet: patterns, windows, text operators
-// and count.
+// ErrUnsupported is what this release cannot run yet: a window body, a pattern with an `and` group or a timed absence,
+// text operators and count. The text before it names the construct.
 var ErrUnsupported = errors.New("plan: this body kind is not built yet")
 
 // Build describes app, which MUST be validate.Check's result (no findings but lints).
@@ -192,8 +195,12 @@ func stream(s model.Stream) (Stream, error) {
 	return st, nil
 }
 
-// rule describes one rule; only a plain body is built in this release.
+// rule describes one rule: patternRule one with a pattern, the rest of this function a plain one. A window body cannot
+// run in this release and is refused by its name.
 func rule(app *model.App, p *App, ids map[string]int, r *model.Rule) (Rule, error) {
+	if r.Body.Kind == model.BodyPattern {
+		return patternRule(app, p, ids, r)
+	}
 	if r.Body.Kind != model.BodyPlain {
 		return Rule{}, fmt.Errorf("a %s body: %w", r.Body.Kind, ErrUnsupported)
 	}
