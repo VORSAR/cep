@@ -109,11 +109,11 @@ Review (G3)  ☑ architecture review of the combined diff: no drift
              ☑ QA break-it run ☑ every finding fixed, or decided by the owner (15); no blocker
 Verify (G4)  ☑ T4 strict-gate / CI exit 0, run complete ☐ owner's check: the LAW Δ block of this record's pull request
              ☑ every acceptance line met by its named proof (the table above)
-Exit (G5)    ☐ every PR of the plan check's list, ≤ 100 commits each, merged by the owner (#121, #123 to #126, #128 to #135; #136, #137, #139, #140, #141 and #138 with the close)
+Exit (G5)    ☑ every PR of the plan check's list, ≤ 100 commits each, merged by the owner (#121, #123 to #126, #128 to #135; #136, #137, #139, #140, #141 and #138 with the close)
              ☐ main CI green on the merge commit (the owner reports it)
              ☑ sprint record + five-line retro ☑ known issues (none) ☑ sprint-plan §Status line
              ☑ documents reconciled (plan + reasons only) ☑ memory updated
-             ☐ worktrees removed (the last ones after the merges) ☑ points and duration recorded (11 SP; 2026-12-27 to 2026-12-30)
+             ☑ worktrees removed ☑ points and duration recorded (11 SP; 2026-12-27 to 2026-12-30)
              ☑ the row closed in gate/sprints.json as in the plan table
 ```
 
