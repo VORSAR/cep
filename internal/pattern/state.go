@@ -11,6 +11,7 @@ type State struct {
 	p    *Program   // the program that made it
 	live []*partial // the open matches in the order they started, which is also the order of their start numbers
 	next uint64     // the start number of the next match; the first is 1, and none is given twice
+	done bool       // a match of a `once` rule was accepted: the key starts and completes no other
 }
 
 // NewState is the state of a key that has seen no event.
@@ -46,6 +47,13 @@ type Order struct {
 	Ts       int64
 	StreamID int
 	Seq      uint64
+}
+
+// after says whether o comes later than other. event.Compare alone knows the order.
+func (o Order) after(other Order) bool {
+	a := event.Event{Ts: o.Ts, StreamID: o.StreamID, Seq: o.Seq}
+	b := event.Event{Ts: other.Ts, StreamID: other.StreamID, Seq: other.Seq}
+	return event.Compare(&a, &b) > 0
 }
 
 func orderOf(e *event.Event) Order { return Order{Ts: e.Ts, StreamID: e.StreamID, Seq: e.Seq} }

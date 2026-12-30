@@ -358,6 +358,14 @@ func (k *matching) assertPending(want ...clock.Timer) {
 	}
 }
 
+// assertFailures compares the evaluations that failed, and the events on which one did, with the numbers given.
+func (k *matching) assertFailures(conditions, events uint64) {
+	k.t.Helper()
+	if got := k.p.Stats(); got.FailedConditions != conditions || got.Errored != events {
+		k.t.Errorf("%d conditions failed on %d events, want %d on %d", got.FailedConditions, got.Errored, conditions, events)
+	}
+}
+
 // discard is the timer of an open match: due when its time is over, with its start number.
 func discard(due int64, spawn uint64) clock.Timer {
 	return clock.Timer{Due: due, Kind: clock.Discard, Ref: spawn}
@@ -585,12 +593,10 @@ func TestPatternConditionResults(t *testing.T) {
 					end++
 				}
 				k.assertAlerts(alert{strings.Join(captured, " "), start, end})
-				want := pattern.Stats{}
 				if result == givesFailure {
-					want = pattern.Stats{FailedConditions: 1, Errored: 1}
-				}
-				if got := k.p.Stats(); got != want {
-					t.Errorf("Stats gave %+v, want %+v", got, want)
+					k.assertFailures(1, 1)
+				} else {
+					k.assertFailures(0, 0)
 				}
 			})
 		}
@@ -749,4 +755,153 @@ func TestPatternOnTimersPanics(t *testing.T) {
 	k := newMatching(t, readSend(nil))
 	k.ck.Schedule(minute, clock.Completion, 1)
 	assertPanics(t, "OnTimers", "a timer that is no discard, and the program schedules none", func() { k.clockTo(2 * minute) })
+}
+
+// once makes cfg alert one time per key.
+func once(cfg pattern.Config) pattern.Config {
+	cfg.Once = true
+	return cfg
+}
+
+// readRead is `every read -> read within 5 min`: one event can end a match and could start another.
+func readRead() pattern.Config {
+	return sequence(5*minute, step(readStream, nil), step(readStream, nil))
+}
+
+// The first match accepted wins, the oldest first on one event. It drops every match that started at or before its last
+// event, and that event starts none.
+func TestPatternSkipsPastTheLastEvent(t *testing.T) {
+	t.Parallel()
+	runMatchCases(t, []matchCase{
+		{name: "two starts and one last event", cfg: readSend(nil),
+			log:  []arrival{{readStream, "r1", 0, 0}, {readStream, "r2", minute, 0}, {sendStream, "s1", 2 * minute, 0}},
+			want: []alert{{"r1 s1", 0, 2 * minute}}},
+		{name: "two starts at the instant of the last event", cfg: readSend(nil),
+			log:  []arrival{{readStream, "r1", minute, 0}, {readStream, "r2", minute, 0}, {sendStream, "s1", minute, 0}},
+			want: []alert{{"r1 s1", minute, minute}}},
+		{name: "the later start is complete first", cfg: readSend(sameX(1, 0)),
+			log: []arrival{{readStream, "r1", 0, 1}, {readStream, "r2", minute, 2}, {sendStream, "s1", 2 * minute, 2},
+				{sendStream, "s2", 3 * minute, 1}},
+			want: []alert{{"r2 s1", minute, 2 * minute}}},
+		{name: "the older start is complete first, and the other one has not its event yet", cfg: readSend(sameX(1, 0)),
+			log: []arrival{{readStream, "r1", 0, 1}, {readStream, "r2", minute, 2}, {sendStream, "s1", 2 * minute, 1},
+				{sendStream, "s2", 3 * minute, 2}},
+			want: []alert{{"r1 s1", 0, 2 * minute}}},
+		{name: "a second last event", cfg: readSend(nil),
+			log:  []arrival{{readStream, "r1", 0, 0}, {sendStream, "s1", minute, 0}, {sendStream, "s2", 2 * minute, 0}},
+			want: []alert{{"r1 s1", 0, minute}}},
+		{name: "a start at the last event's instant and before it by its stream, though it arrives later", cfg: readSend(nil),
+			log: []arrival{{readStream, "r1", 0, 0}, {sendStream, "s1", minute, 0}, {readStream, "r2", minute, 0},
+				{sendStream, "s2", 2 * minute, 0}},
+			want: []alert{{"r1 s1", 0, minute}}},
+		{name: "a start at the last event's instant and after it by its stream",
+			cfg: sequence(5*minute, step(sendStream, nil), step(readStream, nil)),
+			log: []arrival{{sendStream, "s1", 0, 0}, {readStream, "r1", minute, 0}, {sendStream, "s2", minute, 0},
+				{readStream, "r2", 2 * minute, 0}},
+			want: []alert{{"s1 r1", 0, minute}, {"s2 r2", minute, 2 * minute}}},
+		{name: "a new start after the match", cfg: readSend(nil),
+			log: []arrival{{readStream, "r1", 0, 0}, {sendStream, "s1", minute, 0}, {readStream, "r2", 2 * minute, 0},
+				{sendStream, "s2", 3 * minute, 0}},
+			want: []alert{{"r1 s1", 0, minute}, {"r2 s2", 2 * minute, 3 * minute}}},
+		{name: "the last event starts no match", cfg: readRead(),
+			log:     []arrival{{readStream, "r1", 0, 0}, {readStream, "r2", minute, 0}, {readStream, "r3", 2 * minute, 0}},
+			want:    []alert{{"r1 r2", 0, minute}},
+			pending: []clock.Timer{discard(7*minute, 2)}},
+		{name: "one step", cfg: sequence(5*minute, step(readStream, nil)),
+			log:  []arrival{{readStream, "r1", minute, 0}, {readStream, "r2", 2 * minute, 0}},
+			want: []alert{{"r1", minute, minute}, {"r2", 2 * minute, 2 * minute}}},
+	})
+}
+
+// A match whose output cannot be made is lost alone: the next one that is ready gets its turn on the same event, the
+// others stay open, and the event may still start a match.
+func TestPatternOutputThatCannotBeMade(t *testing.T) {
+	t.Parallel()
+	runMatchCases(t, []matchCase{
+		{name: "the next ready match", cfg: readSend(nil), unmade: []string{"r1 s1"},
+			log:  []arrival{{readStream, "r1", 0, 0}, {readStream, "r2", minute, 0}, {sendStream, "s1", 2 * minute, 0}},
+			want: []alert{{"r2 s1", minute, 2 * minute}}},
+		{name: "a match that still waits", cfg: readSend(sameX(1, 0)), unmade: []string{"r1 s1"},
+			log:     []arrival{{readStream, "r1", 0, 1}, {readStream, "r2", minute, 2}, {sendStream, "s1", 2 * minute, 1}},
+			pending: []clock.Timer{discard(6*minute, 2)}},
+		{name: "a match that still waits is complete later", cfg: readSend(sameX(1, 0)), unmade: []string{"r1 s1"},
+			log: []arrival{{readStream, "r1", 0, 1}, {readStream, "r2", minute, 2}, {sendStream, "s1", 2 * minute, 1},
+				{sendStream, "s2", 3 * minute, 2}},
+			want: []alert{{"r2 s2", minute, 3 * minute}}},
+		{name: "the event starts a match", cfg: readRead(), unmade: []string{"r1 r2"},
+			log:  []arrival{{readStream, "r1", 0, 0}, {readStream, "r2", minute, 0}, {readStream, "r3", 2 * minute, 0}},
+			want: []alert{{"r2 r3", minute, 2 * minute}}},
+		{name: "one step, offered one time", cfg: sequence(5*minute, step(readStream, nil)), unmade: []string{"r1"},
+			log:  []arrival{{readStream, "r1", minute, 0}, {readStream, "r2", 2 * minute, 0}},
+			want: []alert{{"r2", 2 * minute, 2 * minute}}},
+		{name: "an event that an older match took also starts one", unmade: []string{"r1 r2 s1"},
+			cfg: sequence(5*minute, step(readStream, nil), step(readStream, nil), step(sendStream, nil)),
+			log: []arrival{{readStream, "r1", 0, 0}, {readStream, "r2", minute, 0}, {readStream, "r3", 2 * minute, 0},
+				{sendStream, "s1", 3 * minute, 0}},
+			want: []alert{{"r2 r3 s1", minute, 3 * minute}}},
+	})
+}
+
+// With once the first match accepted is the key's only one, and it drops every other. Until then a match may start while
+// another is open, and an output that cannot be made does not use the one up.
+func TestPatternOnce(t *testing.T) {
+	t.Parallel()
+	runMatchCases(t, []matchCase{
+		{name: "a second pair", cfg: once(readSend(nil)),
+			log: []arrival{{readStream, "r1", 0, 0}, {sendStream, "s1", minute, 0}, {readStream, "r2", 2 * minute, 0},
+				{sendStream, "s2", 3 * minute, 0}},
+			want: []alert{{"r1 s1", 0, minute}}},
+		{name: "a second start while the first is open", cfg: once(readSend(nil)),
+			log:  []arrival{{readStream, "r1", 0, 0}, {readStream, "r2", 4 * minute, 0}, {sendStream, "s1", 6 * minute, 0}},
+			want: []alert{{"r2 s1", 4 * minute, 6 * minute}}},
+		{name: "two ready on one event", cfg: once(readSend(nil)),
+			log:  []arrival{{readStream, "r1", 0, 0}, {readStream, "r2", minute, 0}, {sendStream, "s1", 2 * minute, 0}},
+			want: []alert{{"r1 s1", 0, 2 * minute}}},
+		{name: "an older start still waits", cfg: once(readSend(sameX(1, 0))),
+			log: []arrival{{readStream, "r1", 0, 1}, {readStream, "r2", minute, 2}, {sendStream, "s1", 2 * minute, 2},
+				{sendStream, "s2", 3 * minute, 1}},
+			want: []alert{{"r2 s1", minute, 2 * minute}}},
+		{name: "one step", cfg: once(sequence(5*minute, step(readStream, nil))),
+			log:  []arrival{{readStream, "r1", minute, 0}, {readStream, "r2", 2 * minute, 0}},
+			want: []alert{{"r1", minute, minute}}},
+		{name: "the first output cannot be made", cfg: once(readSend(nil)), unmade: []string{"r1 s1"},
+			log: []arrival{{readStream, "r1", 0, 0}, {sendStream, "s1", minute, 0}, {readStream, "r2", 2 * minute, 0},
+				{sendStream, "s2", 3 * minute, 0}},
+			want: []alert{{"r2 s2", 2 * minute, 3 * minute}}},
+		{name: "the event of an output that cannot be made starts the match", cfg: once(readRead()), unmade: []string{"r1 r2"},
+			log: []arrival{{readStream, "r1", 0, 0}, {readStream, "r2", minute, 0}, {readStream, "r3", 2 * minute, 0},
+				{readStream, "r4", 3 * minute, 0}, {readStream, "r5", 4 * minute, 0}},
+			want: []alert{{"r2 r3", minute, 2 * minute}}},
+		{name: "one step whose first output cannot be made", cfg: once(sequence(5*minute, step(readStream, nil))),
+			unmade: []string{"r1"},
+			log: []arrival{{readStream, "r1", minute, 0}, {readStream, "r2", 2 * minute, 0},
+				{readStream, "r3", 3 * minute, 0}},
+			want: []alert{{"r2", 2 * minute, 2 * minute}}},
+	})
+}
+
+// A condition that fails costs one match one try. The other matches still see the event, it may still start one, and the
+// match it failed for stays open.
+func TestPatternConditionThatFailsCostsOneTry(t *testing.T) {
+	t.Parallel()
+	t.Run("another match takes the event", func(t *testing.T) {
+		t.Parallel()
+		k := newMatching(t, readSend(byX(0)))
+		k.send(arrival{readStream, "r1", 0, givesFailure}, arrival{readStream, "r2", 1, givesFailure},
+			arrival{readStream, "r3", 2, givesYes}, arrival{sendStream, "s1", minute, 0})
+		k.clockTo(math.MaxInt64)
+		k.assertAlerts(alert{"r3 s1", 2, minute})
+		k.assertFailures(2, 1)
+	})
+	t.Run("the event starts a match", func(t *testing.T) {
+		t.Parallel()
+		k := newMatching(t, sequence(5*minute, step(readStream, nil), step(readStream, byX(0))))
+		k.send(arrival{readStream, "r1", 0, givesFailure}, arrival{readStream, "r2", minute, givesYes})
+		k.clockTo(minute + 1)
+		k.assertPending(discard(5*minute, 1), discard(6*minute, 2))
+		k.send(arrival{readStream, "r3", 2 * minute, 0})
+		k.clockTo(math.MaxInt64)
+		k.assertAlerts(alert{"r2 r3", minute, 2 * minute})
+		k.assertFailures(2, 2)
+	})
 }

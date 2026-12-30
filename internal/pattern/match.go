@@ -80,10 +80,32 @@ func (p *Program) advance(s *State, ck *clock.Instance) {
 	}
 }
 
-// offer hands a ready match to out and marks it for release, whether its output was made or not.
-func (p *Program) offer(m *partial, out Out) bool {
+// offerReady hands the ready matches to out, the oldest first, and says whether one was accepted. That one drops the
+// ready matches behind it, since each of them started before this event, so none of them is offered.
+func (p *Program) offerReady(s *State, out Out) bool {
+	for _, m := range p.ready {
+		if p.offer(s, m, out) {
+			return true
+		}
+	}
+	return false
+}
+
+// offer hands a ready match to out. An output that cannot be made costs this match and nothing else. When the output is
+// made, the match is accepted: every match that started at or before its last event is dropped with it, and with Once
+// every match there is, and the key is done.
+func (p *Program) offer(s *State, m *partial, out Out) bool {
 	m.marked = true
-	return out(Match{Start: m.anchor.Ts, End: m.last.Ts, Captures: m.caps})
+	if !out(Match{Start: m.anchor.Ts, End: m.last.Ts, Captures: m.caps}) {
+		return false
+	}
+	s.done = p.cfg.Once
+	for _, open := range s.live {
+		if p.cfg.Once || !open.anchor.after(m.last) {
+			open.marked = true
+		}
+	}
+	return true
 }
 
 // start opens a match when the event meets the first step's condition. With more steps to come the match waits, and its
@@ -99,7 +121,7 @@ func (p *Program) start(s *State, ck *clock.Instance, out Out) {
 	s.live = append(s.live, m)
 	if m.nextStep == len(p.cfg.Steps) {
 		m.ready = true
-		p.offer(m, out)
+		p.offer(s, m, out)
 		return
 	}
 	ck.Schedule(p.limit(m), clock.Discard, m.spawn)
