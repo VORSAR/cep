@@ -353,7 +353,7 @@ func (*router) quiet(int, string) {}
 """
 
 
-class Declarations(unittest.TestCase):
+class DeclaredParamNames(unittest.TestCase):
     def test_a_grouped_list(self):
         src = {"f.go": "package m\n\nfunc F(a, b int, c string) error {\n\treturn nil\n}\n"}
         self.assertEqual(escapes.declared_param_names(src, "F", "r1"), ["a", "b", "c"])
