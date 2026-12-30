@@ -147,9 +147,10 @@ func whichMatchTakesAnEvent(t testing.TB) []patternCase {
 		// A1 0, A2 1, B 2: B completes both matches at once, and the older one goes out.
 		{id: "plan/E1", patternRun: oneStreamRun(t, pair, []oneStreamEvent{{id: "a1"}, {id: "a2", at: ldMin}, {id: "b1", at: 2 * ldMin}},
 			[]caught{{2 * ldMin, "a1 b1"}}, patternCounters{Purged: 1, OutboxHigh: 1, MatchesHigh: 2, MatchesSkipped: 1})},
-		// A second B at 3 finds no match: both ended with the first.
+		// A1 0, then A2 and B1 at the instant 2, in that order, and B2 at 3. B1 completes both matches and the older one
+		// goes out. A2 stands before B1, so its match ends too, although the two have one time: B2 finds no match.
 		{id: "plan/E2", patternRun: oneStreamRun(t, pair, []oneStreamEvent{
-			{id: "a1"}, {id: "a2", at: ldMin}, {id: "b1", at: 2 * ldMin}, {id: "b2", at: 3 * ldMin},
+			{id: "a1"}, {id: "a2", at: 2 * ldMin}, {id: "b1", at: 2 * ldMin}, {id: "b2", at: 3 * ldMin},
 		}, []caught{{2 * ldMin, "a1 b1"}}, patternCounters{Purged: 1, OutboxHigh: 1, MatchesHigh: 2, MatchesSkipped: 1})},
 		// A1 0, B1 1, A2 2, B2 3: two matches, one after the other. The clock stands at 1 when the log ends, so the
 		// end brings both alerts.
@@ -322,11 +323,12 @@ func conditionCases(t testing.TB) []patternCase {
 	}
 	onB := flagOn(plain, withZeroWidthSpace, []caught{{ldMin, "a1 b1"}}, patternCounters{Purged: 1, OutboxHigh: 1, MatchesHigh: 1})
 	return []patternCase{
-		// A1(n 0) 0, A2(n 5) 1, B 2. For A1's match the condition divides by zero, so that match does not take B; A2's
-		// does and goes out, which drops A1's. One event with a failed condition.
+		// A1(n 0) 0, A2(n 0) and A3(n 5) at the instant 1, B 2. For the matches of A1 and A2 the condition divides by
+		// zero, so they do not take B; A3's does and goes out, which drops the other two. The condition failed twice, on
+		// one event: Errored counts the event.
 		{id: "plan/X2", patternRun: oneStreamRun(t, oneStreamRule("every", 15, kindA, "kind == 'B' and 10 / a.n > 1"), []oneStreamEvent{
-			{id: "a1"}, {id: "a2", at: ldMin, n: 5}, {id: "b1", at: 2 * ldMin},
-		}, []caught{{2 * ldMin, "a2 b1"}}, patternCounters{Purged: 1, Errored: 1, OutboxHigh: 1, MatchesHigh: 2, MatchesSkipped: 1})},
+			{id: "a1"}, {id: "a2", at: ldMin}, {id: "a3", at: ldMin, n: 5}, {id: "b1", at: 2 * ldMin},
+		}, []caught{{2 * ldMin, "a3 b1"}}, patternCounters{Purged: 1, Errored: 1, OutboxHigh: 1, MatchesHigh: 3, MatchesSkipped: 2})},
 		// A 0, B1(n 0) 1, B2(n 2) 2: the condition fails on B1 and the match lives on to take B2.
 		{id: "plan/X5", patternRun: oneStreamRun(t, oneStreamRule("every", 15, kindA, "kind == 'B' and 10 / b.n > 1"), []oneStreamEvent{
 			{id: "a1"}, {id: "b1", at: ldMin}, {id: "b2", at: 2 * ldMin, n: 2},
