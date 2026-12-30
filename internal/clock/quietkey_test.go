@@ -54,8 +54,8 @@ func TestQuietKey_SilentKeyFiresAbsenceAndTTLOnTime(t *testing.T) {
 	}
 	for i, s := range steps {
 		got := w.tick(s.wall)
-		_, cl, got2 := w.arrive(a, ev(0, s.wall, uint64(i+2)), s.wall)
-		got = append(got, got2...)
+		_, cl, arrived := w.arrive(a, ev(0, s.wall, uint64(i+2)), s.wall)
+		got = append(got, arrived...)
 		if cl {
 			t.Fatalf("wall %d: A's event construct-late", s.wall)
 		}

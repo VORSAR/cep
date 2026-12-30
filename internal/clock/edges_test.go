@@ -68,9 +68,9 @@ func TestEdge_SaturatingArithmetic(t *testing.T) {
 		if late, _ := reg.ObserveEvent(0, c.ts, 0); late {
 			t.Fatalf("%s: an equal second event is stream-late (wrapped)", c.name)
 		}
-		reg2 := clock.NewStreamRegistry([]clock.StreamSpec{{Name: "S", Delay: c.delay}}, 0)
-		reg2.ObserveVirtual(c.ts, nil)
-		if got := reg2.Contribution(0); got != negInf {
+		virtualReg := clock.NewStreamRegistry([]clock.StreamSpec{{Name: "S", Delay: c.delay}}, 0)
+		virtualReg.ObserveVirtual(c.ts, nil)
+		if got := virtualReg.Contribution(0); got != negInf {
 			t.Fatalf("%s: virtual floor = %d, want math.MinInt64", c.name, got)
 		}
 	}
