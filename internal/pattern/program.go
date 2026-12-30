@@ -12,24 +12,25 @@ import (
 type Program struct {
 	cfg   Config
 	stats Stats
+
+	// What one OnEvent works with. All of it is empty between two calls: see letGo.
+	row     row
+	ready   []*partial // the matches that got their last event in this call, in the order they started
+	errored bool       // a condition has failed on this call's event
 }
 
-// State is what one key holds of the rule.
-type State struct {
-	p *Program // the program that made it
-}
-
-// New is the program of cfg, which has passed Check: a cfg that Check refuses is a programming fault and panics. The
-// program keeps cfg's slices and expressions, so cfg is given to no other New.
+// New is the program of cfg, which has passed Check: a cfg that Check refuses is a programming fault and panics. So is
+// one with an absence, which Check accepts: the program cannot wait for one, and it would alert where the absence
+// should have stopped the match. The program keeps cfg's slices and expressions, so cfg is given to no other New.
 func New(cfg Config) *Program {
 	if err := Check(cfg); err != nil {
 		panic(fmt.Sprintf("pattern: New: a config that Check refuses: %v", err)) //nolint:forbidigo,lll // PERMANENT reason="plan runs Check at deploy on the same config; one it refuses here is a programming fault" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S4.1a
 	}
+	if len(cfg.Absences) > 0 {
+		panic("pattern: New: a config with an absence, which the program cannot wait for") //nolint:forbidigo,lll // PERMANENT reason="the program would alert without waiting for the absence, so a rule that has one must never reach it" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S4.1a
+	}
 	return &Program{cfg: cfg}
 }
-
-// NewState is the state of a key that has seen no event.
-func (p *Program) NewState() State { return State{p: p} }
 
 var errNoSteps = errors.New("pattern: no Steps: a match needs at least one")
 
