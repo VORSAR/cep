@@ -113,3 +113,41 @@ func checkLivePatternRun(t *testing.T, r *patternRun, beforeStop patternCounters
 		t.Logf("the recording:\n%sthe result: %+v", r.log, live.result)
 	}
 }
+
+// TestPatternLiveStop: a stop gives out what its records complete, once, and leaves nothing waiting for time. The kill
+// switch as it is shipped, its clock two minutes behind the newest record; times are minutes after 10:00.
+//
+//	a send still waits: R 0, E 3, stop. The clock stands at 1, so R has started a match and E is still held back: no
+//	alert before the stop. The stop takes the clock past 3, and E completes the match: one alert, dated 3.
+//	a harmless read: R 0, stop. The stop starts a match that waits for a send, which is no alert waiting for time.
+func TestPatternLiveStop(t *testing.T) {
+	t.Parallel()
+	program := exampleSource(t, "01-agent-kill-switch.cep")
+	read, send := agentAction{id: "r1"}, agentAction{id: "e1", at: 3 * ldMin}
+	for _, c := range []struct {
+		name       string
+		actions    []agentAction // each arrives at its date
+		alerts     []caught
+		beforeStop patternCounters
+		afterStop  patternCounters
+	}{
+		{
+			name: "a send still waits", actions: []agentAction{read, send}, alerts: []caught{{3 * ldMin, "r1 e1"}},
+			beforeStop: patternCounters{MatchesHigh: 1}, afterStop: patternCounters{OutboxHigh: 1, MatchesHigh: 1},
+		},
+		{name: "a harmless read", actions: []agentAction{read}, afterStop: patternCounters{MatchesHigh: 1}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			run := killSwitchRun(t, program, c.actions, c.alerts, c.afterStop)
+			lines := make([]string, len(c.actions))
+			for i, a := range c.actions {
+				lines[i] = arriving(a.at, a.record())
+			}
+			run.log = killSwitchRecording(lines...)
+			for _, shards := range []int{1, 4} {
+				checkLivePatternRun(t, &run, c.beforeStop, shards)
+			}
+		})
+	}
+}
