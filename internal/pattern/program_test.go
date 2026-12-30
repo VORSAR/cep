@@ -6,11 +6,14 @@ package pattern_test
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+	"weak"
 
 	"github.com/vorsar/cep/internal/clock"
 	"github.com/vorsar/cep/internal/event"
@@ -1435,4 +1438,139 @@ func severalKeys(t *testing.T) {
 	on(0, sendStream, 6)
 	on(2, readStream, 7)
 	k.assertMatches(3, 3)
+}
+
+// ---- what a released match lets go ----
+
+// lend adds the captures of the open matches to lent, under the name of their first event. They are the program's own
+// memory and no copies: what the program does to them later shows.
+func (k *matching) lend(lent map[string][]event.Event) {
+	k.s.Walk(func(_, _ string, state any) {
+		if m, ok := state.(pattern.PartialState); ok {
+			lent[m.Captures[0].Values[attrID].Str] = m.Captures
+		}
+	})
+}
+
+// A match that is released holds no event any more, whichever way it leaves, and nothing keeps the match itself: not
+// its key's list, and not the program. A panic is no release: partition drops the key's state, and the program must
+// have let go of the matches it was working on. The matches that stay keep what they hold.
+func TestPatternCaptureLifetime(t *testing.T) {
+	t.Parallel()
+	const panicsOnX = 9
+	read := func(id string, at, x int64) arrival { return arrival{readStream, id, at * minute, x} }
+	send := func(id string, at, x int64) arrival { return arrival{sendStream, id, at * minute, x} }
+	oneStep := sequence(5*minute, step(readStream, nil))
+	for _, c := range []struct {
+		name        string
+		cfg         pattern.Config
+		log         []arrival // before the matches are looked at
+		clock       int64     // then the clock is moved here, if it is not 0
+		last        arrival   // the event that releases them; without an id the clock's next minute does
+		unmade      []string
+		gone, stays []string // the matches, by the name of their first event
+		panics      bool
+	}{
+		{name: "it is complete", cfg: readSend(nil), log: []arrival{read("r1", 0, 0)}, last: send("s1", 1, 0), gone: []string{"r1"}},
+		{name: "it is complete with one step", cfg: oneStep, last: read("r1", 0, 0), gone: []string{"r1"}},
+		{name: "its output cannot be made", cfg: readSend(sameX(1, 0)), log: []arrival{read("r1", 0, 1), read("r2", 1, 2)},
+			last: send("s1", 2, 1), unmade: []string{"r1 s1"}, gone: []string{"r1"}, stays: []string{"r2"}},
+		{name: "its output cannot be made, after one step", cfg: oneStep, last: read("r1", 0, 0), unmade: []string{"r1"},
+			gone: []string{"r1"}},
+		{name: "it leaves from behind an older one, as another did before", cfg: readSend(sameX(1, 0)),
+			log:  []arrival{read("r1", 0, 1), read("r2", 1, 2), read("r3", 2, 3), send("s1", 3, 2)},
+			last: send("s2", 4, 3), unmade: []string{"r2 s1", "r3 s2"}, gone: []string{"r3"}, stays: []string{"r1"}},
+		{name: "it is skipped while it waits", cfg: readSend(sameX(1, 0)), log: []arrival{read("r1", 0, 1), read("r2", 1, 2)},
+			last: send("s1", 2, 1), gone: []string{"r1", "r2"}},
+		{name: "it is skipped when it is ready", cfg: readSend(nil), log: []arrival{read("r1", 0, 0), read("r2", 1, 0)},
+			last: send("s1", 2, 0), gone: []string{"r1", "r2"}},
+		{name: "once ends its key", cfg: once(readSend(sameX(1, 0))),
+			log:  []arrival{read("r1", 0, 1), read("r2", 1, 2), read("r3", 2, 3)},
+			last: send("s1", 3, 2), gone: []string{"r1", "r2", "r3"}},
+		{name: "it runs out of time", cfg: readSend(nil), log: []arrival{read("r1", 0, 0), read("r2", 2, 0)}, clock: 4 * minute,
+			gone: []string{"r1"}, stays: []string{"r2"}},
+		{name: "it is complete after an older one ran out of time", cfg: readSend(nil),
+			log: []arrival{read("r1", 0, 0), read("r2", 2, 0)}, clock: 5*minute + 1, last: send("s1", 6, 0), gone: []string{"r2"}},
+		{name: "its output panics", cfg: readSend(nil), log: []arrival{read("r1", 0, 0), read("r2", 1, 0)},
+			last: send("s1", 2, panicsOnX), gone: []string{"r1", "r2"}, panics: true},
+		{name: "its output panics, after one step", cfg: oneStep, last: read("r1", 0, panicsOnX), gone: []string{"r1"}, panics: true},
+		{name: "a condition panics", cfg: readSend(func(expr.Row) (event.Value, error) { plantedPanic(); return yesNo(true), nil }),
+			log: []arrival{read("r1", 0, 0)}, last: send("s1", 2, 0), gone: []string{"r1"}, panics: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			k := newMatching(t, c.cfg)
+			k.unmade = c.unmade
+			for _, a := range c.log {
+				k.p.OnEvent(&k.s, k.ck, k.event(a), nil, k.out)
+			}
+			if c.clock != 0 {
+				k.clockTo(c.clock)
+			}
+			lent := map[string][]event.Event{}
+			k.lend(lent)
+			release := func() {
+				k.p.OnEvent(&k.s, k.ck, k.event(c.last), nil, func(m pattern.Match) bool {
+					lent[m.Captures[0].Values[attrID].Str] = m.Captures
+					if c.last.x == panicsOnX {
+						plantedPanic()
+					}
+					return k.out(m)
+				})
+			}
+			switch {
+			case c.panics:
+				assertPanics(t, "OnEvent", "planted", release)
+				k.s = k.p.NewState() // as partition drops it
+			case c.last.id == "":
+				k.clockTo(c.clock + 2*minute)
+				k.checkState()
+			default:
+				release()
+				k.checkState()
+			}
+			k.assertLetGo(lent, c.gone, c.stays, !c.panics)
+		})
+	}
+}
+
+// assertLetGo fails unless lent holds the matches gone and stays; the matches gone are empty, when they must be, and the
+// collector frees them while the key and the program live on; the matches that stay hold their first event.
+func (k *matching) assertLetGo(lent map[string][]event.Event, gone, stays []string, empty bool) {
+	k.t.Helper()
+	if got, want := slices.Sorted(maps.Keys(lent)), slices.Sorted(slices.Values(slices.Concat(gone, stays))); !slices.Equal(got, want) {
+		k.t.Fatalf("the matches looked at are %q, want %q", got, want)
+	}
+	for _, id := range gone {
+		if empty && slices.ContainsFunc(lent[id], func(e event.Event) bool { return !reflect.DeepEqual(e, event.Event{}) }) {
+			k.t.Errorf("the match of %s is released and holds %s", id, names(lent[id]))
+		}
+	}
+	for _, id := range stays {
+		if got := lent[id][0]; got.Values == nil || got.Values[attrID].Str != id {
+			k.t.Errorf("the match of %s is open and holds %+v as its first event", id, got)
+		}
+	}
+	held := map[string]weak.Pointer[event.Event]{}
+	for id, captures := range lent {
+		held[id] = weak.Make(&captures[0])
+	}
+	clear(lent)
+	isHeld := func(id string) bool { return held[id].Value() != nil }
+	for range 20 { // the collector may need more than one cycle for a match that nothing holds
+		if runtime.GC(); !slices.ContainsFunc(gone, isHeld) {
+			break
+		}
+	}
+	for _, id := range gone {
+		if isHeld(id) {
+			k.t.Errorf("the match of %s is released, and the key or the program still holds it", id)
+		}
+	}
+	for _, id := range stays {
+		if !isHeld(id) {
+			k.t.Errorf("the match of %s is open, and the collector freed it: this test would not see one that is held", id)
+		}
+	}
+	runtime.KeepAlive(k)
 }
