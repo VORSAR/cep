@@ -917,6 +917,9 @@ func TestPatternOnce(t *testing.T) {
 			log: []arrival{{readStream, "r1", 0, 0}, {sendStream, "s1", minute, 0}, {readStream, "r2", 2 * minute, 0},
 				{sendStream, "s2", 3 * minute, 0}},
 			want: []alert{{"r2 s2", 2 * minute, 3 * minute}}},
+		{name: "the first of two ready cannot be made", cfg: once(readSend(nil)), unmade: []string{"r1 s1"},
+			log:  []arrival{{readStream, "r1", 0, 0}, {readStream, "r2", minute, 0}, {sendStream, "s1", 2 * minute, 0}},
+			want: []alert{{"r2 s1", minute, 2 * minute}}},
 		{name: "the event of an output that cannot be made starts the match", cfg: once(readRead()), unmade: []string{"r1 r2"},
 			log: []arrival{{readStream, "r1", 0, 0}, {readStream, "r2", minute, 0}, {readStream, "r3", 2 * minute, 0},
 				{readStream, "r4", 3 * minute, 0}, {readStream, "r5", 4 * minute, 0}},
@@ -930,7 +933,7 @@ func TestPatternOnce(t *testing.T) {
 }
 
 // A condition that fails costs one match one try. The other matches still see the event, it may still start one, and the
-// match it failed for stays open.
+// match it failed for stays open. Each failure is counted, and an event on which one happened is counted one time.
 func TestPatternConditionThatFailsCostsOneTry(t *testing.T) {
 	t.Parallel()
 	t.Run("another match takes the event", func(t *testing.T) {
@@ -952,6 +955,31 @@ func TestPatternConditionThatFailsCostsOneTry(t *testing.T) {
 		k.clockTo(math.MaxInt64)
 		k.assertAlerts(alert{"r2 r3", minute, 2 * minute})
 		k.assertFailures(2, 2)
+	})
+	t.Run("the match stays open beside another", func(t *testing.T) {
+		t.Parallel()
+		k := newMatching(t, readSend(byX(0)))
+		k.send(arrival{readStream, "r1", 0, givesFailure}, arrival{readStream, "r2", 1, givesNo}, arrival{sendStream, "s1", 2, 0})
+		k.clockTo(3)
+		k.assertAlerts()
+		k.assertPending(discard(5*minute, 1), discard(5*minute+1, 2))
+		k.assertFailures(1, 1)
+	})
+	t.Run("a waiting match and the start fail on one event", func(t *testing.T) {
+		t.Parallel()
+		k := newMatching(t, sequence(5*minute, step(readStream, byX(0)), step(readStream, byX(1))))
+		k.send(arrival{readStream, "r1", 0, givesYes}, arrival{readStream, "r2", minute, givesFailure})
+		k.clockTo(minute + 1)
+		k.assertPending(discard(5*minute, 1))
+		k.assertFailures(2, 1)
+	})
+	t.Run("a younger match is asked although an older one is complete", func(t *testing.T) {
+		t.Parallel()
+		k := newMatching(t, readSend(byX(0)))
+		k.send(arrival{readStream, "r1", 0, givesYes}, arrival{readStream, "r2", 1, givesFailure}, arrival{sendStream, "s1", 2, 0})
+		k.clockTo(3)
+		k.assertAlerts(alert{"r1 s1", 0, 2})
+		k.assertFailures(1, 1)
 	})
 }
 
@@ -1254,6 +1282,19 @@ func TestPatternLostDiscardPanics(t *testing.T) {
 		k.ck.Cancel(clock.Discard, 1)
 		k.p.OnEvent(&k.s, k.ck, k.event(arrival{sendStream, "s1", 5 * minute, 0}), nil, k.out)
 		k.assertAlerts(alert{"r1 s1", 0, 5 * minute})
+	})
+	t.Run("a discard on a key without an open match", func(t *testing.T) {
+		t.Parallel()
+		const text = "a discard without its open match, start number 1"
+		fresh := newMatching(t, readSend(nil))
+		fresh.ck.Schedule(minute, clock.Discard, 1)
+		assertPanics(t, "OnDiscard on a fresh key", text, func() { fresh.clockTo(2 * minute) })
+		done := newMatching(t, once(readSend(nil)))
+		done.send(arrival{readStream, "r1", 0, 0}, arrival{sendStream, "s1", 1, 0})
+		done.clockTo(2)
+		done.assertDone(true, 2)
+		done.ck.Schedule(minute, clock.Discard, 1)
+		assertPanics(t, "OnDiscard on a key that is done", text, func() { done.clockTo(2 * minute) })
 	})
 	for _, c := range []struct {
 		name string
