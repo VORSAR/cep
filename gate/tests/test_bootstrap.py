@@ -12,7 +12,7 @@ import subprocess
 import sys
 import unittest
 
-from gate.toolchain.tests import support
+from gate.toolchain.tests import support, support_install
 from gate.toolchain.tests.support import Member
 
 FLOOR_FIX = "install Python 3.12+ (e.g. brew install python)"
@@ -248,23 +248,7 @@ class ExecGateForReal(BootstrapTest):
             f"with open({record!r}, 'w', encoding='utf-8') as f:\n"
             "    f.write('\\n'.join(sys.argv))\n"
         ).encode()
-        entry = support.tool_entry(
-            "unused",
-            name="python",
-            version="3.15.2",
-            command="python3.15",
-            exec_sha256={"bin/python3.15": support.sha256(source)},
-            pinned="ab" * 32,
-            url="file:///unused",
-        )
-        support.write_tools(self.repo, [entry])
-        directory = os.path.join(self.cache, f"python-3.15.2-{'ab' * 6}", "bin")
-        os.makedirs(directory)
-        path = os.path.join(directory, "python3.15")
-        with open(path, "wb") as f:
-            f.write(source)
-        os.chmod(path, 0o555)
-        return path, record
+        return support_install.pin_stand_in_interpreter(self.repo, self.cache, source), record
 
     def test_a_good_interpreter_receives_the_gate_and_every_argument(self):
         python, record = self.pin_interpreter()
