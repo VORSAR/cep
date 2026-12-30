@@ -20,7 +20,7 @@ func TestCheckRefusesWhatUpsertRefusesAndChangesNothing(t *testing.T) {
 		{Name: "x", Type: event.TFloat, Optional: true},
 		{Name: "meta", Type: event.TObject, Optional: true},
 	}
-	clean := func(id string) []event.Value { return row(s(id), intv(1), null(event.TFloat), obj(`{"a":1}`)) }
+	clean := func(id string) []event.Value { return row(strv(id), intv(1), null(event.TFloat), obj(`{"a":1}`)) }
 	newChecks := func(t *testing.T) *table.Table {
 		t.Helper()
 		tb := newTable(t, "Checks", attrs, "id")
@@ -45,12 +45,12 @@ func TestCheckRefusesWhatUpsertRefusesAndChangesNothing(t *testing.T) {
 	}{
 		{
 			"a wrong value count",
-			row(s("b"), intv(1)),
+			row(strv("b"), intv(1)),
 			"table Checks: row 1: 2 values for 4 attributes",
 		},
 		{
 			"a wrong kind",
-			row(s("b"), s("1"), null(event.TFloat), null(event.TObject)),
+			row(strv("b"), strv("1"), null(event.TFloat), null(event.TObject)),
 			`table Checks: row 1: attribute 1 "n": want int, got string`,
 		},
 		{
@@ -60,17 +60,17 @@ func TestCheckRefusesWhatUpsertRefusesAndChangesNothing(t *testing.T) {
 		},
 		{
 			"a null in a column that is not optional",
-			row(s("b"), null(event.TInt), null(event.TFloat), null(event.TObject)),
+			row(strv("b"), null(event.TInt), null(event.TFloat), null(event.TObject)),
 			`table Checks: row 1: attribute 1 "n": null for an attribute that is not optional`,
 		},
 		{
 			"a float that is not finite",
-			row(s("b"), intv(1), floatv(math.Inf(1)), null(event.TObject)),
+			row(strv("b"), intv(1), floatv(math.Inf(1)), null(event.TObject)),
 			`table Checks: row 1: attribute 2 "x": the float +Inf is not finite`,
 		},
 		{
 			"an object held as an int",
-			row(s("b"), intv(1), null(event.TFloat), event.Value{Kind: event.TObject, Obj: 42}),
+			row(strv("b"), intv(1), null(event.TFloat), event.Value{Kind: event.TObject, Obj: 42}),
 			`table Checks: row 1: attribute 3 "meta": an object value is its JSON text, a string or []byte; got int`,
 		},
 	}
@@ -100,8 +100,8 @@ func TestCheckRefusesWhatUpsertRefusesAndChangesNothing(t *testing.T) {
 		tb := newChecks(t)
 		in := rows(
 			clean("a"),
-			row(s("b"), intv(2), floatv(1.5), event.Value{Kind: event.TObject, Obj: []byte(`[1]`)}),
-			row(s("c"), intv(3), null(event.TFloat), null(event.TObject)),
+			row(strv("b"), intv(2), floatv(1.5), event.Value{Kind: event.TObject, Obj: []byte(`[1]`)}),
+			row(strv("c"), intv(3), null(event.TFloat), null(event.TObject)),
 		)
 		before := tb.CurrentVersion()
 		if err := tb.Check(in); err != nil {
