@@ -10,7 +10,7 @@ from gate.runner import main
 from gate.runner.tests import support
 
 
-class FalseGreen(support.GateTest):
+class SigchldIgnoredAtEntry(support.GateTest):
     def test_a_failing_row_stays_failed_with_sigchld_ignored_at_entry(self):
         before = signal.getsignal(signal.SIGCHLD)
         self.addCleanup(signal.signal, signal.SIGCHLD, before)
