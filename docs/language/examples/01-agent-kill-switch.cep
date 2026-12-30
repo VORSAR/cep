@@ -8,8 +8,8 @@ param IAM_WEBHOOK string = 'http://localhost:9000/iam-hook';
 
 -- One record per action that ran: a read of a resource, or a send to a destination.
 -- The gateway sets sessionId and hasSendGrant, never the agent. hasSendGrant is true when an exception for exactly
--- this send was in force as it ran. It is required, so a record without it is refused and counted, never read as
--- "no exception".
+-- this send was in force as it ran; a read carries false. The field is required, so a record without it, a read too,
+-- is refused and counted, never taken as "no exception".
 -- Records up to two minutes late are still used. On a feed that arrives closer to order,
 -- `bounded 30 sec idle after 30 sec` brings the alert out sooner.
 stream AgentActions (agentId string, sessionId string, eventId string,
