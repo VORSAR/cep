@@ -13,9 +13,15 @@ const InvisiblesAttr = "text_invisibles"
 // fault, as it is there.
 const MaxDepth = 10000
 
+// MaxIntakeDepth is the deepest a live payload may nest, the top-level object counted. An alert that holds an event as
+// evidence puts four levels around the event's attributes in its own log line, {"attrs":{"evidence":[{"attrs":…}]}}:
+// the line, its attrs, the list and the entry. An event the intake accepts therefore never nests an alert past what a
+// JSON reader can read back. Only the intake is held to it: a log is read to MaxDepth.
+const MaxIntakeDepth = MaxDepth - 4
+
 // MaxLogLine is the longest line a playback log may hold (16 MiB). A live payload is accepted only when its recording
-// line fits, and only nested one level less than MaxDepth, since the envelope adds one: every payload the intake
-// accepts is one the log reader can read back.
+// line fits, and only nested to MaxIntakeDepth, where the recording line's envelope adds one level: every payload the
+// intake accepts is one the log reader can read back.
 const MaxLogLine = 16 << 20
 
 // Decoder decodes one JSON object per call into one stream's values (ADR-0010 §3). It is immutable after NewDecoder
@@ -44,7 +50,7 @@ type Decoded struct {
 	Ts       int64 // the event time from the schema's time attribute; 0 for a `time arrival` stream
 	Unknown  int   // payload keys the schema does not declare, each occurrence: skipped
 	Reserved bool  // the payload carried InvisiblesAttr: ignored
-	Depth    int   // the payload's deepest nesting, the top-level object counted 1; the intake takes at most MaxDepth-1
+	Depth    int   // the payload's deepest nesting, the top-level object counted 1; the intake takes MaxIntakeDepth
 }
 
 // DecodeReason classifies a rejected payload.

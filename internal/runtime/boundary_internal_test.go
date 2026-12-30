@@ -279,16 +279,65 @@ func TestSendPayloadRejectsAPayloadThatGrowsPastOneLineWhenCleaned(t *testing.T)
 	bcRejected(t, bcPayload(t, bcBuild(t, 3, nil), 0, p), "as a recording keeps it")
 }
 
-// Nesting: MaxDepth-1 is the most a recording line holds; one more is rejected.
-func TestSendPayloadRejectsAPayloadNestedPastOneLine(t *testing.T) {
+// Nesting: an alert's log line puts four levels around an event it holds as evidence, so MaxDepth-4 is the most the
+// intake takes; one more is rejected, and the fault names both depths.
+func TestSendPayloadRejectsAPayloadNestedPastTheIntakeLimit(t *testing.T) {
 	t.Parallel()
 	r := bcBuild(t, 3, nil)
-	ok := bcPayload(t, r, 0, []byte(`{"k":"a","ts":"2026-01-01T10:00:00.000Z"`+bcDeep(event.MaxDepth-1)+`}`))
+	ok := bcPayload(t, r, 0, []byte(`{"k":"a","ts":"2026-01-01T10:00:00.000Z"`+bcDeep(event.MaxDepth-4)+`}`))
 	if ok.kind != iEvent {
-		t.Fatalf("a payload nested %d deep: %+v; want an event", event.MaxDepth-1, ok.fault)
+		t.Fatalf("a payload nested %d deep: %+v; want an event", event.MaxDepth-4, ok.fault)
 	}
-	bcRejected(t, bcPayload(t, r, 0, []byte(`{"k":"a","ts":"2026-01-01T10:00:00.000Z"`+bcDeep(event.MaxDepth)+`}`)),
-		"nested 10000 deep")
+	bcRejected(t, bcPayload(t, r, 0, []byte(`{"k":"a","ts":"2026-01-01T10:00:00.000Z"`+bcDeep(event.MaxDepth-3)+`}`)),
+		"the payload is nested 9997 deep; the intake takes 9996")
+}
+
+// A typed event's object nests inside the payload's own object, so it may be one level less deep than a payload. A null
+// object nests nothing. Past the log line's own limit the value is refused as no recordable object.
+func TestSendRefusesAnObjectNestedPastTheIntakeLimit(t *testing.T) {
+	t.Parallel()
+	s, err := event.NewSchema("s", []event.Attr{{Name: "o", Type: event.TObject, Optional: true}}, event.ArrivalTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := passThroughApp(t, func(event.Event) error { return nil })
+	app.Schemas[0] = s
+	nested := func(n int) event.Value {
+		return event.Value{Kind: event.TObject, Obj: strings.Repeat("[", n) + strings.Repeat("]", n)}
+	}
+	for name, c := range map[string]struct {
+		v    event.Value
+		want string // "": accepted
+	}{
+		"null":                {event.Value{Kind: event.TObject, Null: true}, ""},
+		"at the limit":        {nested(event.MaxDepth - 5), ""},
+		"one level past it":   {nested(event.MaxDepth - 4), `attribute "o" is an object nested 9996 deep; the intake takes 9995`},
+		"at the line's limit": {nested(event.MaxDepth - 2), `attribute "o" is an object nested 9998 deep; the intake takes 9995`},
+		"past the line's":     {nested(event.MaxDepth - 1), `attribute "o" is not one valid JSON object or array in compact form`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if got := checkEvent(0, &app, event.Event{StreamID: 0, Values: []event.Value{c.v}}); c.want == "" && got != nil ||
+				c.want != "" && (got == nil || !strings.Contains(got.Error(), c.want)) {
+				t.Fatalf("checkEvent: %v; want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// A table row's object is held to the log line's limit, not to an event's: no table value enters an event.
+func TestCheckRowsTakesAnObjectNestedToTheLineLimit(t *testing.T) {
+	t.Parallel()
+	attrs := []event.Attr{{Name: "o", Type: event.TObject}}
+	row := func(n int) [][]event.Value {
+		return [][]event.Value{{{Kind: event.TObject, Obj: strings.Repeat("[", n) + strings.Repeat("]", n)}}}
+	}
+	if err := CheckRows("T", attrs, row(event.MaxDepth-2)); err != nil {
+		t.Errorf("an object nested %d deep: %v; want accepted", event.MaxDepth-2, err)
+	}
+	if err := CheckRows("T", attrs, row(event.MaxDepth-1)); err == nil {
+		t.Errorf("an object nested %d deep: accepted; want refused", event.MaxDepth-1)
+	}
 }
 
 // Both faults of the recorded form: the cleaned length is checked first, so it is the fault named.

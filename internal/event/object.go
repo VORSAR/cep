@@ -51,11 +51,20 @@ func CleanObjectLen(raw []byte) int {
 // IsRecordableObject says text is an object value a log line holds as it is: one JSON object or array, valid,
 // already in CleanObject's form, nested no deeper than an event line allows (the line and its attrs are two levels).
 func IsRecordableObject(text string) bool {
+	_, ok := RecordableObjectDepth(text)
+	return ok
+}
+
+// RecordableObjectDepth is how deep text nests, its own object or array counted 1; ok is IsRecordableObject's answer,
+// and without it the depth means nothing.
+func RecordableObjectDepth(text string) (depth int, ok bool) {
 	if text == "" || (text[0] != '{' && text[0] != '[') || !compactAndValid([]byte(text)) {
-		return false
+		return 0, false
 	}
-	s := scanner{b: []byte(text), depth: 2}
-	return s.value() == nil && s.i == len(s.b)
+	const lineLevels = 2 // the line and its attrs
+	s := scanner{b: []byte(text), depth: lineLevels}
+	ok = s.value() == nil && s.i == len(s.b)
+	return s.most - lineLevels, ok
 }
 
 // compactAndValid says raw has no whitespace outside its strings and no malformed UTF-8: it is stored as it is.
