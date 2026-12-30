@@ -298,19 +298,13 @@ func TestUnbuiltConnectorAnnotation(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
 	r := fcNew(t, cep.Config{})
-	// Example 01's pattern body is not built yet (plan refuses it), so the annotation is carried by a plain-rule
-	// program here.
-	src := "language cep/0.1;\n" +
-		"stream S (k string, ts timestamp) time ts watermark bounded 1 min;\n" +
-		"@sink(type = 'http', url = 'http://iam.example/hook')\n" +
-		"stream O (k string, ts timestamp);\n" +
-		"rule F intent 'Forward.' from S select k insert into O;\n"
+	src := fcExample(t, "01-agent-kill-switch.cep")
 	_, err := r.Deploy(ctx, "ann", src)
 	if want := `@sink(type = "http") is not available in this release; bind a Go sink with WithSink`; !errors.Is(err, cep.ErrConnectorNotBuilt) || !strings.Contains(err.Error(), want) {
-		t.Errorf("an @sink(type = 'http') program without a Go sink: %v; want ErrConnectorNotBuilt with %q", err, want)
+		t.Errorf("example 01 without a Go sink: %v; want ErrConnectorNotBuilt with %q", err, want)
 	}
-	if _, err := r.Deploy(ctx, "ann", src, cep.WithSink("O", &inmemory.Sink{})); err != nil {
-		t.Errorf("the same program with WithSink(O): %v; want a handle: a bound Go sink stands in for the unbuilt connector", err)
+	if _, err := r.Deploy(ctx, "ann", src, cep.WithSink("AgentKillSwitch", &inmemory.Sink{})); err != nil {
+		t.Errorf("example 01 with WithSink(AgentKillSwitch): %v; want a handle: a bound Go sink stands in for the unbuilt connector", err)
 	}
 }
 

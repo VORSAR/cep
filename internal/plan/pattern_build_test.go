@@ -197,7 +197,7 @@ func planStreams(t *testing.T, app *model.App) (*App, map[string]int) {
 	return p, ids
 }
 
-// TestPatternBuild: patternRule, called as Build will call it, refuses what this release cannot run and what no
+// TestPatternBuild: patternRule, called as Build calls it, refuses what this release cannot run and what no
 // matcher can run, each with its own text and before any shard starts; and it describes a rule it accepts.
 func TestPatternBuild(t *testing.T) {
 	t.Parallel()

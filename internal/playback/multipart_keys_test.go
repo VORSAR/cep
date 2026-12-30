@@ -3,8 +3,8 @@ package playback_test
 // Multi-part partition keys through program text — live (runtime.Start, several shard counts) and in replay
 // (NewDriverWithOutputs, whose Stats are runtime.Sync's): "Each combination of key parts is its own key: its own rate
 // limit, state and expiry; a null in any part drops the event for that rule, counted; parts may differ in type,
-// matched position by position across streams." Only plain (one-stream) bodies build, so worked examples 3 and 4
-// (two streams) are proven statically, in internal/validate's tests.
+// matched position by position across streams." The rules here read one stream each; worked examples 3 and 4 (two
+// streams) are checked statically, in internal/validate's tests.
 
 import (
 	"fmt"

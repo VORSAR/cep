@@ -18,9 +18,9 @@ after the fact. **Nothing watches what agents do as a sequence, live, close
 enough to step in.**
 
 cep does. It's an event processing engine written in Go that matches patterns
-like "this, then that, within five minutes, and no approval in between" as the
+like "this, then that, within five minutes, and nobody had allowed it" as the
 events arrive, so you can respond right away: pause the agent, revoke its
-token, or hold its next step until a human approves it.
+token, or have your gateway block what it does next.
 
 cep is the correlation core of Vorsar's detection and response platform for AI
 agents. The engine itself stays general purpose, and it's Apache-2 licensed.
@@ -131,10 +131,16 @@ rule AgentKillSwitch
   ...
 ```
 
-This one doesn't run yet. cep refuses it at deploy time with "not built yet",
-because pattern rules (`->`, `not ... for`, `within`) are the next piece of
-work. The full file is
-[docs/language/examples/01-agent-kill-switch.cep](docs/language/examples/01-agent-kill-switch.cep).
+The rule runs today; the webhook doesn't exist yet. The file asks for one with
+`@sink(type = 'http')`, which isn't available in this release, so cep refuses
+the deploy unless you bring a sink of your own: write it in Go and pass
+`cep.WithSink("AgentKillSwitch", yourSink)`. The full file is
+[docs/language/examples/01-agent-kill-switch.cep](docs/language/examples/01-agent-kill-switch.cep),
+with four tests in it. To run them:
+
+```
+go test ./conformance -run TestCorpus/01-agent-kill-switch -v
+```
 
 ## What you get
 
@@ -168,12 +174,14 @@ Early. Phase 1 is under way. The only version so far is a preview,
 [v0.1.0-alpha.1](docs/releases/v0.1.0-alpha.1.md).
 
 Working today: the Go library and version 0.1 of the rule language, covering
-rules that filter and reshape single events, table lookups, per-key partitions,
+rules that filter and reshape single events, sequences of events (`->` and
+`within`; newer than the preview), table lookups, per-key partitions,
 rate-limited output, parameters and built-in `expect` tests. There's also an
 in-memory source and sink, and playback mode, which replays recorded events on
 a virtual clock.
 
-Not built yet: pattern rules and windows, the standalone binary and CLI, the
+Not built yet: patterns that wait for something not to happen (`not ... for`) or
+take two events in any order (`and`), windows, the standalone binary and CLI, the
 HTTP, email and other connectors, the Go rule builder, the detection pack and
 anything involving LLMs. The first release spots attacks one agent at a time.
 Correlating across a whole fleet of agents comes in a later phase.
