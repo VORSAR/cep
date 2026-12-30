@@ -340,7 +340,7 @@ class Render(unittest.TestCase):
 class ScanRowSteps(unittest.TestCase):
     """The vulns row's CI steps: the module download, the vulndb copy and the module cache key."""
 
-    def lint(self) -> str:
+    def vulns_lint_job(self) -> str:
         text = generate.render([*ROWS, row("vulns", "lint", ("T4",))])
         return text[text.index("  lint:") : text.index("  test:")]
 
@@ -349,7 +349,7 @@ class ScanRowSteps(unittest.TestCase):
         self.assertEqual(generate.NEEDS_VULNDB, frozenset({"vulns"}))
 
     def test_the_vulndb_step_never_fails_the_job_and_comes_before_the_runner(self):
-        lint = self.lint()
+        lint = self.vulns_lint_job()
         self.assertIn("      - run: make vulndb\n        continue-on-error: true\n", lint)
         self.assertGreater(lint.index("make vulndb"), lint.index("make setup tools"), lint)
         self.assertLess(lint.index("make vulndb"), lint.index("bootstrap.py exec"), lint)
@@ -359,7 +359,7 @@ class ScanRowSteps(unittest.TestCase):
 
     def test_the_module_cache_key_hashes_both_modules(self):
         files = "hashFiles('go.mod', 'go.sum', 'gate/proofs/go.mod', 'gate/proofs/go.sum')"
-        lint = self.lint()
+        lint = self.vulns_lint_job()
         self.assertIn(f"          key: go-${{{{ runner.os }}}}-lint-${{{{ {files} }}}}-", lint)
         self.assertIn(f"          restore-keys: go-${{{{ runner.os }}}}-lint-${{{{ {files} }}}}-", lint)
 
