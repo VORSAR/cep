@@ -65,8 +65,14 @@ func (p *Program) countFailure() {
 
 // advance offers the event to every open match, the oldest first, for the one step it waits for. A match that takes its
 // last event is ready: its Discard is cancelled at once, whatever becomes of its output.
+//
+// The clock discards a match past its limit before it releases a later event. One that is still here has lost its
+// discard, so the state and the clock disagree and an alert may be missing: that is a fault, for any event.
 func (p *Program) advance(s *State, ck *clock.Instance) {
 	for _, m := range s.live {
+		if p.row.cur.Ts > p.limit(m) {
+			panic("pattern: OnEvent: an open match is past its limit, so its discard was lost") //nolint:forbidigo,lll // PERMANENT reason="a lost timer is a fault partition recovers as the body's panic, resetting the key; passing over it would hide a lost alert" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S4.1a
+		}
 		st := &p.cfg.Steps[m.nextStep]
 		if !p.meets(st, m.caps) {
 			continue

@@ -5,6 +5,8 @@
 package pattern
 
 import (
+	"fmt"
+
 	"github.com/vorsar/cep/internal/clock"
 	"github.com/vorsar/cep/internal/event"
 	"github.com/vorsar/cep/internal/expr"
@@ -83,26 +85,23 @@ func (p *Program) OnTimers(s *State, ck *clock.Instance, fires []clock.Timer, ou
 	panic("pattern: OnTimers: a timer that is no discard, and the program schedules none") //nolint:forbidigo,lll // PERMANENT reason="a timer the program did not schedule is a fault partition recovers as the body's panic, resetting the key" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S4.1a
 }
 
-// OnDiscard drops the key's matches whose Within has passed. refs are their start numbers, in ascending order.
+// OnDiscard drops the key's matches whose Within has passed. refs are their start numbers, in ascending order. A match
+// that leaves in another way cancels its discard. So a discard without its open match is a fault and panics: the state
+// and the clock disagree, and an alert may be missing.
 func (p *Program) OnDiscard(s *State, ck *clock.Instance, refs []uint64) {
 	i := 0
 	for _, ref := range refs {
 		for i < len(s.live) && s.live[i].spawn < ref {
 			i++
 		}
-		if i < len(s.live) && s.live[i].spawn == ref {
-			s.live[i].marked = true
+		if i == len(s.live) || s.live[i].spawn != ref {
+			panic(fmt.Sprintf("pattern: OnDiscard: a discard without its open match, start number %d", ref)) //nolint:forbidigo,lll // PERMANENT reason="a timer without its match is a fault partition recovers as the body's panic, resetting the key; passing over it would hide a lost alert" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S4.1a
 		}
+		s.live[i].marked = true
+		i++
 	}
 	s.release(ck)
 }
 
 // Stats is a copy of the program's counters.
 func (p *Program) Stats() Stats { return p.stats }
-
-// Walk yields the parts of the key's state (partition.OpState). The open matches are not among them yet.
-func (s *State) Walk(fn func(component, key string, state any)) {}
-
-// Timers appends every timer the key's state implies (partition.OpState). The discards of the open matches are not
-// among them yet.
-func (s *State) Timers(dst []clock.Timer) []clock.Timer { return dst }
