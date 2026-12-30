@@ -1,13 +1,19 @@
 package playback_test
 
 // What a pattern's alerts show beyond their content: after which record an alert is out, in what order the keys alert,
-// and which copy of a table a match reads. Every expected value is worked out by hand from the language's rules.
+// which copy of a table a match reads, that a record without a required field never reaches a rule, and that evidence is
+// whole however deep or long the events are. Every expected value is worked out by hand from the language's rules.
 
 import (
+	"encoding/json/jsontext"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/vorsar/cep/internal/event"
+	"github.com/vorsar/cep/internal/plan"
+	"github.com/vorsar/cep/internal/runtime"
 )
 
 // alertAfter is an alert and the line of the log after which it is out; -1 is the log's end.
@@ -191,4 +197,171 @@ func TestPatternSnapshotAtCompletion(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestPatternMissingGrantIsRejected: hasSendGrant says whether a send had an exception. A send without it, or with a
+// null, is refused before it reaches the rule: the agent's read stays without an alert, and only the stream's Rejected
+// tells. With an explicit false the same send alerts. Another agent's read and send, whole in every run, alert each
+// time, so a silent rule is not taken for a refused record.
+func TestPatternMissingGrantIsRejected(t *testing.T) {
+	t.Parallel()
+	p := buildProgram(t, "01-agent-kill-switch.cep", exampleSource(t, "01-agent-kill-switch.cep"))
+	const grant = `"hasSendGrant":false,`
+	payload := func(a agentAction) string { return "{" + a.record().attrs + "}" }
+	send := payload(agentAction{id: "e1", at: 3 * ldMin})
+	for _, c := range []struct {
+		name, send string
+		rejected   int64
+		agents     []string // whose alerts come out
+	}{
+		{"missing", replacedOnce(t, send, grant, ""), 1, []string{"a2"}},
+		{"null", replacedOnce(t, send, grant, `"hasSendGrant":null,`), 1, []string{"a2"}},
+		{"false", send, 0, []string{"a1", "a2"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			live := startLive(t, p, 1, newSteppingClock(pastEveryDate, 1).now, nil)
+			if _, err := feedRecords(live.ctx, live.r, readAllRecords(t, playbackAppOf(p), killSwitchPolicy)); err != nil {
+				t.Fatal(err)
+			}
+			actions := streamIndex(t, p, "AgentActions")
+			live.payload(actions, payload(agentAction{id: "r1"}))
+			live.payload(actions, payload(agentAction{id: "r2", agent: "a2"}))
+			live.payload(actions, c.send)
+			live.payload(actions, payload(agentAction{id: "e2", at: 3 * ldMin, agent: "a2"}))
+			got := live.finish()
+			var agents []string
+			for _, alert := range got.outs[streamIndex(t, p, "AgentKillSwitch")] {
+				agents = append(agents, attrOf(alert, "agentId"))
+			}
+			if !slices.Equal(agents, c.agents) {
+				t.Errorf("alerts of the agents %q, want %q", agents, c.agents)
+			}
+			if stats := streamStatsOf(t, got.stats, actions); stats != (runtime.StreamStats{Rejected: c.rejected}) {
+				t.Errorf("the stream's counters are %+v, want only Rejected, at %d", stats, c.rejected)
+			}
+		})
+	}
+}
+
+// evidenceRule is A -> B on a stream whose events carry an object, and its alert is their evidence.
+const evidenceRule = `language cep/0.1;
+
+stream S (id string, k string, kind string, payload object, ts timestamp)
+  time ts watermark bounded 2 min idle after 1 min;
+
+stream Found (evidence object, ts timestamp);
+
+rule Found
+  intent 'Two events, whole.'
+  partition by k of S ttl 15 min
+  from every a = S[kind == 'A']
+    -> b = S[kind == 'B']
+  within 5 min
+  after match skip past last
+  late events drop
+  select chain(a, b) as evidence
+  insert into Found;
+`
+
+// carrying is an event of evidenceRule's stream at a minute after 10:00, with payload as its object.
+func carrying(id string, minute int64, payload string) patternRecord {
+	return patternRecord{id: id, stream: "S", attrs: fmt.Sprintf(`"id":"%s","k":"k1","kind":"%s","payload":%s,"ts":"%s"`,
+		id, strings.ToUpper(id[:1]), payload, rfc3339Millis(ldT0+minute*ldMin))}
+}
+
+// nested is an object that nests levels objects, itself counted.
+func nested(levels int) string {
+	return strings.Repeat(`{"in":`, levels-1) + "{}" + strings.Repeat("}", levels-1)
+}
+
+// foundLine is the alert of evidenceRule on a and b as a log's line writes an event of a derived stream: with its time
+// among its attributes and beside them.
+func foundLine(a, b patternRecord) string {
+	ts := `"ts":"` + rfc3339Millis(ldT0+ldMin) + `"`
+	return `{"attrs":{"evidence":` + patternEvidence(a.captured("a"), b.captured("b")) + `,` + ts + `},"stream":"Found",` + ts + `}`
+}
+
+// wantOnlyLine compares the one line of a run with want. Both can be megabytes long, so it shows where they part.
+func wantOnlyLine(t *testing.T, how string, got []string, want string) {
+	t.Helper()
+	if len(got) != 1 {
+		t.Errorf("%s: %d alerts, want one", how, len(got))
+		return
+	}
+	if got[0] == want {
+		return
+	}
+	n := 0
+	for n < min(len(got[0]), len(want)) && got[0][n] == want[n] {
+		n++
+	}
+	around := func(s string) string { return s[max(0, n-40):min(len(s), n+40)] }
+	t.Errorf("%s: the alert has %d bytes, want %d; from byte %d on\n got %q\nwant %q", how, len(got[0]), len(want), n, around(got[0]), around(want))
+}
+
+// foundLive sends a's and b's attributes as payloads to a live run of p, and gives its alerts and how many of the
+// payloads were refused.
+func foundLive(t *testing.T, p *plan.App, a, b patternRecord) (alerts []string, rejected int64) {
+	t.Helper()
+	live := startLive(t, p, 1, newSteppingClock(pastEveryDate, 1).now, nil)
+	input := streamIndex(t, p, "S")
+	live.payload(input, "{"+a.attrs+"}")
+	live.payload(input, "{"+b.attrs+"}")
+	got := live.finish()
+	return got.outs[streamIndex(t, p, "Found")], streamStatsOf(t, got.stats, input).Rejected
+}
+
+// TestPatternEvidenceBounds: an alert carries its events whole, live and in a replay, however deep they nest and however
+// long they are.
+//
+// The alert puts four levels around an event's attributes, and the intake leaves room for them: the alert on the deepest
+// events it takes nests exactly as deep as a JSON reader goes, and one level more is refused at the intake. Two events of
+// 9 MiB make an alert that is longer than any line of a log may be. An alert is no input, so that limit is not its own.
+func TestPatternEvidenceBounds(t *testing.T) {
+	t.Parallel()
+	p := buildProgram(t, "evidence.cep", evidenceRule)
+	bothRuns := func(t *testing.T, a, b patternRecord) string {
+		t.Helper()
+		want := foundLine(a, b)
+		alerts, rejected := foundLive(t, p, a, b)
+		wantOnlyLine(t, "live", alerts, want)
+		if rejected != 0 {
+			t.Errorf("%d events refused, want none", rejected)
+		}
+		wantOnlyLine(t, "replay", replayWithOutputs(t, p, patternLog([]patternRecord{a, b})).outs[streamIndex(t, p, "Found")], want)
+		return want
+	}
+	t.Run("depth", func(t *testing.T) {
+		t.Parallel()
+		// The payload is an object too, one level above the attribute.
+		const deepest = event.MaxIntakeDepth - 1
+		alert := bothRuns(t, carrying("a1", 0, nested(deepest)), carrying("b1", 1, nested(deepest)))
+		if !jsontext.Value(alert).IsValid() {
+			t.Error("a JSON reader cannot read the alert back")
+		}
+		if jsontext.Value(`[` + alert + `]`).IsValid() {
+			t.Error("the alert has room for one level more, so the deepest event was not tried")
+		}
+		alerts, rejected := foundLive(t, p, carrying("a1", 0, "{}"), carrying("b1", 1, nested(deepest+1)))
+		if len(alerts) != 0 || rejected != 1 {
+			t.Errorf("one level deeper: %d alerts and %d events refused, want none and 1", len(alerts), rejected)
+		}
+	})
+	t.Run("size", func(t *testing.T) {
+		t.Parallel()
+		// Two texts of 9 MiB, each a run of numbered blocks, one with even numbers and one with odd: a cut or a mix-up
+		// shows, and where.
+		const size, block = 9 << 20, 4 << 10
+		long := func(first int) string {
+			var text strings.Builder
+			for n := first; text.Len() < size; n += 2 {
+				fmt.Fprintf(&text, "%0*d ", block-1, n)
+			}
+			return `{"text":"` + text.String() + `"}`
+		}
+		if alert := bothRuns(t, carrying("a1", 0, long(0)), carrying("b1", 1, long(1))); len(alert) <= event.MaxLogLine {
+			t.Errorf("the alert has %d bytes, want more than a log's line may have, %d", len(alert), event.MaxLogLine)
+		}
+	})
 }
