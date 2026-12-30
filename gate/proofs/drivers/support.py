@@ -232,7 +232,7 @@ class Run:
         return [row_id for event, row_id in self.trace() if event == "start"]
 
     def row_stdout(self, job: str, row_id: str) -> str:
-        return read_text(os.path.join(self.run_dir, "rows", job, row_id, "stdout"))
+        return self.row_file(job, row_id, "stdout")
 
     def row_file(self, job: str, row_id: str, *parts: str) -> str:
         return read_text(os.path.join(self.run_dir, "rows", job, row_id, *parts))
