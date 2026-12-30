@@ -100,7 +100,7 @@ func TestRandomLogLinesRoundTripThroughAppendEvent(t *testing.T) {
 			}
 		}
 		b.WriteString("}}\n")
-		recs, err := readAll(t, app, b.String())
+		recs, err := ldRecords(t, app, b.String())
 		if len(recs) != 1 {
 			t.Fatalf("#%d: the reader refused a generated line %q: %v", n, b.String(), err)
 		}
@@ -109,7 +109,7 @@ func TestRandomLogLinesRoundTripThroughAppendEvent(t *testing.T) {
 		if err != nil {
 			t.Fatalf("#%d: AppendEvent: %v (line %q)", n, err, b.String())
 		}
-		back, err := readAll(t, app, string(out)+"\n")
+		back, err := ldRecords(t, app, string(out)+"\n")
 		if len(back) != 1 {
 			t.Fatalf("#%d: the encoded line %q does not read back: %v", n, out, err)
 		}

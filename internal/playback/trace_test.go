@@ -16,8 +16,8 @@ import (
 func traceTestApp(t testing.TB) *playback.App {
 	return &playback.App{
 		Streams: []playback.Stream{
-			{Schema: enSchema(t, "S", 0, enReq("ts", event.TTimestamp), enReq("user", event.TString))},
-			{Schema: enSchema(t, "A", event.ArrivalTime, enReq("v", event.TInt))},
+			{Schema: ldSchema(t, "S", 0, enReq("ts", event.TTimestamp), enReq("user", event.TString))},
+			{Schema: ldSchema(t, "A", event.ArrivalTime, enReq("v", event.TInt))},
 		},
 		Tables: []playback.Table{{Name: "T", Attrs: []event.Attr{enReq("k", event.TString)}, Key: []string{"k"}}},
 	}

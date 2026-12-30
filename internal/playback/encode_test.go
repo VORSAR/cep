@@ -200,7 +200,7 @@ func TestAppendValueAppends(t *testing.T) {
 
 // enTrades is an event-time stream with attributes declared out of bytewise order, a null-able one included.
 func enTrades(t testing.TB) event.Schema {
-	return enSchema(t, "Trades", 1,
+	return ldSchema(t, "Trades", 1,
 		enReq("user", event.TString), enReq("ts", event.TTimestamp), enReq("Qty", event.TInt),
 		enReq("amount", event.TFloat), enReq("_x", event.TBool), enOpt("é", event.TString), enReq("b2", event.TDuration),
 		enOpt("o", event.TObject))
@@ -228,7 +228,7 @@ func TestAppendEventSortsKeysBytewise(t *testing.T) {
 // TestAppendEventWritesNullOptionalAttributes: every optional attribute null is still written, as null.
 func TestAppendEventWritesNullOptionalAttributes(t *testing.T) {
 	t.Parallel()
-	s := enSchema(t, "N", event.ArrivalTime, enOpt("s", event.TString), enOpt("f", event.TFloat), enOpt("o", event.TObject))
+	s := ldSchema(t, "N", event.ArrivalTime, enOpt("s", event.TString), enOpt("f", event.TFloat), enOpt("o", event.TObject))
 	e := event.Event{Ts: 0, Values: []event.Value{enNull(event.TString), enNull(event.TFloat), enNull(event.TObject)}}
 	want := `{"attrs":{"f":null,"o":null,"s":null},"stream":"N","ts":"1970-01-01T00:00:00.000Z"}`
 	if got := enEvent(t, s, e); got != want {
@@ -240,7 +240,7 @@ func TestAppendEventWritesNullOptionalAttributes(t *testing.T) {
 // event's Ts as a canonical timestamp; an event-time stream never carries ts, even when e.Ts were to differ.
 func TestAppendEventWritesBatchAndTsOnlyWhenTheyApply(t *testing.T) {
 	t.Parallel()
-	arr := enSchema(t, "A", event.ArrivalTime, enReq("v", event.TInt))
+	arr := ldSchema(t, "A", event.ArrivalTime, enReq("v", event.TInt))
 	tr := enTrades(t)
 	noBatch := enTradesEvent()
 	noBatch.BatchID = ""
@@ -298,7 +298,7 @@ func TestAppendEventRefusesBadValuesNamingTheAttribute(t *testing.T) {
 	if _, err := playback.AppendEvent(nil, tr, set(1, enTs(enMsYear9999End+1))); err == nil {
 		t.Errorf("timestamp past 9999 in an attribute: no error; want one")
 	}
-	arr := enSchema(t, "A", event.ArrivalTime, enReq("v", event.TInt))
+	arr := ldSchema(t, "A", event.ArrivalTime, enReq("v", event.TInt))
 	if _, err := playback.AppendEvent(nil, arr, event.Event{Ts: enMsYear0Start - 1, Values: []event.Value{enInt(1)}}); err == nil {
 		t.Errorf("ts before year 0000: no error; want one")
 	}
@@ -309,14 +309,14 @@ func TestAppendEventRefusesBadValuesNamingTheAttribute(t *testing.T) {
 // depend on which of the two is sorted.
 func TestAppendEventEscapesStreamAndAttributeNames(t *testing.T) {
 	t.Parallel()
-	s := enSchema(t, "S\"1", event.ArrivalTime,
+	s := ldSchema(t, "S\"1", event.ArrivalTime,
 		enReq("q\u2028", event.TInt), enReq(`q\`, event.TInt), enReq(`q"`, event.TInt))
 	e := event.Event{Ts: 0, Values: []event.Value{enInt(3), enInt(2), enInt(1)}}
 	want := `{"attrs":{"q\"":1,"q\\":2,"q\u2028":3},"stream":"S\"1","ts":"1970-01-01T00:00:00.000Z"}`
 	if got := enEvent(t, s, e); got != want {
 		t.Fatalf("AppendEvent:\n got  %s\n want %s", got, want)
 	}
-	s2 := enSchema(t, "T", event.ArrivalTime, enReq("a\tb<", event.TString))
+	s2 := ldSchema(t, "T", event.ArrivalTime, enReq("a\tb<", event.TString))
 	e2 := event.Event{Ts: 0, BatchID: "b\x01", Values: []event.Value{ldStr("\x7f")}}
 	want2 := "{\"attrs\":{\"a\\tb<\":\"\x7f\"},\"batch\":\"b\\u0001\",\"stream\":\"T\",\"ts\":\"1970-01-01T00:00:00.000Z\"}"
 	if got := enEvent(t, s2, e2); got != want2 {
@@ -327,7 +327,7 @@ func TestAppendEventEscapesStreamAndAttributeNames(t *testing.T) {
 // TestAppendEventAppends: AppendEvent appends to a non-empty dst, keeping its bytes, with no newline.
 func TestAppendEventAppends(t *testing.T) {
 	t.Parallel()
-	arr := enSchema(t, "A", event.ArrivalTime, enReq("v", event.TInt))
+	arr := ldSchema(t, "A", event.ArrivalTime, enReq("v", event.TInt))
 	got, err := playback.AppendEvent([]byte("prefix\n"), arr, event.Event{Ts: 0, Values: []event.Value{enInt(1)}})
 	want := "prefix\n" + `{"attrs":{"v":1},"stream":"A","ts":"1970-01-01T00:00:00.000Z"}`
 	if err != nil || string(got) != want {
@@ -358,10 +358,10 @@ func TestAppendEventIntoAReusedBufferAllocatesNothing(t *testing.T) {
 // AppendEvent's line, read back by playback.NewReader as a one-line fixture, gives equal Values, Ts and BatchID.
 func TestAppendEventLinesReadBackToTheSameEvent(t *testing.T) {
 	t.Parallel()
-	trades := enSchema(t, "Trades", 0, enReq("ts", event.TTimestamp), enOpt("s", event.TString),
+	trades := ldSchema(t, "Trades", 0, enReq("ts", event.TTimestamp), enOpt("s", event.TString),
 		enOpt("i", event.TInt), enOpt("f", event.TFloat), enOpt("b", event.TBool), enOpt("t2", event.TTimestamp),
 		enOpt("d", event.TDuration), enOpt("o", event.TObject), enOpt("q\"k\u2028", event.TString))
-	clicks := enSchema(t, "Clicks", event.ArrivalTime, enReq("s", event.TString), enOpt("n", event.TInt))
+	clicks := ldSchema(t, "Clicks", event.ArrivalTime, enReq("s", event.TString), enOpt("n", event.TInt))
 	app := &playback.App{Streams: []playback.Stream{{Schema: trades}, {Schema: clicks}}}
 	r := rand.New(rand.NewPCG(54, 1))
 	randTime := func() int64 { return enMsYear0Start + r.Int64N(enMsYear9999End-enMsYear0Start+1) }

@@ -42,15 +42,6 @@ func enOpt(name string, t event.Type) event.Attr {
 	return event.Attr{Name: name, Type: t, Optional: true}
 }
 
-func enSchema(t testing.TB, stream string, timeAttr int, attrs ...event.Attr) event.Schema {
-	t.Helper()
-	s, err := event.NewSchema(stream, attrs, timeAttr)
-	if err != nil {
-		t.Fatalf("NewSchema(%q): %v", stream, err)
-	}
-	return s
-}
-
 // enValue is AppendValue(nil, v) as a string; an error fails the test.
 func enValue(t testing.TB, v event.Value) string {
 	t.Helper()
