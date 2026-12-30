@@ -269,7 +269,7 @@ func TestMultiPartKeysLiveEqualsReplay(t *testing.T) {
 			}
 			for r := range p.Rules {
 				x, y := comparableRuleStats(t, live.stats, r), comparableRuleStats(t, replay.stats, r)
-				if x.KeyErrors != y.KeyErrors || x.Suppressed != y.Suppressed || x.ConstructLate != y.ConstructLate || x.Purged != y.Purged || x.Errored != y.Errored {
+				if x != y || x.Panics != 0 {
 					t.Fatalf("seed %d, %d shards: rule %s: live %+v vs replay %+v\nrecording:\n%s", seed, n, p.Rules[r].Name, x, y, log)
 				}
 			}
