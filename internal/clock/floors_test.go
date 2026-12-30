@@ -257,6 +257,7 @@ func TestStreamRegistryEventsAfterOneDatedAheadRestartTheQuietPeriod(t *testing.
 		quietTick(90*second, 70*second),               // quiet: 20 + 60 − 10
 		quietEvent(10*minute, 100*second, 90*second),  // the date of the first again: time 20 → 100 s, 100 − 10
 		quietEvent(11*minute, 100*second, 90*second),  // a later date, the same arrival: moves nothing
+		quietEvent(12*minute, 95*second, 90*second),   // dated ahead, with an earlier stamp: reaches 95 s, moves nothing
 		quietEvent(100*second, 130*second, 90*second), // no further than 100 s: moves nothing
 		quietTick(159*second, 90*second),              // 159 − 100 = 59 s: not quiet
 		quietTick(160*second, 150*second),             // quiet: 100 + 60 − 10

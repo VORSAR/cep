@@ -47,7 +47,7 @@ func TestEdge_ClampedMinNeverRetreats(t *testing.T) {
 }
 
 // Subtractions saturate at math.MinInt64 and additions at math.MaxInt64; a wrap would make every later
-// event stream-late, or a quiet floor negative.
+// event stream-late, or a drain fall short of the last event.
 func TestEdge_SaturatingArithmetic(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -80,7 +80,14 @@ func TestEdge_SaturatingArithmetic(t *testing.T) {
 	reg.ObserveEvent(0, posInf-10, 0)
 	reg.ObserveTick(posInf, nil)
 	if got := reg.Contribution(0); got != posInf {
-		t.Fatalf("quiet floor at MaxInt64 = %d, want math.MaxInt64 (saturated)", got)
+		t.Fatalf("quiet floor at MaxInt64 = %d, want math.MaxInt64", got)
+	}
+	// The drain at the top: one past an event of MaxInt64 would wrap, and leave the event unreleased.
+	reg = clock.NewStreamRegistry([]clock.StreamSpec{{Name: "S"}}, 0)
+	reg.ObserveEvent(0, posInf, 0)
+	reg.Drain(nil)
+	if got := reg.Contribution(0); got != posInf {
+		t.Fatalf("drained past MaxInt64 = %d, want math.MaxInt64 (saturated)", got)
 	}
 }
 
