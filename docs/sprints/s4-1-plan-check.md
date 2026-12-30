@@ -15,6 +15,8 @@ Entry (G0)   ☑ card complete and approved (Q8; decision 16 of 2026-12-28) ☑ 
 
 *(Annotated 2026-12-30: [the owner's decisions after the panel](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design) add five fixes and a limit to S4.1a (+3.75: 9.25), the five public numbers and the counting tests to S4.1b (+1.5: 12), and the shared part of a condition to S4.1d (+1.25: 8.5). In all 35.75. The tables below keep the sizes the plan was approved with.)*
 
+*(Annotated 2026-12-30: for S4.1b, [s4-1b-plan-check.md](s4-1b-plan-check.md) holds the pull requests, tests, pins and sizes; its §6 lists what it replaces here.)*
+
 | Sprint | What works at its end | SP | Built, if it grows like the others (25–30 %) |
 |---|---|---|---|
 | **S4.1a** the seams and the evidence | nothing new for a rule's author, but one refusal: a pattern rule whose stream declares no `idle after` | 5.5 | about 7 |
