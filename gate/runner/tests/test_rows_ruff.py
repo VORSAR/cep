@@ -255,7 +255,7 @@ COMMITTED_RUFF = os.path.join(support.REPO, "ruff.toml")
 RUFF_JSON = os.path.join(support.REPO, "tools", "allowlists", "ruff.json")
 
 
-def committed(name: str) -> str:
+def file_text(name: str) -> str:
     with open(name, encoding="utf-8") as f:
         return f.read()
 
@@ -300,38 +300,38 @@ HIDING = (  # (subTest name, edit, the path the pin must name)
 class RuffPin(support.GateTest):
     def pin(self, ruff_toml: str) -> list[str]:
         self.write("ruff.toml", ruff_toml)
-        lists = {"ruff": allowlists.load(committed(RUFF_JSON), "ruff")}
+        lists = {"ruff": allowlists.load(file_text(RUFF_JSON), "ruff")}
         with contextlib.chdir(self.repo):
             return suppressions_row.ruff_pin(lists)
 
     def test_the_committed_ruff_toml_equals_pinned(self):
-        doc = tomllib.loads(committed(COMMITTED_RUFF))
+        doc = tomllib.loads(file_text(COMMITTED_RUFF))
         self.assertIn("per-file-ignores", doc["lint"])  # witness: the one table the pin leaves to ruff.json
         del doc["lint"]["per-file-ignores"]
         self.assertEqual(pin.differences(doc, suppressions_row.RUFF_PINNED, "ruff.toml"), [])
-        self.assertEqual(self.pin(committed(COMMITTED_RUFF)), [])
+        self.assertEqual(self.pin(file_text(COMMITTED_RUFF)), [])
 
     def test_each_hiding_key_is_named(self):
         for name, edit, path in HIDING:
             with self.subTest(name):
-                text = edit(committed(COMMITTED_RUFF))
-                self.assertNotEqual(text, committed(COMMITTED_RUFF))  # witness: the edit applied
+                text = edit(file_text(COMMITTED_RUFF))
+                self.assertNotEqual(text, file_text(COMMITTED_RUFF))  # witness: the edit applied
                 faults = self.pin(text)
                 self.assertTrue(any(f.startswith(f"ruff.toml: {path}") for f in faults), faults)
 
     def test_per_file_ignores_still_checked_both_ways(self):
-        text = committed(COMMITTED_RUFF).replace(
+        text = file_text(COMMITTED_RUFF).replace(
             "[lint.per-file-ignores]\n", '[lint.per-file-ignores]\n"gate/x.py" = ["E501"]\n', 1
         )
         self.assertEqual(
             self.pin(text), ["ruff.toml waives E501 for gate/x.py without an entry in tools/allowlists/ruff.json"]
         )
-        removed = re.sub(r'(?m)^"gate/wait\.py" = \["TID251"\].*\n', "", committed(COMMITTED_RUFF), count=1)
-        self.assertNotEqual(removed, committed(COMMITTED_RUFF))
+        removed = re.sub(r'(?m)^"gate/wait\.py" = \["TID251"\].*\n', "", file_text(COMMITTED_RUFF), count=1)
+        self.assertNotEqual(removed, file_text(COMMITTED_RUFF))
         self.assertEqual(
             self.pin(removed), ["tools/allowlists/ruff.json lists gate/wait.py: TID251, which ruff.toml does not waive"]
         )
 
     def test_a_type_change_is_named(self):
-        text = committed(COMMITTED_RUFF).replace("line-length = 120\n", "line-length = 120.0\n", 1)
+        text = file_text(COMMITTED_RUFF).replace("line-length = 120\n", "line-length = 120.0\n", 1)
         self.assertIn("ruff.toml: line-length: 120.0 ≠ pinned 120", self.pin(text))
