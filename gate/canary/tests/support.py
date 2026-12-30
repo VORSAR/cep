@@ -58,7 +58,7 @@ def pin_tests_text() -> str:
         return f.read()
 
 
-def needs(candidate: str = "success", **jobs: str) -> dict:
+def needs_of(candidate: str = "success", **jobs: str) -> dict:
     out = {"candidate": {"result": candidate, "outputs": {}}}
     for job in JOBS:
         out[job] = {"result": jobs.get(job.replace("-", "_"), "success"), "outputs": {}}
