@@ -109,10 +109,12 @@ The consent check above looks at one event at a time. The rule the first
 milestone is built around looks at a sequence. An agent reads something
 sensitive. Within five minutes, in the same session, it sends data to a
 destination that isn't approved, and nobody has allowed that one send. The
-alert carries the time of the send, with both events as evidence. That first
-send has already gone out; the point is to stop the next one. So the plan is
-for cep to disable the agent through an IAM webhook and email the security
-team.
+alert carries the time of the send, with both events as evidence. With the
+example's settings it comes out about two minutes after that send, because cep
+waits that long for records that arrive late; you can shorten the wait. That
+first send has already gone out; the point is to stop the ones after the alert.
+So the plan is for cep to disable the agent through an IAM webhook and email the
+security team.
 
 Whether a send was allowed is a field your gateway sets on the send itself,
 `hasSendGrant`: `true` means somebody had allowed exactly that one. So the rule
