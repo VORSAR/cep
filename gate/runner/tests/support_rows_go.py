@@ -48,6 +48,9 @@ def track_vet_shapes(world):
 
 
 class GoRows(support.GateTest):
+    GOOD = 'package p\n\nimport "testing"\n\nfunc TestOk(t *testing.T) {}\n'
+    BAD = 'package p\n\nimport "testing"\n\nfunc TestBad(t *testing.T) { t.Fatal("no") }\n'
+
     def setUp(self):
         super().setUp()
         self.toolchain.dirs = [support.tool_bin("go")]
@@ -58,26 +61,23 @@ class GoRows(support.GateTest):
             self.write(f"p/f{i:03}.go", "package p\n")
         self.git("add", "--", "p")
 
+    def package(self, name, test=GOOD):
+        self.track(f"{name}/a.go", "package p\n\nfunc F() int { return 1 }\n")
+        self.track(f"{name}/a_test.go", test)
+
     def stdout(self, row_id, job="lint"):
         return self.row_file(job, row_id, "stdout").decode("utf-8", errors="replace")
 
 
 class Unit(GoRows):
-    """The unit row's world: a package with a passing or a failing test, and the row run over it. It holds no test, so
-    the race and the cpu tests that read its sources run none of the unit row's."""
+    """The unit row, run over the packages a test tracks. It holds no test: UnitWrapper in test_rows_go extends it."""
 
     SCOPE = ("go", "./...")
-    GOOD = 'package p\n\nimport "testing"\n\nfunc TestOk(t *testing.T) {}\n'
-    BAD = 'package p\n\nimport "testing"\n\nfunc TestBad(t *testing.T) { t.Fatal("no") }\n'
 
     def unit(self, *args):
         rows = [self.row("unit", command=wrapper("unit", *args), expected_scope=self.SCOPE, job="test")]
         self.run_rows(rows)
         return self.reason("unit", "test")
-
-    def package(self, name, test=GOOD):
-        self.track(f"{name}/a.go", "package p\n\nfunc F() int { return 1 }\n")
-        self.track(f"{name}/a_test.go", test)
 
 
 class RaceRow(GoRows):
@@ -86,7 +86,6 @@ class RaceRow(GoRows):
     test_rows_race_timeout extend it."""
 
     SCOPE = ("go", "./...")
-    GOOD = Unit.GOOD
 
     def setUp(self):
         super().setUp()
@@ -107,10 +106,6 @@ class RaceRow(GoRows):
         rows = [self.row("race", command=wrapper("race", *args), expected_scope=scope, job="race")]
         self.run_rows(rows)
         return self.reason("race", "race")
-
-    def package(self, name, test=GOOD):
-        self.track(f"{name}/a.go", "package p\n\nfunc F() int { return 1 }\n")
-        self.track(f"{name}/a_test.go", test)
 
     def go_calls(self, *args, scope=SCOPE, go=LOGGED_GO):
         """The row's reason and every go call it made, logged by a `go` ahead of the pinned one that then becomes it.

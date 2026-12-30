@@ -468,18 +468,12 @@ class Cpu(GoRows):
     failure line names the -cpu value it failed at (one `-cpu 1,4` run names a test the same at both)."""
 
     SCOPE = ("go", "./...")
-    GOOD = Unit.GOOD
-    BAD = Unit.BAD
     # Fails only when the test runs on one OS thread for Go code.
     ONE = (
         'package p\n\nimport (\n\t"runtime"\n\t"testing"\n)\n\n'
         'func TestProcs(t *testing.T) {\n\tif runtime.GOMAXPROCS(0) == 1 {\n\t\tt.Fatal("GOMAXPROCS 1")\n\t}\n}\n'
     )
     FOUR = ONE.replace("== 1", "== 4").replace("GOMAXPROCS 1", "GOMAXPROCS 4")
-
-    def package(self, name, test=GOOD):
-        self.track(f"{name}/a.go", "package p\n\nfunc F() int { return 1 }\n")
-        self.track(f"{name}/a_test.go", test)
 
     def cpu_row(self, *args):
         return self.row("cpu", command=wrapper("cpu", *args), expected_scope=self.SCOPE, job="cpu")
