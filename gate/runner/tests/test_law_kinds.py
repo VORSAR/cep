@@ -175,49 +175,52 @@ class GoMod(unittest.TestCase):
         "tool example.com/t/cmd\n"
     )
 
-    def d(self, new: str) -> str:
+    def gomod_delta(self, new: str) -> str:
         return law.delta("gomod", self.BASE, new)
 
     def test_gomod_is_a_kind(self):
         self.assertIn("gomod", law.KINDS)
 
     def test_unchanged(self):
-        self.assertEqual(self.d(self.BASE), "")
+        self.assertEqual(self.gomod_delta(self.BASE), "")
 
     def test_a_single_require_bumped(self):
         self.assertEqual(
-            self.d(self.BASE.replace("single v1.0.0", "single v1.1.0")), "example.com/single v1.0.0 → v1.1.0"
+            self.gomod_delta(self.BASE.replace("single v1.0.0", "single v1.1.0")), "example.com/single v1.0.0 → v1.1.0"
         )
 
     def test_a_block_require_bumped(self):
-        self.assertEqual(self.d(self.BASE.replace("a v1.0.0", "a v2.0.0")), "example.com/a v1.0.0 → v2.0.0")
+        self.assertEqual(self.gomod_delta(self.BASE.replace("a v1.0.0", "a v2.0.0")), "example.com/a v1.0.0 → v2.0.0")
 
     def test_an_indirect_require_bumped(self):
-        self.assertEqual(self.d(self.BASE.replace("b v1.2.0", "b v1.3.0")), "example.com/b v1.2.0 → v1.3.0")
+        self.assertEqual(self.gomod_delta(self.BASE.replace("b v1.2.0", "b v1.3.0")), "example.com/b v1.2.0 → v1.3.0")
 
     def test_a_require_added_in_the_block(self):
         new = self.BASE.replace(
             "\texample.com/a v1.0.0\n", "\texample.com/a v1.0.0\n\texample.com/c v0.1.0 // indirect\n"
         )
-        self.assertEqual(self.d(new), "+require example.com/c v0.1.0")
+        self.assertEqual(self.gomod_delta(new), "+require example.com/c v0.1.0")
 
     def test_a_require_removed(self):
         self.assertEqual(
-            self.d(self.BASE.replace("require example.com/single v1.0.0\n\n", "")), "−require example.com/single"
+            self.gomod_delta(self.BASE.replace("require example.com/single v1.0.0\n\n", "")),
+            "−require example.com/single",
         )
 
     def test_a_replace_added(self):
-        self.assertEqual(self.d(self.BASE + "\nreplace example.com/a => ../a\n"), "+replace example.com/a => ../a")
+        self.assertEqual(
+            self.gomod_delta(self.BASE + "\nreplace example.com/a => ../a\n"), "+replace example.com/a => ../a"
+        )
 
     def test_a_tool_added(self):
         new = self.BASE + "tool golang.org/x/vuln/cmd/govulncheck\n"
-        self.assertEqual(self.d(new), "+tool golang.org/x/vuln/cmd/govulncheck")
+        self.assertEqual(self.gomod_delta(new), "+tool golang.org/x/vuln/cmd/govulncheck")
 
     def test_the_toolchain_line(self):
-        self.assertEqual(self.d(self.BASE.replace("go1.27.3", "go1.27.4")), "toolchain go1.27.3 → go1.27.4")
+        self.assertEqual(self.gomod_delta(self.BASE.replace("go1.27.3", "go1.27.4")), "toolchain go1.27.3 → go1.27.4")
 
     def test_the_go_line(self):
-        self.assertEqual(self.d(self.BASE.replace("go 1.27.0", "go 1.27.1")), "go 1.27.0 → 1.27.1")
+        self.assertEqual(self.gomod_delta(self.BASE.replace("go 1.27.0", "go 1.27.1")), "go 1.27.0 → 1.27.1")
 
 
 if __name__ == "__main__":
