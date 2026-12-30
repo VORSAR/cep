@@ -9,7 +9,7 @@ import (
 	"github.com/vorsar/cep/internal/table"
 )
 
-func s(v string) event.Value                   { return event.Value{Kind: event.TString, Str: v} }
+func strv(v string) event.Value                { return event.Value{Kind: event.TString, Str: v} }
 func intv(v int64) event.Value                 { return event.Value{Kind: event.TInt, I: v} }
 func floatv(v float64) event.Value             { return event.Value{Kind: event.TFloat, F: v} }
 func boolv(v bool) event.Value                 { return event.Value{Kind: event.TBool, B: v} }
