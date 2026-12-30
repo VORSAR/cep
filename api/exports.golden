@@ -61,6 +61,9 @@ cep RecordingStats type type RecordingStats struct {
 }
 cep RuleStats type type RuleStats struct {
 	ConstructLate, Purged, KeyErrors, Panics, Suppressed, Errored, OutboxHigh int64
+	FailedOutputs                                                             int64
+	MatchesHigh                                                               int64
+	MatchesSkipped                                                            int64
 }
 cep Runtime type type Runtime struct {
 }

@@ -1,7 +1,7 @@
 package runtime_test
 
 // The shard step (apply → walk → offers → walk; the on-arrival path), Sync (the live runtime's steps on one shard, on
-// the caller's goroutine), RuleStats.Suppressed and Errored summed from each body's plan.Counted, and FromPlan.
+// the caller's goroutine), RuleStats' counters taken from each body's plan.Counted, and FromPlan.
 // Helpers are helpers_test.go's (rt*); syncNew turns a panic in NewSync into a failure naming the call.
 
 import (
@@ -212,13 +212,16 @@ func syncSameOut(a, b event.Event) bool {
 	return a.StreamID == b.StreamID && a.Ts == b.Ts && slices.Equal(a.Values, b.Values)
 }
 
-// countedBody is a body that reports fixed plan.Stats: RuleStats sums them over the shards.
+// countedBody is a body that reports fixed plan.Stats, a number of its own in each field.
 type countedBody struct{ rtBody }
 
-func (countedBody) Stats() plan.Stats { return plan.Stats{Suppressed: 3, Errored: 2} }
+func (countedBody) Stats() plan.Stats {
+	return plan.Stats{Suppressed: 3, Errored: 2, FailedOutputs: 5, MatchesHigh: 7, MatchesSkipped: 11}
+}
 
-// TestRuleStatsSumEachBodysCountedStats: RuleStats' Suppressed and Errored are summed from each body's plan.Counted: one body per
-// shard, so with 2 shards 6 and 4; Sync (one shard) 3 and 2.
+// TestRuleStatsSumEachBodysCountedStats: RuleStats takes each counter of each body's plan.Counted. There is one body per
+// shard: with 2 shards every counter is doubled but MatchesHigh, the largest of one key, and Sync (one shard) gives the
+// body's own numbers.
 func TestRuleStatsSumEachBodysCountedStats(t *testing.T) {
 	t.Parallel()
 	app := syncApp(t, 0, 60*rtSec, nil, nil)
@@ -226,12 +229,14 @@ func TestRuleStatsSumEachBodysCountedStats(t *testing.T) {
 	app.Rules[0].NewBody = func(emit runtime.Emit) partition.Body { return &countedBody{rtBody{rule: "A", emit: emit}} }
 	ctx := rtCeiling(t)
 	r := rtStart(t, runtime.Config{Shards: 2}, app)
-	if rs := rtStats(t, ctx, r).Rules[0][0]; rs.Suppressed != 6 || rs.Errored != 4 {
-		t.Errorf("live, 2 shards: Suppressed %d, Errored %d; want 6, 4", rs.Suppressed, rs.Errored)
+	want := runtime.RuleStats{Suppressed: 6, Errored: 4, FailedOutputs: 10, MatchesHigh: 7, MatchesSkipped: 22}
+	if rs := rtStats(t, ctx, r).Rules[0][0]; rs != want {
+		t.Errorf("live, 2 shards: %+v; want %+v", rs, want)
 	}
 	s := syncNew(t, app, rtT0, false, func(event.Event) {})
-	if rs := s.Stats().Rules[0][0]; rs.Suppressed != 3 || rs.Errored != 2 {
-		t.Errorf("Sync: Suppressed %d, Errored %d; want 3, 2", rs.Suppressed, rs.Errored)
+	want = runtime.RuleStats{Suppressed: 3, Errored: 2, FailedOutputs: 5, MatchesHigh: 7, MatchesSkipped: 11}
+	if rs := s.Stats().Rules[0][0]; rs != want {
+		t.Errorf("Sync: %+v; want %+v", rs, want)
 	}
 }
 

@@ -140,7 +140,8 @@ func TestWithParamIsTheLanguagesLiteral(t *testing.T) {
 	}
 }
 
-// TestStatsAreKeyedByName: Stats' maps are keyed by the program's names.
+// TestStatsAreKeyedByName: Stats' maps are keyed by the program's names, and a rule without a pattern counts no failed
+// output and no match.
 func TestStatsAreKeyedByName(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -153,8 +154,9 @@ func TestStatsAreKeyedByName(t *testing.T) {
 	fcSend(t, ctx, in, fcAgentEvent("a1", 0.9, "prod", fcAt(2)))
 	fcStop(t, ctx, h)
 	st := fcStats(t, ctx, h)
-	if st.Rules["HighRisk"].Suppressed != 1 {
-		t.Errorf("Rules[HighRisk] %+v; want Suppressed 1", st.Rules["HighRisk"])
+	want := cep.RuleStats{Suppressed: 1, OutboxHigh: 1, FailedOutputs: 0, MatchesHigh: 0, MatchesSkipped: 0}
+	if rs := st.Rules["HighRisk"]; rs != want {
+		t.Errorf("Rules[HighRisk] %+v; want %+v", rs, want)
 	}
 	if _, ok := st.Streams["agent-events"]; !ok {
 		t.Errorf("Streams %v; want a row for agent-events", st.Streams)

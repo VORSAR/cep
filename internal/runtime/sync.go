@@ -146,7 +146,8 @@ func (s *Sync) Stats() Stats {
 		rules[ri] = RuleStats{
 			ConstructLate: int64(ps.ConstructLate), Purged: int64(ps.Purged), KeyErrors: a.keyErr[ri],
 			Panics: int64(ps.Panics) + sh.panics[0][ri], Suppressed: int64(es.Suppressed), Errored: int64(es.Errored),
-			OutboxHigh: sh.outHigh[0][ri],
+			FailedOutputs: int64(es.FailedOutputs), MatchesSkipped: int64(es.MatchesSkipped),
+			MatchesHigh: int64(es.MatchesHigh), OutboxHigh: sh.outHigh[0][ri],
 		}
 	}
 	return Stats{
