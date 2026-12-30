@@ -11,9 +11,10 @@ param IAM_WEBHOOK string = 'http://localhost:9000/iam-hook';
 -- this send was in force as it ran; a read carries false.
 -- Every field but destination is required. A record without one, a read too, is refused and never guessed at: it raises
 -- no alert, now or with a later send. Watch the stream's Rejected count.
--- Records up to two minutes late are still used, so an alert comes out about two minutes after its send. A record that
--- is later still is dropped and counted as Late, and an alert that needed it is missed. On a feed that arrives closer
--- to order, `bounded 30 sec idle after 30 sec` brings the alert out sooner, and drops what is over 30 seconds late.
+-- Records up to two minutes late are still used, so an alert comes out about two minutes after its send. One later
+-- still is dropped, with any alert that needed it, and counted in the stream's Late, or, after a quiet spell, in the
+-- rule's ConstructLate. On a feed closer to order, `bounded 30 sec idle after 30 sec` alerts sooner, and drops what is
+-- over 30 seconds late. Records with the same ts count in arrival order: a send before the read does not complete it.
 stream AgentActions (agentId string, sessionId string, eventId string,
                      action string, resource string, destination string optional,
                      hasSendGrant bool, ts timestamp)
