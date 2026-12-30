@@ -157,7 +157,7 @@ func TestStaticChecksAgreeWithTheSemanticsHarness(t *testing.T) {
 		}
 		return base + r + " insert into Out;\n"
 	}
-	t.Run("1.1 · RT-14: an optional attribute compared in an absence; offenders only; both fix forms", func(t *testing.T) {
+	t.Run("an optional attribute compared in an absence: only the offenders named, with both fix forms", func(t *testing.T) {
 		t.Parallel()
 		src := "language cep/0.1;\n" +
 			"stream A (agentId string, sessionId string optional, riskScore float optional, action string, ts timestamp)\n" +
@@ -184,7 +184,7 @@ func TestStaticChecksAgreeWithTheSemanticsHarness(t *testing.T) {
 			t.Fatalf("a comparison over required attributes only: %v", fs)
 		}
 	})
-	t.Run("9: TTL 3 min below the pattern bound 5 min is rejected, both numbers named", func(t *testing.T) {
+	t.Run("a TTL below the pattern bound: both numbers named", func(t *testing.T) {
 		t.Parallel()
 		fs := findings(t, "ttl.cep", patternWithTTL("3 min", "5 min", ""), Options{})
 		if len(fs) != 1 || fs[0].Code != "E-TTL-002" || !strings.Contains(fs[0].Msg, "180000") || !strings.Contains(fs[0].Msg, "300000") {
@@ -194,7 +194,7 @@ func TestStaticChecksAgreeWithTheSemanticsHarness(t *testing.T) {
 			t.Fatalf("ttl equal to the bound: %v", fs)
 		}
 	})
-	t.Run("9/11.3 · RT-07: TTL 5 min below the rate-limit interval 10 min, the 2 min bound unnamed", func(t *testing.T) {
+	t.Run("a TTL below the rate-limit interval: both numbers named, not the pattern bound", func(t *testing.T) {
 		t.Parallel()
 		fs := findings(t, "rate-limit-ttl.cep", patternWithTTL("5 min", "2 min", "10 min"), Options{})
 		if len(fs) != 1 || fs[0].Code != "E-TTL-002" {
