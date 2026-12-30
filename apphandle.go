@@ -26,7 +26,9 @@ type AppHandle struct {
 
 // StopReport is what Stop found.
 type StopReport struct {
-	UnfiredTimers int64 // body timers left unfired by the barrier (drained_pending)
+	// alerts that were still waiting for time when the app stopped (drained_pending); a match that was still waiting for
+	// an event is not one
+	UnfiredTimers int64
 	// per bound source stream: Open's non-nil return, context.Canceled excluded; nil when none
 	SourceErrors map[string]error
 }

@@ -503,13 +503,14 @@ func cmpTimer(a, b clock.Timer) int {
 // Stats are the rule's counters.
 func (r *Rule) Stats() Stats { return r.stats }
 
-// Pending is the number of pending timers over every resident key, TTL timers excepted: what a drain leaves unfired
+// Pending is the number of outputs that still wait for time, over every resident key: its pending timers, less the TTL
+// timer, which only resets the key, and the discards, which only throw a match away. It is what a drain leaves unfired
 // (drained_pending). Cold path.
 func (r *Rule) Pending() int {
 	n := 0
 	for _, in := range r.byKey { // a count: the map's order cannot show
 		for _, t := range in.Clock.Timers(nil) {
-			if t.Kind != clock.TTLPurge {
+			if t.Kind != clock.TTLPurge && t.Kind != clock.Discard {
 				n++
 			}
 		}
