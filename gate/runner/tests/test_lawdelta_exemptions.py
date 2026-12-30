@@ -51,7 +51,7 @@ def entry(target: str, **over: str) -> dict[str, str]:
     return e
 
 
-def temp(target: str, expiry: str) -> dict[str, str]:
+def temp_entry(target: str, expiry: str) -> dict[str, str]:
     return {
         "target": target,
         "kind": "TEMP",
@@ -272,10 +272,10 @@ class Exemptions(ExemptionWorld):
     def test_the_countdown_at_fourteen_zero_and_minus_one(self):
         lst = allowlist(
             "clock",
-            temp("a.go: time", day(14)),
-            temp("b.go: time", day(15)),
-            temp("c.go: time", day(0)),
-            temp("d.go: time", day(-1)),
+            temp_entry("a.go: time", day(14)),
+            temp_entry("b.go: time", day(15)),
+            temp_entry("c.go: time", day(0)),
+            temp_entry("d.go: time", day(-1)),
         )
         self.main_world({"tools/allowlists/clock.json": lst})
         self.change({"notes.txt": "x\n"})
