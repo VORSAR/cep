@@ -1,8 +1,8 @@
 package partition_test
 
 // A body's panic is recovered inside partition and resets its key as a purge does; the walk continues; OnPurge's own
-// panic still completes the purge; Rule.Pending counts the pending timers of every resident key, TTL timers excepted.
-// Helpers here are prefixed pn (this file's only).
+// panic still completes the purge; Rule.Pending counts the pending timers of every resident key, TTL timers and
+// discards excepted. Helpers here are prefixed pn (this file's only).
 //
 // Times are ms (absolute values do not matter to a Rule). A walk releases an event when Ts < clock and fires a timer
 // when due < clock.
@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/vorsar/cep/internal/clock"
@@ -234,6 +235,57 @@ func TestPendingExcludesTTL(t *testing.T) {
 	pending(1, "after a's purge and b's C @3 s")
 	if err := r.CheckTimers(); err != nil {
 		t.Errorf("CheckTimers: %v", err)
+	}
+}
+
+// TestPendingLeavesOutDiscards: a discard only throws a match away, so no output waits for it and Pending leaves it
+// out; a completion makes an output once its time comes, so Pending counts it. One key, TTL 60 s: a@0's release
+// schedules Discard @10 s (ref 1), a@1 s's schedules Completion @3 s (ref 2).
+//   - Apply 0.5 s: releases a@0 → the discard and the TTL timer → Pending 0.
+//   - Apply 2 s: releases a@1 s → the completion too → Pending 1.
+//   - Apply 4 s: fires the completion; the discard is still set → Pending 0.
+//
+// CheckTimers goes on comparing the discard with the state: it holds while the state implies the discard, and names
+// the discard once the state no longer does.
+func TestPendingLeavesOutDiscards(t *testing.T) {
+	t.Parallel()
+	discard := clock.Timer{Due: 10 * second, Kind: clock.Discard, Ref: 1}
+	completion := clock.Timer{Due: 3 * second, Kind: clock.Completion, Ref: 2}
+	b := &pnBody{sched: func(e event.Event) []clock.Timer {
+		if e.Ts == 0 {
+			return []clock.Timer{discard}
+		}
+		return []clock.Timer{completion}
+	}}
+	r := pnRule(t, 60*second, b)
+	r.Offer(partition.Single(str("a")), pnEv(0, 1), 0)
+	r.Offer(partition.Single(str("a")), pnEv(1*second, 2), 1*second)
+	for _, step := range []struct {
+		clock  int64
+		timers []clock.Timer // the key's pending timers after the walk, in walk order
+		want   int
+	}{
+		{500, []clock.Timer{discard, ttlTimer(60 * second)}, 0},
+		{2 * second, []clock.Timer{completion, discard, ttlTimer(61 * second)}, 1},
+		{4 * second, []clock.Timer{discard, ttlTimer(61 * second)}, 0},
+	} {
+		pnAdvance(t, r, step.clock)
+		if got := pnInstance(r, "a").Clock.Timers(nil); !slices.Equal(got, step.timers) {
+			t.Fatalf("at clock %d the key holds %v, want %v", step.clock, got, step.timers)
+		}
+		if got := r.Pending(); got != step.want {
+			t.Errorf("Pending at clock %d: %d, want %d (the key holds %v)", step.clock, got, step.want, step.timers)
+		}
+		if err := r.CheckTimers(); err != nil {
+			t.Errorf("CheckTimers at clock %d: %v", step.clock, err)
+		}
+	}
+	if want := []string{"ev a @0", "ev a @1000", "tm a @3000"}; !slices.Equal(b.log, want) {
+		t.Errorf("log %v, want %v", b.log, want)
+	}
+	pnInstance(r, "a").Op.(*pnState).timers = nil
+	if err := r.CheckTimers(); err == nil || !strings.Contains(err.Error(), fmt.Sprint(discard)) {
+		t.Errorf("CheckTimers with a state that lost its discard: %v, want an error naming %v", err, discard)
 	}
 }
 

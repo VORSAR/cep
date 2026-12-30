@@ -370,4 +370,4 @@ No snapshots/restore (Phase 2 — but `internal/runtime` state lives behind inte
 - **The gate** — the check registry of DEVELOPMENT.md; T0–T4 tiers; exit code is the verdict.
 - **Playback** — the deterministic mode: merged log in, virtual clock, byte-identical outputs; the conformance substrate.
 - **applyMessage** — a shard applies one message from the router (`internal/runtime`). *(Added 2026-12-02, S1.1c-12.)*
-- **UnfiredTimers** — on `cep.StopReport`: the count of rule-body timers the stop's drain left unfired. *(Added 2026-12-02, S1.1c-12.)*
+- **UnfiredTimers** — on `cep.StopReport`: the count of alerts that were still waiting for time when the app stopped: the rule-body timers the stop's drain left unfired, without those that only discard a match. *(Added 2026-12-02, S1.1c-12; the discards left out by the owner's decision of 2026-12-30.)*
