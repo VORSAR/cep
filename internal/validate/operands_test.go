@@ -149,6 +149,10 @@ func TestEachConditionOperandDecides(t *testing.T) {
 			idleTimeClause + "stream F (k string, f bool, ts timestamp);\n" +
 			"rule P intent 'x' from Q select k, raw(text_invisibles) as f insert into F;\n" + plainRuleIntoOut,
 			want: "E-TYPE-001 E-NULL-003", msg: "text_invisibles can be null and F.f is not optional"},
+		// the flag is never null, whatever its declaration says: no null finding beside the declaration's
+		{name: "invisibles_declared_optional_in_an_absence", rules: "stream Q (k string, text_invisibles bool optional, ts timestamp)" +
+			idleTimeClause + "rule P intent 'x' partition by k of S, k of Q ttl 1 hour from every a = S and not Q[text_invisibles] for 1 min" +
+			patternTail + "a.k insert into Out;\n", want: "E-TYPE-001"},
 		{name: "invisibles_declared_optional", rules: "stream Q (k string, text_invisibles bool optional, ts timestamp)" +
 			idleTimeClause + "stream F (k string, f bool, ts timestamp);\n" +
 			"rule P intent 'x' from Q select k, text_invisibles as f insert into F;\n" + plainRuleIntoOut, want: "E-TYPE-001"},
