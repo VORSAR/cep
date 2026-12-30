@@ -218,7 +218,8 @@ func blKeys(t *testing.T, app *model.App) []string {
 }
 
 // blUses is the streams a rule reads or writes and the tables its expressions read (an `in` operand, a text
-// operator's table), from a plain body's source or a window body's; an error for a body kind it does not read.
+// operator's table), from a plain body's source, a window body's, or those of all a pattern's steps and absences; an
+// error for a body kind it does not read.
 func blUses(r *model.Rule) (map[string]bool, map[string]bool, error) {
 	streams, tables := map[string]bool{r.InsertInto: true}, map[string]bool{}
 	var walk func(e *model.Expr)
@@ -233,17 +234,29 @@ func blUses(r *model.Rule) (map[string]bool, map[string]bool, error) {
 			walk(&e.Args[i])
 		}
 	}
-	var src *model.Source
+	var sources []model.Source
 	switch r.Body.Kind {
 	case model.BodyPlain:
-		src = &r.Body.Source
+		sources = []model.Source{r.Body.Source}
 	case model.BodyWindow:
-		src = &r.Body.Window.Source
-	default: // a pattern's steps come with the pattern engine
-		return nil, nil, fmt.Errorf("a %q body: the block key does not read it yet", r.Body.Kind)
+		sources = []model.Source{r.Body.Window.Source}
+	case model.BodyPattern:
+		for _, el := range r.Body.Pattern.Elements {
+			if el.Kind == model.ElemAbsence {
+				sources = append(sources, el.Absence)
+				continue
+			}
+			for _, st := range el.Steps {
+				sources = append(sources, st.Source)
+			}
+		}
+	default:
+		return nil, nil, fmt.Errorf("a %q body: the block key does not read it", r.Body.Kind)
 	}
-	streams[src.Stream] = true
-	walk(&src.Filter)
+	for i := range sources {
+		streams[sources[i].Stream] = true
+		walk(&sources[i].Filter)
+	}
 	for i := range r.Select {
 		walk(&r.Select[i].Expr)
 	}
@@ -262,9 +275,46 @@ func TestTheBlockKeyReadsAWindowRulesSourceAndItsFilterTables(t *testing.T) {
 		!maps.Equal(tables, map[string]bool{"T": true}) {
 		t.Errorf("blUses(window) = %v, %v, %v; want streams {Out, S}, tables {T}, no error", streams, tables, err)
 	}
-	pat := model.Rule{InsertInto: "Out", Body: model.Body{Kind: model.BodyPattern}}
-	if _, _, err := blUses(&pat); err == nil {
-		t.Errorf("blUses(pattern) = nil error; want an error naming the body kind it does not read")
+	other := model.Rule{InsertInto: "Out", Body: model.Body{Kind: "other"}}
+	if _, _, err := blUses(&other); err == nil {
+		t.Errorf("blUses(other) = nil error; want an error naming the body kind it does not read")
+	}
+}
+
+// TestTheBlockKeyReadsEveryStreamAndTableOfAPattern: a pattern has no single source, so blUses reads the stream and
+// the filter's tables of every step, of both steps of an order-free pair, and of an absence. A stream left out would
+// leave its declaration out of the key, and a block would keep its key while the stream it is fed changes.
+func TestTheBlockKeyReadsEveryStreamAndTableOfAPattern(t *testing.T) {
+	t.Parallel()
+	source := func(stream, table string) model.Source {
+		return model.Source{Stream: stream, Filter: model.Expr{Kind: model.ExprIn, Table: table}}
+	}
+	step := func(src model.Source) model.PatternElement {
+		return model.PatternElement{Kind: model.ElemStep, Steps: []model.Step{{Name: "s", Source: src}}}
+	}
+	for _, c := range []struct {
+		name            string
+		elements        []model.PatternElement
+		streams, tables map[string]bool
+	}{
+		{"two steps over two streams", []model.PatternElement{step(source("A", "T")), step(source("B", "U"))},
+			map[string]bool{"Out": true, "A": true, "B": true}, map[string]bool{"T": true, "U": true}},
+		{"a step without a filter", []model.PatternElement{step(source("A", "T")), step(model.Source{Stream: "B"})},
+			map[string]bool{"Out": true, "A": true, "B": true}, map[string]bool{"T": true}},
+		{"a pair", []model.PatternElement{{Kind: model.ElemPair,
+			Steps: []model.Step{{Name: "a", Source: source("A", "T")}, {Name: "b", Source: source("B", "U")}}}},
+			map[string]bool{"Out": true, "A": true, "B": true}, map[string]bool{"T": true, "U": true}},
+		{"a step and an absence", []model.PatternElement{step(source("A", "T")),
+			{Kind: model.ElemAbsence, Absence: source("B", "U")}},
+			map[string]bool{"Out": true, "A": true, "B": true}, map[string]bool{"T": true, "U": true}},
+	} {
+		rule := model.Rule{InsertInto: "Out", Body: model.Body{Kind: model.BodyPattern,
+			Pattern: model.Pattern{Restart: "every", Elements: c.elements}}}
+		streams, tables, err := blUses(&rule)
+		if err != nil || !maps.Equal(streams, c.streams) || !maps.Equal(tables, c.tables) {
+			t.Errorf("%s: blUses = %v, %v, %v; want streams %v, tables %v, no error", c.name, streams, tables, err,
+				c.streams, c.tables)
+		}
 	}
 }
 
