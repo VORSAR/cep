@@ -493,11 +493,11 @@ func TestMarshalCanonicalIsByteStable(t *testing.T) {
 	})
 }
 
-// TestMarshalCanonicalNoPositions pins that the canonical JSON carries no source position (ADR-0003 §1, as
+// TestMarshalCanonicalCarriesNoSourcePosition pins that the canonical JSON carries no source position (ADR-0003 §1, as
 // annotated): positions live only in fields of type model.Pos or []model.Pos named "…Pos"; no other field reachable
 // from App is position-like; no key in the encoded JSON of three full Apps is position-like; and an App whose every
 // position is set encodes byte for byte as the same App with none.
-func TestMarshalCanonicalNoPositions(t *testing.T) {
+func TestMarshalCanonicalCarriesNoSourcePosition(t *testing.T) {
 	t.Parallel()
 	positional := func(name string) bool {
 		n := strings.ToLower(name)
