@@ -201,7 +201,7 @@ func (sh *shard) offerAll(app AppID, offers []offer, ev event.Event, reached int
 	}
 }
 
-// ackDrain acks a drain barrier with the items the app's rules still hold.
+// ackDrain acks a drain barrier with the outputs of the app's rules that still wait for time (partition.Rule.Pending).
 func (sh *shard) ackDrain(app AppID, token uint64) {
 	var pending int64
 	for _, pr := range sh.rules[app] {
