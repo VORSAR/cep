@@ -9,7 +9,7 @@ job absent: its artifact is missing); `pins` and `breaks` the sort's lines.
 import unittest
 
 from gate.canary.candidate import Candidate, Upgrade
-from gate.canary.tests.support import JOBS, needs
+from gate.canary.tests.support import JOBS, needs_of
 
 BUILD = "build 20261026 → 20261110"
 TODAY = (
@@ -30,11 +30,11 @@ class Summary(unittest.TestCase):
 
         self.summary = summary
 
-    def render(self, *, candidate=None, error=None, needs_=None, records=None, pins=(), breaks=()):
+    def render(self, *, candidate=None, error=None, needs=None, records=None, pins=(), breaks=()):
         return self.summary.render(
             candidate=candidate,
             error=error,
-            needs=needs_ if needs_ is not None else needs(),
+            needs=needs if needs is not None else needs_of(),
             records=records if records is not None else green_records(),
             pins=list(pins),
             breaks=list(breaks),
@@ -58,13 +58,13 @@ class Summary(unittest.TestCase):
 
     def test_summary_quotes_the_candidate_error(self):
         # A failed candidate job reads as unknown with its reason, and is a break.
-        text, code = self.render(error=RATE + "\n", needs_=needs("failure"), records={})
+        text, code = self.render(error=RATE + "\n", needs=needs_of("failure"), records={})
         self.assertEqual(text.splitlines()[0], f"Upgrades: unknown — the candidate job failure: {RATE}")
         self.assertIn("canary: the candidate job ended failure", text)
         self.assertEqual(code, 1)
 
     def test_candidate_job_failure_without_an_error_file_is_still_upgrades_unknown(self):
-        text, code = self.render(needs_=needs("cancelled"), records={})
+        text, code = self.render(needs=needs_of("cancelled"), records={})
         self.assertTrue(text.splitlines()[0].startswith("Upgrades: unknown — the candidate job cancelled"), text)
         self.assertIn("canary: the candidate job ended cancelled", text)
         self.assertEqual(code, 1)
@@ -72,7 +72,7 @@ class Summary(unittest.TestCase):
     def test_missing_records_artifact_is_a_break(self):
         records = green_records()
         del records["proofs"]
-        text, code = self.render(candidate=Candidate({}, ()), needs_=needs(proofs="failure"), records=records)
+        text, code = self.render(candidate=Candidate({}, ()), needs=needs_of(proofs="failure"), records=records)
         self.assertEqual(text.splitlines()[0], "Upgrades: none")
         self.assertIn("canary: no records from job proofs", text)
         self.assertEqual(code, 1)
@@ -117,8 +117,8 @@ class Summary(unittest.TestCase):
         outcomes = [
             dict(candidate=Candidate({}, TODAY)),
             dict(candidate=Candidate({}, ())),
-            dict(error=RATE, needs_=needs("failure"), records={}),
-            dict(needs_=needs("skipped"), records={}),
+            dict(error=RATE, needs=needs_of("failure"), records={}),
+            dict(needs=needs_of("skipped"), records={}),
             dict(candidate=Candidate({}, TODAY), breaks=["unit: x"]),
         ]
         for i, kwargs in enumerate(outcomes):
@@ -131,7 +131,7 @@ PIN = "gate.toolchain.tests.test_manifest.RealPins.test_ruff_version (gate/toolc
 RUFF = Candidate({}, (Upgrade("ruff", "0.17.3", "0.17.5"),))
 
 
-def records(**verdicts: str) -> dict:
+def records_of(**verdicts: str) -> dict:
     return {
         job: [{"id": f"{job}-row", "job": job, "verdict": verdicts.get(job, "pass"), "reason": "ok"}] for job in JOBS
     }
@@ -146,12 +146,12 @@ class SummaryChoices(unittest.TestCase):
 
         self.summary = summary
 
-    def render(self, *, candidate=RUFF, error=None, needs_=None, records_=None, pins=(), breaks=()):
+    def render(self, *, candidate=RUFF, error=None, needs=None, records=None, pins=(), breaks=()):
         return self.summary.render(
             candidate=candidate,
             error=error,
-            needs=needs_ if needs_ is not None else needs(),
-            records=records_ if records_ is not None else records(),
+            needs=needs if needs is not None else needs_of(),
+            records=records if records is not None else records_of(),
             pins=list(pins),
             breaks=list(breaks),
         )
@@ -166,25 +166,25 @@ class SummaryChoices(unittest.TestCase):
         self.assertEqual(code, 0)
 
     def test_a_job_failed_by_its_pin_records_alone_exits_0(self):
-        got, code = self.render(needs_=needs(test="failure"), records_=records(test="fail"), pins=[PIN])
+        got, code = self.render(needs=needs_of(test="failure"), records=records_of(test="fail"), pins=[PIN])
         self.assertIn(f"Pins to update: {PIN}", got)
         self.assertIn("Breaks: none", got)
         self.assertEqual(code, 0)
 
     def test_a_job_failed_with_every_record_passing_is_a_break(self):
-        got, code = self.render(needs_=needs(lint="failure"))
+        got, code = self.render(needs=needs_of(lint="failure"))
         self.assertIn("canary: the job lint ended failure with every record passing", got)
         self.assertEqual(code, 1)
 
     def test_a_cancelled_job_with_records_is_a_break(self):
-        got, code = self.render(needs_=needs(determinism_macos="cancelled"))
+        got, code = self.render(needs=needs_of(determinism_macos="cancelled"))
         self.assertIn("canary: the job determinism-macos ended cancelled", got)
         self.assertEqual(code, 1)
 
     def test_an_empty_records_artifact_is_no_records(self):
-        recs = records()
+        recs = records_of()
         recs["proofs"] = []
-        got, code = self.render(records_=recs)
+        got, code = self.render(records=recs)
         self.assertIn("canary: no records from job proofs", got)
         self.assertEqual(code, 1)
 
@@ -202,15 +202,15 @@ class SummaryChoices(unittest.TestCase):
         self.assertEqual(code, 1)
 
     def test_a_missing_error_file_is_named(self):
-        got, _ = self.render(candidate=None, needs_=needs("cancelled"), records_={})
+        got, _ = self.render(candidate=None, needs=needs_of("cancelled"), records={})
         self.assertEqual(got.splitlines()[0], "Upgrades: unknown — the candidate job cancelled: no candidate/error.txt")
 
     def test_a_multi_line_error_is_one_line(self):
-        got, _ = self.render(candidate=None, error="ruff: a\n\nlark: b\n", needs_=needs("failure"), records_={})
+        got, _ = self.render(candidate=None, error="ruff: a\n\nlark: b\n", needs=needs_of("failure"), records={})
         self.assertEqual(got.splitlines()[0], "Upgrades: unknown — the candidate job failure: ruff: a; lark: b")
 
     def test_the_sorts_breaks_follow_the_job_breaks_in_the_order_given(self):
-        got, _ = self.render(needs_=needs(lint="cancelled"), breaks=["vet: b", "ruff: a"])
+        got, _ = self.render(needs=needs_of(lint="cancelled"), breaks=["vet: b", "ruff: a"])
         line = next(x for x in got.splitlines() if x.startswith("Breaks: "))
         self.assertEqual(line, "Breaks: canary: the job lint ended cancelled, vet: b, ruff: a")
 
