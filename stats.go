@@ -14,8 +14,19 @@ type Stats struct {
 // stream's schema, and events dated more than Config.MaxAhead past their arrival.
 type StreamStats struct{ Late, AfterDrain, Rejected, Unknown, FlagOverrides, Batches int64 }
 
-// RuleStats are one rule's counters.
-type RuleStats struct{ ConstructLate, Purged, KeyErrors, Panics, Suppressed, Errored, OutboxHigh int64 }
+// RuleStats are one rule's counters. FailedOutputs, MatchesHigh and MatchesSkipped count the matches of a rule with a
+// pattern; they are 0 for every other rule.
+type RuleStats struct {
+	ConstructLate, Purged, KeyErrors, Panics, Suppressed, Errored, OutboxHigh int64
+	// FailedOutputs counts the matches that were lost because their output could not be made, for example by a division
+	// by zero in the select.
+	FailedOutputs int64
+	// MatchesHigh is the most matches that any one key has had open at once since the start. It is a number per key and
+	// not the size of the rule's state: a million keys with one open match each give 1.
+	MatchesHigh int64
+	// MatchesSkipped counts the matches that were dropped because another match of their key was accepted first.
+	MatchesSkipped int64
+}
 
 // SinkStats are one sink binding's counters.
 type SinkStats struct {
@@ -46,7 +57,8 @@ func (a *AppHandle) statsFrom(st runtime.Stats) Stats {
 	if id < len(st.Rules) {
 		for ri, r := range st.Rules[id] {
 			out.Rules[a.plan.Rules[ri].Name] = RuleStats{ConstructLate: r.ConstructLate, Purged: r.Purged,
-				KeyErrors: r.KeyErrors, Panics: r.Panics, Suppressed: r.Suppressed, Errored: r.Errored, OutboxHigh: r.OutboxHigh}
+				KeyErrors: r.KeyErrors, Panics: r.Panics, Suppressed: r.Suppressed, Errored: r.Errored, OutboxHigh: r.OutboxHigh,
+				FailedOutputs: r.FailedOutputs, MatchesHigh: r.MatchesHigh, MatchesSkipped: r.MatchesSkipped}
 		}
 	}
 	if id < len(st.Recording) {

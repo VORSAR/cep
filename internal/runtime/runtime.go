@@ -138,6 +138,10 @@ type DrainResult struct {
 type RuleStats struct {
 	ConstructLate, Purged, KeyErrors, Panics int64
 	Suppressed, Errored                      int64 // from each body's plan.Counted
+	FailedOutputs, MatchesSkipped            int64 // from each body's plan.Counted
+	// MatchesHigh is the most open matches of one key, from each body's plan.Counted; the largest over the shards, since
+	// a key lives on one shard. It does not depend on the shard count.
+	MatchesHigh int64
 	// OutboxHigh is the most outputs the rule emitted from one message on one shard — one Advance's emissions, which
 	// the tripwire's outbox ceiling bounds (ADR-0006 §5); the largest over the shards.
 	OutboxHigh int64

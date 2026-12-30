@@ -67,8 +67,12 @@ func (rt *router) statsAck(shard int, it outItem) {
 			rs.ConstructLate += int64(ps.ConstructLate)
 			rs.Purged += int64(ps.Purged)
 			rs.Panics += int64(ps.Panics) + it.stats.panics[ai][ri]
-			rs.Suppressed += int64(it.stats.emits[ai][ri].Suppressed)
-			rs.Errored += int64(it.stats.emits[ai][ri].Errored)
+			es := &it.stats.emits[ai][ri]
+			rs.Suppressed += int64(es.Suppressed)
+			rs.Errored += int64(es.Errored)
+			rs.FailedOutputs += int64(es.FailedOutputs)
+			rs.MatchesSkipped += int64(es.MatchesSkipped)
+			rs.MatchesHigh = max(rs.MatchesHigh, int64(es.MatchesHigh))
 			rs.OutboxHigh = max(rs.OutboxHigh, it.stats.outHigh[ai][ri])
 		}
 	}

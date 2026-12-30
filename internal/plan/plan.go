@@ -65,8 +65,11 @@ type Rule struct {
 
 // Stats are one rule's emission counters on one shard. Every body NewBody returns implements Counted.
 type Stats struct {
-	Suppressed uint64 // outputs the rate limit suppressed (suppressed_outputs, SEMANTICS §8)
-	Errored    uint64 // events an expression error dropped for this rule (SEMANTICS §10)
+	Suppressed     uint64 // outputs the rate limit suppressed (suppressed_outputs, SEMANTICS §8)
+	Errored        uint64 // events an expression error dropped for this rule (SEMANTICS §10)
+	FailedOutputs  uint64 // matches lost because their output could not be made
+	MatchesHigh    uint64 // the most open matches of one key since the start: never a sum over the keys
+	MatchesSkipped uint64 // matches dropped because another match of their key was accepted
 }
 
 // Counted is a body that reports its Stats.
