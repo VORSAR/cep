@@ -26,7 +26,7 @@ var mAttrs = []struct {
 	{"hn", event.TString}, {"bo", event.TBool}, {"tm", event.TTimestamp}, {"du", event.TDuration},
 }
 
-var mTables = []struct {
+var membershipTables = []struct {
 	name string
 	key  event.Type
 }{
@@ -63,7 +63,7 @@ func (mScope) Schema(int) event.Schema {
 func (mScope) Bare() (int, bool) { return 0, true }
 
 func (mScope) Table(name string) (int, event.Type, bool) {
-	for id, tb := range mTables {
+	for id, tb := range membershipTables {
 		if tb.name == name {
 			return id, tb.key, true
 		}
@@ -115,7 +115,7 @@ func buildMembership(t *testing.T, node model.Expr) expr.Expr {
 	return e
 }
 
-func mTable(t *testing.T, name string, key event.Type, keys ...event.Value) *table.Table {
+func buildSingleKeyTable(t *testing.T, name string, key event.Type, keys ...event.Value) *table.Table {
 	t.Helper()
 	tb, err := table.New(name, []event.Attr{{Name: "k", Type: key}}, []string{"k"})
 	if err != nil {
@@ -131,18 +131,18 @@ func mTable(t *testing.T, name string, key event.Type, keys ...event.Value) *tab
 	return tb
 }
 
-// mSnapshots builds the six tables: Hosts {"db1", "abc"}, Ports {7, 443}, Scores {0.0, 1.5}, Flags {true},
+// membershipSnapshots builds the six tables: Hosts {"db1", "abc"}, Ports {7, 443}, Scores {0.0, 1.5}, Flags {true},
 // Times {1000}, Spans {60000}; it returns their current snapshots by id.
-func mSnapshots(t *testing.T) []*table.Version {
+func membershipSnapshots(t *testing.T) []*table.Version {
 	t.Helper()
 	str := func(s string) event.Value { return event.Value{Kind: event.TString, Str: s} }
 	return []*table.Version{
-		mTable(t, "Hosts", event.TString, str("db1"), str("abc")).CurrentVersion(),
-		mTable(t, "Ports", event.TInt, event.Value{Kind: event.TInt, I: 7}, event.Value{Kind: event.TInt, I: 443}).CurrentVersion(),
-		mTable(t, "Scores", event.TFloat, event.Value{Kind: event.TFloat, F: 0}, event.Value{Kind: event.TFloat, F: 1.5}).CurrentVersion(),
-		mTable(t, "Flags", event.TBool, event.Value{Kind: event.TBool, B: true}).CurrentVersion(),
-		mTable(t, "Times", event.TTimestamp, event.Value{Kind: event.TTimestamp, T: 1000}).CurrentVersion(),
-		mTable(t, "Spans", event.TDuration, event.Value{Kind: event.TDuration, D: 60_000}).CurrentVersion(),
+		buildSingleKeyTable(t, "Hosts", event.TString, str("db1"), str("abc")).CurrentVersion(),
+		buildSingleKeyTable(t, "Ports", event.TInt, event.Value{Kind: event.TInt, I: 7}, event.Value{Kind: event.TInt, I: 443}).CurrentVersion(),
+		buildSingleKeyTable(t, "Scores", event.TFloat, event.Value{Kind: event.TFloat, F: 0}, event.Value{Kind: event.TFloat, F: 1.5}).CurrentVersion(),
+		buildSingleKeyTable(t, "Flags", event.TBool, event.Value{Kind: event.TBool, B: true}).CurrentVersion(),
+		buildSingleKeyTable(t, "Times", event.TTimestamp, event.Value{Kind: event.TTimestamp, T: 1000}).CurrentVersion(),
+		buildSingleKeyTable(t, "Spans", event.TDuration, event.Value{Kind: event.TDuration, D: 60_000}).CurrentVersion(),
 	}
 }
 
@@ -160,7 +160,7 @@ func wantBool(t *testing.T, e expr.Expr, r expr.Row, want bool, what string) {
 // TestMembership: `in` is Has on the row's snapshot of the table, per key type; `not in` is its negation; a null
 // operand is false for both.
 func TestMembership(t *testing.T) {
-	r := &pinned{vals: membershipValues(), tables: mSnapshots(t)}
+	r := &pinned{vals: membershipValues(), tables: membershipSnapshots(t)}
 	cases := []struct {
 		name string
 		node model.Expr
@@ -194,7 +194,7 @@ func TestMembership(t *testing.T) {
 // TestMembershipNilSnapshot: a row with no snapshot for the table is a wiring fault and a RuntimeError, never an
 // empty table.
 func TestMembershipNilSnapshot(t *testing.T) {
-	snaps := mSnapshots(t)
+	snaps := membershipSnapshots(t)
 	for name, r := range map[string]*pinned{
 		"no snapshots at all":          {vals: membershipValues()},
 		"a nil snapshot for Hosts":     {vals: membershipValues(), tables: append([]*table.Version{nil}, snaps[1:]...)},
@@ -215,7 +215,7 @@ func TestMembershipNilSnapshot(t *testing.T) {
 
 // TestMembershipOperandError: the operand's runtime error comes out as is.
 func TestMembershipOperandError(t *testing.T) {
-	r := &pinned{vals: membershipValues(), tables: mSnapshots(t)}
+	r := &pinned{vals: membershipValues(), tables: membershipSnapshots(t)}
 	bad := call("cast", lit("x"), lit("int")) // cast: "x" is not an int
 	_, want := buildMembership(t, bad).Eval(r)
 	for _, negated := range []bool{false, true} {
@@ -233,10 +233,10 @@ func TestMembershipOperandError(t *testing.T) {
 // changed its current Version in place would show it. A row pinned to the new CurrentVersion() reads the new state.
 func TestMembershipSnapshot(t *testing.T) {
 	str := func(s string) event.Value { return event.Value{Kind: event.TString, Str: s} }
-	hosts := mTable(t, "Hosts", event.TString, str("a"))
+	hosts := buildSingleKeyTable(t, "Hosts", event.TString, str("a"))
 	v1 := hosts.CurrentVersion()
 	pin := func(v *table.Version) []*table.Version {
-		snaps := mSnapshots(t)
+		snaps := membershipSnapshots(t)
 		snaps[0] = v
 		return snaps
 	}
