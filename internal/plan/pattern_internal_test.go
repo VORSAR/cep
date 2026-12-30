@@ -577,3 +577,149 @@ func shardsAtOnce(t *testing.T) {
 		x.assertCounts(Stats{MatchesHigh: 1}, partition.Stats{})
 	}
 }
+
+// TestPatternReadsTheTablesOfTheArrival: an event waits for its date in the rule's clock, and the tables may change
+// meanwhile. Conditions and alerts read them as they were when the event arrived.
+func TestPatternReadsTheTablesOfTheArrival(t *testing.T) {
+	t.Parallel()
+	const chain = "every a = S[kind == 'a' and id in Watched] -> b = S[kind == 'b']"
+	t.Run("a condition and an alert", func(t *testing.T) {
+		t.Parallel()
+		x := startPair(t, pairText{chain: chain})
+		x.watch("a1", "b1")
+		for _, e := range inOrder(inS{min: 0, id: "a1"}, inS{min: 1, id: "a2"}, inS{min: 2, id: "b1"}) {
+			x.offer(e)
+		}
+		x.watch("a2")
+		x.clockTo(minute(3))
+		before := found{first: "a1", last: "b1", at: 2 * matchMinute, known: true}
+		x.assertFound(before)
+		x.assertCounts(Stats{MatchesHigh: 1}, partition.Stats{})
+		// The same ids once more, after the change.
+		x.arrive(inOrder(inS{min: 4, id: "a1"}, inS{min: 5, id: "a2"}, inS{min: 6, id: "b1"})...)
+		x.clockTo(minute(7))
+		x.assertFound(before, found{first: "a2", last: "b1", at: 6 * matchMinute})
+	})
+	t.Run("the second alert of an event", func(t *testing.T) {
+		t.Parallel()
+		x := startPair(t, pairText{chain: chain})
+		x.watch("a1", "a2", "b1")
+		for _, e := range inOrder(inS{min: 0, id: "a1", zeroM: true}, inS{min: 1, id: "a2"}, inS{min: 2, id: "b1"}) {
+			x.offer(e)
+		}
+		x.watch()
+		x.clockTo(minute(3))
+		x.assertFound(found{first: "a2", last: "b1", at: 2 * matchMinute, known: true})
+		x.assertCounts(Stats{FailedOutputs: 1, MatchesHigh: 2}, partition.Stats{})
+	})
+}
+
+// TestPatternDiscardReachesTheProgram: a match is open through the last instant of its time and gone after it, although
+// no event of the key says so. An event that comes later finds nothing to complete and no match past its limit.
+func TestPatternDiscardReachesTheProgram(t *testing.T) {
+	t.Parallel()
+	x := startPair(t, pairText{chain: aThenB})
+	x.arrive(inS{min: 0, id: "a1"}.event())
+	x.clockTo(minute(5))
+	if got := x.open("x"); !slices.Equal(got, []string{"a1"}) {
+		t.Errorf("at its last instant the open matches are those of %v, want that of a1", got)
+	}
+	x.clockTo(minute(5) + 1)
+	if got := x.open("x"); got != nil || x.key("x").Op == nil {
+		t.Errorf("after its time the open matches are those of %v and the key's state is %v; want none, in a state", got, x.key("x").Op)
+	}
+	x.arrive(inS{min: 6, id: "b1"}.event())
+	x.clockTo(minute(7))
+	x.assertFound()
+	x.assertCounts(Stats{MatchesHigh: 1}, partition.Stats{})
+}
+
+// parts is the state of key x, part by part.
+func (x *shardRun) parts() []string {
+	x.t.Helper()
+	in := x.key("x")
+	if in == nil || in.Op == nil {
+		x.t.Fatal("key x has no state")
+	}
+	var out []string
+	in.Op.Walk(func(component, key string, state any) {
+		out = append(out, fmt.Sprintf("%s/%s=%+v", component, key, state))
+	})
+	return out
+}
+
+// TestPatternEventThatNoStepTakes: such an event changes neither the state of its key nor a count.
+func TestPatternEventThatNoStepTakes(t *testing.T) {
+	t.Parallel()
+	t.Run("the conditions refuse it", func(t *testing.T) {
+		t.Parallel()
+		x := startPair(t, pairText{chain: aThenB, limit: tenMinutes})
+		x.arrive(inOrder(inS{min: 0, id: "a1"}, inS{min: 1, id: "b1"}, inS{min: 2, id: "a2"}, inS{min: 3, id: "c1"})...)
+		before := x.parts()
+		if got := x.open("x"); !slices.Equal(got, []string{"a2"}) || len(before) != 3 {
+			t.Fatalf("the key has the open matches of %v and the parts %v; want that of a2, the next number and the mark", got, before)
+		}
+		x.clockTo(minute(4))
+		if in := x.key("x"); in.LastActivity != minute(3) {
+			t.Fatalf("the key's last event is that at %s, want c1's", minutesOf(in.LastActivity))
+		}
+		if got := x.parts(); !slices.Equal(got, before) {
+			t.Errorf("after c1 the key has the parts\n%v\nwant those before it,\n%v", got, before)
+		}
+		x.assertCounts(Stats{MatchesHigh: 1}, partition.Stats{})
+	})
+	t.Run("no step waits for its stream", func(t *testing.T) {
+		t.Parallel()
+		x := startPair(t, pairText{streams: askAndAnswer("agent string, host string", "agent string, host string"),
+			key: "agent of Asks, agent of Answers", chain: askThenAnswer, share: "1"})
+		x.arrive(inTwo(1, 0, "b1", textOf("x"), textOf("h")))
+		x.clockTo(minute(1))
+		if got := x.parts(); !slices.Equal(got, []string{"spawn/=1"}) {
+			t.Errorf("after b1 the key has the parts %v, want the number of its first match alone", got)
+		}
+		x.assertCounts(Stats{}, partition.Stats{})
+	})
+}
+
+// TestPatternNullConditionIsANo: a condition that gives null takes no event, neither for the first step nor for a later
+// one, and is no failure. Only a condition that is an optional value itself can give one: a comparison or an `and` over a
+// null is false.
+func TestPatternNullConditionIsANo(t *testing.T) {
+	t.Parallel()
+	x := startPair(t, pairText{chain: "every a = S[ok] -> b = S[ok]"})
+	x.arrive(inOrder(inS{min: 0, id: "a1"}, inS{min: 1, id: "a2", ok: "yes"}, inS{min: 2, id: "b1"}, inS{min: 3, id: "b2", ok: "no"},
+		inS{min: 4, id: "b3", ok: "yes"})...)
+	x.clockTo(minute(5))
+	x.assertFound(found{first: "a2", last: "b3", at: 4 * matchMinute})
+	x.assertCounts(Stats{MatchesHigh: 1}, partition.Stats{})
+}
+
+// TestPatternEventThatNoStepTakesAllocatesNothing: most events are no step of anything, so what they cost is what a rule
+// costs. Not parallel: AllocsPerRun measures the whole process.
+func TestPatternEventThatNoStepTakesAllocatesNothing(t *testing.T) {
+	refused := startPair(t, pairText{chain: "every a = S[kind == 'a'] -> b = S[kind == 'b' and k == a.k and id in Watched]"})
+	refused.arrive(inS{min: 0, id: "a1"}.event())
+	unread := startPair(t, pairText{streams: askAndAnswer("agent string, host string", "agent string, host string"),
+		key: "agent of Asks, agent of Answers", chain: askThenAnswer, share: "1"})
+	unread.arrive(inTwo(1, 0, "b1", textOf("x"), textOf("h")))
+	for _, c := range []struct {
+		name string
+		x    *shardRun
+		e    event.Event
+		open []string
+	}{
+		{"refused by the conditions of both steps", refused, inS{min: 1, id: "b1"}.event(), []string{"a1"}},
+		{"of a stream that no step waits for", unread, inTwo(1, 1, "b2", textOf("x"), textOf("h")), nil},
+	} {
+		c.x.clockTo(minute(1))
+		c.e.Tables = c.x.tables.Snapshot()
+		in, before := c.x.key("x"), c.x.body.Stats()
+		if got := testing.AllocsPerRun(200, func() { c.x.body.OnEvent(in, c.e) }); got != 0 {
+			t.Errorf("an event %s: %v allocations, want none", c.name, got)
+		}
+		if got := c.x.open("x"); !slices.Equal(got, c.open) || c.x.body.Stats() != before || len(c.x.out) != 0 {
+			t.Errorf("an event %s: the open matches of %v, the counts %+v and the alerts %+v; want %v, %+v and none", c.name, got,
+				c.x.body.Stats(), c.x.out, c.open, before)
+		}
+	}
+}
