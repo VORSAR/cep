@@ -1,8 +1,8 @@
 """The not-built rule: a corpus file listed for a sprint row the marker has reached is expired, named with its
 construct and the marker; an entry must name a row.
 
-Pure, on fixtures: the order is a fixture table in the plan's printed order, the entries are the nine listed in
-conformance/notbuilt.json, copied by hand in file order; test_nine_entries_load_in_file_order holds the
+Pure, on fixtures: the order is a fixture table in the plan's printed order, the entries are those listed in
+conformance/notbuilt.json, copied by hand in file order; test_the_listed_entries_load_in_file_order holds the
 copy to the real file.
 """
 
@@ -18,15 +18,13 @@ ORDER = sprintid.load_order(
     json.dumps({"schema": 1, "note": "a fixture", "rows": [{"id": i, "closed": i == "S3.3"} for i in ROWS]})
 )
 ENTRIES = [
-    ("01-agent-kill-switch.cep", "a pattern body", "S4.1b"),
-    ("08-session-flow.cep", "a pattern body", "S4.1b"),
     ("05-text-operators.cep", "a text operator", "S7"),
-    ("06-once-and-group.cep", "a pattern body", "S7"),
+    ("06-once-and-group.cep", "a logical and group", "S7"),
     ("03-sort-leaderboard.cep", "a window body", "S8"),
     ("02-cron-digest.cep", "a window body", "S9.1"),
     ("04-delay-and-batch.cep", "a window body", "S9.2"),
-    ("torture/comments.cep", "a pattern body", "S4.1c"),
-    ("torture/lexical.cep", "a pattern body", "S9.2"),
+    ("torture/comments.cep", "a timed absence", "S4.1c"),
+    ("torture/lexical.cep", "a timed absence", "S9.2"),
 ]
 
 
@@ -42,7 +40,7 @@ def line(file: str, construct: str, sprint: str, current: str) -> str:
 
 
 class LoadEntries(unittest.TestCase):
-    def test_nine_entries_load_in_file_order(self):
+    def test_the_listed_entries_load_in_file_order(self):
         want = tuple(notbuilt.Entry(f, c, s) for f, c, s in ENTRIES)
         self.assertEqual(notbuilt.load_entries(listing(*ENTRIES)), want)
         # The hand copy is the real file's entries: each file, construct and sprint, in the file's order.
@@ -93,27 +91,30 @@ class Expired(unittest.TestCase):
 
     def test_a_marker_at_the_first_listed_row_expires_its_files_and_not_the_next_rows(self):
         self.assertEqual(
-            self.expired("S4.1b"),
-            [
-                line("01-agent-kill-switch.cep", "a pattern body", "S4.1b", "S4.1b"),
-                line("08-session-flow.cep", "a pattern body", "S4.1b", "S4.1b"),
-            ],
+            self.expired("S4.1c"),
+            [line("torture/comments.cep", "a timed absence", "S4.1c", "S4.1c")],
         )
 
     def test_a_marker_at_a_part_before_every_listed_row_expires_none(self):
         self.assertEqual(self.expired("S1.1c-1"), [])
 
-    def test_a_marker_past_two_listed_rows_expires_the_files_of_both(self):
+    def test_a_marker_between_two_listed_rows_expires_the_files_of_the_first(self):
         self.assertEqual(
             self.expired("S4.2"),
+            [line("torture/comments.cep", "a timed absence", "S4.1c", "S4.2")],
+        )
+
+    def test_a_marker_at_the_second_listed_row_expires_the_files_of_both(self):
+        self.assertEqual(
+            self.expired("S7"),
             [
-                line("01-agent-kill-switch.cep", "a pattern body", "S4.1b", "S4.2"),
-                line("08-session-flow.cep", "a pattern body", "S4.1b", "S4.2"),
-                line("torture/comments.cep", "a pattern body", "S4.1c", "S4.2"),
+                line("05-text-operators.cep", "a text operator", "S7", "S7"),
+                line("06-once-and-group.cep", "a logical and group", "S7", "S7"),
+                line("torture/comments.cep", "a timed absence", "S4.1c", "S7"),
             ],
         )
 
-    def test_a_marker_at_the_last_listed_row_expires_all_nine(self):
+    def test_a_marker_at_the_last_listed_row_expires_all(self):
         self.assertEqual(self.expired("S9.2"), [line(f, c, s, "S9.2") for f, c, s in ENTRIES])
 
     def test_an_entry_for_the_markers_own_row_is_expired(self):

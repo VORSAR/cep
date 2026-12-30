@@ -145,15 +145,18 @@ func TestCancelledDeployCallsNoFactory(t *testing.T) {
 	}
 }
 
-// Not built yet is public: example 01 (a pattern body) is refused with errors.ErrUnsupported; example 07 with a typo
-// is a refusal of another kind.
+// Not built yet is public: example 01 with a timed absence added is refused with errors.ErrUnsupported; example 07 with
+// a typo is a refusal of another kind.
 func TestOnlyAnUnbuiltFeatureIsErrUnsupported(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
 	r := fcNew(t, cep.Config{})
-	h, err := r.Deploy(ctx, "01", fcExample(t, "01-agent-kill-switch.cep"), cep.WithConnectors(&efOpen{}))
+	const within = "  within ${kill_window}\n"
+	absence := exPlant(t, fcExample(t, "01-agent-kill-switch.cep"), within,
+		"    and not AgentActions[action == 'revoke'] for 3 min\n"+within)
+	h, err := r.Deploy(ctx, "01 with a timed absence", absence, cep.WithConnectors(&efOpen{}))
 	if h != nil || !errors.Is(err, errors.ErrUnsupported) {
-		t.Errorf("Deploy(01): handle %v, %v; want no handle and an error wrapping errors.ErrUnsupported", h != nil, err)
+		t.Errorf("Deploy(01 with a timed absence): handle %v, %v; want no handle and an error wrapping errors.ErrUnsupported", h != nil, err)
 	}
 	typo := exPlant(t, fcExample(t, ex07), "from ConsentGrants[", "from ConsentGrant[")
 	h, err = r.Deploy(ctx, "07 with a typo", typo)

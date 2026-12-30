@@ -2,13 +2,10 @@ package playback_test
 
 // The registry of pattern cases. A row is one small program with a pattern, one short log, and the whole result the two
 // must give: every alert with its time, its identity and its evidence byte for byte, and every counter of the rule. The
-// results are worked out by hand from the language's rules, never read off a run, so the rows can stand before the
-// engine runs a pattern: until then a row proves that its program passes every check and is refused for its pattern
-// alone, and that its log can be read. The rows live in one file per namespace, semantics_pattern_cases_<name>_test.go,
-// and patternNamespaces joins them.
+// results are worked out by hand from the language's rules, never read off a run. The rows live in one file per
+// namespace, semantics_pattern_cases_<name>_test.go, and patternNamespaces joins them.
 
 import (
-	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -23,10 +20,6 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 	"github.com/vorsar/cep/internal/validate"
 )
-
-// patternsRun says that plan.Build accepts a pattern body. While it does not, each row expects the refusal; once it
-// does, each row runs and is compared with its whole result.
-const patternsRun = false
 
 // patternNamespaces is every namespace of the registry: a new file of rows adds its own here, and nowhere else.
 func patternNamespaces(t testing.TB) []patternNamespace {
@@ -171,38 +164,15 @@ func fieldDifferences[T any](where string, want, got T) []string {
 	return differences
 }
 
-// checkPatternRun runs r and compares its whole result, or, while patterns do not run, checks the refusal.
+// checkPatternRun runs r and compares its whole result.
 func checkPatternRun(t *testing.T, r *patternRun) {
 	t.Helper()
-	if !patternsRun {
-		checkRefusedPatternRun(t, r)
-		return
-	}
 	got := replayForPatternResult(t, r.program, r.log)
 	for _, d := range patternDifferences(r.want, got) {
 		t.Error(d)
 	}
 	if t.Failed() {
 		t.Logf("the log:\n%sthe result: %+v", r.log, got)
-	}
-}
-
-// checkRefusedPatternRun checks what holds before a pattern can run: the program has no finding, not even a lint;
-// Build refuses it for its pattern and for nothing else; and its streams read the whole log and drop as many late
-// events as the row says.
-func checkRefusedPatternRun(t *testing.T, r *patternRun) {
-	t.Helper()
-	app := checkedModel(t, r.program)
-	if _, err := plan.Build(app); !errors.Is(err, plan.ErrUnsupported) || !strings.Contains(err.Error(), "a pattern body") {
-		t.Errorf("Build: %v; want a refusal that names a pattern body", err)
-	}
-	app.Rules = nil
-	streams, err := plan.Build(app)
-	if err != nil {
-		t.Fatalf("Build of the streams without the rule: %v", err)
-	}
-	if late := streamLateOf(replayWithOutputs(t, streams, r.log).stats); late != r.want.StreamLate {
-		t.Errorf("%d events late on their own stream, want %d", late, r.want.StreamLate)
 	}
 }
 
@@ -220,10 +190,14 @@ func checkedModel(t testing.TB, src string) *model.App {
 	return app
 }
 
-// replayForPatternResult replays log through program's one rule to its end.
+// replayForPatternResult replays log through program's one rule to its end. A program with a finding, even a lint,
+// fails.
 func replayForPatternResult(t testing.TB, program, log string) patternResult {
 	t.Helper()
-	p := buildProgram(t, "case.cep", program)
+	p, err := plan.Build(checkedModel(t, program))
+	if err != nil {
+		t.Fatalf("Build: %v\n%s", err, program)
+	}
 	var res patternResult
 	d, err := playback.NewDriverWithOutputs(p, func(e event.Event) {
 		res.Alerts = append(res.Alerts, patternAlertOf(t, p.Streams[e.StreamID].Schema, e))
