@@ -71,13 +71,7 @@ def read_log(log: str) -> list[list]:
 
 def compare(argv: list[str], cwd: str, env: dict[str, str] | None = None) -> tuple[int, str]:
     """Run compare.py as the coordinator does; its exit code and stdout."""
-    script = os.path.join(REPO, "gate", "bench", "compare.py")
-    with open(os.path.join(cwd, "compare.stdout"), "w+b") as out:
-        code = subprocess.run(
-            [PY, "-I", "-B", script, *argv], cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=out
-        ).returncode
-        out.seek(0)
-        return code, out.read().decode("utf-8", errors="replace")
+    return tool("compare", argv, cwd, env, os.path.join(cwd, "compare.stdout"))
 
 
 GIT_ENV = {
@@ -143,8 +137,9 @@ def stamp(path: str) -> tuple[bytes, int]:
         return f.read(), os.stat(path).st_mtime_ns
 
 
-def tool(name: str, argv: list[str], cwd: str, env: dict[str, str], out_path: str) -> tuple[int, str]:
-    """Run gate/bench/<name>.py in its own process with -I -B; its exit code and combined output."""
+def tool(name: str, argv: list[str], cwd: str, env: dict[str, str] | None, out_path: str) -> tuple[int, str]:
+    """Run gate/bench/<name>.py in its own process with -I -B; its exit code and combined output. With env None it
+    gets this process's environment."""
     script = os.path.join(REPO, "gate", "bench", f"{name}.py")
     with open(out_path, "w+b") as out:
         code = subprocess.run(
