@@ -2550,7 +2550,7 @@ Four answers to multiple-choice questions, and the plan's approval.
     - Rejected: 13.5 points; moving the tests of keys over two streams and of very large alerts, since such rules run from S4.1b on, and a wrong key mixes two agents.
 22. **`StopReport.UnfiredTimers` counts only alerts that were still waiting for time.** An agent read one file, harmlessly, and the engine is stopped: 0 and not 1. Built in S4.1b before any pattern runs.
     - Rejected: counting every open match, since a busy system would report thousands at each stop and a lost alert could not be told from them; leaving it to S4.2, since the number would change its meaning after people have seen it.
-23. **Of the 106 survey findings S4.1b fixes one, G7-149:** the test that compares a live run with its replay ignored a crash inside a rule, so lost alerts could go unseen. The other small ones wait for S4.1c and S4.1d, which have room.
+23. **Of the 106 survey findings S4.1b fixes one, G7-149, in the test that compares a live run with its replay.** With it goes the larger gap that the review of the plan found in the same test: it ignored a crash inside a rule, so lost alerts could go unseen. The other small ones wait for S4.1c and S4.1d, which have room.
     - Rejected: four findings, 0.35 point, which takes the sprint past 13 again.
 24. **S4.1b starts as soon as #138, #140 and #141 are merged,** without another question. Patterns stay refused until all its parts are in and tested.
     - Rejected: showing the plan once more first.
