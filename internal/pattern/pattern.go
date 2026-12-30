@@ -95,15 +95,15 @@ func (p *Program) OnTimers(s *State, ck *clock.Instance, fires []clock.Timer, ou
 // that leaves in another way cancels its discard. So a discard without its open match is a fault and panics: the state
 // and the clock disagree, and an alert may be missing.
 func (p *Program) OnDiscard(s *State, ck *clock.Instance, refs []uint64) {
-	i := 0
+	open, i := s.open(), 0
 	for _, ref := range refs {
-		for i < len(s.live) && s.live[i].spawn < ref {
+		for i < len(open) && open[i].spawn < ref {
 			i++
 		}
-		if i == len(s.live) || s.live[i].spawn != ref {
+		if i == len(open) || open[i].spawn != ref {
 			panic(fmt.Sprintf("pattern: OnDiscard: a discard without its open match, start number %d", ref)) //nolint:forbidigo,lll // PERMANENT reason="a timer without its match is a fault partition recovers as the body's panic, resetting the key; passing over it would hide a lost alert" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S4.1a
 		}
-		s.live[i].marked = true
+		s.mark(open[i])
 		i++
 	}
 	s.release(ck)

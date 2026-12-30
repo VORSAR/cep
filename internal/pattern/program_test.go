@@ -1489,6 +1489,9 @@ func TestPatternCaptureLifetime(t *testing.T) {
 			last: send("s1", 3, 2), gone: []string{"r1", "r2", "r3"}},
 		{name: "it runs out of time", cfg: readSend(nil), log: []arrival{read("r1", 0, 0), read("r2", 2, 0)}, clock: 4 * minute,
 			gone: []string{"r1"}, stays: []string{"r2"}},
+		{name: "it runs out of time, and more than one stays", cfg: readSend(nil),
+			log: []arrival{read("r1", 0, 0), read("r2", 2, 0), read("r3", 3, 0)}, clock: 4 * minute,
+			gone: []string{"r1"}, stays: []string{"r2", "r3"}},
 		{name: "it is complete after an older one ran out of time", cfg: readSend(nil),
 			log: []arrival{read("r1", 0, 0), read("r2", 2, 0)}, clock: 5*minute + 1, last: send("s1", 6, 0), gone: []string{"r2"}},
 		{name: "its output panics", cfg: readSend(nil), log: []arrival{read("r1", 0, 0), read("r2", 1, 0)},
@@ -1573,4 +1576,93 @@ func (k *matching) assertLetGo(lent map[string][]event.Event, gone, stays []stri
 		}
 	}
 	runtime.KeepAlive(k)
+}
+
+// assertList compares the open matches with want, as assertOpen does, and the length of the list they are kept in with
+// length, which also counts the places at its front that released matches have left.
+func (k *matching) assertList(length int, next uint64, want ...string) {
+	k.t.Helper()
+	k.assertOpen(next, want...)
+	if got := k.list().Len(); got != length {
+		k.t.Errorf("the list of the open matches has %d places, want %d", got, length)
+	}
+}
+
+// list is the slice the key keeps its open matches in; only its length and its room can be read here.
+func (k *matching) list() reflect.Value { return reflect.ValueOf(&k.s).Elem().FieldByName("live") }
+
+// The matches that stay are found again whichever ones leave: from the front, from behind an open one, or all of them.
+// Those that leave from the front leave their places behind, and nothing is moved, until as many places are left as
+// matches are open. Then the open ones move up, as they do when a match leaves from behind an open one.
+func TestPatternListOfOpenMatches(t *testing.T) {
+	t.Parallel()
+	k := newMatching(t, readSend(sameX(1, 0)))
+	k.unmade = []string{"r4 s1", "r5 s2"}
+	k.send(arrival{readStream, "r1", 0, 1}, arrival{readStream, "r2", minute, 2}, arrival{readStream, "r3", 2 * minute, 3},
+		arrival{readStream, "r4", 3 * minute, 4}, arrival{readStream, "r5", 4 * minute, 5})
+	k.clockTo(5 * minute)
+	k.assertList(5, 6, "1: r1 -", "2: r2 -", "3: r3 -", "4: r4 -", "5: r5 -")
+	k.clockTo(5*minute + 1) // r1 is out of time
+	k.assertList(5, 6, "2: r2 -", "3: r3 -", "4: r4 -", "5: r5 -")
+	k.send(arrival{sendStream, "s1", 5*minute + 1, 4})
+	k.clockTo(5*minute + 2) // the output of r4 cannot be made
+	k.assertList(3, 6, "2: r2 -", "3: r3 -", "5: r5 -")
+	k.send(arrival{readStream, "r6", 5*minute + 2, 6})
+	k.clockTo(5*minute + 3)
+	k.assertList(4, 7, "2: r2 -", "3: r3 -", "5: r5 -", "6: r6 -")
+	k.clockTo(6*minute + 1) // r2 is out of time
+	k.assertList(4, 7, "3: r3 -", "5: r5 -", "6: r6 -")
+	k.clockTo(7*minute + 1) // r3 is out of time: two places left, two matches open
+	k.assertList(2, 7, "5: r5 -", "6: r6 -")
+	k.send(arrival{readStream, "r7", 7*minute + 1, 7}, arrival{sendStream, "s2", 7*minute + 2, 5})
+	k.clockTo(7*minute + 3) // r7 starts, and the output of r5 cannot be made
+	k.assertList(3, 8, "6: r6 -", "7: r7 -")
+	k.send(arrival{sendStream, "s3", 7*minute + 3, 7})
+	k.clockTo(7*minute + 4) // r7 is complete and drops r6
+	k.assertList(0, 8)
+	k.send(arrival{readStream, "r8", 8 * minute, 8}, arrival{sendStream, "s4", 9 * minute, 8})
+	k.clockTo(10 * minute)
+	k.assertList(0, 9)
+	k.assertAlerts(alert{"r7 s3", 7*minute + 1, 7*minute + 3}, alert{"r8 s4", 8 * minute, 9 * minute})
+}
+
+// An event that no open match takes costs no allocation, however many are open. A match costs three: the match, its
+// captures and its timer. One of a single step has no timer, so it costs two.
+func TestPatternAllocations(t *testing.T) { // not parallel: AllocsPerRun measures the whole process
+	made := func(pattern.Match) bool { return true }
+	const open = 50
+	k := newMatching(t, readSend(sameX(1, 0)))
+	for i := range int64(open) {
+		k.p.OnEvent(&k.s, k.ck, k.event(arrival{readStream, "r", i, 1}), nil, made)
+	}
+	miss, start := k.event(arrival{sendStream, "s", open, 2}), k.event(arrival{readStream, "r", open, 1})
+	refs := []uint64{0}
+
+	pair := newMatching(t, readSend(nil))
+	first, last := pair.event(arrival{readStream, "r", 0, 0}), pair.event(arrival{sendStream, "s", 1, 0})
+	single := newMatching(t, sequence(minute, step(readStream, nil)))
+	for _, c := range []struct {
+		name string
+		run  func()
+		want float64
+	}{
+		{"an event that no open match takes", func() { k.p.OnEvent(&k.s, k.ck, miss, nil, made) }, 0},
+		{"a start, and the oldest match runs out of time", func() {
+			k.p.OnEvent(&k.s, k.ck, start, nil, made)
+			refs[0]++
+			k.p.OnDiscard(&k.s, k.ck, refs)
+		}, 3},
+		{"a start and its last event", func() {
+			pair.p.OnEvent(&pair.s, pair.ck, first, nil, made)
+			pair.p.OnEvent(&pair.s, pair.ck, last, nil, made)
+		}, 3},
+		{"a match of one step", func() { single.p.OnEvent(&single.s, single.ck, first, nil, made) }, 2},
+	} {
+		if got := testing.AllocsPerRun(200, c.run); got != c.want {
+			t.Errorf("%s: %v allocations, want %v", c.name, got, c.want)
+		}
+	}
+	if got := len(k.walked().open); got != open {
+		t.Errorf("%d matches are open, want %d", got, open)
+	}
 }
