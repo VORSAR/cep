@@ -36,11 +36,15 @@ func fcCeiling(t testing.TB) context.Context {
 	return ctx
 }
 
-// fcNew starts a runtime (Now injected when nil) and closes it at the test's end.
+// fcNew starts a runtime (Now injected when nil; no ticks unless the test sets TickEvery, so that a recording holds
+// only what the test sent) and closes it at the test's end.
 func fcNew(t testing.TB, cfg cep.Config) *cep.Runtime {
 	t.Helper()
 	if cfg.Now == nil {
 		cfg.Now = fcNow
+	}
+	if cfg.TickEvery == 0 {
+		cfg.TickEvery = -1
 	}
 	r, err := cep.New(cfg)
 	if err != nil {
