@@ -127,23 +127,33 @@ func eqPlan(t testing.TB, plant bool) *plan.App {
 // eqGenerate writes a recording: a header at 10:00, 40 records (events on A and B with arrival stamps that never
 // go back, event times up to 90 s behind the arrival — some stream-late —, keys a–e and, on A, a null key; a
 // divisor that is sometimes 0; puts and deletes on T; ticks), then a stop.
-func eqGenerate(seed uint64) string {
+func eqGenerate(seed uint64) string { return eqGenerateDated(seed, false) }
+
+// eqGenerateDated is eqGenerate, with one event in five dated up to 20 minutes past its arrival when ahead is set, as a
+// source with a wrong clock dates it.
+func eqGenerateDated(seed uint64, ahead bool) string {
 	rng := rand.New(rand.NewPCG(seed, 0x5eed))
 	keys := []string{"a", "b", "c", "d", "e"}
 	lines := []string{fmt.Sprintf(`{"recording":{"start":%q}}`, rfc3339Millis(ldT0))}
 	wall := ldT0
+	date := func(behind int64) string {
+		if ahead && rng.IntN(5) == 0 {
+			return rfc3339Millis(wall + rng.Int64N(20*ldMin))
+		}
+		return rfc3339Millis(wall - rng.Int64N(behind))
+	}
 	for range 40 {
 		wall += rng.Int64N(20 * ldSec)
 		switch r := rng.IntN(100); {
 		case r < 55:
-			attrs := fmt.Sprintf(`"v":%d,"d":%d,"ts":%q`, rng.IntN(10), rng.IntN(4), rfc3339Millis(wall-rng.Int64N(90*ldSec)))
+			attrs := fmt.Sprintf(`"v":%d,"d":%d,"ts":%q`, rng.IntN(10), rng.IntN(4), date(90*ldSec))
 			if rng.IntN(10) > 0 {
 				attrs += fmt.Sprintf(`,"k":%q`, keys[rng.IntN(len(keys))])
 			}
 			lines = append(lines, fmt.Sprintf(`{"stream":"A","arrival":%q,"attrs":{%s}}`, rfc3339Millis(wall), attrs))
 		case r < 88:
 			lines = append(lines, fmt.Sprintf(`{"stream":"B","arrival":%q,"attrs":{"k":%q,"v":%d,"ts":%q}}`,
-				rfc3339Millis(wall), keys[rng.IntN(len(keys))], rng.IntN(10), rfc3339Millis(wall-rng.Int64N(60*ldSec))))
+				rfc3339Millis(wall), keys[rng.IntN(len(keys))], rng.IntN(10), date(60*ldSec)))
 		case r < 94:
 			op := "put"
 			if rng.IntN(2) == 0 {
@@ -310,7 +320,7 @@ func eqDiff(a, b *eqResult, counters bool) string {
 // eqCompare runs one seed live with n shards and in both replays; it returns the first difference, or "".
 func eqCompare(t testing.TB, seed uint64, n int, plant bool) (diff, log string) {
 	t.Helper()
-	log = eqGenerate(seed)
+	log = eqGenerateDated(seed, seed%2 == 1)
 	recs := readAllRecords(t, buildProgram(t, "eq.cep", liveReplaySrc), log)
 	live, err := eqLive(t, eqPlan(t, plant), recs, n)
 	if err != nil {
@@ -325,13 +335,13 @@ func eqCompare(t testing.TB, seed uint64, n int, plant bool) (diff, log string) 
 	return "", log
 }
 
-// TestLiveEqualsReplay: 200 seeds × N ∈ {1, 2, 4, 7}. Over all seeds the recordings must exercise what
-// the comparison is about: every rule emits, the rate limits suppress, the division errors, a key is null, an
-// event is stream-late, a key purges.
+// TestLiveEqualsReplay: 200 seeds × N ∈ {1, 2, 4, 7}, every second log with events dated ahead. Over all seeds the
+// recordings must exercise what the comparison is about: every rule emits, the rate limits suppress, the division
+// errors, a key is null, an event is stream-late, an event is dated ahead of its arrival, a key purges.
 func TestLiveEqualsReplay(t *testing.T) {
 	t.Parallel()
 	var total runtime.RuleStats
-	var late int64
+	var late, ahead int64
 	outs := map[int]int{}
 	for seed := range uint64(200) {
 		for _, n := range []int{1, 2, 4, 7} {
@@ -339,7 +349,13 @@ func TestLiveEqualsReplay(t *testing.T) {
 				t.Fatalf("seed %d, %d shards: %s\nrecording:\n%s", seed, n, d, log)
 			}
 		}
-		res := eqSync(t, eqPlan(t, false), readAllRecords(t, buildProgram(t, "eq.cep", liveReplaySrc), eqGenerate(seed)))
+		recs := readAllRecords(t, buildProgram(t, "eq.cep", liveReplaySrc), eqGenerateDated(seed, seed%2 == 1))
+		for i := range recs {
+			if recs[i].Kind == playback.RecEvent && recs[i].Event.Ts > recs[i].Arrival {
+				ahead++
+			}
+		}
+		res := eqSync(t, eqPlan(t, false), recs)
 		for _, rs := range res.rules {
 			total.Suppressed += rs.Suppressed
 			total.Errored += rs.Errored
@@ -353,8 +369,8 @@ func TestLiveEqualsReplay(t *testing.T) {
 			outs[int(k[1]-'0')] += len(v)
 		}
 	}
-	if total.Suppressed == 0 || total.Errored == 0 || total.KeyErrors == 0 || total.Purged == 0 || late == 0 || outs[eqOK] == 0 || outs[eqOG] == 0 || outs[eqOD] == 0 {
-		t.Errorf("the generator does not exercise the comparison: totals %+v, stream-late %d, outputs per stream %v", total, late, outs)
+	if total.Suppressed == 0 || total.Errored == 0 || total.KeyErrors == 0 || total.Purged == 0 || late == 0 || ahead == 0 || outs[eqOK] == 0 || outs[eqOG] == 0 || outs[eqOD] == 0 {
+		t.Errorf("the generator does not exercise the comparison: totals %+v, stream-late %d, dated ahead %d, outputs per stream %v", total, late, ahead, outs)
 	}
 }
 
