@@ -823,27 +823,40 @@ func TestPatternSkipsPastTheLastEvent(t *testing.T) {
 	})
 }
 
-// A match that started after the winner's last event stays open, and only `once` drops it too. The clock hands over a
-// key's events in their order, so a match completed by an event never meets a later start: here the test itself hands
-// the program an event of the past, to see that the skip compares the two events.
+// A match that started after the winner's last event stays open, and only `once` drops it too. After means after in the
+// order of events, so at one instant the stream decides; a start that is level with the last event is dropped. The clock
+// hands over a key's events in their order, so a match completed by an event never meets a later start: here the test
+// itself hands the program its events, each with the sequence number 0, to see that the skip compares the two events.
 func TestPatternSkipEndsAtTheLastEvent(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name string
 		cfg  pattern.Config
+		log  []arrival
+		want alert
 		open []string
 	}{
-		{"every", readSend(sameX(1, 0)), []string{"2: r2 -"}},
-		{"once", once(readSend(sameX(1, 0))), nil},
+		{"every", readSend(sameX(1, 0)),
+			[]arrival{{readStream, "r1", 0, 1}, {readStream, "r2", 2 * minute, 2}, {sendStream, "s1", minute, 1}},
+			alert{"r1 s1", 0, minute}, []string{"2: r2 -"}},
+		{"once", once(readSend(sameX(1, 0))),
+			[]arrival{{readStream, "r1", 0, 1}, {readStream, "r2", 2 * minute, 2}, {sendStream, "s1", minute, 1}},
+			alert{"r1 s1", 0, minute}, nil},
+		{"a start at the same time, on a later stream", sequence(5*minute, step(sendStream, nil), step(readStream, sameX(1, 0))),
+			[]arrival{{sendStream, "s1", 0, 1}, {sendStream, "s2", minute, 2}, {readStream, "r1", minute, 1}},
+			alert{"s1 r1", 0, minute}, []string{"2: s2 -"}},
+		{"a start level with the last event", sequence(5*minute, step(readStream, nil), step(readStream, sameX(1, 0))),
+			[]arrival{{readStream, "r1", 0, 1}, {readStream, "r2", minute, 2}, {readStream, "r3", minute, 1}},
+			alert{"r1 r3", 0, minute}, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			k := newMatching(t, c.cfg)
-			for _, a := range []arrival{{readStream, "r1", 0, 1}, {readStream, "r2", 2 * minute, 2}, {sendStream, "s1", minute, 1}} {
+			for _, a := range c.log {
 				k.p.OnEvent(&k.s, k.ck, k.event(a), nil, k.out)
 				k.checkState()
 			}
-			k.assertAlerts(alert{"r1 s1", 0, minute})
+			k.assertAlerts(c.want)
 			k.assertOpen(3, c.open...)
 		})
 	}
