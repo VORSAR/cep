@@ -13,7 +13,7 @@ The SPEC is at revision 15 when the sprint starts. S4.1b's texts make it revisio
 
 ## 1. Scope
 
-The owner's answers of 2026-12-30 ([decisions](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design)) that shape this sprint: 6 (a lost output fails an `expect` block), 17 (what moved), 18 (the names), 19 (up to eight agents, as files allow), 21 (the counting tests go to S4.1c), 22 (what `UnfiredTimers` counts), 23 (one survey finding), 24 (the start), 25 (an agent for the survey findings, beside the jobs and on top of the points).
+The owner's answers of 2026-12-30 ([decisions](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design)) that shape this sprint: 6 (a lost output fails an `expect` block), 17 (what moved), 18 (the names), 19 (up to eight agents, as files allow), 21 (the counting tests go to S4.1c), 22 (what `UnfiredTimers` counts), 23 (one survey finding), 24 (the start), 25 (an agent for the survey findings, beside the jobs and on top of the points), 27 to 29 (what the break-it found).
 
 | Item of the plan check's §0 | What S4.1b builds | Before the reviews | Now | What changed |
 |---|---|---|---|---|
@@ -60,6 +60,8 @@ Each is on `main` directly, never on another branch. Every pattern rule stays re
 | **b13** | **sequences on** | 0.8 | b1 to b12 | 350, and two baselines |
 | **b14a** | live = replay with patterns, live `Stop`, the first alert through the public API | 1.0 | merges after b13 | 600 |
 | **b14b** | the generated logs compared, progress, order, table copy, evidence limits | 1.0 | merges after b13 | 500 |
+| **b16** | *from the break-it (27):* a record's arrival is the moment it is handed in; SPEC rev 17 | in the growth | merges after b3, before b13 | 250 |
+| **b17** | *from the break-it (29):* a rule nested more than 100 levels deep is refused; SPEC rev 18 | in the growth | merges after b16, before b13 | 200 |
 | **b15** | what is left of the break-it's findings; the close-out | in the growth | b14a, b14b | — |
 
 **What runs at the same time**
@@ -72,12 +74,13 @@ Each is on `main` directly, never on another branch. Every pattern rule stays re
 | 4 | b12 | 1 |
 | 5 | b13, b14a, b14b | 3 |
 | 6 | the blind break-it, two angles, on b13, b14a and b14b together | 2 |
+| 7 | b16, b17, and the documents a user reads (on b13's branch); then a blind review of b16 | 3 |
 
 **b13 and b14.** b14a and b14b are written on b13's branch. Their pull requests open on `main` when their branches start (ground rule 19a), marked "merge after b13". Until b13 is merged they show its commits too; then they are rebased. b13 does not merge before the tests of both pass on it and the break-it has read all three. The three then merge one after the other, on the same day.
 
 **The survey findings, beside the jobs** (25). One agent at a time takes small findings from [the list](s1-1c-13-findings.md#still-to-do-the-list-the-s4x-sprints-pick-from), four to six in a pull request, only in files that no job above touches. Its pull requests need nothing and hold up nothing. The first batch: G4-118, G4-121, G4-122, G4-216, G7-5 and G8-108.
 
-**What the break-it finds.** A blocker, or any wrong or missing alert, is fixed **before b13 merges**: in b13, in b14a or b14b, or in a pull request of its own under the refusal. b15 holds only the rest.
+**What the break-it finds.** A blocker, or any wrong or missing alert, is fixed **before b13 merges**: in b13, in b14a or b14b, or in a pull request of its own under the refusal. b15 holds only the rest. *(As it went, 2026-12-30: 230,000 random logs against an independent reading of the rules and 3,300 live runs against their replays gave no wrong and no missing alert of the matcher. Two faults of the engine around it did lose alerts: the arrival time after a stall, fixed in b16 (27), and one busy agent that slows all, a warning until S4.1d (28). An older crash of the parser is fixed in b17 (29). What the README and the comments said wrongly is corrected on b13's branch.)*
 
 **The file check.** Every file that two pull requests touch, with the reason they are never open at once:
 
