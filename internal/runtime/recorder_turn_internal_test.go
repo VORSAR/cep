@@ -41,7 +41,7 @@ func TestRecorderGetsATurnAtOneCPU(t *testing.T) {
 	for _, f := range feeds {
 		t.Run(f.name, func(t *testing.T) {
 			ctx := ceilingCtx(t)
-			r, err := New(Config{Shards: 1, Intake: 1, RecordQueue: queue, Now: func() int64 { return fixedStartMs }})
+			r, err := New(Config{Shards: 1, Intake: 1, RecordQueue: queue, Now: fixedNow})
 			if err != nil {
 				t.Fatal(err)
 			}

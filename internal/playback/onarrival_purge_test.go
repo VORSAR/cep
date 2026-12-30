@@ -23,7 +23,7 @@ func TestOnArrivalKeysPurgeAtDrainAndEnd(t *testing.T) {
 		{"recording stop", ldLog(
 			fmt.Sprintf(`{"recording":{"start":%q}}`, rfc3339Millis(ldT0)),
 			fmt.Sprintf(`{"stream":"S","attrs":{"k":"a","ts":%q},"arrival":%q}`, rfc3339Millis(ldT0), rfc3339Millis(ldT0)),
-			fmt.Sprintf(`{"stream":"T","attrs":{"k":"x","ts":%q},"arrival":%q}`, rfc3339Millis(ldT0+20*ldMin), rfc3339Millis(ldT0+ldSec)),
+			fmt.Sprintf(`{"stream":"T","attrs":{"k":"x","ts":%q},"arrival":%q}`, rfc3339Millis(ldT0+20*ldMin), rfc3339Millis(ldT0+20*ldMin)),
 			`{"stop":true}`)},
 	} {
 		d := newSilentDriver(t, p)

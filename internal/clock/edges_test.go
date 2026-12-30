@@ -74,7 +74,8 @@ func TestEdge_SaturatingArithmetic(t *testing.T) {
 			t.Fatalf("%s: virtual floor = %d, want math.MinInt64", c.name, got)
 		}
 	}
-	// A quiet floor at the top: lastTs MaxInt64 − 10 + elapsed MaxInt64 saturates at MaxInt64, the tick's own time.
+	// A quiet floor at the top: the event takes its stream's time to its arrival, 0, and 0 + elapsed MaxInt64 is the
+	// tick's own time. Its date plus the elapsed time would wrap.
 	reg := clock.NewStreamRegistry([]clock.StreamSpec{{Name: "S", IdleAfter: 1}}, 0)
 	reg.ObserveEvent(0, posInf-10, 0)
 	reg.ObserveTick(posInf, nil)
@@ -83,21 +84,21 @@ func TestEdge_SaturatingArithmetic(t *testing.T) {
 	}
 }
 
-// The quiet floor is limited to the tick's own time where its parts meet the int64 bounds too: the estimate saturates
-// before it is limited, and the limited estimate minus d saturates after.
+// The quiet floor is never past the tick's own time where its parts meet the int64 bounds too: an event dated near the
+// top takes its stream's time only to its arrival, so the estimate does not overflow, and the estimate minus d saturates.
 func TestStreamRegistryQuietFloorIsLimitedAtTheInt64Bounds(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name                          string
 		delay, ts, arrival, now, want int64
 	}{
-		// MaxInt64 − 10 + 997 saturates at MaxInt64; the tick is 3 below it.
+		// The arrival, MaxInt64 − 1000, plus 997 elapsed is the tick; the date plus 997 would wrap.
 		{"time and tick near the top", 0, posInf - 10, posInf - 1000, posInf - 3, posInf - 3},
 		{"time and tick near the top, with a delay", 1000, posInf - 10, posInf - 1000, posInf - 3, posInf - 1003},
-		// MaxInt64 − 10 + 1000 saturates; the tick is far below it.
+		// The arrival, 0, plus 1000 elapsed is the tick; the date plus 1000 would wrap.
 		{"time near the top, tick far below", 0, posInf - 10, 0, 1000, 1000},
 		{"time near the top, tick far below, with a delay", 3000, posInf - 10, 0, 1000, -2000},
-		// The estimate is the tick's own −10 (−15 + 10 = −5 is past it); −10 − MaxInt64 saturates at MinInt64.
+		// The arrival, −20, plus 10 elapsed is the tick, −10; −10 − MaxInt64 saturates at MinInt64.
 		{"delay MaxInt64", posInf, -15, -20, -10, negInf},
 	} {
 		reg := clock.NewStreamRegistry([]clock.StreamSpec{{Name: "S", Delay: c.delay, IdleAfter: 1}}, 0)

@@ -29,13 +29,15 @@ func hpPin(t *testing.T, what string, want float64, f func()) {
 }
 
 // newHotPathRouter is buildInPlaceRouter's world on shards shards with the bench world's rule: keyed by keyAttrs (TTL 60 s), emitting
-// nothing.
+// nothing. Its events arrive at fixedNow, so each of them moves its stream's clock.
 func newHotPathRouter(t *testing.T, shards int, keyAttrs []int, keyTypes []event.Type) *inPlaceRouter {
 	t.Helper()
-	return buildInPlaceRouter(t, 1, shards, func(app *App) {
+	w := buildInPlaceRouter(t, 1, shards, func(app *App) {
 		*app = hpApp(t, false, app.Sinks[0].Sink)
 		app.Rules[0].KeyAttrs, app.Rules[0].KeyTypes = [][]int{keyAttrs}, keyTypes
 	})
+	w.r.cfg.Now = fixedNow
+	return w
 }
 
 // hpPopAll empties the router's pending FIFO as route does once each send is taken: pop sets it to nil when empty.

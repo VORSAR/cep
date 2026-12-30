@@ -13,8 +13,8 @@ import (
 // StreamSpec describes one stream to the registry; its id is its index (SPEC §6.4's declaration order).
 type StreamSpec struct {
 	Name      string
-	Delay     int64 // d_s, ms: the watermark bound
-	IdleAfter int64 // ms; 0: the stream declares no idleness and never goes quiet
+	Delay     int64 // d_s, ms: the watermark bound; an event that arrives within it of its own time is never late
+	IdleAfter int64 // ms without the stream's time moving forward; 0: it declares no idleness and never goes quiet
 	Derived   bool  // a rule's output: punctuations only (v0.1 routes none)
 }
 
@@ -49,9 +49,9 @@ func saturatingAdd(a, b int64) int64 {
 
 type stream struct {
 	spec    StreamSpec
-	maxTs   int64 // the largest event time admitted
-	adm     int64 // admission watermark: maxTs − d
-	lastTs  int64 // maxTs, or the deployment's start before any event
+	maxTs   int64 // the largest event time admitted, dated ahead of its arrival or not; only the drain uses it
+	adm     int64 // admission watermark: lastTs − d; −∞ before any event
+	lastTs  int64 // the stream's time: the largest min(event time, arrival) admitted (the start before any event)
 	movedAt int64 // the intake stamp of the event that last moved lastTs forward (the start before any event)
 	floor   int64 // live: the quiet floor
 	vfloor  int64 // playback: the virtual floor
@@ -94,28 +94,36 @@ func (r *StreamRegistry) raise(sid int) WMAdvance {
 	return WMAdvance{StreamID: sid, Contribution: c, Moved: true}
 }
 
-// ObserveEvent judges an event's stream lateness and moves its stream's watermark; arrival is its intake stamp.
-// Only an admitted event newer than every one before it moves anything. A stream-late event (ts < the admission
-// watermark before it, strictly) and one that repeats or trails the largest event time leave the stream as it was, its
-// quiet period included: a source stuck on one timestamp, or replaying old records, still goes quiet.
+// ObserveEvent judges an event's stream lateness and moves its stream's time and watermark; arrival is its intake
+// stamp. An event reaches its own time and at most its arrival, so one dated ahead takes the stream no further than an
+// event on time would: an event that arrives within d of its own time is never late, whatever date another carries.
+// Only an admitted event that reaches further than every one before it moves anything; a stream's first always does. A
+// stream-late event (ts < the admission watermark before it, strictly) and one that reaches no further leave the stream
+// as it was, its quiet period included: a source stuck on one timestamp, or replaying old records, still goes quiet.
+// What is compared is how far each event reaches and not its date: by date, every correct event after one dated ahead
+// would count as moving nothing, and the stream would go quiet although its source is sending.
 func (r *StreamRegistry) ObserveEvent(sid int, ts, arrival int64) (streamLate bool, advance WMAdvance) {
 	s := &r.streams[sid]
 	if ts < s.adm {
 		return true, WMAdvance{}
 	}
-	if ts <= s.maxTs {
+	first := s.maxTs == math.MinInt64
+	s.maxTs = max(s.maxTs, ts)
+	reached := min(ts, arrival)
+	if !first && reached <= s.lastTs {
 		return false, WMAdvance{}
 	}
-	s.maxTs, s.lastTs, s.movedAt = ts, ts, arrival
-	s.adm = saturatingSub(ts, s.spec.Delay)
+	s.lastTs, s.movedAt = reached, arrival
+	s.adm = saturatingSub(reached, s.spec.Delay)
 	return false, r.raise(sid)
 }
 
 // ObserveTick moves every quiet stream's floor (live) to an estimate of its source's time, minus its bound. The
-// estimate is the stream's own last event time plus the wall time since the event that reached that time arrived, and
-// never more than now: a source behind real time keeps its lag, so its next events are not late, and one ahead of real
-// time keeps no lead, so one event dated ahead of its arrival cannot run the floor past the events that follow it on
-// time. A stream is quiet once nothing has moved its time forward for IdleAfter, whatever else has arrived.
+// estimate is the stream's own time plus the wall time since the event that reached it arrived: a source behind real
+// time keeps its lag, so its next events are not late. A stream's time is never past the arrival that reached it, so
+// the estimate is never past now: a source ahead of real time keeps no lead, and its floor does not pass the events
+// that follow on time. A stream is quiet once nothing has moved its time forward for IdleAfter, whatever else has
+// arrived.
 func (r *StreamRegistry) ObserveTick(now int64, buf []WMAdvance) []WMAdvance {
 	for sid := range r.streams {
 		s := &r.streams[sid]
@@ -126,7 +134,7 @@ func (r *StreamRegistry) ObserveTick(now int64, buf []WMAdvance) []WMAdvance {
 		if elapsed < s.spec.IdleAfter {
 			continue
 		}
-		estimate := min(now, saturatingAdd(s.lastTs, elapsed))
+		estimate := s.lastTs + elapsed // at most now, so it cannot overflow
 		s.floor = max(s.floor, saturatingSub(estimate, s.spec.Delay))
 		if a := r.raise(sid); a.Moved {
 			buf = append(buf, a)
@@ -171,13 +179,14 @@ func (r *StreamRegistry) EndOfInput(buf []WMAdvance) []WMAdvance {
 // Contribution is a stream's current contribution.
 func (r *StreamRegistry) Contribution(sid int) int64 { return r.streams[sid].contrib }
 
-// Admission is a stream's admission watermark: max(own admitted event times) − d, moved by nothing else (SEMANTICS
-// §2.1). An on-arrival rule's keys expire on it.
+// Admission is a stream's admission watermark: the largest min(event time, arrival) of its own admitted events, less d,
+// moved by nothing else (SEMANTICS §2.1). An on-arrival rule's keys expire on it.
 func (r *StreamRegistry) Admission(sid int) int64 { return r.streams[sid].adm }
 
 // Drain raises every stream's contribution to one past the largest event time admitted on any of the app's streams
 // (ADR-0012 §3's Stop: the largest admitted instant is complete once the sources are stopped, and the clock one past
-// it finalizes it; any deadline after it stays unfired). Nothing admitted: no advance.
+// it finalizes it; any deadline after it stays unfired). An event dated ahead of its arrival counts with its own date,
+// so its rules are given it before the app stops. Nothing admitted: no advance.
 func (r *StreamRegistry) Drain(buf []WMAdvance) []WMAdvance {
 	m := int64(math.MinInt64)
 	for i := range r.streams {
@@ -198,9 +207,9 @@ func (r *StreamRegistry) Drain(buf []WMAdvance) []WMAdvance {
 
 // StreamState is one stream's registry state, as Walk yields it (ADR-0006 §2(b)).
 type StreamState struct {
-	MaxTs        int64 // the largest admitted event time
-	Admission    int64 // the admission watermark
-	LastTs       int64 // the largest admitted event time (the deployment's start before any)
+	MaxTs        int64 // the largest admitted event time, dated ahead of its arrival or not
+	Admission    int64 // the admission watermark: LastTs less the stream's bound (−∞ before any event)
+	LastTs       int64 // the stream's time: the largest min(event time, arrival) admitted (the start before any event)
 	LastArrival  int64 // the intake stamp of the event that last moved LastTs forward, not of every arrival
 	Floor        int64 // live: the quiet floor
 	VirtualFloor int64 // playback: the virtual floor

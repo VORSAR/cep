@@ -237,7 +237,7 @@ func TestRecorderReplayGivesTheLiveRun(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "recorder.cep", keyedRecorderProgram)
 	w := &memoryRecording{}
-	live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
+	live := startLive(t, p, 1, newSteppingClock(pastEveryDate, ldSec).now, playback.NewRecorder(w, p))
 	sendMixedFaults(t, live)
 	res := live.finish()
 	log := w.text()
@@ -271,12 +271,12 @@ func TestRecorderReplayGivesTheLiveRun(t *testing.T) {
 func TestRecorderFailureLeavesDetectionRunning(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "recorder.cep", keyedRecorderProgram)
-	plain := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, nil)
+	plain := startLive(t, p, 1, newSteppingClock(pastEveryDate, ldSec).now, nil)
 	sendMixedFaults(t, plain)
 	want := plain.finish()
 	for _, n := range []int{1, 2, 3, 9} {
 		w := &memoryRecording{failAt: n}
-		live := startLive(t, p, 1, newSteppingClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
+		live := startLive(t, p, 1, newSteppingClock(pastEveryDate, ldSec).now, playback.NewRecorder(w, p))
 		sendMixedFaults(t, live)
 		res := live.finish()
 		for _, name := range []string{"OK", "OA"} {
@@ -406,7 +406,7 @@ func TestAFailedRecorderIsNeverCalledAgain(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "recorder.cep", keyedRecorderProgram)
 	f := &recorderSpy{failAt: 3}
-	failingRun := startLive(t, p, 2, newSteppingClock(ldT0, ldSec).now, f)
+	failingRun := startLive(t, p, 2, newSteppingClock(pastEveryDate, ldSec).now, f)
 	for i := range 6 {
 		failingRun.payload(0, keyedPayload(int64(i)*2*ldMin, "a", 4, 2, ""))
 	}

@@ -26,8 +26,8 @@ import (
 // App 1: stream "q" (Delay 0, IdleAfter 5 s; schema [k string]), derived "out1" ([what string]); rule Q keyed by k,
 // TTL 1 h; on a release it schedules Completion at ts + 1 s and on a fire emits "tm@<s>"; sink 1 records, and the
 // test can hold it.
-// Config.Now reads a value the test sets: T0 until step 3, then T0 + 100 s, the same as the Tick's argument, so the
-// tick's time is T0 + 100 s whether the router takes it from the argument or from Now.
+// Config.Now reads a value the test sets: T0 + 20 s, the last date step 1 sends, until step 3, then T0 + 100 s, the same
+// as the Tick's argument, so the tick's time is T0 + 100 s whether the router takes it from the argument or from Now.
 //
 //  1. App 0: a@10 s, a@12 s, a@20 s. Clock 12 s releases ev@10 (timer 18 s); clock 20 s releases ev@12 (timer 20 s),
 //     fires tm@18. Drain: Ingest.Drain → 20.001 s: releases ev@20 (timer 28 s; an event precedes a timer at one
@@ -35,8 +35,8 @@ import (
 //     20 s, is not counted: Pending excepts TTL timers); sink 0 holds exactly [ev@10, ev@12, tm@18, ev@20, tm@20] the
 //     moment Drain returns.
 //  2. After the drain, for app 0: Send, TableWrite → ErrDrained.
-//  3. Ticks still reach app 1 and never the drained app 0: b@0 s on "q" (arrival T0). Arm sink 1's hold;
-//     Tick(T0 + 100 s): q has been quiet 100 s ≥ 5 s, so its floor = 0 + 100 s − 0 → releases b@0 (timer 1 s),
+//  3. Ticks still reach app 1 and never the drained app 0: b@0 s on "q" (arrival T0 + 20 s). Arm sink 1's
+//     hold; Tick(T0 + 100 s): q has been quiet 80 s ≥ 5 s, so its floor = 0 + 80 s − 0 → releases b@0 (timer 1 s),
 //     fires tm@1 → sink 1's held call (the positive witness the tick ran). Tick returns nil (app 1 is live). App 0
 //     had its chance at that tick and fired nothing: sink 0 still holds exactly the five outputs (no tm@28).
 //  4. With sink 1 held, Drain(app 1) under a context whose deadline has passed returns an error that is
@@ -86,7 +86,7 @@ func TestDrainBarrier(t *testing.T) {
 		}}},
 	}
 	var now atomic.Int64
-	now.Store(rtT0)
+	now.Store(rtAt(20))
 	r := rtStart(t, runtime.Config{Shards: 2, Now: now.Load}, app0, app1)
 	t.Cleanup(hold1.free)
 
@@ -114,7 +114,7 @@ func TestDrainBarrier(t *testing.T) {
 	// 3.
 	rtSend(t, ctx, r, 1, rtEv(0, rtAt(0), rtStr("b")))
 	// Send returns once queued; the router stamps the arrival when it takes the event. A Stats call is an intake barrier:
-	// once it returns, b has been stamped at T0, so moving the clock now cannot restamp it (moving the clock first
+	// once it returns, b has been stamped at T0 + 20 s, so moving the clock now cannot restamp it (moving the clock first
 	// would make b look freshly active at the tick).
 	if _, err := r.Stats(ctx); err != nil {
 		t.Fatalf("Stats (an intake barrier): %v", err)

@@ -64,6 +64,11 @@ func newSteppingClock(start, step int64) *steppingClock {
 	return &steppingClock{next: start, step: step}
 }
 
+// pastEveryDate is where a live run's steppingClock starts when its events are dated minutes after ldT0: an hour past
+// ldT0, later than all of them. Each event then arrives after its own date and takes its stream's time to that date; on
+// a clock behind the dates, that time would lag the events, so fewer of them would be late and keys would expire later.
+var pastEveryDate = ldT0 + 60*ldMin
+
 func (c *steppingClock) now() int64 {
 	c.mu.Lock()
 	defer c.mu.Unlock()

@@ -13,8 +13,6 @@ import (
 
 type streamModel struct {
 	spec                        clock.StreamSpec
-	hasMax                      bool
-	maxTs                       int64
 	admitted                    []admittedEvent // in arrival order, behind the deployment's start
 	floor, vfloor, punct, drain int64
 	ended                       bool
@@ -22,34 +20,52 @@ type streamModel struct {
 
 type admittedEvent struct{ ts, arrival int64 }
 
-// newest is the event the quiet floor runs from: the first to arrive of those with the largest event time, for no
-// event after it moved the stream's time forward; before any event, the deployment's start for both of its times.
+// reached is how far the event takes its stream's time: to its own time, and at most to its arrival.
+func (e admittedEvent) reached() int64 { return min(e.ts, e.arrival) }
+
+// newest is the event the quiet floor runs from: the first to arrive of those that took the stream's time furthest, for
+// no event after it moved that time forward; before any event, the deployment's start for both of its times.
 func (m *streamModel) newest() admittedEvent {
 	events := m.admitted
 	if len(events) > 1 {
 		events = events[1:]
 	}
-	return slices.MaxFunc(events, func(a, b admittedEvent) int { return cmp.Compare(a.ts, b.ts) })
+	return slices.MaxFunc(events, func(a, b admittedEvent) int { return cmp.Compare(a.reached(), b.reached()) })
+}
+
+// admission is the largest time an admitted event took the stream to, less its bound; −∞ before any event.
+func (m *streamModel) admission() int64 {
+	if len(m.admitted) == 1 {
+		return negInf
+	}
+	return m.newest().reached() - m.spec.Delay
+}
+
+// latestDate is the largest event time admitted, whatever its arrival; −∞ before any event.
+func (m *streamModel) latestDate() int64 {
+	latest := negInf
+	for _, e := range m.admitted[1:] {
+		latest = max(latest, e.ts)
+	}
+	return latest
 }
 
 func (m *streamModel) contrib() int64 {
 	if m.ended {
 		return posInf
 	}
-	c := max(m.floor, m.vfloor, m.punct, m.drain)
-	if m.hasMax {
-		c = max(c, m.maxTs-m.spec.Delay)
-	}
-	return c
+	return max(m.admission(), m.floor, m.vfloor, m.punct, m.drain)
 }
 
 // TestStreamRegistryMatchesItsReferenceModel: random events (out of order, stream-late), ticks, virtual time,
 // punctuations and drains over random specs; after every operation each contribution equals the model's formulas
-// (admission; quiet floor from the largest event time at wall speed since that time was first reached, never past the
-// tick's own time minus d; virtual floor, punctuation, drain level), never falls, Moved is set exactly when it rose,
-// buffers are appended to and not reset; the rule clock is the clamped min. Some events are dated ahead of their arrival.
+// (admission from the largest min(event time, arrival); quiet floor from that time at wall speed since it was first
+// reached; virtual floor, punctuation, drain level from the largest event time), never falls, Moved is set exactly when
+// it rose, buffers are appended to and not reset; the rule clock is the clamped min. Some events are dated ahead of
+// their arrival.
 func TestStreamRegistryMatchesItsReferenceModel(t *testing.T) {
-	limited := 0 // ticks that raised the contribution of a quiet stream whose time is ahead of its arrival
+	limited := 0 // ticks that raised the contribution of a quiet stream whose newest event is dated ahead of its arrival
+	spared := 0  // events admitted although they are further than d behind the largest event time
 	for seed := uint64(1); seed <= 2000; seed++ {
 		r := &xorshift{s: seed * 0x2545F4914F6CDD1D}
 		n := 1 + r.intn(3)
@@ -130,12 +146,11 @@ func TestStreamRegistryMatchesItsReferenceModel(t *testing.T) {
 				ts := wall + int64(r.intn(9)) - 6
 				trace = append(trace, fmt.Sprintf("ev(s%d,t%d,a%d)", sid, ts, wall))
 				late, adv := reg.ObserveEvent(sid, ts, wall)
-				wantLate := m.hasMax && ts < m.maxTs-m.spec.Delay
+				wantLate := ts < m.admission()
 				if !wantLate {
-					if !m.hasMax || ts > m.maxTs {
-						m.maxTs = ts
+					if len(m.admitted) > 1 && ts < m.latestDate()-m.spec.Delay {
+						spared++
 					}
-					m.hasMax = true
 					m.admitted = append(m.admitted, admittedEvent{ts, wall})
 				}
 				if late != wantLate {
@@ -152,7 +167,7 @@ func TestStreamRegistryMatchesItsReferenceModel(t *testing.T) {
 					last := m.newest()
 					if !m.spec.Derived && m.spec.IdleAfter > 0 && wall-last.arrival >= m.spec.IdleAfter {
 						// a source behind real time keeps its lag; one ahead of it has no lag, and no lead either
-						lag := max(0, last.arrival-last.ts)
+						lag := last.arrival - last.reached()
 						m.floor = max(m.floor, wall-lag-m.spec.Delay)
 						if last.ts > last.arrival && m.floor > prev[sid] {
 							limited++
@@ -187,15 +202,13 @@ func TestStreamRegistryMatchesItsReferenceModel(t *testing.T) {
 				check(advs)
 			default:
 				trace = append(trace, "drain")
-				to, seen := negInf, false
+				latest := negInf
 				for _, m := range ms {
-					if m.hasMax {
-						to, seen = max(to, m.maxTs+1), true
-					}
+					latest = max(latest, m.latestDate())
 				}
-				if seen {
+				if latest != negInf {
 					for _, m := range ms {
-						m.drain = max(m.drain, to)
+						m.drain = max(m.drain, latest+1)
 					}
 				}
 				check(reg.Drain(nil))
@@ -216,5 +229,8 @@ func TestStreamRegistryMatchesItsReferenceModel(t *testing.T) {
 	}
 	if limited == 0 {
 		t.Fatal("no tick raised a quiet stream whose newest record is dated ahead of its arrival")
+	}
+	if spared == 0 {
+		t.Fatal("no event was admitted further than d behind the largest event time")
 	}
 }

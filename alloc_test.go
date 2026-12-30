@@ -52,7 +52,7 @@ func TestSendRowAllocationsAboveSend(t *testing.T) {
 		Rules: []runtime.Rule{{Name: "N", Inputs: []int{0}, KeyTypes: []event.Type{event.TString},
 			NewBody: func(runtime.Emit) partition.Body { return alBody{} }}},
 	}
-	rt, err := runtime.Start(runtime.Config{Shards: 1, Now: func() int64 { return fcT0 }}, []runtime.App{app})
+	rt, err := runtime.Start(runtime.Config{Shards: 1, Now: func() int64 { return fcNow().UnixMilli() }}, []runtime.App{app})
 	if err != nil {
 		t.Fatalf("runtime.Start: %v", err)
 	}
@@ -109,7 +109,7 @@ func TestSendRowAllocationsAboveSend(t *testing.T) {
 	// packages and driven by runtime.Send with a shared values slice gives the engine's per-event figure for exactly
 	// this app; SendRow on the facade's deployment of it is that plus the facade's allocations (at most three).
 	p := fcPlan(t, fcFwdSrc)
-	same, err := runtime.Start(runtime.Config{Shards: 1, Now: func() int64 { return fcT0 }}, []runtime.App{runtime.FromPlan(p, nil, nil)})
+	same, err := runtime.Start(runtime.Config{Shards: 1, Now: func() int64 { return fcNow().UnixMilli() }}, []runtime.App{runtime.FromPlan(p, nil, nil)})
 	if err != nil {
 		t.Fatalf("runtime.Start: %v", err)
 	}

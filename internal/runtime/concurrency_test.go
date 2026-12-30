@@ -49,8 +49,10 @@ func TestOnArrivalRulesCountNoFaultUnderConcurrentSendsTableWritesTicksAndStats(
 	p := buildProgram(t, "race.cep", concurrentRulesProgram)
 	var outs atomic.Int64
 	sink := func(event.Event) error { outs.Add(1); return nil }
+	const per = 2000
+	start := rtT0 + per*100 // past every date sent below, so that each event reaches its own date
 	var clk atomic.Int64
-	clk.Store(rtT0)
+	clk.Store(start)
 	r, err := runtime.Start(runtime.Config{Shards: 7, Now: func() int64 { return clk.Add(1) }},
 		[]runtime.App{runtime.FromPlan(p, nil, []runtime.SinkBinding{{Stream: 1, Sink: sink}, {Stream: 2, Sink: sink}})})
 	if err != nil {
@@ -64,7 +66,6 @@ func TestOnArrivalRulesCountNoFaultUnderConcurrentSendsTableWritesTicksAndStats(
 		}
 	}()
 	var wg sync.WaitGroup
-	const per = 2000
 	for g := range 4 {
 		wg.Go(func() {
 			for i := range per {
@@ -84,7 +85,7 @@ func TestOnArrivalRulesCountNoFaultUnderConcurrentSendsTableWritesTicksAndStats(
 				t.Errorf("TableWrite: %v", err)
 				return
 			}
-			if err := r.Tick(ctx, rtT0+int64(i)*1000); err != nil {
+			if err := r.Tick(ctx, start+int64(i)*1000); err != nil {
 				t.Errorf("Tick: %v", err)
 				return
 			}

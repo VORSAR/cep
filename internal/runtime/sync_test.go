@@ -139,13 +139,13 @@ func TestSyncMatchesLiveOneShard(t *testing.T) {
 	t.Parallel()
 	in := []syncIn{
 		{rtEv(0, rtAt(0), rtStr("a")), rtAt(0)},
-		{rtEv(0, rtAt(5), rtStr("b")), rtAt(1)},
-		{rtEv(0, rtAt(2), rtStr("a")), rtAt(2)},
-		{rtEv(0, rtAt(30), rtStr("b")), rtAt(3)},
-		{rtEv(0, rtAt(1), rtStr("a")), rtAt(4)}, // stream-late: 1 s < 30 s − 10 s
-		{rtEv(0, rtAt(25), rtStr("a")), rtAt(5)},
-		{rtEv(0, rtAt(100), rtStr("c")), rtAt(6)}, // the clock to 90 s: purges a and b
-		{rtEv(0, rtAt(101), rtStr("a")), rtAt(7)},
+		{rtEv(0, rtAt(5), rtStr("b")), rtAt(5)},
+		{rtEv(0, rtAt(2), rtStr("a")), rtAt(6)},
+		{rtEv(0, rtAt(30), rtStr("b")), rtAt(30)},
+		{rtEv(0, rtAt(1), rtStr("a")), rtAt(31)}, // stream-late: 1 s < 30 s − 10 s
+		{rtEv(0, rtAt(25), rtStr("a")), rtAt(32)},
+		{rtEv(0, rtAt(100), rtStr("c")), rtAt(100)}, // the clock to 90 s: purges a and b
+		{rtEv(0, rtAt(101), rtStr("a")), rtAt(101)},
 	}
 	// Live.
 	var mu sync.Mutex
@@ -305,21 +305,23 @@ func TestSyncWalksBeforeOffers(t *testing.T) {
 }
 
 // TestSyncClampsTheStamp: a direct Sync caller's arrival stamps are made monotone, as the router's are: an event
-// stamped before the last arrival is taken at the last arrival.
+// stamped before the last arrival is taken at the last arrival. b is dated 10 s and stamped 5 s, behind a's arrival
+// at 10 s: taken there it moves the stream's time from a's 9 s to 10 s, where at its own stamp it would move nothing.
 func TestSyncClampsTheStamp(t *testing.T) {
 	t.Parallel()
 	app := syncApp(t, 0, 60*rtSec, newRTLog(), newRTLog())
 	s := syncNew(t, app, rtAt(0), false, func(event.Event) {})
-	syncEvent(s, rtEv(0, rtAt(10), rtStr("a")), rtAt(10))
-	syncEvent(s, rtEv(0, rtAt(11), rtStr("b")), rtAt(5)) // an earlier stamp
-	var last int64
+	syncEvent(s, rtEv(0, rtAt(9), rtStr("a")), rtAt(10))
+	syncEvent(s, rtEv(0, rtAt(10), rtStr("b")), rtAt(5)) // an earlier stamp
+	var last, reached int64
 	s.Registry().Walk(func(_, key string, state any) {
 		if key == "S" {
-			last = state.(clock.StreamState).LastArrival
+			last, reached = state.(clock.StreamState).LastArrival, state.(clock.StreamState).LastTs
 		}
 	})
-	if last != rtAt(10) {
-		t.Errorf("S's newest event is stamped %d, want %d (the earlier stamp raised to the last)", last, rtAt(10))
+	if last != rtAt(10) || reached != rtAt(10) {
+		t.Errorf("S's newest event is stamped %d and takes S to %d, want %d for both (the earlier stamp raised to the last)",
+			last, reached, rtAt(10))
 	}
 }
 
@@ -412,7 +414,7 @@ func TestReplayRuleStatsMatchLiveAtAnyShardCountExceptOutboxHigh(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, e := range evs {
-		s.Event(&e, rtT0, event.Decoded{})
+		s.Event(&e, e.Ts, event.Decoded{})
 	}
 	s.Drain()
 	replay := s.Stats().Rules[0][0]

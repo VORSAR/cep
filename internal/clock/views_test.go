@@ -297,9 +297,9 @@ func TestStreamRegistryWalk(t *testing.T) {
 func TestStreamRegistryDrain(t *testing.T) {
 	t.Parallel()
 	reg := clock.NewStreamRegistry([]clock.StreamSpec{{Name: "A", Delay: 60_000}, {Name: "B"}, {Name: "C"}}, 0)
-	reg.ObserveEvent(0, 600_000, 0)
-	reg.ObserveEvent(1, 540_000, 0)
-	if late, _ := reg.ObserveEvent(1, 480_000, 0); !late {
+	reg.ObserveEvent(0, 600_000, 600_000)
+	reg.ObserveEvent(1, 540_000, 600_000)
+	if late, _ := reg.ObserveEvent(1, 480_000, 600_000); !late {
 		t.Fatal("B's 8:00 after its 9:00: want stream-late")
 	}
 	if a, b := reg.Contribution(0), reg.Contribution(1); a != 540_000 || b != 540_000 {
@@ -325,6 +325,38 @@ func TestStreamRegistryDrain(t *testing.T) {
 	}
 }
 
+// Drain passes the date of an event dated ahead of its arrival, though the event took its stream's time only to that
+// arrival, or no further at all. Stream A (d 1 min): 21:00 arriving at 1:00 takes it to 1:00, 4:00 arriving at 4:00 to
+// 4:00, and 30:00 arriving at 4:00 too moves nothing. The largest event time admitted is then 30:00.
+func TestStreamRegistryDrainPassesAnEventDatedAhead(t *testing.T) {
+	t.Parallel()
+	reg := clock.NewStreamRegistry([]clock.StreamSpec{{Name: "A", Delay: 1 * minute}, {Name: "B"}}, 0)
+	for _, s := range []struct{ ts, arrival, reached, largest int64 }{
+		{21 * minute, 1 * minute, 1 * minute, 21 * minute},
+		{4 * minute, 4 * minute, 4 * minute, 21 * minute},
+		{30 * minute, 4 * minute, 4 * minute, 30 * minute},
+	} {
+		if late, _ := reg.ObserveEvent(0, s.ts, s.arrival); late {
+			t.Fatalf("dated %d, arriving at %d: stream-late, want admitted", s.ts, s.arrival)
+		}
+		var got []clock.StreamState
+		reg.Walk(func(_, _ string, state any) { got = append(got, state.(clock.StreamState)) })
+		want := clock.StreamState{
+			MaxTs: s.largest, Admission: s.reached - 1*minute, LastTs: s.reached, LastArrival: s.reached, Floor: negInf,
+			VirtualFloor: negInf, Punctuation: negInf, Drain: negInf, Contribution: s.reached - 1*minute,
+		}
+		if got[0] != want {
+			t.Fatalf("dated %d, arriving at %d: %+v, want %+v", s.ts, s.arrival, got[0], want)
+		}
+	}
+	want := []clock.WMAdvance{
+		{StreamID: 0, Contribution: 30*minute + 1, Moved: true}, {StreamID: 1, Contribution: 30*minute + 1, Moved: true},
+	}
+	if got := reg.Drain(nil); !slices.Equal(got, want) {
+		t.Errorf("Drain %+v, want %+v", got, want)
+	}
+}
+
 // Drain with nothing admitted: no advance, and every contribution stays −∞. A contribution already above the target
 // is not lowered: A admits 100 (d 1 min → contribution −59,900); the virtual clock at 1,000 raises B (d 0) to 1,000
 // and A to max(−59,900, 1,000 − 60,000) = −59,000. Drain's target is 101: A rises to 101; B stays at 1,000.
@@ -338,7 +370,7 @@ func TestStreamRegistryDrainNothingAdmittedAndNeverLowers(t *testing.T) {
 		t.Errorf("contributions %d, %d after an empty Drain, want −∞", a, b)
 	}
 	reg := clock.NewStreamRegistry([]clock.StreamSpec{{Name: "A", Delay: 60_000}, {Name: "B"}}, 0)
-	reg.ObserveEvent(0, 100, 0)
+	reg.ObserveEvent(0, 100, 100)
 	reg.ObserveVirtual(1_000, nil)
 	if a, b := reg.Contribution(0), reg.Contribution(1); a != -59_000 || b != 1_000 {
 		t.Fatalf("before Drain: A %d, B %d; want −59000, 1000", a, b)

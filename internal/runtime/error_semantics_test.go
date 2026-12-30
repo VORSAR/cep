@@ -135,7 +135,8 @@ func TestEachErrorClassMovesOnlyItsOwnCounters(t *testing.T) {
 			t.Parallel()
 			p := buildProgram(t, "errors.cep", errorClassesProgram)
 			s := streamIndex(t, p, "S")
-			live := startCounting(t, p, 2, newSteppingClock(rtT0, rtSec).now, outputValues)
+			// from 10:10, the last date a row sends, so that the stream-late row's first event reaches its own date
+			live := startCounting(t, p, 2, newSteppingClock(rtT0+10*rtMin, rtSec).now, outputValues)
 			for _, js := range row.payloads {
 				live.payload(s, js)
 			}

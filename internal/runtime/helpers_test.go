@@ -41,8 +41,10 @@ var rtT0 = time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC).UnixMilli()
 // rtAt is rtT0 + s seconds.
 func rtAt(s float64) int64 { return rtT0 + int64(s*1000) }
 
-// rtNow is the injected wall clock: a fixed instant, so arrival stamps never depend on the machine.
-func rtNow() int64 { return rtT0 }
+// rtNow is the injected wall clock: a fixed instant, so arrival stamps never depend on the machine. It stands a day after
+// rtT0, past every date the tests send: an event moves its stream's clock to its own date, but never past its arrival, so
+// at a clock behind those dates no event would release the ones before it, and all would wait for the drain.
+func rtNow() int64 { return rtAt(24 * 3600) }
 
 // rtCeilingDur breaks a hang only; it is generous for -race under a CPU hog.
 const rtCeilingDur = 60 * time.Second

@@ -126,7 +126,7 @@ func dgNoNilSlot(t *testing.T, r *Runtime, step string) {
 func TestNoLifecycleStepStoresANilSlot(t *testing.T) {
 	t.Parallel()
 	ctx := ceilingCtx(t)
-	r, err := New(Config{Shards: 2, Mailbox: 4, Intake: 4, SinkQueue: 4, Now: func() int64 { return fixedStartMs }})
+	r, err := New(Config{Shards: 2, Mailbox: 4, Intake: 4, SinkQueue: 4, Now: fixedNow})
 	if err != nil {
 		t.Fatal(err)
 	}

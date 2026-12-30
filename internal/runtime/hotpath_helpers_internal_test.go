@@ -89,7 +89,7 @@ func hpStart(b *testing.B, shards int, recorded, emitting bool) *hpWorld {
 	if recorded {
 		app.Recorder = acceptingRecorder{}
 	}
-	r, err := Start(Config{Shards: shards, Now: func() int64 { return fixedStartMs }}, []App{app})
+	r, err := Start(Config{Shards: shards, Now: fixedNow}, []App{app})
 	if err != nil {
 		b.Fatal(err)
 	}

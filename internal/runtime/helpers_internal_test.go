@@ -108,7 +108,7 @@ func (w *gatedRecorder) written() (lines, flushedAt int) {
 func overflowedRecording(t *testing.T, ctx context.Context) (*gatedRecorder, *Runtime, AppID) {
 	t.Helper()
 	w := newGatedRecorder()
-	r, err := New(Config{Shards: 1, RecordQueue: 64, Now: func() int64 { return fixedStartMs }})
+	r, err := New(Config{Shards: 1, RecordQueue: 64, Now: fixedNow})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,6 +270,11 @@ func passThroughApp(t testing.TB, sink Sink) App {
 	}
 }
 
+// fixedNow is the wall clock of the tests that send events dated from fixedStartMs on: a fixed instant a day later, past
+// every date they send. An event moves its stream's clock to its own date, but never past its arrival, so at a clock
+// behind those dates no event would move anything.
+func fixedNow() int64 { return fixedStartMs + 24*3_600_000 }
+
 func sourceEvent(i int) event.Event {
 	ts := fixedStartMs + int64(i)
 	return event.Event{StreamID: 0, Ts: ts, Values: []event.Value{{Kind: event.TString, Str: "k"}, {Kind: event.TTimestamp, T: ts}}}
@@ -278,7 +283,7 @@ func sourceEvent(i int) event.Event {
 // oneSlotRuntime is a one-shard runtime with one-slot queues and a fixed clock; the test closes it itself.
 func oneSlotRuntime(t testing.TB) *Runtime {
 	t.Helper()
-	r, err := New(Config{Shards: 1, Mailbox: 1, Intake: 1, SinkQueue: 1, Now: func() int64 { return fixedStartMs }})
+	r, err := New(Config{Shards: 1, Mailbox: 1, Intake: 1, SinkQueue: 1, Now: fixedNow})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -421,7 +426,7 @@ func (h *heldFlushRecorder) counts() (records, stops, flushes int) {
 // clock; closeOrFail closes it in the test's cleanup.
 func oneShardRuntime(t *testing.T) *Runtime {
 	t.Helper()
-	r, err := New(Config{Shards: 1, SinkQueue: 4, Now: func() int64 { return fixedStartMs }})
+	r, err := New(Config{Shards: 1, SinkQueue: 4, Now: fixedNow})
 	if err != nil {
 		t.Fatal(err)
 	}
