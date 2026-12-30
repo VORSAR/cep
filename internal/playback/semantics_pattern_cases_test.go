@@ -104,7 +104,9 @@ func patternCountersOf(rs runtime.RuleStats) patternCounters {
 // name, in the form the language gives an event's text; the log's line and the evidence are both made from it, so
 // no expected byte comes from the engine's writer.
 type patternRecord struct {
-	id, stream, attrs string
+	id     string // the row's name for it, whether or not an attribute holds it too
+	stream string
+	attrs  string
 }
 
 func (r patternRecord) line() string {
@@ -114,6 +116,27 @@ func (r patternRecord) line() string {
 // captured is the record's entry in a chain, taken by the step named step.
 func (r patternRecord) captured(step string) string {
 	return `{"attrs":{` + r.attrs + `},"step":"` + step + `","stream":"` + r.stream + `"}`
+}
+
+// patternLog is the records as a log, in the order they arrive.
+func patternLog(records []patternRecord) string {
+	lines := make([]string, len(records))
+	for i, r := range records {
+		lines[i] = r.line()
+	}
+	return ldLog(lines...)
+}
+
+// patternRecordOf is the record named id.
+func patternRecordOf(t testing.TB, records []patternRecord, id string) patternRecord {
+	t.Helper()
+	for _, r := range records {
+		if r.id == id {
+			return r
+		}
+	}
+	t.Fatalf("no event %s in the log", id)
+	return patternRecord{}
 }
 
 // patternEvidence is a chain's text: its entries, in step order.

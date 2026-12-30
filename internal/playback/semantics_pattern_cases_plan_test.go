@@ -5,7 +5,8 @@ package playback_test
 //
 // The numbers of a row follow from a few rules:
 //   - an instant is settled once the clock is past it, and the clock is two minutes behind the newest event, so what a
-//     log completes in its last two minutes comes out with its end: OutboxHigh is the alerts of one step of the log;
+//     log completes in its last two minutes comes out with its end. OutboxHigh is the most alerts that one line of the
+//     log, or its end, brings out;
 //   - every life of a key ends in a purge, at the end of the log at the latest: Purged is the lives of all keys;
 //   - MatchesHigh is counted when a match starts, the new one included;
 //   - MatchesSkipped is what an accepted match takes with it, never a match that ran out of time.
@@ -74,7 +75,7 @@ func foundIn(t testing.TB, log []patternRecord, alerts []caught) []patternAlert 
 		ids := strings.Fields(a.ids)
 		entries := make([]string, len(ids))
 		for i, id := range ids {
-			entries[i] = recordOf(t, log, id).captured([]string{"a", "b", "c"}[i])
+			entries[i] = patternRecordOf(t, log, id).captured([]string{"a", "b", "c"}[i])
 		}
 		out = append(out, patternAlert{
 			Stream: "Found", At: ldT0 + a.at, Stamp: ldT0 + a.at,
@@ -84,29 +85,10 @@ func foundIn(t testing.TB, log []patternRecord, alerts []caught) []patternAlert 
 	return out
 }
 
-func recordOf(t testing.TB, log []patternRecord, id string) patternRecord {
-	t.Helper()
-	for _, r := range log {
-		if r.id == id {
-			return r
-		}
-	}
-	t.Fatalf("no event %s in the log", id)
-	return patternRecord{}
-}
-
-func logOf(records []patternRecord) string {
-	lines := make([]string, len(records))
-	for i, r := range records {
-		lines[i] = r.line()
-	}
-	return ldLog(lines...)
-}
-
 // sequenceRun is program over log, whose rule inserts into Found.
 func sequenceRun(t testing.TB, program string, log []patternRecord, alerts []caught, counters patternCounters) patternRun {
 	t.Helper()
-	return patternRun{program: program, log: logOf(log), want: patternResult{Alerts: foundIn(t, log, alerts), Counters: counters}}
+	return patternRun{program: program, log: patternLog(log), want: patternResult{Alerts: foundIn(t, log, alerts), Counters: counters}}
 }
 
 // oneStreamRun is program over events of S.
@@ -275,7 +257,7 @@ func sessionFlowRun() patternRun {
 	write := toolCall(5*ldMin, "s1", "create_pull_request", "public")
 	return patternRun{
 		program: sessionFlowRule,
-		log: logOf([]patternRecord{
+		log: patternLog([]patternRecord{
 			publicRead, toolCall(ldMin, "s2", "get_issue", "public"), toolCall(2*ldMin, "s1", "create_pull_request", "public"),
 			privateRead, toolCall(4*ldMin, "s2", "create_pull_request", "public"), write,
 		}),
