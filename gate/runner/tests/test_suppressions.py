@@ -16,7 +16,7 @@ import unittest
 from datetime import date
 
 from gate.runner import allowlists, anchors, sprintid, suppressions
-from gate.runner.rows import suppressions as row
+from gate.runner.rows import suppressions as suppressions_row
 from gate.runner.tests import support
 
 TODAY = date(2026, 11, 12)
@@ -475,7 +475,7 @@ class RuffPinRefuses(support.GateTest):
         self.write("ruff.toml", ruff_toml)
         self.write("docs/base.toml", "")
         with contextlib.chdir(self.repo):
-            return row.ruff_pin({})
+            return suppressions_row.ruff_pin({})
 
     def test_extend_is_refused_even_naming_an_empty_file(self):
         self.assertEqual(
@@ -512,7 +512,7 @@ class RuffWaiverTableOfTheWrongShape(support.GateTest):
         self.write("ruff.toml", text)
         with contextlib.chdir(self.repo):
             try:
-                return row.ruff_pin(lists or {})
+                return suppressions_row.ruff_pin(lists or {})
             except (AttributeError, TypeError) as e:  # the row died with a traceback and no named fault
                 self.fail(f"ruff_pin raised {e!r}")
 
@@ -895,7 +895,7 @@ class RuffPinReadsEveryWaiver(support.GateTest):
         if base:
             self.write("docs/base.toml", base)
         with contextlib.chdir(self.repo):
-            return row.ruff_pin({})
+            return suppressions_row.ruff_pin({})
 
     def test_a_per_file_ignore_without_an_entry_is_red(self):
         self.assertEqual(
