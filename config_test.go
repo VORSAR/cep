@@ -4,6 +4,7 @@ package cep_test
 // MaxAhead is how far past it an event may be dated.
 
 import (
+	"bytes"
 	"context"
 	"sync"
 	"testing"
@@ -38,6 +39,43 @@ func TestArrivalStreamIsStampedByTheFacadesClock(t *testing.T) {
 	defer mu.Unlock()
 	if len(stamps) != 1 || stamps[0] != fixed.UnixMilli() {
 		t.Errorf("output stamps %v; want [%d] (Config.Now's)", stamps, fixed.UnixMilli())
+	}
+}
+
+// tickWriter is a recording writer that says when the recording holds a tick.
+type tickWriter struct {
+	once   sync.Once
+	ticked chan struct{}
+}
+
+func (w *tickWriter) Write(p []byte) (int, error) {
+	if bytes.Contains(p, []byte(`"tick":`)) {
+		w.once.Do(func() { close(w.ticked) })
+	}
+	return len(p), nil
+}
+
+// TestAnAppTicksWithTheDefaultConfig: a runtime started with no TickEvery ticks a started app, which its recording
+// shows. The test waits for the first tick, which comes a second after the start.
+func TestAnAppTicksWithTheDefaultConfig(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r, err := cep.New(cep.Config{})
+	if err != nil {
+		t.Fatalf("cep.New: %v", err)
+	}
+	defer func() {
+		if err := r.Close(ctx); err != nil {
+			t.Errorf("Close: %v", err)
+		}
+	}()
+	w := &tickWriter{ticked: make(chan struct{})}
+	_, bind := fcSink("O")
+	fcStart(t, ctx, fcDeploy(t, ctx, r, "fwd", fcFwdSrc, bind, cep.WithRecording(w)))
+	select {
+	case <-w.ticked:
+	case <-ctx.Done():
+		t.Fatalf("no tick in the recording of an app that runs with the default configuration: %v", ctx.Err())
 	}
 }
 
