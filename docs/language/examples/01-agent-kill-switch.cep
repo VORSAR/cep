@@ -8,10 +8,12 @@ param IAM_WEBHOOK string = 'http://localhost:9000/iam-hook';
 
 -- One record per action that ran: a read of a resource, or a send to a destination.
 -- The gateway sets sessionId and hasSendGrant, never the agent. hasSendGrant is true when an exception for exactly
--- this send was in force as it ran; a read carries false. The field is required, so a record without it, a read too,
--- is refused and counted, never taken as "no exception".
--- Records up to two minutes late are still used. On a feed that arrives closer to order,
--- `bounded 30 sec idle after 30 sec` brings the alert out sooner.
+-- this send was in force as it ran; a read carries false.
+-- Every field but destination is required. A record without one, a read too, is refused and never guessed at: it raises
+-- no alert, now or with a later send. Watch the stream's Rejected count.
+-- Records up to two minutes late are still used, so an alert comes out about two minutes after its send. A record that
+-- is later still is dropped and counted as Late, and an alert that needed it is missed. On a feed that arrives closer
+-- to order, `bounded 30 sec idle after 30 sec` brings the alert out sooner, and drops what is over 30 seconds late.
 stream AgentActions (agentId string, sessionId string, eventId string,
                      action string, resource string, destination string optional,
                      hasSendGrant bool, ts timestamp)
@@ -69,5 +71,5 @@ rule AgentKillSwitch
          then AgentKillSwitch [ {agentId: 'a1', sessionId: 's2', reason: 'sensitive-read-then-unapproved-egress', ts: timestamp '2026-01-01T10:02:00Z'} ]
   select read.agentId, read.sessionId, 'sensitive-read-then-unapproved-egress' as reason,
          chain(read, egress) as evidence
-  output first every 10 min
+  output first every 10 min  -- per agent, whatever the session; a match held back still uses up the reads before it
   insert into AgentKillSwitch;
