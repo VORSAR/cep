@@ -229,7 +229,7 @@ func TestVirtualFloorsArePerStreamAndNeverTouchAdmission(t *testing.T) {
 	}
 }
 
-// Harness check "2.1" — playback admission = live admission: an active stream's event behind the merged virtual
+// Harness check "2.1" — playback admission = live admission, no event being dated ahead: an active stream's event behind the merged virtual
 // clock but within its OWN watermark is admitted in both modes; construct-late: playback [1, 2], live [].
 // S1 = 0, S2 = 1, d = 1 min each; no ticks in live (the arrivals are back to back). The check runs to the end of
 // input (+∞), where live's match completes.

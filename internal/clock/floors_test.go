@@ -1,7 +1,7 @@
 package clock_test
 
 // The stream registry's floors: a stream is quiet once nothing has moved its time forward for idle after, and its
-// contribution then runs from its own last event time at wall speed, never ahead of real time; a stream never seen runs
+// contribution then runs from its own time at wall speed, never ahead of real time; a stream never seen runs
 // from the deployment's start; contributions only rise; EndOfInput raises everything to +∞.
 
 import (
