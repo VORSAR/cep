@@ -11,6 +11,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/vorsar/cep/internal/clock"
 	"github.com/vorsar/cep/internal/event"
@@ -99,14 +100,20 @@ type stalledRouter struct {
 	let           func()
 }
 
-// newStalledRouter starts both apps at 0 s, hands the watched one an event of 125 s at 125 s, then stalls the router.
-// inputs are the streams the watched rule reads; intake is the intake's length.
+// newStalledRouter is stallRouter without a ticker; intake is the intake's length.
 func newStalledRouter(t *testing.T, ctx context.Context, intake int, inputs ...int) *stalledRouter {
+	t.Helper()
+	return stallRouter(t, ctx, intake, 0, inputs...)
+}
+
+// stallRouter starts both apps at 0 s, hands the watched one an event of 125 s at 125 s, then stalls the router. inputs
+// are the streams the watched rule reads; intake is the intake's length, tickEvery the engine's own ticker's interval.
+func stallRouter(t *testing.T, ctx context.Context, intake int, tickEvery time.Duration, inputs ...int) *stalledRouter {
 	t.Helper()
 	sink := newHeldSink()
 	w := &stalledRouter{body: &releaseLog{}, rec: &stampRecorder{}, let: sink.let}
 	w.now.Store(startPlus(0))
-	r, err := New(Config{Shards: 1, Intake: intake, SinkQueue: 1, Now: w.now.Load})
+	r, err := New(Config{Shards: 1, Intake: intake, SinkQueue: 1, TickEvery: tickEvery, Now: w.now.Load})
 	if err != nil {
 		t.Fatal(err)
 	}

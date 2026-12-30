@@ -152,22 +152,24 @@ func (r *Runtime) TableWrite(ctx context.Context, app AppID, tableID int, op Tab
 	return err
 }
 
-// tick is the internal ticker (Config.TickEvery): a wall tick into the intake, behind the events before it.
+// tick is the internal ticker (Config.TickEvery): a wall tick into the intake, behind the events before it, and the
+// next one an interval after the router has handled it. So one tick is under way at a time. A next one taken while the
+// first still waited would come in right behind it once a held-up router goes on, ahead of what a source could not hand
+// in meanwhile, and would take the time that source waited for room for its silence.
 func (r *Runtime) tick() {
 	defer r.wg.Done()
-	t := time.NewTicker(r.cfg.TickEvery)
+	t := time.NewTimer(r.cfg.TickEvery)
 	defer t.Stop()
 	for {
 		select {
 		case <-t.C:
-			select {
-			case r.intake <- item{kind: iTick, now: r.cfg.Now()}:
-			case <-r.stopped:
-				return
-			}
 		case <-r.stopped:
 			return
 		}
+		if _, err := r.request(context.Background(), item{kind: iTick, now: r.cfg.Now()}); err != nil {
+			return // ErrClosed, wherever Close found it
+		}
+		t.Reset(r.cfg.TickEvery)
 	}
 }
 

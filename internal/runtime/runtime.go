@@ -83,7 +83,7 @@ type Config struct {
 	Mailbox   int           // per shard, in messages; 0: 1024
 	Intake    int           // the router's intake queue; 0: 1024
 	SinkQueue int           // per sink binding; 0: 1024
-	TickEvery time.Duration // live idle ticks from an internal ticker; 0: none
+	TickEvery time.Duration // from the router's having handled the internal ticker's tick to its next one; 0: no ticks
 	// Now is the wall clock in ms; nil: time.Now. Each caller that hands in an event or an app reads it on its own
 	// goroutine, and the ticker on another, so it is called from several goroutines at once.
 	Now func() int64
