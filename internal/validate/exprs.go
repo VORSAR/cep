@@ -2,6 +2,7 @@ package validate
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/vorsar/cep/internal/event"
@@ -79,16 +80,26 @@ func (c *checker) readsAheadOfTime(root *model.Expr, sc *scope, inAbsence bool) 
 	if ahead == nil {
 		return false
 	}
-	if named := ahead.Qualifier; inAbsence {
-		c.report("E-PAT-007", ahead.Pos, `this "and not" condition uses %s, but a %s event can arrive before %s happens: `+
-			"use only %s, or keep the values in a table and check them in the %s step", named, sc.slots[sc.bare].Name, named,
-			sc.order[0], named)
-	} else {
-		own := sc.steps[sc.bare]
-		c.report("E-PAT-007", ahead.Pos, "step %s's condition uses %s, a step that comes after it: use only %s and the "+
-			"steps before it", own, named, own)
-	}
+	c.report("E-PAT-007", ahead.Pos, "%s", aheadText(sc, ahead.Qualifier, inAbsence))
 	return true
+}
+
+// aheadText is E-PAT-007's message for the condition judged at sc's bare slot, which reads the step named: what may
+// not have happened yet, and what the condition may read instead. The first step has none before it, so its text names
+// no earlier ones.
+func aheadText(sc *scope, named string, inAbsence bool) string {
+	first := sc.order[0]
+	if inAbsence {
+		return fmt.Sprintf(`this "and not" condition uses %s, but an event of %s can arrive before %s happens: use only `+
+			"that event and step %s, or keep the values in a table and check them in step %s", named, sc.slots[sc.bare].Name,
+			named, first, named)
+	}
+	own := sc.steps[sc.bare]
+	text := fmt.Sprintf("step %s's condition uses %s, which may not have happened yet: use only step %s", own, named, own)
+	if sc.bare != sc.captures[first] {
+		text += " and the steps before it"
+	}
+	return text
 }
 
 // foundPreTypingFinding reports the findings that must precede typing; true when it found one, so Build is skipped. The
