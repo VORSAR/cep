@@ -199,6 +199,25 @@ func AppendEvent(dst []byte, s Schema, e Event) ([]byte, error) {
 // AppendRecordingEvent is AppendEvent leaving out the attribute named skip ("" for none): a recording leaves out the
 // engine-owned text_invisibles, which the engine computes and a payload never sets.
 func AppendRecordingEvent(dst []byte, s Schema, e Event, skip string) ([]byte, error) {
+	return appendEventForm(dst, s, e, eventForm{skip: skip})
+}
+
+// AppendCapture appends e as an alert's evidence holds the event that the pattern step named step took: AppendEvent's
+// form with "step" between the optional batch and the stream, which keeps the names sorted. It leaves out no declared
+// attribute, a declared text_invisibles included: evidence shows the event as its rule saw it.
+func AppendCapture(dst []byte, s Schema, e Event, step string) ([]byte, error) {
+	return appendEventForm(dst, s, e, eventForm{isCapture: true, step: step})
+}
+
+// eventForm is where the writers of the canonical event form differ.
+type eventForm struct {
+	skip      string // the attribute left out, "" for none
+	isCapture bool   // "step" is written, whatever its name
+	step      string // the name of the step that took the event
+}
+
+// appendEventForm is the one implementation of the canonical event form.
+func appendEventForm(dst []byte, s Schema, e Event, form eventForm) ([]byte, error) {
 	n := s.NumAttrs()
 	if len(e.Values) != n {
 		return dst, fmt.Errorf("stream %q: an event with %d values for %d attributes", s.Stream(), len(e.Values), n)
@@ -215,12 +234,12 @@ func AppendRecordingEvent(dst []byte, s Schema, e Event, skip string) ([]byte, e
 		}
 	}
 	dst = append(dst, `{"attrs":{`...)
-	dst, err := appendAttrs(dst, s, e, order, skip)
+	dst, err := appendAttrs(dst, s, e, order, form.skip)
 	if err != nil {
 		return dst, err
 	}
 	dst = append(dst, '}')
-	return appendEventTail(dst, s, e)
+	return appendEventTail(dst, s, e, form)
 }
 
 // appendAttrs writes order's attributes as "name":value members, leaving out skip; dst is returned as far as written
@@ -251,12 +270,16 @@ func appendAttrs(dst []byte, s Schema, e Event, order []int, skip string) ([]byt
 	return dst, nil
 }
 
-// appendEventTail writes ,"batch" (when set), ,"stream" and, on a `time arrival` stream, ,"ts", then the closing
-// brace.
-func appendEventTail(dst []byte, s Schema, e Event) ([]byte, error) {
+// appendEventTail writes ,"batch" (when set), ,"step" (for a capture), ,"stream" and, on a `time arrival` stream,
+// ,"ts", then the closing brace.
+func appendEventTail(dst []byte, s Schema, e Event, form eventForm) ([]byte, error) {
 	if e.BatchID != "" {
 		dst = append(dst, `,"batch":`...)
 		dst = AppendString(dst, e.BatchID)
+	}
+	if form.isCapture {
+		dst = append(dst, `,"step":`...)
+		dst = AppendString(dst, form.step)
 	}
 	dst = append(dst, `,"stream":`...)
 	dst = AppendString(dst, s.Stream())

@@ -260,3 +260,189 @@ func TestAppendEventRefusalsNameTheStreamAndTheAttribute(t *testing.T) {
 		}
 	}
 }
+
+// actionAt1003 is an event of the stream "Actions", timed by its attribute at, 2026-01-01T10:03:00Z, whose names are
+// declared out of their order and whose optional tool is null.
+func actionAt1003(t testing.TB) (event.Schema, event.Event) {
+	t.Helper()
+	const ms = 1767261780000
+	s := mustSchema(t, "Actions", 1, req("session", event.TString), req("at", event.TTimestamp), opt("tool", event.TString))
+	return s, event.Event{Ts: ms, Values: []event.Value{
+		{Kind: event.TString, Str: "s1"}, {Kind: event.TTimestamp, T: ms}, {Kind: event.TString, Null: true}}}
+}
+
+// TestAppendCaptureWritesTheEventWithItsStepBeforeItsStream: an entry of an alert's evidence is the event's own form
+// with the step's name between the optional batch and the stream, which keeps the names sorted; ts stands there only
+// for a stream of arrival time. Every original value stays as it arrived, a null as null.
+func TestAppendCaptureWritesTheEventWithItsStepBeforeItsStream(t *testing.T) {
+	t.Parallel()
+	const actionAttrs = `{"attrs":{"at":"2026-01-01T10:03:00.000Z","session":"s1","tool":null}`
+	const everyAttrs = `{"attrs":{"B":false,"_f":0.5,"a":null,"d":60000,"o":{"k":[1]},"s":"q\"\n",` +
+		`"ts":"1970-01-01T00:00:01.500Z","é":7}`
+	actions, action := actionAt1003(t)
+	inBatch := action
+	inBatch.BatchID = "b\t1"
+	every, everyType := eventOfEveryType(t)
+	arrival := mustSchema(t, "A\"1", event.ArrivalTime, req("n\\", event.TInt))
+	arrived := event.Event{Ts: 1500, Values: []event.Value{intOf(1)}}
+	arrivedInBatch := arrived
+	arrivedInBatch.BatchID = "b1"
+	first, last := arrived, arrived
+	first.Ts, last.Ts = firstWritableMs, lastWritableMs
+	mail := mustSchema(t, "Mail", event.ArrivalTime, req("text", event.TString), req("head", event.TObject))
+	written := event.Event{Values: []event.Value{
+		{Kind: event.TString, Str: "say \"hi\" \\\x00\n é😀 a\u200bb\u202e\u2028"},
+		{Kind: event.TObject, Obj: `{"to":[{"b":1.50,"a":null}],"é":"\u00e9"}`}}}
+	cases := []struct {
+		name string
+		s    event.Schema
+		e    event.Event
+		step string
+		want string
+	}{
+		{"event time, a null", actions, action, "egress", actionAttrs + `,"step":"egress","stream":"Actions"}`},
+		{"event time in a batch", actions, inBatch, "egress",
+			actionAttrs + `,"batch":"b\t1","step":"egress","stream":"Actions"}`},
+		{"an attribute of every type", every, everyType, "e", everyAttrs + `,"step":"e","stream":"Every"}`},
+		{"arrival time", arrival, arrived, "read",
+			`{"attrs":{"n\\":1},"step":"read","stream":"A\"1","ts":"1970-01-01T00:00:01.500Z"}`},
+		{"arrival time in a batch", arrival, arrivedInBatch, "read",
+			`{"attrs":{"n\\":1},"batch":"b1","step":"read","stream":"A\"1","ts":"1970-01-01T00:00:01.500Z"}`},
+		{"the first time a line can hold", arrival, first, "read",
+			`{"attrs":{"n\\":1},"step":"read","stream":"A\"1","ts":"0000-01-01T00:00:00.000Z"}`},
+		{"the last time a line can hold", arrival, last, "read",
+			`{"attrs":{"n\\":1},"step":"read","stream":"A\"1","ts":"9999-12-31T23:59:59.999Z"}`},
+		{"a step's name that needs escaping", actions, action, "a\"\\\n\u2028é",
+			actionAttrs + `,"step":"a\"\\\n\u2028é","stream":"Actions"}`},
+		{"an empty step's name is written too", actions, action, "", actionAttrs + `,"step":"","stream":"Actions"}`},
+		{"quotes, controls, non-ASCII and invisible characters, and a nested object", mail, written, "sent",
+			`{"attrs":{"head":{"to":[{"b":1.50,"a":null}],"é":"\u00e9"},` +
+				"\"text\":\"say \\\"hi\\\" \\\\\\u0000\\n é😀 a\u200bb\u202e\\u2028\"}," +
+				`"step":"sent","stream":"Mail","ts":"1970-01-01T00:00:00.000Z"}`},
+	}
+	for _, c := range cases {
+		got, err := event.AppendCapture([]byte("x="), c.s, c.e, c.step)
+		if err != nil || string(got) != "x="+c.want {
+			t.Errorf("%s: AppendCapture = %s, %v; want %s", c.name, got, err, "x="+c.want)
+		}
+	}
+}
+
+// TestAppendCaptureKeepsTheInvisiblesAttributeOnlyWhereItIsDeclared: a recording leaves text_invisibles out, because
+// the engine computes it again in a replay; evidence is read by people and keeps it as every declared attribute, with
+// the value its slot holds. A stream that does not declare it gets no such name, although its event is flagged.
+func TestAppendCaptureKeepsTheInvisiblesAttributeOnlyWhereItIsDeclared(t *testing.T) {
+	t.Parallel()
+	declared := mustSchema(t, "D", event.ArrivalTime, req(event.InvisiblesAttr, event.TBool), req("s", event.TString))
+	plain := mustSchema(t, "P", event.ArrivalTime, req("s", event.TString))
+	hidden := event.Value{Kind: event.TString, Str: "a\u200bb"}
+	for _, c := range []struct {
+		name string
+		s    event.Schema
+		e    event.Event
+		want string
+	}{
+		{"declared", declared, event.Event{Invisibles: true, Values: []event.Value{{Kind: event.TBool, B: true}, hidden}},
+			"{\"attrs\":{\"s\":\"a\u200bb\",\"text_invisibles\":true},\"step\":\"m\",\"stream\":\"D\",\"ts\":\"1970-01-01T00:00:00.000Z\"}"},
+		{"not declared", plain, event.Event{Invisibles: true, Values: []event.Value{hidden}},
+			"{\"attrs\":{\"s\":\"a\u200bb\"},\"step\":\"m\",\"stream\":\"P\",\"ts\":\"1970-01-01T00:00:00.000Z\"}"},
+	} {
+		if got, err := event.AppendCapture(nil, c.s, c.e, "m"); err != nil || string(got) != c.want {
+			t.Errorf("%s: AppendCapture = %s, %v; want %s", c.name, got, err, c.want)
+		}
+	}
+}
+
+// TestAppendCaptureSortsMoreAttributesThanItsStackHolds: an entry sorts its names as an event's line does, 64 of them
+// without an allocation and one more with the call's only one.
+// Not parallel: testing.AllocsPerRun counts the whole process's allocations.
+func TestAppendCaptureSortsMoreAttributesThanItsStackHolds(t *testing.T) {
+	for _, c := range []struct {
+		n      int
+		allocs float64
+	}{{64, 0}, {65, 1}, {100, 1}} {
+		attrs := make([]event.Attr, c.n)
+		e := event.Event{BatchID: "b1", Values: make([]event.Value, c.n)}
+		members := make([]string, c.n)
+		for i := range c.n {
+			attrs[c.n-1-i] = req(fmt.Sprintf("x%02d", i), event.TInt)
+			e.Values[c.n-1-i] = intOf(int64(i))
+			members[i] = fmt.Sprintf(`"x%02d":%d`, i, i)
+		}
+		s := mustSchema(t, "S", event.ArrivalTime, attrs...)
+		want := `{"attrs":{` + strings.Join(members, ",") +
+			`},"batch":"b1","step":"read","stream":"S","ts":"1970-01-01T00:00:00.000Z"}`
+		buf := make([]byte, 0, 4096)
+		var err error
+		allocs := testing.AllocsPerRun(100, func() { buf, err = event.AppendCapture(buf[:0], s, e, "read") })
+		if err != nil || string(buf) != want {
+			t.Errorf("AppendCapture(%d attributes) = %s, %v; want %s", c.n, buf, err, want)
+		}
+		if allocs != c.allocs {
+			t.Errorf("AppendCapture(%d attributes) allocates %v times per call; want %v", c.n, allocs, c.allocs)
+		}
+	}
+}
+
+// TestAppendCaptureRefusesWhatAppendEventRefuses: the same events with the same text, ErrTimeRange found in both or in
+// neither, and dst left the same way: as it was when no value could be written, otherwise as far as it was written.
+func TestAppendCaptureRefusesWhatAppendEventRefuses(t *testing.T) {
+	t.Parallel()
+	s := mustSchema(t, "S", event.ArrivalTime, req("f", event.TFloat), req("at", event.TTimestamp))
+	at := event.Value{Kind: event.TTimestamp}
+	half := event.Value{Kind: event.TFloat, F: 0.5}
+	const outOfRange = "a timestamp outside the years 0000-9999 is not encodable in RFC 3339"
+	const atWritten = `x={"attrs":{"at":"1970-01-01T00:00:00.000Z"`
+	for _, c := range []struct {
+		name        string
+		e           event.Event
+		want        string
+		eventLeft   string
+		captureLeft string
+	}{
+		{"too few values", event.Event{Values: []event.Value{half}},
+			`stream "S": an event with 1 values for 2 attributes`, "x=", "x="},
+		{"another type", event.Event{Values: []event.Value{intOf(1), at}},
+			`stream "S": attribute "f" holds a int value; it is declared float`, atWritten, atWritten},
+		{"a non-finite float", event.Event{Values: []event.Value{{Kind: event.TFloat, F: math.Inf(1)}, at}},
+			`stream "S": attribute "f": a NaN or infinite float is not encodable`, atWritten + `,"f":`, atWritten + `,"f":`},
+		{"an attribute before the year 0000",
+			event.Event{Values: []event.Value{half, {Kind: event.TTimestamp, T: firstWritableMs - 1}}},
+			`stream "S": attribute "at": ` + outOfRange, `x={"attrs":{"at":`, `x={"attrs":{"at":`},
+		{"an arrival before the year 0000", event.Event{Ts: firstWritableMs - 1, Values: []event.Value{half, at}},
+			`stream "S": ts: ` + outOfRange, atWritten + `,"f":0.5},"stream":"S"`,
+			atWritten + `,"f":0.5},"step":"read","stream":"S"`},
+		{"an arrival after the year 9999", event.Event{Ts: lastWritableMs + 1, Values: []event.Value{half, at}},
+			`stream "S": ts: ` + outOfRange, atWritten + `,"f":0.5},"stream":"S"`,
+			atWritten + `,"f":0.5},"step":"read","stream":"S"`},
+	} {
+		line, lineErr := event.AppendEvent([]byte("x="), s, c.e)
+		entry, entryErr := event.AppendCapture([]byte("x="), s, c.e, "read")
+		if lineErr == nil || lineErr.Error() != c.want || string(line) != c.eventLeft {
+			t.Errorf("%s: AppendEvent = %s, %v; want %s with the error %q", c.name, line, lineErr, c.eventLeft, c.want)
+		}
+		if entryErr == nil || entryErr.Error() != c.want || string(entry) != c.captureLeft {
+			t.Errorf("%s: AppendCapture = %s, %v; want %s with the error %q", c.name, entry, entryErr, c.captureLeft, c.want)
+		}
+		if ofLine, ofEntry := errors.Is(lineErr, event.ErrTimeRange), errors.Is(entryErr, event.ErrTimeRange); ofLine != ofEntry ||
+			ofEntry != strings.HasSuffix(c.want, outOfRange) {
+			t.Errorf("%s: ErrTimeRange in AppendEvent's error: %v, in AppendCapture's: %v", c.name, ofLine, ofEntry)
+		}
+	}
+}
+
+// TestAppendCaptureAllocatesNothingForEveryType: an entry with an attribute of each type, in a batch, goes into a
+// buffer with room without an allocation.
+// Not parallel: testing.AllocsPerRun counts the whole process's allocations.
+func TestAppendCaptureAllocatesNothingForEveryType(t *testing.T) {
+	s, e := eventOfEveryType(t)
+	e.BatchID = "b\x01é"
+	buf := make([]byte, 0, 512)
+	var err error
+	if allocs := testing.AllocsPerRun(200, func() { buf, err = event.AppendCapture(buf[:0], s, e, "read") }); allocs != 0 {
+		t.Errorf("AppendCapture allocates %v times per call; want 0", allocs)
+	}
+	if err != nil {
+		t.Errorf("AppendCapture: %v", err)
+	}
+}
