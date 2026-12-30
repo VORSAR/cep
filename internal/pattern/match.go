@@ -98,8 +98,9 @@ func (p *Program) offerReady(s *State, out Out) bool {
 }
 
 // offer hands a ready match to out. An output that cannot be made costs this match and nothing else. When the output is
-// made, the match is accepted: every match that started at or before its last event is dropped with it, and with Once
-// every match there is, and the key is done.
+// made, the match is accepted: every open match that started at or before its last event is dropped with it, and with
+// Once every open match there is, and the key is done. Those are the skipped ones: neither the match itself nor one
+// before it whose output could not be made is open any more.
 func (p *Program) offer(s *State, m *partial, out Out) bool {
 	m.marked = true
 	if !out(Match{Start: m.anchor.Ts, End: m.last.Ts, Captures: m.caps}) {
@@ -107,8 +108,9 @@ func (p *Program) offer(s *State, m *partial, out Out) bool {
 	}
 	s.done = p.cfg.Once
 	for _, open := range s.live {
-		if p.cfg.Once || !open.anchor.after(m.last) {
+		if !open.marked && (p.cfg.Once || !open.anchor.after(m.last)) {
 			open.marked = true
+			p.stats.MatchesSkipped++
 		}
 	}
 	return true
@@ -116,6 +118,9 @@ func (p *Program) offer(s *State, m *partial, out Out) bool {
 
 // start opens a match when the event meets the first step's condition. With more steps to come the match waits, and its
 // Discard is scheduled. With one step it is ready at once and holds no timer.
+//
+// The key's open matches are counted here, the new one with them, since only a start makes them more. The matches that
+// were ready on this event are not among them: an event starts a match only when each of their outputs failed.
 func (p *Program) start(s *State, ck *clock.Instance, out Out) {
 	first := &p.cfg.Steps[0]
 	if !p.meets(first, nil) {
@@ -125,6 +130,7 @@ func (p *Program) start(s *State, ck *clock.Instance, out Out) {
 	s.next++
 	m.take(first.Slot, p.row.cur)
 	s.live = append(s.live, m)
+	p.stats.MatchesHigh = max(p.stats.MatchesHigh, uint64(len(s.live)-len(p.ready)))
 	if m.nextStep == len(p.cfg.Steps) {
 		m.ready = true
 		p.offer(s, m, out)

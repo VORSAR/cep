@@ -1326,3 +1326,113 @@ func TestPatternLostDiscardPanics(t *testing.T) {
 		})
 	}
 }
+
+// ---- what the program counts of its matches ----
+
+// assertMatches compares the counts of matches with the numbers given.
+func (k *matching) assertMatches(high, skipped uint64) {
+	k.t.Helper()
+	if got := k.p.Stats(); got.MatchesHigh != high || got.MatchesSkipped != skipped {
+		k.t.Errorf("MatchesHigh is %d and MatchesSkipped %d, want %d and %d", got.MatchesHigh, got.MatchesSkipped, high, skipped)
+	}
+}
+
+// MatchesHigh is the most matches the key had open at once, counted when one starts, the new one with it; one that has
+// left on the same event is no longer open. MatchesSkipped are the open matches that an accepted one took with it. The
+// accepted one is not among them, and neither is one that ran out of time or whose output could not be made.
+func TestPatternNumbers(t *testing.T) {
+	t.Parallel()
+	oneStep := func() pattern.Config { return sequence(5*minute, step(readStream, nil)) }
+	read := func(id string, at, x int64) arrival { return arrival{readStream, id, at * minute, x} }
+	send := func(id string, at, x int64) arrival { return arrival{sendStream, id, at * minute, x} }
+	for _, c := range []struct {
+		name                  string
+		cfg                   pattern.Config
+		log                   []arrival
+		unmade                []string
+		alerts, high, skipped int
+	}{
+		{name: "no match starts", cfg: readSend(nil), log: []arrival{send("s1", 0, 0)}},
+		{name: "one match", cfg: readSend(nil), log: []arrival{read("r1", 0, 0), send("s1", 1, 0)}, alerts: 1, high: 1},
+		{name: "two matches, one after the other", cfg: readSend(nil), alerts: 2, high: 1,
+			log: []arrival{read("r1", 0, 0), send("s1", 1, 0), read("r2", 2, 0), send("s2", 3, 0)}},
+		{name: "a match that is ready on the winner's own event", cfg: readSend(nil), alerts: 1, high: 2, skipped: 1,
+			log: []arrival{read("r1", 0, 0), read("r2", 1, 0), send("s1", 2, 0)}},
+		{name: "a younger match that still waits", cfg: readSend(sameX(1, 0)), alerts: 1, high: 2, skipped: 1,
+			log: []arrival{read("r1", 0, 1), read("r2", 1, 2), send("s1", 2, 1)}},
+		{name: "an older match that still waits", cfg: readSend(sameX(1, 0)), alerts: 1, high: 2, skipped: 1,
+			log: []arrival{read("r1", 0, 1), read("r2", 1, 2), send("s1", 2, 2)}},
+		{name: "a dropped match that a later event would complete", cfg: readSend(sameX(1, 0)), alerts: 2, high: 2, skipped: 1,
+			log: []arrival{read("r1", 0, 1), send("s1", 1, 1), read("r2", 8, 1), read("r3", 9, 2), send("s2", 10, 1), send("s3", 12, 2)}},
+		{name: "two matches whose condition fails on the winner's event", cfg: readSend(byX(0)), alerts: 1, high: 3, skipped: 2,
+			log: []arrival{read("r1", 0, givesFailure), read("r2", 1, givesFailure), read("r3", 1, givesYes), send("s1", 2, 0)}},
+		{name: "a match that took the winner's last event for an earlier step", alerts: 1, high: 2, skipped: 1,
+			cfg: sequence(5*minute, step(readStream, nil), step(readStream, nil), step(readStream, nil)),
+			log: []arrival{read("r1", 0, 0), read("r2", 1, 0), read("r3", 2, 0), read("r4", 3, 0)}},
+		{name: "the peak and the sum of two rounds", cfg: readSend(nil), alerts: 3, high: 3, skipped: 3,
+			log: []arrival{read("r1", 0, 0), read("r2", 1, 0), send("s1", 2, 0), read("r3", 3, 0), read("r4", 3, 0), read("r5", 4, 0),
+				send("s2", 5, 0), read("r6", 6, 0), send("s3", 7, 0)}},
+		{name: "a match that ran out of time", cfg: readSend(nil), alerts: 1, high: 2,
+			log: []arrival{read("r1", 0, 0), read("r2", 4, 0), send("s1", 6, 0)}},
+		{name: "two matches that run out of time", cfg: readSend(nil), high: 2, log: []arrival{read("r1", 0, 0), read("r2", 5, 0)}},
+		{name: "a match that ran out of time before the next starts", cfg: readSend(nil), high: 1,
+			log: []arrival{read("r1", 0, 0), read("r2", 6, 0)}},
+		{name: "an output that cannot be made, and the next one is", cfg: readSend(nil), unmade: []string{"r1 s1"}, alerts: 1, high: 2,
+			log: []arrival{read("r1", 0, 0), read("r2", 1, 0), send("s1", 2, 0)}},
+		{name: "an output that cannot be made, and the winner drops a third match", cfg: readSend(nil), unmade: []string{"r1 s1"},
+			alerts: 1, high: 3, skipped: 1,
+			log: []arrival{read("r1", 0, 0), read("r2", 1, 0), read("r3", 1, 0), send("s1", 2, 0)}},
+		{name: "an output that cannot be made drops nothing", cfg: readSend(sameX(1, 0)), unmade: []string{"r1 s1"}, high: 2,
+			log: []arrival{read("r1", 0, 1), read("r2", 1, 2), send("s1", 2, 1)}},
+		{name: "the event of an output that cannot be made starts the next match", cfg: readRead(), unmade: []string{"r1 r2"},
+			alerts: 1, high: 1, log: []arrival{read("r1", 0, 0), read("r2", 1, 0), read("r3", 2, 0)}},
+		{name: "the same, and another match is open", unmade: []string{"r1 r3"}, high: 2,
+			cfg: sequence(5*minute, step(readStream, nil), step(readStream, sameX(1, 0))),
+			log: []arrival{read("r1", 0, 1), read("r2", 1, 2), read("r3", 2, 1)}},
+		{name: "one step: a match that goes out at once was open", cfg: oneStep(), alerts: 2, high: 1,
+			log: []arrival{read("r1", 0, 0), read("r2", 0, 0)}},
+		{name: "one step whose output cannot be made", cfg: oneStep(), unmade: []string{"r1"}, high: 1, log: []arrival{read("r1", 0, 0)}},
+		{name: "once drops every other match and starts none", cfg: once(readSend(sameX(1, 0))), alerts: 1, high: 3, skipped: 2,
+			log: []arrival{read("r1", 0, 1), read("r2", 1, 2), read("r3", 2, 3), send("s1", 3, 2), read("r4", 4, 1), send("s2", 5, 1)}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			k := newMatching(t, c.cfg)
+			k.unmade = c.unmade
+			k.send(c.log...)
+			k.clockTo(math.MaxInt64)
+			if len(k.alerts) != c.alerts || len(k.failed) != len(c.unmade) {
+				t.Errorf("the alerts are %v and the failed outputs %v, want %d and %q", k.alerts, k.failed, c.alerts, c.unmade)
+			}
+			k.assertMatches(uint64(c.high), uint64(c.skipped))
+		})
+	}
+	t.Run("several keys: the most of one key, and the skips of all", severalKeys)
+}
+
+// severalKeys: two keys with two and three matches open at one time, then a third key with one. The most that one key
+// had is 3, whichever key starts its matches last; the skips are 2 of the key with three and 1 of the key with two.
+func severalKeys(t *testing.T) {
+	t.Parallel()
+	k := newMatching(t, readSend(nil))
+	keys := []pattern.State{k.p.NewState(), k.p.NewState(), k.p.NewState()}
+	clocks := []*clock.Instance{k.rc.NewInstance(), k.rc.NewInstance(), k.rc.NewInstance()}
+	on := func(key, stream int, at int64) {
+		k.seq++
+		k.p.OnEvent(&keys[key], clocks[key], k.event(arrival{stream: stream, id: "e", at: at}), nil, k.out)
+	}
+	on(0, readStream, 0)
+	k.assertMatches(1, 0)
+	on(1, readStream, 1)
+	k.assertMatches(1, 0)
+	on(1, readStream, 2)
+	on(1, readStream, 3)
+	k.assertMatches(3, 0)
+	on(0, readStream, 4)
+	k.assertMatches(3, 0)
+	on(1, sendStream, 5)
+	k.assertMatches(3, 2)
+	on(0, sendStream, 6)
+	on(2, readStream, 7)
+	k.assertMatches(3, 3)
+}

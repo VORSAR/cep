@@ -48,13 +48,18 @@ type Match struct {
 // made, and this match alone is lost.
 type Out func(m Match) bool
 
-// Stats are a Program's counters since New, over all its keys. The matches are not counted yet: MatchesHigh and
-// MatchesSkipped stay 0.
+// Stats are a Program's counters since New. All but MatchesHigh are sums over its keys.
 type Stats struct {
 	FailedConditions uint64 // evaluations of a condition that returned an error
 	Errored          uint64 // events on which at least one evaluation returned an error
-	MatchesHigh      uint64 // the most matches that one key had open at once; not a sum over the keys
-	MatchesSkipped   uint64 // open matches dropped because another match of their key was accepted
+
+	// MatchesHigh is the most matches that one key had open at once. It says nothing of the size of the state: with a
+	// million keys that hold one match each it is 1. A match counts from its start, also one that is complete with it.
+	MatchesHigh uint64
+
+	// MatchesSkipped are the open matches dropped because another match of their key was accepted, also those that the
+	// same event had completed. A match that ran out of time or whose output could not be made is not one of them.
+	MatchesSkipped uint64
 }
 
 // OnEvent takes a released event of the key that s and ck belong to; tables is where a condition reads its tables. The
