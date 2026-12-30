@@ -182,7 +182,7 @@ S4.1d has four: the 25 ports · the reuse of matches and timers with their pins 
 | 14 (12), 18 (11) | the corpus counts, 12 files today: `conformance/corpus_test.go:22`, `gate/proofs/drivers/test_conformance_planted.py:38`, `internal/validate/corpus_test.go:16-20`, `internal/parser/corpus_helpers_test.go:8-11`, `internal/playback/baseline_test.go:37-40`; a parser golden each |
 | S4.1d | net `G2-65` (`internal/clock/rule.go`); `gate/tripwire.json` (`partial-count`) |
 
-*Agents:* in S4.1a every job that touches no other job's files runs at the same time, the reviewers included (decision 16 of 2026-12-28). From S4.1b on two at once (ground rule 17; the owner's decision that the S4.x sprints run under it as written is of 2026-11-27), unless the owner says otherwise. The waves above and §4 say what waits for what.
+*Agents:* in S4.1a every job that touches no other job's files runs at the same time, the reviewers included (decision 16 of 2026-12-28). In S4.1b up to eight, as its files allow ([owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 19). After it two at once (ground rule 17; the owner's decision that the S4.x sprints run under it as written is of 2026-11-27), unless the owner says otherwise. The waves above and §4 say what waits for what.
 
 *Changes from the card:* the cut into four; the examples (decisions 1 and 2 of 2026-12-28); items 2a's exports, 3b, 3c's public count, 3e, 4a, 5b, 5c, 5d, 6b, 7, 8 and 11 added; 25 ports and their home; line 4 proven by Go tests, in S4.1d.
 
@@ -398,7 +398,7 @@ In the directories touched, 21 of the 106 are open. **Taken, all size S (9):** G
 8. *(draft 3)* **The test material was derived from a reference that is wrong in three places.** *Mitigation:* the expected results were derived by hand, twice and separately, before any run; the reference is corrected first, each correction shown red (item 4a); a reference result never updates an expected value.
 9. *(draft 3)* **The kill switch trusts a field the gateway sets.** A wrong `hasSendGrant` is outside what the engine can see. *Mitigation:* the field is required, a record without it is refused and counted (decision 9 of 2026-12-28), and the example says what the producer must guarantee.
 
-10. *(draft 4)* **S4.1b grows past 13.** *Mitigation:* it is sized at 10.5, so the usual growth brings it to about 13.5 *(12 since 2026-12-30, so about 15; its size is judged again at its G0)*. What may move out with the owner's consent is example 12 and item 7 (0.5); the tests that protect the core do not move.
+10. *(draft 4)* **S4.1b grows past 13.** *Mitigation:* it is sized at 10.5, so the usual growth brings it to about 13.5 *(12 since 2026-12-30, so about 15; its size is judged again at its G0)* *(judged on 2026-12-30: 13.75 against the code, 12.5 after three numbers and example 12 moved to S4.1c, [owner](decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design), 17)*. What may move out with the owner's consent is example 12 and item 7 (0.5); the tests that protect the core do not move.
 
 **Order:** S4.1a, with the panel and G1 inside it → S4.1b → S4.1c → S4.1d. What drives it: the core needs the design approved; `chain` has to land before 01 and 08 can leave the not-built list; a sequence needs no completion timer, so the kill switch comes first; reuse waits until both halves of the core are proven without it.
 
