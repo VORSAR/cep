@@ -60,16 +60,17 @@ type Stats struct {
 // the match's limit.
 //
 // The open matches come first: each may take the event for the step it waits for. Those that are complete with it go
-// to out, the oldest first. Then the event may start a match of its own, unless a match was accepted on it.
+// to out, the oldest first, until one is accepted; it drops every match that started at or before this event. When none
+// is accepted, the event may start a match, also after an output that could not be made. A key whose one match of a
+// `once` rule was accepted ignores every event.
 func (p *Program) OnEvent(s *State, ck *clock.Instance, e event.Event, tables expr.Row, out Out) {
+	if s.done {
+		return
+	}
 	p.row.Row, p.row.cur = tables, e
 	defer p.letGo()
 	p.advance(s, ck)
-	accepted := false
-	for _, m := range p.ready {
-		accepted = p.offer(m, out) || accepted
-	}
-	if !accepted {
+	if !p.offerReady(s, out) {
 		p.start(s, ck, out)
 	}
 	s.release(ck)
