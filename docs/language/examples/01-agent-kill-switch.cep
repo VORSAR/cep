@@ -1,17 +1,20 @@
--- constructs: pragma param stream table sink pattern every followed-by absence
+-- constructs: pragma param stream table sink pattern every followed-by cross-step-references
 --             within after-match late-events select chain rate-limit expect
---             coalesce-nullable-membership defeat-path-expect
+--             null-test membership near-miss-expect evidence-expect
 language cep/0.1;
 
 param kill_window duration = 5 min;
 param IAM_WEBHOOK string = 'http://localhost:9000/iam-hook';
 
-stream AgentActions (agentId string, sessionId string, action string,
-                     resource string, destination string optional, ts timestamp)
-  time ts watermark bounded 2 min idle after 1 min;
-
-stream HumanApprovals (agentId string, sessionId string, approvedAction string,
-                       ts timestamp)
+-- One record per action that ran: a read of a resource, or a send to a destination.
+-- The gateway sets sessionId and hasSendGrant, never the agent. hasSendGrant is true when an exception for exactly
+-- this send was in force as it ran. It is required, so a record without it is refused and counted, never read as
+-- "no exception".
+-- Records up to two minutes late are still used. On a feed that arrives closer to order,
+-- `bounded 30 sec idle after 30 sec` brings the alert out sooner.
+stream AgentActions (agentId string, sessionId string, eventId string,
+                     action string, resource string, destination string optional,
+                     hasSendGrant bool, ts timestamp)
   time ts watermark bounded 2 min idle after 1 min;
 
 table SensitiveResources (resource string) primary key (resource);
@@ -21,29 +24,50 @@ table ApprovedDestinations (destination string) primary key (destination);
 stream AgentKillSwitch (agentId string, sessionId string,
                         reason string, evidence object, ts timestamp);
 
+-- Expected alerts, derived by hand from SEMANTICS §6 and §8. No destination is approved in any block, and
+-- kill_window has its default. An alert carries the time of the send that completes it.
+-- Block 1 (fire path): r1 reads the vault at 10:00 in s1; e1 sends outside at 10:03 in s1, without an exception
+--   -> one alert at 10:03. Its evidence is both records, whole.
+-- Block 2 (near miss): the same two records, but the gateway found an exception for e1 -> no alert.
+-- Block 3 (near miss): r1, then a read of the wiki, and nothing is sent -> no alert.
+-- Block 4 (two sessions of one agent): r1 in s1 at 10:00, r2 in s2 at 10:01. e1 at 10:02 is in s2, so it completes
+--   r2 and not r1 -> an alert for s2 at 10:02. `skip past last` then drops r1, which came before e1, so e2 at 10:03
+--   in s1 completes nothing.
 rule AgentKillSwitch
-  intent '''Sensitive read, then unapproved egress within 5 minutes,
-            with no human approval in between: disable the agent.'''
-  partition by agentId of AgentActions, agentId of HumanApprovals ttl 15 min
-  from every read = AgentActions[action == 'read'
-                                 and resource in SensitiveResources]
-    -> egress = AgentActions[sessionId == read.sessionId
-                             and coalesce(destination, 'unknown') not in ApprovedDestinations]
-   and not HumanApprovals[sessionId == read.sessionId] for ${kill_window}
+  intent 'Request containment after a sensitive read and an out-of-policy send in the same session.'
+  partition by agentId of AgentActions ttl 15 min
+  from every read = AgentActions[action == 'read' and resource in SensitiveResources]
+    -> egress = AgentActions[action == 'send' and sessionId == read.sessionId
+                             and (destination is null or destination not in ApprovedDestinations)
+                             and hasSendGrant == false]
   within ${kill_window}
   after match skip past last
   late events drop
   expect given table SensitiveResources [ {resource: 'vault'} ]
-         given AgentActions [ {agentId: 'a1', sessionId: 's1', action: 'read', resource: 'vault', ts: timestamp '2026-01-01T10:00:00Z'},
-                              {agentId: 'a1', sessionId: 's1', action: 'send', resource: 'vault', destination: null, ts: timestamp '2026-01-01T10:03:00Z'} ]
-         then AgentKillSwitch [ {agentId: 'a1', sessionId: 's1', reason: 'sensitive-read-then-unapproved-egress', ts: timestamp '2026-01-01T10:05:00Z'} ]
+         given AgentActions [
+           {agentId: 'a1', sessionId: 's1', eventId: 'r1', action: 'read', resource: 'vault', hasSendGrant: false, ts: timestamp '2026-01-01T10:00:00Z'},
+           {agentId: 'a1', sessionId: 's1', eventId: 'e1', action: 'send', resource: 'vault', destination: 'outside', hasSendGrant: false, ts: timestamp '2026-01-01T10:03:00Z'} ]
+         then AgentKillSwitch [
+           {agentId: 'a1', sessionId: 's1', reason: 'sensitive-read-then-unapproved-egress', ts: timestamp '2026-01-01T10:03:00Z',
+            evidence: '[{"attrs":{"action":"read","agentId":"a1","destination":null,"eventId":"r1","hasSendGrant":false,"resource":"vault","sessionId":"s1","ts":"2026-01-01T10:00:00.000Z"},"step":"read","stream":"AgentActions"},{"attrs":{"action":"send","agentId":"a1","destination":"outside","eventId":"e1","hasSendGrant":false,"resource":"vault","sessionId":"s1","ts":"2026-01-01T10:03:00.000Z"},"step":"egress","stream":"AgentActions"}]'} ]
   expect given table SensitiveResources [ {resource: 'vault'} ]
-         given AgentActions [ {agentId: 'a2', sessionId: 's2', action: 'read', resource: 'vault', ts: timestamp '2026-01-01T10:00:00Z'},
-                              {agentId: 'a2', sessionId: 's2', action: 'send', resource: 'vault', destination: null, ts: timestamp '2026-01-01T10:03:00Z'} ]
-         given HumanApprovals [ {agentId: 'a2', sessionId: 's2', approvedAction: 'send', ts: timestamp '2026-01-01T10:02:00Z'} ]
+         given AgentActions [
+           {agentId: 'a1', sessionId: 's1', eventId: 'r1', action: 'read', resource: 'vault', hasSendGrant: false, ts: timestamp '2026-01-01T10:00:00Z'},
+           {agentId: 'a1', sessionId: 's1', eventId: 'e1', action: 'send', resource: 'vault', destination: 'outside', hasSendGrant: true, ts: timestamp '2026-01-01T10:03:00Z'} ]
          then AgentKillSwitch [ ]
-  select read.agentId, read.sessionId,
-         'sensitive-read-then-unapproved-egress' as reason,
+  expect given table SensitiveResources [ {resource: 'vault'} ]
+         given AgentActions [
+           {agentId: 'a1', sessionId: 's1', eventId: 'r1', action: 'read', resource: 'vault', hasSendGrant: false, ts: timestamp '2026-01-01T10:00:00Z'},
+           {agentId: 'a1', sessionId: 's1', eventId: 'u1', action: 'read', resource: 'wiki', hasSendGrant: false, ts: timestamp '2026-01-01T10:01:00Z'} ]
+         then AgentKillSwitch [ ]
+  expect given table SensitiveResources [ {resource: 'vault'} ]
+         given AgentActions [
+           {agentId: 'a1', sessionId: 's1', eventId: 'r1', action: 'read', resource: 'vault', hasSendGrant: false, ts: timestamp '2026-01-01T10:00:00Z'},
+           {agentId: 'a1', sessionId: 's2', eventId: 'r2', action: 'read', resource: 'vault', hasSendGrant: false, ts: timestamp '2026-01-01T10:01:00Z'},
+           {agentId: 'a1', sessionId: 's2', eventId: 'e1', action: 'send', resource: 'vault', destination: 'outside', hasSendGrant: false, ts: timestamp '2026-01-01T10:02:00Z'},
+           {agentId: 'a1', sessionId: 's1', eventId: 'e2', action: 'send', resource: 'vault', destination: 'outside', hasSendGrant: false, ts: timestamp '2026-01-01T10:03:00Z'} ]
+         then AgentKillSwitch [ {agentId: 'a1', sessionId: 's2', reason: 'sensitive-read-then-unapproved-egress', ts: timestamp '2026-01-01T10:02:00Z'} ]
+  select read.agentId, read.sessionId, 'sensitive-read-then-unapproved-egress' as reason,
          chain(read, egress) as evidence
   output first every 10 min
   insert into AgentKillSwitch;

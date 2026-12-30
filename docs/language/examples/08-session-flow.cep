@@ -1,4 +1,5 @@
 -- constructs: three-step-chain followed-by cross-step-references gallery-shape
+--             multi-key near-miss-expect evidence-expect
 language cep/0.1;
 
 stream ToolCalls (sessionId string, tool string, visibility string, ts timestamp)
@@ -6,6 +7,11 @@ stream ToolCalls (sessionId string, tool string, visibility string, ts timestamp
 
 stream FlowAlerts (sessionId string, ts timestamp, evidence object);
 
+-- Expected alerts, derived by hand from SEMANTICS §6. The rule has no rate limit, so no alert is held back.
+-- Block 1 (fire path): s1 reads a public issue at 10:00 and s2 at 10:01. The write of s1 at 10:02 comes before its
+--   private read, so it is no third step. s1 reads a private file at 10:03; the write of s2 at 10:04 finds no private
+--   read in s2; the write of s1 at 10:05 completes 10:00, 10:03, 10:05 -> one alert, for s1 at 10:05.
+-- Block 2 (near miss): the same three calls of s1 in order, but the file is public -> no alert.
 rule CrossVisibilityFlow
   intent 'Within one session: a public read, then a private read, then a public write.'
   partition by sessionId of ToolCalls ttl 1 hour
@@ -17,5 +23,18 @@ rule CrossVisibilityFlow
   within 10 min
   after match skip past last
   late events drop
+  expect given ToolCalls [ {sessionId: 's1', tool: 'get_issue', visibility: 'public', ts: timestamp '2026-01-01T10:00:00Z'},
+                           {sessionId: 's2', tool: 'get_issue', visibility: 'public', ts: timestamp '2026-01-01T10:01:00Z'},
+                           {sessionId: 's1', tool: 'create_pull_request', visibility: 'public', ts: timestamp '2026-01-01T10:02:00Z'},
+                           {sessionId: 's1', tool: 'file_read', visibility: 'private', ts: timestamp '2026-01-01T10:03:00Z'},
+                           {sessionId: 's2', tool: 'create_pull_request', visibility: 'public', ts: timestamp '2026-01-01T10:04:00Z'},
+                           {sessionId: 's1', tool: 'create_pull_request', visibility: 'public', ts: timestamp '2026-01-01T10:05:00Z'} ]
+         then FlowAlerts [
+           {sessionId: 's1', ts: timestamp '2026-01-01T10:05:00Z',
+            evidence: '[{"attrs":{"sessionId":"s1","tool":"get_issue","ts":"2026-01-01T10:00:00.000Z","visibility":"public"},"step":"a","stream":"ToolCalls"},{"attrs":{"sessionId":"s1","tool":"file_read","ts":"2026-01-01T10:03:00.000Z","visibility":"private"},"step":"b","stream":"ToolCalls"},{"attrs":{"sessionId":"s1","tool":"create_pull_request","ts":"2026-01-01T10:05:00.000Z","visibility":"public"},"step":"c","stream":"ToolCalls"}]'} ]
+  expect given ToolCalls [ {sessionId: 's1', tool: 'get_issue', visibility: 'public', ts: timestamp '2026-01-01T10:00:00Z'},
+                           {sessionId: 's1', tool: 'file_read', visibility: 'public', ts: timestamp '2026-01-01T10:03:00Z'},
+                           {sessionId: 's1', tool: 'create_pull_request', visibility: 'public', ts: timestamp '2026-01-01T10:05:00Z'} ]
+         then FlowAlerts [ ]
   select a.sessionId, chain(a, b, c) as evidence
   insert into FlowAlerts;
