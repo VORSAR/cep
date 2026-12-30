@@ -35,7 +35,7 @@
 
 ## Findings
 
-The blind panel's findings on the design (29 lines, some raised by two reviewers), each with where it went: [the design note](s4-1-design.md#what-the-blind-panel-changed). None is a blocker.
+The blind panel's findings on the design (29 lines, some raised by two reviewers), each with where it went: [the design note](s4-1-design.md#what-the-blind-panel-changed). None is a blocker. A further review before G1, asked for by the owner, read what the panel had changed: no blocker, and its corrections are in the same section of the note.
 
 | # | From | Severity | Finding | Disposition |
 |---|---|---|---|---|
