@@ -1,0 +1,79 @@
+// Package pattern matches one rule's sequence of steps over one key at a time (SEMANTICS §6). Plan hands New one rule's
+// Config with its conditions compiled; the Program that New returns serves one rule on one shard, and each of the
+// rule's keys has a State of its own. Pure: no goroutines, no locks, no I/O; one goroutine uses a Program and its
+// States.
+package pattern
+
+import (
+	"github.com/vorsar/cep/internal/clock"
+	"github.com/vorsar/cep/internal/event"
+	"github.com/vorsar/cep/internal/expr"
+)
+
+// Step is one event the pattern waits for.
+type Step struct {
+	Stream int       // the id of the stream it reads
+	Slot   int       // the slot its event is captured in, and through which conditions read it
+	Filter expr.Expr // the condition its event meets; nil: every event of the stream
+}
+
+// Absence is an event that must not come: one that meets the condition while its time runs defeats the match.
+type Absence struct {
+	Stream int       // the id of the stream it reads
+	Slot   int       // the slot its own condition reads the event through; nothing is captured in it
+	Filter expr.Expr // the condition that makes an event count; nil: every event of the stream
+	For    int64     // ms from the match's start, end included; > 0
+}
+
+// Config is one rule's pattern with its names resolved and its conditions compiled. An expression may keep memory from
+// one evaluation to the next, so a Config is for one Program: another shard's Program needs a Config compiled anew.
+type Config struct {
+	Steps    []Step    // at least one, in the order they are written
+	Absences []Absence // in the order they are written; may be empty
+	Within   int64     // ms from the match's start to its last step, end included; > 0
+	Once     bool      // a key alerts once; false (`every`): each match alerts
+	Slots    int       // len(Steps) + len(Absences): each has a slot of its own, from 0
+}
+
+// Match is a completed match. It is lent to Out: Captures is reused once Out has returned, so Out copies what it keeps.
+type Match struct {
+	Start    int64         // the time of the first captured event
+	End      int64         // the time of the last captured event or the end of the longest absence, the later of the two
+	Captures []event.Event // by slot; the slot of an absence holds the zero event
+}
+
+// Out makes the output of a match. true: it was made, even if a rate limit then holds it back. false: it could not be
+// made, and this match alone is lost.
+type Out func(m Match) bool
+
+// Stats are a Program's counters since New, over all its keys.
+type Stats struct {
+	FailedConditions uint64 // evaluations of a condition that returned an error
+	Errored          uint64 // events on which at least one evaluation returned an error
+	MatchesHigh      uint64 // the most matches that one key had open at once; not a sum over the keys
+	MatchesSkipped   uint64 // open matches dropped because another match of their key was accepted
+}
+
+// OnEvent takes a released event of the key that s and ck belong to; tables is where a condition reads its tables. No
+// event is matched yet: s stays as it is, nothing is scheduled on ck and out is never called.
+func (p *Program) OnEvent(s *State, ck *clock.Instance, e event.Event, tables expr.Row, out Out) {}
+
+// OnTimers takes a group of the key's timers that fired together. The program schedules no timer yet, so one that
+// reaches it is a fault and panics: partition counts the panic and resets the key, and the timer is never dropped in
+// silence.
+func (p *Program) OnTimers(s *State, ck *clock.Instance, fires []clock.Timer, out Out) {
+	panic("pattern: a timer reached a program that schedules none") //nolint:forbidigo,lll // PERMANENT reason="a timer the program did not schedule is a fault partition recovers as the body's panic, resetting the key" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S4.1a
+}
+
+// OnDiscard takes the matches of the key whose Within has passed, by the numbers their timers carry. No match is opened
+// yet, so there is none to discard.
+func (p *Program) OnDiscard(s *State, ck *clock.Instance, refs []uint64) {}
+
+// Stats is a copy of the program's counters.
+func (p *Program) Stats() Stats { return p.stats }
+
+// Walk yields the parts of the key's state (partition.OpState). Nothing is matched yet, so there are none.
+func (s *State) Walk(fn func(component, key string, state any)) {}
+
+// Timers appends every timer the key's state implies (partition.OpState). Nothing is matched yet, so there are none.
+func (s *State) Timers(dst []clock.Timer) []clock.Timer { return dst }

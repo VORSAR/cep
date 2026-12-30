@@ -1241,6 +1241,7 @@
         "./internal/model",
         "./internal/parser",
         "./internal/partition",
+        "./internal/pattern",
         "./internal/plan",
         "./internal/playback",
         "./internal/runtime",
