@@ -936,6 +936,40 @@ def _():
     assert [o["ts"] for o in suppressed] == [4 * MIN], suppressed
 
 
+@check("8 · wrong date", "an output counts at the earlier of its date and its arrival, both compared and as the "
+                         "anchor: 10:51 at 10:01 emits, 10:52 at 10:02 and 10:06:00.000 are suppressed, 10:06:00.001 emits")
+def _():
+    outs = [dict(ts=51 * MIN, arrival=1 * MIN), dict(ts=52 * MIN, arrival=2 * MIN),
+            dict(ts=6 * MIN, arrival=6 * MIN), dict(ts=6 * MIN + 1, arrival=6 * MIN + 1)]
+    em, sup = rate_limit_first_every(outs, 5 * MIN)
+    assert [o["ts"] for o in em] == [51 * MIN, 6 * MIN + 1], em  # the output keeps its own date
+    assert len(sup) == 2, sup
+    # A log without arrivals: a date stands for its arrival, so the anchor is 10:51 and the later two are inside it.
+    em, sup = rate_limit_first_every([dict(ts=o["ts"]) for o in outs], 5 * MIN)
+    assert [o["ts"] for o in em] == [51 * MIN], em
+    assert len(sup) == 3, sup
+
+
+@check("8 · wrong date", "one alert a minute, first every 5 min, for an hour: 11 alerts, also with one record dated "
+                         "50 min ahead, with every record dated at the hour's end, and 12 with a second source 10 min ahead")
+def _():
+    def alerts(outs):
+        return [o["arrival"] for o in rate_limit_first_every(outs, 5 * MIN)[0]]
+
+    good = [dict(ts=m * MIN, arrival=m * MIN) for m in range(61)]
+    every_six = [m * MIN for m in range(0, 61, 6)]
+    assert alerts(good) == every_six, alerts(good)
+    wrong = good[:2] + [dict(ts=51 * MIN, arrival=1 * MIN)] + good[2:]
+    assert alerts(wrong) == every_six, alerts(wrong)
+    same = [dict(ts=60 * MIN, arrival=m * MIN) for m in range(61)]
+    assert alerts(same) == every_six, alerts(same)
+    ahead = [dict(ts=o["ts"] + 10 * MIN + 30 * SEC, arrival=o["arrival"] + 30 * SEC) for o in good]
+    mixed = sorted(good + ahead, key=lambda o: o["arrival"])
+    assert len(alerts(mixed)) == 12, alerts(mixed)
+    late = [dict(ts=(m - 10) * MIN, arrival=m * MIN) for m in range(61)]  # a source 10 min behind counts by its dates
+    assert alerts(late) == every_six, alerts(late)
+
+
 # ------------------------------------------------------------ 9 partitions/TTL
 
 @check("9", "TTL deploy check: TTL 3 min < pattern bound 5 min -> rejected, both numbers named")
