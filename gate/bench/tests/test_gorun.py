@@ -14,6 +14,7 @@ from gate.bench import gorun
 from gate.bench.tests import support
 from gate.runner.tests.support import SIGNAL_HANDLER_WAIT_CODE, thread_taking_signal_code
 
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 CAP_S = 20.0  # a killed process is gone within milliseconds
 
 # A child that starts a grandchild in its own process group, writes both pids, then waits forever. It unblocks
@@ -195,9 +196,6 @@ class Run(unittest.TestCase):
             lambda: not support.alive(child) and not support.alive(grandchild),
             cap_s=CAP_S,
         )
-
-
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 
 # A leader that starts a grandchild in its own group, writes both pids and exits 0 at once, leaving the grandchild.
