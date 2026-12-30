@@ -899,7 +899,11 @@ def rate_limit_first_every(outputs, D, key=lambda o: o.get("key"), ts=lambda o: 
     emission at t_out, every output with t <= t_out + D is suppressed — ties at t_out
     included, so two matches at the same instant yield one alert (inclusive end,
     consistent with 6.3). The first output after the interval emits and re-anchors
-    at its own timestamp. On an UNPARTITIONED query the anchor is one global
+    at its own timestamp. A plain rule's output with an `arrival` (live mode) counts
+    with the earlier of its timestamp and its arrival, both compared and as the
+    anchor, so an event dated ahead of its arrival does not suppress the outputs up
+    to its date; it is emitted with its own timestamp. Without an arrival (a log)
+    the timestamp counts. On an UNPARTITIONED query the anchor is one global
     timestamp per rule — key None (8): the default key extractor yields None
     for key-less outputs, which is exactly that anchor. The anchor is per-key state:
     it lives and dies with the partition instance (9), and the 11.3 check requires
@@ -909,6 +913,7 @@ def rate_limit_first_every(outputs, D, key=lambda o: o.get("key"), ts=lambda o: 
     last: Dict[object, float] = {}
     for o in outputs:
         k, t = key(o), ts(o)
+        t = min(t, o.get("arrival", t))
         lo = last.get(k)
         if lo is not None and t <= lo + D:
             suppressed.append(o)
