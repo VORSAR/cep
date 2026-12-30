@@ -359,7 +359,7 @@ func (h holder) Walk(fn func(component, key string, state any)) {
 
 // The registry walks holders in registration order, not name order; a duplicate name panics. A Rule and the stream
 // registry are holders (ADR-0006 §2(b)).
-func TestRegistryOrderAndDuplicate(t *testing.T) {
+func TestRegistryWalksInRegistrationOrderAndPanicsOnADuplicateName(t *testing.T) {
 	t.Parallel()
 	var _ partition.Holder = (*partition.Rule)(nil)
 	var _ partition.Holder = (*clock.StreamRegistry)(nil)
