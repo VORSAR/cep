@@ -27,8 +27,8 @@ func build(cfg Config, apps []App) (*Runtime, error) {
 		cfg: cfg, intake: make(chan item, cfg.Intake), handoff: make(chan handoff, cfg.Shards),
 		stopped: make(chan struct{}), recTimer: wallTimer,
 	}
-	// Config.Now is read once per app at its install, never for the empty runtime: the stamps' floor starts unset
-	// and the first install raises it.
+	// Config.Now is read once per app, as its Add hands it in, never for the empty runtime: the stamps' floor starts
+	// unset and the first install raises it.
 	start := int64(math.MinInt64)
 	if len(apps) > 0 {
 		start = cfg.Now()

@@ -163,8 +163,7 @@ func TestRouterRecordsAnEventDatedTooFarAheadAsRejected(t *testing.T) {
 	w := buildInPlaceRouter(t, 1, 1, func(app *App) { app.Recorder = acceptingRecorder{} })
 	queuedRecords(w.a) // the header
 	arrival := fixedStartMs + 1000
-	w.r.cfg.Now = func() int64 { return arrival }
-	w.rt.ingest(item{kind: iEvent, app: 0, ev: sourceEvent(1000 + 3_600_001)}) // 1 ms past the default hour
+	w.rt.ingest(item{kind: iEvent, app: 0, now: arrival, ev: sourceEvent(1000 + 3_600_001)}) // 1 ms past the default hour
 	recs := queuedRecords(w.a)
 	if len(recs) != 1 || recs[0].kind != rRejected || recs[0].stream != 0 || recs[0].arrival != arrival {
 		t.Fatalf("records %+v; want one rejected record of stream 0 at %d", recs, arrival)
@@ -193,15 +192,12 @@ func TestRouterJudgesAnEventsDateAgainstTheRaisedStamp(t *testing.T) {
 	t.Parallel()
 	const hourMs = 3_600_000
 	w := newInPlaceRouter(t, 1)
-	now := fixedStartMs + 2*hourMs
-	w.r.cfg.Now = func() int64 { return now }
-	w.rt.ingest(item{kind: iEvent, app: 0, ev: sourceEvent(0)}) // raises the stamp to two hours on
-	now = fixedStartMs
-	w.rt.ingest(item{kind: iEvent, app: 0, ev: sourceEvent(3 * hourMs)})
+	w.rt.ingest(item{kind: iEvent, app: 0, now: fixedStartMs + 2*hourMs, ev: sourceEvent(0)}) // raises the stamp to two hours on
+	w.rt.ingest(item{kind: iEvent, app: 0, now: fixedStartMs, ev: sourceEvent(3 * hourMs)})
 	if n, seq := w.a.ing.counts[0].rejected, w.a.ing.seq[0]; n != 0 || seq != 2 {
 		t.Fatalf("an event at the limit past the raised stamp: rejected %d, seq %d; want 0 and 2 (admitted)", n, seq)
 	}
-	w.rt.ingest(item{kind: iEvent, app: 0, ev: sourceEvent(3*hourMs + 1)})
+	w.rt.ingest(item{kind: iEvent, app: 0, now: fixedStartMs, ev: sourceEvent(3*hourMs + 1)})
 	if n, seq := w.a.ing.counts[0].rejected, w.a.ing.seq[0]; n != 1 || seq != 2 {
 		t.Fatalf("1 ms past it: rejected %d, seq %d; want 1 and 2 (refused)", n, seq)
 	}
@@ -241,10 +237,9 @@ func TestRouterJudgesTheLargestEventTimesWithoutOverflow(t *testing.T) {
 			t.Parallel()
 			w := newInPlaceRouter(t, 1)
 			w.rt.stamp = math.MinInt64
-			w.r.cfg.Now = func() int64 { return c.arrival }
 			ev := sourceEvent(0)
 			ev.Ts, ev.Values[1].T = c.ts, c.ts
-			w.rt.ingest(item{kind: iEvent, app: 0, ev: ev})
+			w.rt.ingest(item{kind: iEvent, app: 0, now: c.arrival, ev: ev})
 			if refused := w.a.ing.counts[0].rejected == 1; refused != c.refused {
 				t.Fatalf("refused %v; want %v", refused, c.refused)
 			}

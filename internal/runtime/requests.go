@@ -51,9 +51,22 @@ func (r *Runtime) gate(app AppID) (*appState, error) {
 	return a, nil
 }
 
+// enqueue hands it to the intake. This is the one place where an arrival takes its stamp: before it waits, so the time
+// a held-up router (a sink that hangs, a full mailbox) needs to reach it makes no event late. A sender that waits for
+// room keeps the stamp from before its wait. Waiting senders are served in the order they came, so the stamps in the
+// intake are in order but for the moment between a caller's reading the clock and its item's being queued: the router
+// raises one that comes out of order to the last (raiseStamp), so no lock holds the callers apart here.
 func (r *Runtime) enqueue(ctx context.Context, it item) error {
 	if err := ctx.Err(); err != nil { // an expired context queues nothing: select would pick at random
 		return err
+	}
+	switch it.kind {
+	case iTick: // brings its own time
+	case iWrite, iBatchEnd, iActivate, iQuiet, iDrain, iRemove, iStats: // the router stamps none of these
+	default:
+		// Events, rejected inputs, an app being added, and every kind not named above: a stamp nobody reads costs one
+		// clock read, but an item the router stamps and nobody gave a time would silently count as old as the one before.
+		it.now = r.cfg.Now()
 	}
 	select {
 	case r.intake <- it:

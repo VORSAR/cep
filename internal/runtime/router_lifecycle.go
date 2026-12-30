@@ -24,8 +24,8 @@ func (rt *router) ingestLifecycle(it item) {
 	}
 }
 
-// add installs an app: the state built with the router's stamp, published without routes, then
-// mAdd to every shard under a token; take completes it.
+// add installs an app: the state built with its start, the time its Add was handed in raised to the last stamp,
+// published without routes, then mAdd to every shard under a token; take completes it.
 func (rt *router) add(it item) {
 	r := rt.r
 	if r.addHold != nil { // the package's tests only
@@ -35,7 +35,7 @@ func (rt *router) add(it item) {
 		it.reply <- reply{err: ErrClosed}
 		return
 	}
-	start := rt.raiseStamp(r.cfg.Now())
+	start := rt.raiseStamp(it.now)
 	apps := r.appList()
 	a := r.newAppState(AppID(len(apps)), *it.add, start)
 	next := append(append([]*appState(nil), apps...), a)
