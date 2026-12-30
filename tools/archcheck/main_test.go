@@ -460,8 +460,8 @@ func TestFenceRefusesADotImport(t *testing.T) {
 // ---- The allowlists in tools/allowlists/, the -tests fence and StaleTargetLines.
 
 const (
-	cronSrc = "package window\nimport \"time\"\nfunc f() (*time.Location, error) { return time.LoadLocation(\"UTC\") }\n"
-	fence   = ": wait for a state, cap it with a context, yield on every pass of a poll (testing.md rule 1)"
+	cronSrc          = "package window\nimport \"time\"\nfunc f() (*time.Location, error) { return time.LoadLocation(\"UTC\") }\n"
+	sleepFenceAdvice = ": wait for a state, cap it with a context, yield on every pass of a poll (testing.md rule 1)"
 )
 
 // listRoot writes a fixture root holding tools/allowlists/{purity,clock,testhygiene}.json, each a list of targets
@@ -604,7 +604,7 @@ func TestCheckTestRefusesWallClockWaitsInTests(t *testing.T) {
 			src := "package x\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestX(t *testing.T) {\n\t_ = time." + banned + "\n}\n"
 			got := CheckTest(empty(t), path, src)
 			// CheckTest's findings carry no "failed: " prefix, as CheckSources' do not: cli adds it.
-			want := []string{path + ":9: testhygiene: time." + banned + " in a test" + fence}
+			want := []string{path + ":9: testhygiene: time." + banned + " in a test" + sleepFenceAdvice}
 			if !slices.Equal(got, want) {
 				t.Fatalf("CheckTest = %q, want %q", got, want)
 			}
@@ -612,7 +612,7 @@ func TestCheckTestRefusesWallClockWaitsInTests(t *testing.T) {
 	}
 	t.Run("an aliased import is still caught", func(t *testing.T) {
 		src := "package x\n\nimport tm \"time\"\n\nfunc f() { tm.Sleep(1) }\n"
-		want := []string{path + ":5: testhygiene: time.Sleep in a test" + fence}
+		want := []string{path + ":5: testhygiene: time.Sleep in a test" + sleepFenceAdvice}
 		if got := CheckTest(empty(t), path, src); !slices.Equal(got, want) {
 			t.Fatalf("CheckTest = %q, want %q", got, want)
 		}
@@ -705,7 +705,7 @@ func TestCheckTestReadsEveryImportFormAndFaultsAnUnparsableFile(t *testing.T) {
 	t.Run("a second import name of time is read too", func(t *testing.T) {
 		t.Parallel()
 		src := "package x\n\nimport (\n\t\"time\"\n\tt2 \"time\"\n)\n\nvar _ = time.Second\n\nfunc f() { t2.Sleep(1) }\n"
-		want := []string{path + ":10: testhygiene: time.Sleep in a test" + fence}
+		want := []string{path + ":10: testhygiene: time.Sleep in a test" + sleepFenceAdvice}
 		if got := CheckTest(empty, path, src); !slices.Equal(got, want) {
 			t.Fatalf("CheckTest = %q, want %q", got, want)
 		}
@@ -809,7 +809,7 @@ func TestCLIReportsFindingsAndExitCodesInEachMode(t *testing.T) {
 			name:  "-tests: each finding after failed:, then the test files read",
 			root:  func(t *testing.T) string { return cliRoot(t, nil, nil, nil, twoTests()) },
 			tests: true, files: []string{sleepy, calm}, code: 1,
-			out: "failed: " + sleepy + ":5: testhygiene: time.Sleep in a test" + fence + "\nGATE_COVERED 2\n",
+			out: "failed: " + sleepy + ":5: testhygiene: time.Sleep in a test" + sleepFenceAdvice + "\nGATE_COVERED 2\n",
 		},
 		{
 			name:  "-tests: a listed file is read and counted, never judged",
