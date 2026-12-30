@@ -37,11 +37,11 @@ CTX = allowlists.EntryContext(  # every entry's sprint and ref pass; RegisterSpr
 )
 
 
-def E(module: str, version: str = "v1.0.0", license: str = "MIT") -> deps.Entry:
+def allowlist_entry(module: str, version: str = "v1.0.0", license: str = "MIT") -> deps.Entry:
     return deps.Entry(module, version, "runtime", license, "2026-11-11", "a fixture", sprint=SPRINT, ref=REF)
 
 
-def M(path: str, version: str = "v1.0.0", dir: str = "", *, imported: bool = False) -> deps.Module:
+def build_module(path: str, version: str = "v1.0.0", dir: str = "", *, imported: bool = False) -> deps.Module:
     return deps.Module(path, version, dir, imported)
 
 
@@ -53,7 +53,8 @@ class LoadAllowlist(unittest.TestCase):
     def test_a_listing_loads_in_file_order(self):
         text = listing(entry("example.com/b"), entry("example.com/a", "v2.0.0", "MIT AND Apache-2.0"))
         self.assertEqual(
-            deps.load_allowlist(text), (E("example.com/b"), E("example.com/a", "v2.0.0", "MIT AND Apache-2.0"))
+            deps.load_allowlist(text),
+            (allowlist_entry("example.com/b"), allowlist_entry("example.com/a", "v2.0.0", "MIT AND Apache-2.0")),
         )
 
     def assertFault(self, text: str, message: str) -> None:
@@ -226,8 +227,8 @@ class Compare(unittest.TestCase):
         return deps.compare(modules, frozenset(graph), entries, gomods, reader(files or {}), CTX)
 
     def test_green(self):
-        modules = [M("example.com/a", dir="/d/a", imported=True), M("example.com/g")]
-        entries = [E("example.com/a"), E("example.com/g", license="BSD-3-Clause")]
+        modules = [build_module("example.com/a", dir="/d/a", imported=True), build_module("example.com/g")]
+        entries = [allowlist_entry("example.com/a"), allowlist_entry("example.com/g", license="BSD-3-Clause")]
         self.assertEqual(self.compare(modules, ["example.com/a", "example.com/g"], entries, files={"/d/a": MIT}), [])
 
     def test_a_third_tracked_go_mod(self):
@@ -245,7 +246,7 @@ class Compare(unittest.TestCase):
 
     def test_a_module_without_an_entry(self):
         self.assertEqual(
-            self.compare([M("example.com/planted")], ["example.com/planted"], []),
+            self.compare([build_module("example.com/planted")], ["example.com/planted"], []),
             [f"deps: example.com/planted v1.0.0 is not in {ALLOWLIST}"],
         )
 
@@ -260,63 +261,85 @@ class Compare(unittest.TestCase):
 
     def test_a_graph_node_that_is_also_a_module_is_named_once(self):
         self.assertEqual(
-            self.compare([M("golang.org/x/sys", "v0.49.0")], ["golang.org/x/sys"], []),
+            self.compare([build_module("golang.org/x/sys", "v0.49.0")], ["golang.org/x/sys"], []),
             [f"deps: golang.org/x/sys v0.49.0 is not in {ALLOWLIST}"],
         )
 
     def test_a_stale_entry(self):
         self.assertEqual(
-            self.compare([], [], [E("example.com/gone")]),
+            self.compare([], [], [allowlist_entry("example.com/gone")]),
             ["deps: stale entry example.com/gone: not in the module graph of go.mod or gate/proofs/go.mod"],
         )
 
     def test_a_graph_only_entry_is_live_by_the_graph_and_red_by_the_guard(self):
         # A node neither build list selects is red; its entry is not stale.
         self.assertEqual(
-            self.compare([], ["example.com/g"], [E("example.com/g")]),
+            self.compare([], ["example.com/g"], [allowlist_entry("example.com/g")]),
             ["deps: example.com/g is in the module graph and selected by neither module's build list"],
         )
 
     def test_a_version_mismatch(self):
         self.assertEqual(
-            self.compare([M("example.com/a", "v1.0.0")], ["example.com/a"], [E("example.com/a", "v1.0.1")]),
+            self.compare(
+                [build_module("example.com/a", "v1.0.0")],
+                ["example.com/a"],
+                [allowlist_entry("example.com/a", "v1.0.1")],
+            ),
             ["deps: example.com/a: the allowlist says v1.0.1, the graph has v1.0.0"],
         )
 
     def test_a_licence_part_outside_the_allowed_set(self):
         self.assertEqual(
-            self.compare([M("example.com/a")], ["example.com/a"], [E("example.com/a", license="GPL-3.0")]),
+            self.compare(
+                [build_module("example.com/a")],
+                ["example.com/a"],
+                [allowlist_entry("example.com/a", license="GPL-3.0")],
+            ),
             [f"deps: example.com/a: license GPL-3.0 is not Apache-2 compatible {ALLOWED_TEXT}"],
         )
         self.assertEqual(
-            self.compare([M("example.com/a")], ["example.com/a"], [E("example.com/a", license="MIT AND LGPL-2.1")]),
+            self.compare(
+                [build_module("example.com/a")],
+                ["example.com/a"],
+                [allowlist_entry("example.com/a", license="MIT AND LGPL-2.1")],
+            ),
             [f"deps: example.com/a: license LGPL-2.1 is not Apache-2 compatible {ALLOWED_TEXT}"],
         )
 
     def test_an_empty_licence_part_is_a_line_not_a_crash(self):
         self.assertEqual(
-            self.compare([M("example.com/a")], ["example.com/a"], [E("example.com/a", license="MIT AND ")]),
+            self.compare(
+                [build_module("example.com/a")],
+                ["example.com/a"],
+                [allowlist_entry("example.com/a", license="MIT AND ")],
+            ),
             ["deps: example.com/a: license field 'MIT AND ': empty part"],
         )
 
     def test_an_imported_module_with_no_source_on_disk(self):
         self.assertEqual(
-            self.compare([M("example.com/a", imported=True)], ["example.com/a"], [E("example.com/a")]),
+            self.compare(
+                [build_module("example.com/a", imported=True)], ["example.com/a"], [allowlist_entry("example.com/a")]
+            ),
             ["deps: example.com/a: no source on disk; run: go mod download example.com/a"],
         )
 
     def test_an_imported_module_with_no_licence_file(self):
         self.assertEqual(
-            self.compare([M("example.com/a", dir="/d/a", imported=True)], ["example.com/a"], [E("example.com/a")]),
+            self.compare(
+                [build_module("example.com/a", dir="/d/a", imported=True)],
+                ["example.com/a"],
+                [allowlist_entry("example.com/a")],
+            ),
             ["deps: example.com/a: no LICENSE file in /d/a"],
         )
 
     def test_an_imported_module_with_an_unknown_licence_text(self):
         self.assertEqual(
             self.compare(
-                [M("example.com/a", dir="/d/a", imported=True)],
+                [build_module("example.com/a", dir="/d/a", imported=True)],
                 ["example.com/a"],
-                [E("example.com/a")],
+                [allowlist_entry("example.com/a")],
                 files={"/d/a": GPL3},
             ),
             ["deps: example.com/a: unknown licence text in /d/a"],
@@ -325,17 +348,17 @@ class Compare(unittest.TestCase):
     def test_a_field_disagreeing_with_the_file(self):
         self.assertEqual(
             self.compare(
-                [M("example.com/a", dir="/d/a", imported=True)],
+                [build_module("example.com/a", dir="/d/a", imported=True)],
                 ["example.com/a"],
-                [E("example.com/a")],
+                [allowlist_entry("example.com/a")],
                 files={"/d/a": BSD3},
             ),
             ["deps: example.com/a: license field MIT, file reads BSD-3-Clause"],
         )
 
     def test_a_compound_field_agrees_when_the_file_reads_one_part(self):
-        modules = [M("gopkg.in/yaml.v3", "v3.0.1", "/d/yaml", imported=True)]
-        entries = [E("gopkg.in/yaml.v3", "v3.0.1", "MIT AND Apache-2.0")]
+        modules = [build_module("gopkg.in/yaml.v3", "v3.0.1", "/d/yaml", imported=True)]
+        entries = [allowlist_entry("gopkg.in/yaml.v3", "v3.0.1", "MIT AND Apache-2.0")]
         self.assertEqual(self.compare(modules, ["gopkg.in/yaml.v3"], entries, files={"/d/yaml": MIT}), [])
         self.assertEqual(self.compare(modules, ["gopkg.in/yaml.v3"], entries, files={"/d/yaml": APACHE}), [])
         self.assertEqual(
@@ -344,22 +367,24 @@ class Compare(unittest.TestCase):
         )
 
     def test_a_graph_only_module_is_never_read_from_disk(self):
-        modules = [M("example.com/g", dir="/d/g")]
-        self.assertEqual(self.compare(modules, ["example.com/g"], [E("example.com/g")], files={"/d/g": GPL3}), [])
+        modules = [build_module("example.com/g", dir="/d/g")]
+        self.assertEqual(
+            self.compare(modules, ["example.com/g"], [allowlist_entry("example.com/g")], files={"/d/g": GPL3}), []
+        )
 
     def test_the_failures_come_in_the_designs_order_sorted_within_a_kind(self):
         modules = [
-            M("example.com/z", imported=True),
-            M("example.com/b", "v1.0.0", "/d/b", imported=True),
-            M("example.com/a", dir="/d/a", imported=True),
-            M("example.com/u"),
+            build_module("example.com/z", imported=True),
+            build_module("example.com/b", "v1.0.0", "/d/b", imported=True),
+            build_module("example.com/a", dir="/d/a", imported=True),
+            build_module("example.com/u"),
         ]
         graph = ["example.com/z", "example.com/b", "example.com/a", "example.com/u", "example.com/n", "example.com/m"]
         entries = [
-            E("example.com/z"),
-            E("example.com/b", "v1.0.1", "GPL-3.0"),
-            E("example.com/a"),
-            E("example.com/gone"),
+            allowlist_entry("example.com/z"),
+            allowlist_entry("example.com/b", "v1.0.1", "GPL-3.0"),
+            allowlist_entry("example.com/a"),
+            allowlist_entry("example.com/gone"),
         ]
         self.assertEqual(
             self.compare(modules, graph, entries, gomods=["go.mod"], files={"/d/b": GPL3}),
