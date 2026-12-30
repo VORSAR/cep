@@ -138,7 +138,7 @@ func killSwitchPolicyCases(t testing.TB, program string) []patternCase {
 		// U 0, E 3: a read of the wiki starts no match, so none was ever open.
 		{
 			id: "examples/K19", patternRun: killSwitchRun(t, program, []agentAction{{id: "u1"}, send}, nil, patternCounters{Purged: 1}),
-			control: patternControl{change: "the read is of the vault, not of the wiki", patternRun: readThenSend},
+			control: patternControl{change: "the read is of the vault, not of the wiki, and so is its id", patternRun: readThenSend},
 		},
 	}
 }
@@ -207,10 +207,11 @@ func killSwitchTimeCases(t testing.TB, program string) []patternCase {
 			id: "examples/K11", patternRun: killSwitchRun(t, program, []agentAction{read, {id: "e1", at: 5*ldMin + 1}}, nil, noAlert),
 			control: patternControl{change: "the send comes one millisecond earlier", patternRun: inTime},
 		},
-		// R1 0, E1 1, R2 8, E2 11, R3 12, E3 13. The second match is complete ten minutes after the first alert, which is
-		// still within the ten: it is held back, and does not start them again, so the third goes out.
+		// R1 0, E1 1, R2 10:30, E2 11, R3 at the same instant after it, E3 13. The second match is complete ten minutes
+		// after the first alert, which is still within the ten: it is held back, and does not start them again, so the
+		// third goes out. The limit looks at no start: R2 is more than ten minutes after R1, and R3 is not after E1.
 		{id: "examples/K13", patternRun: killSwitchRun(t, program, []agentAction{
-			read, {id: "e1", at: ldMin}, {id: "r2", at: 8 * ldMin}, {id: "e2", at: 11 * ldMin}, {id: "r3", at: 12 * ldMin}, {id: "e3", at: 13 * ldMin},
+			read, {id: "e1", at: ldMin}, {id: "r2", at: 10*ldMin + 30_000}, {id: "e2", at: 11 * ldMin}, {id: "r3", at: 11 * ldMin}, {id: "e3", at: 13 * ldMin},
 		}, []caught{{ldMin, "r1 e1"}, {13 * ldMin, "r3 e3"}}, patternCounters{Purged: 1, Suppressed: 1, OutboxHigh: 1, MatchesHigh: 1})},
 		// E 3 arrives, then R 2, within the stream's two minutes: the read comes first all the same.
 		{id: "examples/K14", patternRun: killSwitchRun(t, program, []agentAction{{id: "e1", at: 3 * ldMin}, {id: "r1", at: 2 * ldMin}},
