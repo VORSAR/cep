@@ -45,10 +45,11 @@ func (m *streamModel) contrib() int64 {
 
 // TestStreamRegistryMatchesItsReferenceModel: random events (out of order, stream-late), ticks, virtual time,
 // punctuations and drains over random specs; after every operation each contribution equals the model's formulas
-// (admission, quiet floor from the largest event time at wall speed since that time was first reached, virtual floor,
-// punctuation, drain level), never falls, Moved is set exactly when it rose, buffers are appended to and not reset;
-// the rule clock is the clamped min.
+// (admission; quiet floor from the largest event time at wall speed since that time was first reached, never past the
+// tick's own time minus d; virtual floor, punctuation, drain level), never falls, Moved is set exactly when it rose,
+// buffers are appended to and not reset; the rule clock is the clamped min. Some events are dated ahead of their arrival.
 func TestStreamRegistryMatchesItsReferenceModel(t *testing.T) {
+	limited := 0 // ticks that raised the contribution of a quiet stream whose time is ahead of its arrival
 	for seed := uint64(1); seed <= 2000; seed++ {
 		r := &xorshift{s: seed * 0x2545F4914F6CDD1D}
 		n := 1 + r.intn(3)
@@ -147,10 +148,15 @@ func TestStreamRegistryMatchesItsReferenceModel(t *testing.T) {
 				check(advs)
 			case op < 8:
 				trace = append(trace, fmt.Sprintf("tick(%d)", wall))
-				for _, m := range ms {
+				for sid, m := range ms {
 					last := m.newest()
 					if !m.spec.Derived && m.spec.IdleAfter > 0 && wall-last.arrival >= m.spec.IdleAfter {
-						m.floor = max(m.floor, last.ts+(wall-last.arrival)-m.spec.Delay)
+						// a source behind real time keeps its lag; one ahead of it has no lag, and no lead either
+						lag := max(0, last.arrival-last.ts)
+						m.floor = max(m.floor, wall-lag-m.spec.Delay)
+						if last.ts > last.arrival && m.floor > prev[sid] {
+							limited++
+						}
 					}
 				}
 				sentinel := clock.WMAdvance{StreamID: 99, Contribution: 1, Moved: true}
@@ -207,5 +213,8 @@ func TestStreamRegistryMatchesItsReferenceModel(t *testing.T) {
 		if _, adv := reg.ObserveEvent(0, wall+1000, wall+1000); adv.Moved {
 			t.Fatalf("seed %d: an event after EndOfInput moved a contribution", seed)
 		}
+	}
+	if limited == 0 {
+		t.Fatal("no tick raised a quiet stream whose newest record is dated ahead of its arrival")
 	}
 }

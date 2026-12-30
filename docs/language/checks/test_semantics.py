@@ -278,6 +278,38 @@ def _():
     assert run(repeats + old) == ([], [5], [-1]), run(repeats + old)
 
 
+@check("2.1 · quiet", "a record dated 3 min ahead of its arrival never runs a quiet stream's clock past real "
+                      "time: a B that arrives on time still defeats the absence, as it does without the record")
+def _():
+    spec = PatternSpec(steps=[Step("a", "A"), Step("n", "B", negated=True, bound=5 * MIN)],
+                       within=10 * MIN, key=lambda e: "k")
+
+    def run(ahead, reply):
+        """A@10:00, maybe X dated 10:03:10 at 10:00:10, maybe B@10:04 on time, a tick every 5 s: the alerts, each
+        with the first tick that fires it, and the late records."""
+        log, fired = [("S1", ev("A", 0))], []
+        for now in range(5 * SEC, 10 * MIN + 1, 5 * SEC):
+            if ahead and now == 10 * SEC:
+                log.append(("S1", ev("X", 190 * SEC, arrival=now)))
+            if reply and now == 4 * MIN:
+                log.append(("S1", ev("B", 4 * MIN)))
+            log.append(("tick", now))
+            ms, sl, cl = run_pattern_multi(spec, log, {"S1": 2 * MIN}, mode="live", eos=False,
+                                           idle_after={"S1": 1 * MIN})
+            fired += [(now, m["match_end"]) for m in ms[len(fired):]]
+        return fired, [log[i][1]["type"] for i in sl + cl]
+
+    # d = 2 min. Quiet or not, the clock is never past the tick's own time - d, 10:01:55 at the last
+    # tick before B: B is kept, and defeats the absence once the clock has passed 10:04.
+    assert run(ahead=False, reply=True) == ([], []), run(ahead=False, reply=True)
+    assert run(ahead=True, reply=True) == ([], []), run(ahead=True, reply=True)
+    # Without B the absence, due 10:05, fires at the first tick strictly past 10:05 + d, with the
+    # record and without: the lead brings it forward by nothing.
+    due = [(7 * MIN + 5 * SEC, 5 * MIN)]
+    assert run(ahead=False, reply=False) == (due, []), run(ahead=False, reply=False)
+    assert run(ahead=True, reply=False) == (due, []), run(ahead=True, reply=False)
+
+
 @check("2.1 · pending timer", "an event at the very instant of a key's pending timer, arriving after the "
                               "clock reached that instant, is admitted and processed before the timer")
 def _():

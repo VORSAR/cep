@@ -111,9 +111,11 @@ func (r *StreamRegistry) ObserveEvent(sid int, ts, arrival int64) (streamLate bo
 	return false, r.raise(sid)
 }
 
-// ObserveTick moves every quiet stream's floor to its own last event time plus the wall time since the event that
-// reached that time arrived, minus its bound (live). A stream is quiet once nothing has moved its time forward for
-// IdleAfter, whatever else has arrived.
+// ObserveTick moves every quiet stream's floor (live) to an estimate of its source's time, minus its bound. The
+// estimate is the stream's own last event time plus the wall time since the event that reached that time arrived, and
+// never more than now: a source behind real time keeps its lag, so its next events are not late, and one ahead of real
+// time keeps no lead, so one event dated ahead of its arrival cannot run the floor past the events that follow it on
+// time. A stream is quiet once nothing has moved its time forward for IdleAfter, whatever else has arrived.
 func (r *StreamRegistry) ObserveTick(now int64, buf []WMAdvance) []WMAdvance {
 	for sid := range r.streams {
 		s := &r.streams[sid]
@@ -124,7 +126,8 @@ func (r *StreamRegistry) ObserveTick(now int64, buf []WMAdvance) []WMAdvance {
 		if elapsed < s.spec.IdleAfter {
 			continue
 		}
-		s.floor = max(s.floor, saturatingSub(saturatingAdd(s.lastTs, elapsed), s.spec.Delay))
+		estimate := min(now, saturatingAdd(s.lastTs, elapsed))
+		s.floor = max(s.floor, saturatingSub(estimate, s.spec.Delay))
 		if a := r.raise(sid); a.Moved {
 			buf = append(buf, a)
 		}

@@ -74,12 +74,38 @@ func TestEdge_SaturatingArithmetic(t *testing.T) {
 			t.Fatalf("%s: virtual floor = %d, want math.MinInt64", c.name, got)
 		}
 	}
-	// A quiet floor near the top: lastTs MaxInt64 − 10 + elapsed 1000 − d 0 saturates at MaxInt64, never wraps.
+	// A quiet floor at the top: lastTs MaxInt64 − 10 + elapsed MaxInt64 saturates at MaxInt64, the tick's own time.
 	reg := clock.NewStreamRegistry([]clock.StreamSpec{{Name: "S", IdleAfter: 1}}, 0)
 	reg.ObserveEvent(0, posInf-10, 0)
-	reg.ObserveTick(1000, nil)
+	reg.ObserveTick(posInf, nil)
 	if got := reg.Contribution(0); got != posInf {
-		t.Fatalf("quiet floor near MaxInt64 = %d, want math.MaxInt64 (saturated)", got)
+		t.Fatalf("quiet floor at MaxInt64 = %d, want math.MaxInt64 (saturated)", got)
+	}
+}
+
+// The quiet floor is limited to the tick's own time where its parts meet the int64 bounds too: the estimate saturates
+// before it is limited, and the limited estimate minus d saturates after.
+func TestStreamRegistryQuietFloorIsLimitedAtTheInt64Bounds(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name                          string
+		delay, ts, arrival, now, want int64
+	}{
+		// MaxInt64 − 10 + 997 saturates at MaxInt64; the tick is 3 below it.
+		{"time and tick near the top", 0, posInf - 10, posInf - 1000, posInf - 3, posInf - 3},
+		{"time and tick near the top, with a delay", 1000, posInf - 10, posInf - 1000, posInf - 3, posInf - 1003},
+		// MaxInt64 − 10 + 1000 saturates; the tick is far below it.
+		{"time near the top, tick far below", 0, posInf - 10, 0, 1000, 1000},
+		{"time near the top, tick far below, with a delay", 3000, posInf - 10, 0, 1000, -2000},
+		// The estimate is the tick's own −10 (−15 + 10 = −5 is past it); −10 − MaxInt64 saturates at MinInt64.
+		{"delay MaxInt64", posInf, -15, -20, -10, negInf},
+	} {
+		reg := clock.NewStreamRegistry([]clock.StreamSpec{{Name: "S", Delay: c.delay, IdleAfter: 1}}, 0)
+		reg.ObserveEvent(0, c.ts, c.arrival)
+		reg.ObserveTick(c.now, nil)
+		if got := quietFloor(reg); got != c.want {
+			t.Errorf("%s: quiet floor %d, want %d", c.name, got, c.want)
+		}
 	}
 }
 
