@@ -43,8 +43,10 @@ var fcT0 = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).UnixMilli()
 
 func fcAt(s float64) int64 { return fcT0 + int64(s*1000) }
 
-// fcNow is the injected wall clock: a fixed instant.
-func fcNow() time.Time { return time.UnixMilli(fcT0).UTC() }
+// fcNow is the injected wall clock: a fixed instant, three hours past fcT0. That is later than every date the tests send
+// (fcT0 and the seconds after it), so each event arrives after its own date and takes its stream's time to that date. On
+// a clock behind the dates, a stream's time would stand still until the app stops, and nothing would expire or fall due.
+func fcNow() time.Time { return time.UnixMilli(fcT0).Add(3 * time.Hour).UTC() }
 
 // fcNew starts a runtime (Now injected when nil) and closes it at the test's end.
 func fcNew(t testing.TB, cfg cep.Config) *cep.Runtime {

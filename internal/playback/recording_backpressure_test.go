@@ -66,7 +66,7 @@ func TestARecordingThatFallsBehindStops(t *testing.T) {
 	}
 	app := runtime.FromPlan(p, freshTables(t, p), sinks)
 	app.Recorder = playback.NewRecorder(w, p)
-	r, err := runtime.Start(runtime.Config{Shards: 1, Now: newSteppingClock(ldT0, ldSec).now, RecordQueue: 4}, []runtime.App{app})
+	r, err := runtime.Start(runtime.Config{Shards: 1, Now: newSteppingClock(pastEveryDate, ldSec).now, RecordQueue: 4}, []runtime.App{app})
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}

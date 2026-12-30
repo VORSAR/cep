@@ -95,8 +95,8 @@ func TestMaxAheadIsTheEnginesLimitOnAnEventsDate(t *testing.T) {
 			h := fcDeploy(t, ctx, r, "fwd", fcFwdSrc, bind)
 			fcStart(t, ctx, h)
 			in := fcInput(t, h, "S")
-			fcSend(t, ctx, in, fcRow("at the limit", 1, fcT0+c.limitMs))
-			fcSend(t, ctx, in, fcRow("past it", 2, fcT0+c.limitMs+1))
+			fcSend(t, ctx, in, fcRow("at the limit", 1, fcNow().UnixMilli()+c.limitMs))
+			fcSend(t, ctx, in, fcRow("past it", 2, fcNow().UnixMilli()+c.limitMs+1))
 			fcStop(t, ctx, h)
 			if n := fcStats(t, ctx, h).Streams["S"].Rejected; n != 1 {
 				t.Errorf("Rejected %d; want 1, the event dated %d ms ahead", n, c.limitMs+1)

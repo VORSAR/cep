@@ -212,8 +212,8 @@ func TestMultiPartKeysWorkedExamples(t *testing.T) {
 		checkKeyCase(t, p, c, replayWithOutputs(t, p, c.log), "replay")
 		recs := readAllRecords(t, playbackAppOf(p), c.log)
 		for _, n := range []int{1, 2, 4, 7} {
-			// 1 s per read: every event is inside its stream's 1 min bound, so none is stream-late live
-			live := runLive(t, p, recs, n, newSteppingClock(ldT0, ldSec).now)
+			// every log's dates only rise, so none of its events is stream-late live
+			live := runLive(t, p, recs, n, newSteppingClock(pastEveryDate, ldSec).now)
 			checkKeyCase(t, p, c, live, fmt.Sprintf("live, %d shards", n))
 		}
 	}

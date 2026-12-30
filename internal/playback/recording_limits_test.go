@@ -302,7 +302,7 @@ func TestConcurrentPayloadSendsReplayToTheLiveOutputs(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "keyed.cep", keyedRecordingSrc)
 	w := &memoryRecording{}
-	live := startLive(t, p, 4, newSteppingClock(ldT0, 7).now, playback.NewRecorder(w, p))
+	live := startLive(t, p, 4, newSteppingClock(pastEveryDate, 7).now, playback.NewRecorder(w, p))
 	const workers, each = 8, 150
 	var wg sync.WaitGroup
 	errs := make(chan error, workers)

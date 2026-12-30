@@ -662,7 +662,7 @@ func TestBatchEndReplaysToTheSameStats(t *testing.T) {
 	}
 	s.Begin(rtT0)
 	e := rtEv(0, rtAt(1), rtStr("a"))
-	s.Event(&e, rtT0, event.Decoded{})
+	s.Event(&e, rtAt(1), event.Decoded{})
 	s.BatchEnd(0, "b1")
 	s.BatchEnd(0, "b2")
 	s.Drain()

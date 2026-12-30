@@ -22,7 +22,7 @@ import (
 func TestSendRowValuesAreTheEnginesOnceSent(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
-	r := fcNew(t, cep.Config{MaxAhead: 3 * time.Hour}) // the last row is dated 9,999 s past the clock
+	r := fcNew(t, cep.Config{})
 	sink, bind := fcSink("O")
 	h := fcDeploy(t, ctx, r, "fwd", fcFwdSrc, bind)
 	fcStart(t, ctx, h)
@@ -62,10 +62,11 @@ func TestSendRowWithAnExpiredContextSendsNothing(t *testing.T) {
 	}
 }
 
-// TestARowDatedAYearAheadIsRejectedLiveAndInTheReplay: the clock stands at fcT0; a row dated a year ahead, then ten rows
-// 1–10 s ahead on a stream bounded by 1 min. Live, the first is rejected without an error to the caller and the ten are
-// forwarded, none late. The recording holds the first as a rejected line of reason "type" on the time attribute t,
-// and its replay gives the live outputs and counters.
+// TestARowDatedAYearAheadIsRejectedLiveAndInTheReplay: a row dated a year past fcT0, far ahead of the clock, then ten
+// rows dated 1–10 s past fcT0, hours before the clock, on a stream bounded by 1 min. Live, the first is rejected without
+// an error to the caller and the ten are forwarded, none late: a rejected row does not take the stream's time to the
+// clock. The recording holds the first as a rejected line of reason "type" on the time attribute t, and its replay gives
+// the live outputs and counters.
 func TestARowDatedAYearAheadIsRejectedLiveAndInTheReplay(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -95,7 +96,7 @@ func TestARowDatedAYearAheadIsRejectedLiveAndInTheReplay(t *testing.T) {
 		}
 	}
 
-	const rejected = `{"arrival":"2026-01-01T00:00:00.000Z","rejected":{"attr":"t","reason":"type"},"stream":"S"}`
+	const rejected = `{"arrival":"2026-01-01T03:00:00.000Z","rejected":{"attr":"t","reason":"type"},"stream":"S"}`
 	if lines := strings.Split(buf.String(), "\n"); st.Recording.Failed || len(lines) < 2 || lines[1] != rejected {
 		t.Fatalf("Recording %+v:\n%s\nwant its second line %s", st.Recording, buf.String(), rejected)
 	}

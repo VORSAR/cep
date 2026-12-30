@@ -86,10 +86,11 @@ func purgeEntry(due int64) string { return fmt.Sprintf("purge @%d", due-ldT0) }
 // by k, TTL 20 s, schedules Completion at ts + 3 s (ref = the key's release count since birth); R2 reads A by k, TTL
 // 30 s, schedules DelayDue at ts + 7 s, ref 1 (re-scheduled on each release). Events (s): A0 k1, B1 k2, A3 k1,
 // A2 k3, B4 k1, A6 k2, B5 k3, A10 k1, B9 k2, A12 k4, B13 k1, A4 k1 (stream-late: 4 < 12 − 5 on A), A40 k2, B38 k4,
-// A41 k4, B42 k2; each arrival = T0 + its line's index s (monotone; it moves nothing without ticks). The stop
-// finalizes every instant ≤ 42 s: k1's and k3's TTL purges (R1: 13 + 20 = 33, 5 + 20 = 25; R2: k1 10 + 30 = 40)
-// fire in both; timers due after 42 s stay pending in both. The live run's Seq per stream is assigned in Send order,
-// the stream-late event included, as the driver's is.
+// A41 k4, B42 k2. Each arrival = T0 + 60 s + its line's index s, live as in the log: past every date sent, so each
+// event takes its stream's time to its own date (an arrival moves nothing else without ticks). The stop finalizes every
+// instant ≤ 42 s: k1's and k3's TTL purges (R1: 13 + 20 = 33, 5 + 20 = 25; R2: k1 10 + 30 = 40) fire in both; timers
+// due after 42 s stay pending in both. The live run's Seq per stream is assigned in Send order, the stream-late event
+// included, as the driver's is.
 //
 // Expected: for Shards 1 and 4, every "rule/key" sequence equals the replay's; stream_late counts 1 on A; the
 // replay shows at least one purge (the comparison covers resets too).
@@ -113,7 +114,7 @@ func TestLiveOrderPerKeyEqualsReplay(t *testing.T) {
 		{"A", 40, "k2"}, {"B", 38, "k4"}, {"A", 41, "k4"}, {"B", 42, "k2"}}
 	lines := []string{fmt.Sprintf(`{"recording":{"start":%q}}`, rfc3339Millis(ldT0))}
 	for i, e := range evs {
-		lines = append(lines, eventLine(e.s, ldAt(e.ts), e.k, "", fmt.Sprintf(`,"arrival":%q`, rfc3339Millis(ldAt(float64(i))))))
+		lines = append(lines, eventLine(e.s, ldAt(e.ts), e.k, "", fmt.Sprintf(`,"arrival":%q`, rfc3339Millis(ldAt(float64(60+i))))))
 	}
 	lines = append(lines, `{"stop":true}`)
 	log := ldLog(lines...)
@@ -169,7 +170,8 @@ func TestLiveOrderPerKeyEqualsReplay(t *testing.T) {
 			for _, s := range app.Streams {
 				schemas = append(schemas, s.Schema)
 			}
-			r, err := runtime.Start(runtime.Config{Shards: shards, Now: func() int64 { return ldT0 }},
+			clk := newStampQueueClock(recs)
+			r, err := runtime.Start(runtime.Config{Shards: shards, Now: clk.now},
 				[]runtime.App{{Streams: streams, Schemas: schemas, Rules: rules}})
 			if err != nil {
 				t.Fatalf("Start: %v", err)
@@ -191,6 +193,9 @@ func TestLiveOrderPerKeyEqualsReplay(t *testing.T) {
 			}
 			if _, err := r.Drain(ctx, 0); err != nil {
 				t.Fatalf("Drain: %v (state: the drain barrier completing)", err)
+			}
+			if err := clk.misread(); err != nil {
+				t.Error(err)
 			}
 			st, err := r.Stats(ctx)
 			if err != nil {

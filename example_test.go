@@ -15,7 +15,10 @@ import (
 func Example_embed() {
 	ctx := context.Background()
 	src, _ := os.ReadFile("docs/language/examples/09-params-and-quoting.cep")
-	rt, err := cep.New(cep.Config{Now: func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) }})
+	// A fixed clock keeps the output the same on every run. It reads a few seconds past the rows sent below, as a real
+	// clock does: a row reaches the engine after the moment it is about.
+	now := time.Date(2026, 1, 1, 0, 0, 5, 0, time.UTC)
+	rt, err := cep.New(cep.Config{Now: func() time.Time { return now }})
 	if err != nil {
 		fmt.Println("error:", err)
 		return

@@ -32,7 +32,7 @@ func rrRecorded(t *testing.T) App {
 // no recording ends at a full queue. Its cleanup closes it.
 func rrRuntime(t *testing.T) *Runtime {
 	t.Helper()
-	r, err := New(Config{Shards: 1, SinkQueue: 4, RecordQueue: 8, Now: func() int64 { return fixedStartMs }})
+	r, err := New(Config{Shards: 1, SinkQueue: 4, RecordQueue: 8, Now: fixedNow})
 	if err != nil {
 		t.Fatal(err)
 	}

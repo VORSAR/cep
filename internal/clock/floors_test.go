@@ -245,6 +245,24 @@ func TestStreamRegistryAnEventThatMovesTimeRestartsTheQuietPeriod(t *testing.T) 
 	})
 }
 
+// Events after one dated ahead of its arrival move their stream's time as if it carried its arrival's date, so they
+// restart the quiet period. An event dated ahead moves that time too, though its date is no later than one before it,
+// but only as far as its arrival.
+func TestStreamRegistryEventsAfterOneDatedAheadRestartTheQuietPeriod(t *testing.T) {
+	t.Parallel()
+	runQuietSteps(t, []quietStep{
+		quietEvent(10*minute, 10*second, 0),           // time 0 → 10 s, its arrival: 10 − 10
+		quietEvent(20*second, 30*second, 10*second),   // time 10 → 20 s: 20 − 10
+		quietTick(89*second, 10*second),               // 89 − 30 = 59 s: not quiet
+		quietTick(90*second, 70*second),               // quiet: 20 + 60 − 10
+		quietEvent(10*minute, 100*second, 90*second),  // the date of the first again: time 20 → 100 s, 100 − 10
+		quietEvent(11*minute, 100*second, 90*second),  // a later date, the same arrival: moves nothing
+		quietEvent(100*second, 130*second, 90*second), // no further than 100 s: moves nothing
+		quietTick(159*second, 90*second),              // 159 − 100 = 59 s: not quiet
+		quietTick(160*second, 150*second),             // quiet: 100 + 60 − 10
+	})
+}
+
 // A stream is quiet once idle after has fully elapsed, not one millisecond before; only an event that moves its time
 // forward starts that count again, and an event at the last millisecond does so too.
 func TestStreamRegistryQuietStartsExactlyAtIdleAfter(t *testing.T) {
@@ -299,34 +317,34 @@ func quietFloor(reg *clock.StreamRegistry) int64 {
 	return floor
 }
 
-// One record dated 10 min ahead of its arrival, among good ones every 10 s. It takes the stream's time to 11:00 at wall
-// 1:00, so no good record moves that time before 11:10 and the stream is quiet from 2:00 on. Its quiet floor never
-// passes the tick's own time minus d, so the contribution waits at the record's admission watermark, 11:00 − 2:00 =
-// 9:00, until real time minus d reaches it. The good records lost are those of the 8 min before 9:00.
+// One record dated 10 min ahead of its arrival, the last before 4 min of silence among good ones every 10 s. It takes
+// the stream's time to 1:00, its arrival, so the stream is quiet from 2:00 on and its floor runs at the tick's own time
+// minus d, never past it; the records from 5:00 on find it there. The contribution is that of a record on time, and no
+// good record is lost.
 func TestStreamRegistryARecordDatedAheadNeverRunsTheQuietFloorAheadOfRealTime(t *testing.T) {
 	t.Parallel()
 	const delay = 2 * minute
 	reg := clock.NewStreamRegistry([]clock.StreamSpec{{Name: "S", Delay: delay, IdleAfter: 1 * minute}}, 0)
 	prev := negInf
-	var lost, wantLost []int64
+	var lost []int64
 	for wall := int64(0); wall <= 25*minute; wall += 10 * second {
 		ts := wall
 		if wall == 1*minute {
 			ts = 11 * minute
 		}
-		if late, _ := reg.ObserveEvent(0, ts, wall); late || ts < reg.Contribution(0) {
-			lost = append(lost, wall)
-		}
-		if wall > 1*minute && wall < 9*minute {
-			wantLost = append(wantLost, wall)
+		if silent := wall > 1*minute && wall < 5*minute; !silent {
+			if late, _ := reg.ObserveEvent(0, ts, wall); late || ts < reg.Contribution(0) {
+				lost = append(lost, wall)
+			}
 		}
 		reg.ObserveTick(wall, nil)
-		if got := quietFloor(reg); got > wall-delay {
-			t.Fatalf("tick %d: quiet floor %d, want at most the tick's time minus d, %d", wall, got, wall-delay)
+		quiet := wall >= 2*minute && wall < 5*minute
+		if got := quietFloor(reg); got > wall-delay || quiet && got != wall-delay {
+			t.Fatalf("tick %d: quiet floor %d, want at most the tick's time minus d, %d, and that while quiet", wall, got, wall-delay)
 		}
 		want := wall - delay
-		if wall >= 1*minute {
-			want = max(want, 9*minute)
+		if wall > 1*minute && wall < 2*minute { // silent and not yet quiet: 1:00 − 2:00
+			want = -1 * minute
 		}
 		got := reg.Contribution(0)
 		if got < prev {
@@ -337,8 +355,8 @@ func TestStreamRegistryARecordDatedAheadNeverRunsTheQuietFloorAheadOfRealTime(t 
 		}
 		prev = got
 	}
-	if !slices.Equal(lost, wantLost) {
-		t.Errorf("good records lost at %v, want %v", lost, wantLost)
+	if len(lost) != 0 {
+		t.Errorf("records lost at %v, want none", lost)
 	}
 }
 
@@ -441,9 +459,9 @@ func awaitReply(t *testing.T, arrivals map[int64]event.Event) (delivered []deliv
 }
 
 // A reply that arrives on time cancels its request's timer, whether or not a record dated 3 min ahead of its arrival
-// came before it. That record alone moves the stream's time (to 3:10, at wall 0:10), and the quiet floor stays at the
-// tick's time minus d: 1:55 when the reply of 4:00 arrives at 4:00. The reply starts a new quiet period; from 5:00 on
-// the floor is 4:00 + (wall − 4:00) − 2:00.
+// came before it. That record takes the stream's time to 0:10, its arrival, and the quiet floor stays at the tick's time
+// minus d: 1:55 when the reply of 4:00 arrives at 4:00. The reply starts a new quiet period; from 5:00 on the floor is
+// 4:00 + (wall − 4:00) − 2:00.
 func TestRuleClockAReplyCancelsItsTimerDespiteARecordDatedAhead(t *testing.T) {
 	t.Parallel()
 	reply := ev(0, 4*minute, replySeq)
@@ -457,7 +475,7 @@ func TestRuleClockAReplyCancelsItsTimerDespiteARecordDatedAhead(t *testing.T) {
 			{365 * second, released(0, 0, 4*minute, replySeq)}, // 6:05 − 2:00 is past 4:00
 		}},
 		{"a record dated ahead", map[int64]event.Event{10 * second: ev(0, 190*second, 2), 4 * minute: reply}, []delivery{
-			{10 * second, released(0, 0, 0, 1)},           // the record's admission watermark, 3:10 − 2:00
+			{125 * second, released(0, 0, 0, 1)},          // quiet from 1:10: 2:05 − 2:00 is past 0
 			{315 * second, released(0, 0, 190*second, 2)}, // 5:15 − 2:00 is past 3:10
 			{365 * second, released(0, 0, 4*minute, replySeq)},
 		}},

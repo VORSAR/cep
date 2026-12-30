@@ -68,7 +68,7 @@ func TestCloseStopsTheRouterWaitingOnAFullMailbox(t *testing.T) {
 	t.Parallel()
 	ctx := ceilingCtx(t)
 	self := rsSelfID()
-	r, err := New(Config{Shards: 1, Mailbox: 1, Intake: 1, SinkQueue: 1, Now: func() int64 { return fixedStartMs }})
+	r, err := New(Config{Shards: 1, Mailbox: 1, Intake: 1, SinkQueue: 1, Now: fixedNow})
 	if err != nil {
 		t.Fatal(err)
 	}

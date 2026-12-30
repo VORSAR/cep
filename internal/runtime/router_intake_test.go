@@ -55,8 +55,8 @@ var sendPaths = map[string]func(t *testing.T, r *runtime.Runtime, ts int64) erro
 	},
 }
 
-// TestOneEventDatedAYearAheadLeavesTheEventsAfterItOnTime: the arrival clock stands at rtT0; one event dated a year
-// ahead, then ten dated 1–10 s, on a stream with no watermark bound. The first is refused and moves nothing, so the ten
+// TestOneEventDatedAYearAheadLeavesTheEventsAfterItOnTime: the arrival clock stands at rtNow; one event dated a year
+// after rtT0, then ten dated 1–10 s, on a stream with no watermark bound. The first is refused and moves nothing, so the ten
 // are processed: Rejected 1, Late 0, ten releases with Seq 1–10 (the refused event took none).
 func TestOneEventDatedAYearAheadLeavesTheEventsAfterItOnTime(t *testing.T) {
 	t.Parallel()
@@ -111,7 +111,7 @@ func TestAnEventIsRefusedPastTheConfiguredLimit(t *testing.T) {
 		for path, send := range sendPaths {
 			t.Run(name+"/"+path, func(t *testing.T) {
 				t.Parallel()
-				r := rtStart(t, runtime.Config{Shards: 1, MaxAhead: c.maxAhead}, bdApp(t))
+				r := rtStart(t, runtime.Config{Shards: 1, MaxAhead: c.maxAhead, Now: func() int64 { return rtT0 }}, bdApp(t))
 				for i, step := range []struct{ ts, rejected int64 }{{rtT0 + c.limitMs, 0}, {rtT0 + c.limitMs + 1, 1}} {
 					if err := send(t, r, step.ts); err != nil {
 						t.Fatalf("event %d: %v", i, err)
