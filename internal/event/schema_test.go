@@ -101,186 +101,186 @@ func TestNewSchemaRejects(t *testing.T) {
 		control schemaInput
 		mention string // the offending attribute's name, or "" when there is none
 	}{
-		// r1; ARCH §4: an empty stream name. Control: the stream named.
+		// ARCH §4: an empty stream name. Control: the stream named.
 		{
-			"r1/empty stream name",
+			"empty stream name",
 			schemaInput{"", []Attr{{Name: "ts", Type: TTimestamp}}, 0},
 			schemaInput{"orders", []Attr{{Name: "ts", Type: TTimestamp}}, 0},
 			"",
 		},
-		// r2; grammar: zero attributes (nil). Control: one attribute.
+		// grammar: zero attributes (nil). Control: one attribute.
 		{
-			"r2/nil attributes",
+			"no attributes, a nil slice",
 			schemaInput{"orders", nil, ArrivalTime},
 			schemaInput{"orders", []Attr{{Name: "id", Type: TString}}, ArrivalTime},
 			"",
 		},
-		// r2; grammar: zero attributes (empty, not nil). Control: one attribute.
+		// grammar: zero attributes (empty, not nil). Control: one attribute.
 		{
-			"r2/empty attributes",
+			"no attributes, an empty slice",
 			schemaInput{"orders", []Attr{}, ArrivalTime},
 			schemaInput{"orders", []Attr{{Name: "id", Type: TString}}, ArrivalTime},
 			"",
 		},
-		// r3: the only attribute has an empty name. Control: it is named.
+		// The only attribute has an empty name. Control: it is named.
 		{
-			"r3/empty name, sole attribute",
+			"empty attribute name, the only attribute",
 			schemaInput{"orders", []Attr{{Name: "", Type: TInt}}, ArrivalTime},
 			schemaInput{"orders", []Attr{{Name: "id", Type: TInt}}, ArrivalTime},
 			"",
 		},
-		// r3: an empty name after a valid one (every attribute is checked, not the first).
+		// An empty name after a valid one (every attribute is checked, not the first).
 		{
-			"r3/empty name, second attribute",
+			"empty attribute name, the second attribute",
 			schemaInput{"orders", []Attr{{Name: "id", Type: TInt}, {Name: "", Type: TString}}, ArrivalTime},
 			schemaInput{"orders", []Attr{{Name: "id", Type: TInt}, {Name: "label", Type: TString}}, ArrivalTime},
 			"",
 		},
-		// r4: adjacent duplicates of different types. Control: the second renamed.
+		// Adjacent duplicates of different types. Control: the second renamed.
 		{
-			"r4/duplicate, adjacent",
+			"duplicate attribute name, adjacent",
 			schemaInput{"orders", []Attr{{Name: "qz_dup", Type: TInt}, {Name: "qz_dup", Type: TFloat}}, ArrivalTime},
 			schemaInput{"orders", []Attr{{Name: "qz_dup", Type: TInt}, {Name: "qz_other", Type: TFloat}}, ArrivalTime},
 			"qz_dup",
 		},
-		// r4: duplicates that are not neighbours (a neighbour-only check misses them).
+		// Duplicates that are not neighbours (a neighbour-only check misses them).
 		{
-			"r4/duplicate, not adjacent",
+			"duplicate attribute name, not adjacent",
 			schemaInput{"orders", []Attr{{Name: "qz_dup", Type: TInt}, {Name: "mid", Type: TString}, {Name: "qz_dup", Type: TInt}}, ArrivalTime},
 			schemaInput{"orders", []Attr{{Name: "qz_dup", Type: TInt}, {Name: "mid", Type: TString}, {Name: "qz_other", Type: TInt}}, ArrivalTime},
 			"qz_dup",
 		},
-		// r4: duplicates that differ only in Optional (the name alone decides, not the whole Attr).
+		// Duplicates that differ only in Optional (the name alone decides, not the whole Attr).
 		{
-			"r4/duplicate, differs only in optional",
+			"duplicate attribute name, one of the two optional",
 			schemaInput{"orders", []Attr{{Name: "qz_dup", Type: TInt}, {Name: "qz_dup", Type: TInt, Optional: true}}, ArrivalTime},
 			schemaInput{"orders", []Attr{{Name: "qz_dup", Type: TInt}, {Name: "qz_other", Type: TInt, Optional: true}}, ArrivalTime},
 			"qz_dup",
 		},
-		// r4: a duplicate of the time attribute.
+		// A duplicate of the time attribute.
 		{
-			"r4/duplicate of the time attribute",
+			"duplicate attribute name, the time attribute's",
 			schemaInput{"orders", []Attr{{Name: "qz_dup", Type: TTimestamp}, {Name: "qz_dup", Type: TTimestamp}}, 0},
 			schemaInput{"orders", []Attr{{Name: "qz_dup", Type: TTimestamp}, {Name: "qz_other", Type: TTimestamp}}, 0},
 			"qz_dup",
 		},
-		// r5: TInvalid is never a declared type. Control: TString, the lowest valid Type.
+		// TInvalid is never a declared type. Control: TString, the lowest valid Type.
 		{
-			"r5/TInvalid",
+			"invalid attribute type, TInvalid",
 			schemaInput{"orders", []Attr{{Name: "qz_kind", Type: TInvalid}}, ArrivalTime},
 			schemaInput{"orders", []Attr{{Name: "qz_kind", Type: TString}}, ArrivalTime},
 			"qz_kind",
 		},
-		// r5: Type(8), one past TObject. Control: TObject, the highest valid Type
+		// Type(8), one past TObject. Control: TObject, the highest valid Type
 		// (catches a range test written as ">= TObject").
 		{
-			"r5/Type(8)",
+			"invalid attribute type, Type(8)",
 			schemaInput{"orders", []Attr{{Name: "qz_kind", Type: Type(8)}}, ArrivalTime},
 			schemaInput{"orders", []Attr{{Name: "qz_kind", Type: TObject}}, ArrivalTime},
 			"qz_kind",
 		},
-		// r5: Type(255), the largest uint8. Control: TObject.
+		// Type(255), the largest uint8. Control: TObject.
 		{
-			"r5/Type(255)",
+			"invalid attribute type, Type(255)",
 			schemaInput{"orders", []Attr{{Name: "qz_kind", Type: Type(255)}}, ArrivalTime},
 			schemaInput{"orders", []Attr{{Name: "qz_kind", Type: TObject}}, ArrivalTime},
 			"qz_kind",
 		},
-		// r5: an invalid type after a valid time attribute (every attribute is checked).
+		// An invalid type after a valid time attribute (every attribute is checked).
 		{
-			"r5/TInvalid, second attribute",
+			"invalid attribute type, TInvalid on the second attribute",
 			schemaInput{"orders", []Attr{{Name: "ts", Type: TTimestamp}, {Name: "qz_kind", Type: TInvalid}}, 0},
 			schemaInput{"orders", []Attr{{Name: "ts", Type: TTimestamp}, {Name: "qz_kind", Type: TBool}}, 0},
 			"qz_kind",
 		},
-		// r6: timeAttr == len(attrs), one past the end. Control: index 0.
+		// timeAttr == len(attrs), one past the end. Control: index 0.
 		{
-			"r6/index one past the end",
+			"time attribute index out of range, one past the end",
 			schemaInput{"orders", []Attr{{Name: "ts", Type: TTimestamp}}, 1},
 			schemaInput{"orders", []Attr{{Name: "ts", Type: TTimestamp}}, 0},
 			"",
 		},
-		// r6: one past the end of two attributes (catches "> len" written for ">= len").
+		// One past the end of two attributes (catches "> len" written for ">= len").
 		{
-			"r6/index one past the end of two",
+			"time attribute index out of range, one past the end of two",
 			schemaInput{"orders", []Attr{{Name: "id", Type: TString}, {Name: "ts", Type: TTimestamp}}, 2},
 			schemaInput{"orders", []Attr{{Name: "id", Type: TString}, {Name: "ts", Type: TTimestamp}}, 1},
 			"",
 		},
-		// r6: -2, the first negative that is not ArrivalTime. Control: ArrivalTime.
+		// -2, the first negative that is not ArrivalTime. Control: ArrivalTime.
 		{
-			"r6/index -2",
+			"time attribute index out of range, -2",
 			schemaInput{"orders", []Attr{{Name: "ts", Type: TTimestamp}}, -2},
 			schemaInput{"orders", []Attr{{Name: "ts", Type: TTimestamp}}, ArrivalTime},
 			"",
 		},
-		// r6: the largest int. Control: index 0.
+		// The largest int. Control: index 0.
 		{
-			"r6/index MaxInt",
+			"time attribute index out of range, MaxInt",
 			schemaInput{"orders", []Attr{{Name: "ts", Type: TTimestamp}}, math.MaxInt},
 			schemaInput{"orders", []Attr{{Name: "ts", Type: TTimestamp}}, 0},
 			"",
 		},
-		// r6: the smallest int. Control: ArrivalTime.
+		// The smallest int. Control: ArrivalTime.
 		{
-			"r6/index MinInt",
+			"time attribute index out of range, MinInt",
 			schemaInput{"orders", []Attr{{Name: "ts", Type: TTimestamp}}, math.MinInt},
 			schemaInput{"orders", []Attr{{Name: "ts", Type: TTimestamp}}, ArrivalTime},
 			"",
 		},
-		// r7: the time attribute is a string. Control: it is a timestamp.
+		// The time attribute is a string. Control: it is a timestamp.
 		{
-			"r7/time attribute string",
+			"time attribute not a timestamp, a string",
 			schemaInput{"orders", []Attr{{Name: "qz_when", Type: TString}}, 0},
 			schemaInput{"orders", []Attr{{Name: "qz_when", Type: TTimestamp}}, 0},
 			"qz_when",
 		},
-		// r7: the time attribute is an int (epoch millis are still not a timestamp).
+		// The time attribute is an int (epoch millis are still not a timestamp).
 		{
-			"r7/time attribute int",
+			"time attribute not a timestamp, an int",
 			schemaInput{"orders", []Attr{{Name: "qz_when", Type: TInt}}, 0},
 			schemaInput{"orders", []Attr{{Name: "qz_when", Type: TTimestamp}}, 0},
 			"qz_when",
 		},
-		// r7: the time attribute is a float.
+		// The time attribute is a float.
 		{
-			"r7/time attribute float",
+			"time attribute not a timestamp, a float",
 			schemaInput{"orders", []Attr{{Name: "qz_when", Type: TFloat}}, 0},
 			schemaInput{"orders", []Attr{{Name: "qz_when", Type: TTimestamp}}, 0},
 			"qz_when",
 		},
-		// r7: the time attribute is a bool.
+		// The time attribute is a bool.
 		{
-			"r7/time attribute bool",
+			"time attribute not a timestamp, a bool",
 			schemaInput{"orders", []Attr{{Name: "qz_when", Type: TBool}}, 0},
 			schemaInput{"orders", []Attr{{Name: "qz_when", Type: TTimestamp}}, 0},
 			"qz_when",
 		},
-		// r7: the time attribute is a duration (the time-like near miss).
+		// The time attribute is a duration (the time-like near miss).
 		{
-			"r7/time attribute duration",
+			"time attribute not a timestamp, a duration",
 			schemaInput{"orders", []Attr{{Name: "qz_when", Type: TDuration}}, 0},
 			schemaInput{"orders", []Attr{{Name: "qz_when", Type: TTimestamp}}, 0},
 			"qz_when",
 		},
-		// r7: the time attribute is an object.
+		// The time attribute is an object.
 		{
-			"r7/time attribute object",
+			"time attribute not a timestamp, an object",
 			schemaInput{"orders", []Attr{{Name: "qz_when", Type: TObject}}, 0},
 			schemaInput{"orders", []Attr{{Name: "qz_when", Type: TTimestamp}}, 0},
 			"qz_when",
 		},
-		// r7: timeAttr 1 names an int while attribute 0 is a timestamp (the rule reads
+		// timeAttr 1 names an int while attribute 0 is a timestamp (the rule reads
 		// attrs[timeAttr], not attrs[0]). Control: timeAttr 0, the same attributes.
 		{
-			"r7/time index names the wrong attribute",
+			"time attribute not a timestamp, an int beside a timestamp",
 			schemaInput{"orders", []Attr{{Name: "ts", Type: TTimestamp}, {Name: "qz_when", Type: TInt}}, 1},
 			schemaInput{"orders", []Attr{{Name: "ts", Type: TTimestamp}, {Name: "qz_when", Type: TInt}}, 0},
 			"qz_when",
 		},
-		// r7: an int attribute is legal when the stream is `time arrival`. Control: ArrivalTime.
+		// An int attribute is legal when the stream is `time arrival`. Control: ArrivalTime.
 		{
-			"r7/int attribute legal under arrival time",
+			"time attribute not a timestamp, an int that arrival time allows",
 			schemaInput{"orders", []Attr{{Name: "qz_when", Type: TInt}}, 0},
 			schemaInput{"orders", []Attr{{Name: "qz_when", Type: TInt}}, ArrivalTime},
 			"qz_when",
@@ -524,31 +524,30 @@ func TestNewSchemaReportsTheBrokenRule(t *testing.T) {
 	cases := []struct {
 		name    string
 		in      schemaInput
-		rule    int
+		rule    int    // the broken rule's number, as rulesReported counts
 		mention string // text the message must contain: the offending attribute, or "" for none
 	}{
-		// r1.
-		{"r1/empty stream name", schemaInput{"", ts, 0}, 1, ""},
-		// r2: nil and empty are both zero attributes.
-		{"r2/nil attributes", schemaInput{"orders", nil, ArrivalTime}, 2, ""},
-		{"r2/empty attributes", schemaInput{"orders", []Attr{}, ArrivalTime}, 2, ""},
-		// r3: the attribute has no name, so the doc's "names the offending attribute" can only
+		{"empty stream name", schemaInput{"", ts, 0}, 1, ""},
+		// Nil and empty are both zero attributes.
+		{"no attributes, a nil slice", schemaInput{"orders", nil, ArrivalTime}, 2, ""},
+		{"no attributes, an empty slice", schemaInput{"orders", []Attr{}, ArrivalTime}, 2, ""},
+		// The attribute has no name, so the doc's "names the offending attribute" can only
 		// mean its position.
-		{"r3/first attribute", schemaInput{"orders", []Attr{{Name: "", Type: TInt}}, ArrivalTime}, 3, "attribute 0"},
-		{"r3/second attribute", schemaInput{"orders", []Attr{{Name: "id", Type: TInt}, {Name: "", Type: TString}}, ArrivalTime}, 3, "attribute 1"},
-		// r4: the duplicate is named.
-		{"r4/not adjacent", schemaInput{"orders", []Attr{{Name: "qz_dup", Type: TInt}, {Name: "mid", Type: TString}, {Name: "qz_dup", Type: TInt}}, ArrivalTime}, 4, "qz_dup"},
-		// r4; SPEC §2.1 (case-sensitive): only the exact repeat is a duplicate, and it is the one named.
-		{"r4/after a case variant", schemaInput{"orders", []Attr{{Name: "qz_a", Type: TInt}, {Name: "QZ_A", Type: TInt}, {Name: "qz_a", Type: TInt}}, ArrivalTime}, 4, "qz_a"},
-		// r5: both ends of the invalid range.
-		{"r5/TInvalid", schemaInput{"orders", []Attr{{Name: "qz_kind", Type: TInvalid}}, ArrivalTime}, 5, "qz_kind"},
-		{"r5/Type(8)", schemaInput{"orders", []Attr{{Name: "qz_kind", Type: Type(8)}}, ArrivalTime}, 5, "qz_kind"},
-		// r6: past the end, and negatives that are not ArrivalTime.
-		{"r6/one past the end", schemaInput{"orders", ts, 1}, 6, ""},
-		{"r6/-2", schemaInput{"orders", ts, -2}, 6, ""},
-		{"r6/MinInt", schemaInput{"orders", ts, math.MinInt}, 6, ""},
-		// r7: the time attribute is the duration, not the timestamp beside it.
-		{"r7/duration", schemaInput{"orders", []Attr{{Name: "ts", Type: TTimestamp}, {Name: "qz_when", Type: TDuration}}, 1}, 7, "qz_when"},
+		{"empty attribute name, the first attribute", schemaInput{"orders", []Attr{{Name: "", Type: TInt}}, ArrivalTime}, 3, "attribute 0"},
+		{"empty attribute name, the second attribute", schemaInput{"orders", []Attr{{Name: "id", Type: TInt}, {Name: "", Type: TString}}, ArrivalTime}, 3, "attribute 1"},
+		// The duplicate is named.
+		{"duplicate attribute name, not adjacent", schemaInput{"orders", []Attr{{Name: "qz_dup", Type: TInt}, {Name: "mid", Type: TString}, {Name: "qz_dup", Type: TInt}}, ArrivalTime}, 4, "qz_dup"},
+		// SPEC §2.1 (case-sensitive): only the exact repeat is a duplicate, and it is the one named.
+		{"duplicate attribute name, after a case variant", schemaInput{"orders", []Attr{{Name: "qz_a", Type: TInt}, {Name: "QZ_A", Type: TInt}, {Name: "qz_a", Type: TInt}}, ArrivalTime}, 4, "qz_a"},
+		// Both ends of the invalid range.
+		{"invalid attribute type, TInvalid", schemaInput{"orders", []Attr{{Name: "qz_kind", Type: TInvalid}}, ArrivalTime}, 5, "qz_kind"},
+		{"invalid attribute type, Type(8)", schemaInput{"orders", []Attr{{Name: "qz_kind", Type: Type(8)}}, ArrivalTime}, 5, "qz_kind"},
+		// Past the end, and negatives that are not ArrivalTime.
+		{"time attribute index out of range, one past the end", schemaInput{"orders", ts, 1}, 6, ""},
+		{"time attribute index out of range, -2", schemaInput{"orders", ts, -2}, 6, ""},
+		{"time attribute index out of range, MinInt", schemaInput{"orders", ts, math.MinInt}, 6, ""},
+		// The time attribute is the duration, not the timestamp beside it.
+		{"time attribute not a timestamp, a duration", schemaInput{"orders", []Attr{{Name: "ts", Type: TTimestamp}, {Name: "qz_when", Type: TDuration}}, 1}, 7, "qz_when"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
