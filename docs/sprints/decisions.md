@@ -2576,3 +2576,7 @@ Four answers to multiple-choice questions, and the plan's approval.
     - Rejected: the tool's proof alone, with those renames taken out again.
 32. **Alerts lost behind a webhook that hangs: the limit is documented now, and S5.1 fixes the cause.** Twelve sources feed one stream and the receiver of the alerts hangs for five minutes. The full alert queue stops the engine, as designed (ADR-0006 §5, ADR-0008 §2); the records that wait come through too late for their rule, and in the test 556 of 2,460 alerts were never sent. 27 cured this only for one source a stream. S5.1, which builds the webhook, must keep a receiver that hangs from holding up the engine for so long that alerts are lost, with this case as its test. The accepted cost: until then alerts can be lost this way, and the README says so.
     - Rejected: a field in the recording now, with the moment a record was taken in, on top of this, since it helps only a single slow source and changes the recording's format.
+
+*One on 2026-12-31, by message:*
+
+33. **The coordinator merges the rest of S4.1b's pull requests, each once its checks are green, and brings the sprint to its end; the next sprint does not start.** The owner's words: "can you keep merging these PRs correctly once the CI is green etc. Fix any problems along the way", and "don't start the next sprint. take current sprint to the finish line". An exception to ground rules 3 and 18, for this sprint only.
