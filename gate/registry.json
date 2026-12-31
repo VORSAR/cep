@@ -1364,7 +1364,7 @@
       "expected_scope": [
         "git",
         ":(glob)gate/proofs/drivers/test_*.py",
-        ":(glob,exclude)gate/proofs/drivers/test_doclinks_red.py",
+        ":(glob,exclude)gate/proofs/drivers/test_doclinks_planted.py",
         ":(glob,exclude)gate/proofs/drivers/test_fuzz_decoder_planted.py",
         ":(glob,exclude)gate/proofs/drivers/test_hook_commit.py",
         ":(glob,exclude)gate/proofs/drivers/test_lawdelta_planted.py",
@@ -1433,7 +1433,7 @@
       ],
       "expected_scope": [
         "git",
-        ":(glob)gate/proofs/drivers/test_doclinks_red.py",
+        ":(glob)gate/proofs/drivers/test_doclinks_planted.py",
         ":(glob)gate/proofs/drivers/test_fuzz_decoder_planted.py",
         ":(glob)gate/proofs/drivers/test_hook_commit.py",
         ":(glob)gate/proofs/drivers/test_lawdelta_planted.py",

@@ -528,7 +528,7 @@
       ],
       "proofs": [
         {
-          "path": "gate/proofs/drivers/test_doclinks_red.py",
+          "path": "gate/proofs/drivers/test_doclinks_planted.py",
           "cases": 3
         }
       ],
@@ -1191,7 +1191,7 @@
       ],
       "proofs": [
         {
-          "path": "gate/proofs/drivers/test_semantics_red.py",
+          "path": "gate/proofs/drivers/test_semantics_planted.py",
           "cases": 2
         }
       ],
@@ -1507,7 +1507,7 @@
       "expected_scope": [
         "git",
         ":(glob)gate/proofs/drivers/test_*.py",
-        ":(glob,exclude)gate/proofs/drivers/test_doclinks_red.py",
+        ":(glob,exclude)gate/proofs/drivers/test_doclinks_planted.py",
         ":(glob,exclude)gate/proofs/drivers/test_fuzz_decoder_planted.py",
         ":(glob,exclude)gate/proofs/drivers/test_hook_commit.py",
         ":(glob,exclude)gate/proofs/drivers/test_lawdelta_planted.py",
@@ -1574,7 +1574,7 @@
       "min_wants": 10,
       "expected_scope": [
         "git",
-        ":(glob)gate/proofs/drivers/test_doclinks_red.py",
+        ":(glob)gate/proofs/drivers/test_doclinks_planted.py",
         ":(glob)gate/proofs/drivers/test_fuzz_decoder_planted.py",
         ":(glob)gate/proofs/drivers/test_hook_commit.py",
         ":(glob)gate/proofs/drivers/test_lawdelta_planted.py",

@@ -12,7 +12,7 @@ RUNNER = "\n# ------------------------------------------------------------------
 PLANT = '\n@check("planted", "a check planted to fail")\ndef _():\n    assert 1 == 2, "planted"\n\n'
 
 
-class SemanticsRed(support.DriverTest):
+class SemanticsPlanted(support.DriverTest):
     def setUp(self):
         super().setUp()
         self.world.copy_gate()
