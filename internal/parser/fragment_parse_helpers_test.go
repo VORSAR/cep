@@ -155,7 +155,7 @@ var fragEntries = map[fragmentKind]func() fragRunner{
 	kindPartition:  entryOf[Partition](nil),
 	kindPartKeys:   entryOf[PartitionKeys](nil),
 	kindPartKey:    entryOf[PartKey](nil),
-	kindExpr:       entryOf(func(l *lowerer, e *Expr) { l.expr(e) }),
+	kindExpr:       entryOf(func(l *lowerer, e *Expr) { l.wholeExpr(e) }),
 	kindDuration:   entryOf(func(l *lowerer, d *Duration) { l.duration(d) }),
 	kindTimeClause: entryOf[TimeClause](nil),
 	kindWindowKind: entryOf[WindowKind](nil),

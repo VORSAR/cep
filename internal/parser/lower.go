@@ -18,7 +18,8 @@ type lowerError struct {
 }
 
 type lowerer struct {
-	err *lowerError
+	err   *lowerError
+	parts int // the parts counted so far of the expression at hand (wholeExpr)
 }
 
 func (l *lowerer) fail(code string, pos Position, format string, args ...any) {
@@ -173,7 +174,8 @@ func (l *lowerer) rule(r *RuleDecl) model.Rule {
 		}
 	}
 	for _, s := range r.Select.Items {
-		out.Select = append(out.Select, model.SelectItem{Expr: l.expr(s.Expr), As: unquoteName(s.As), Pos: modelPos(s.Pos)})
+		out.Select = append(out.Select, model.SelectItem{Expr: l.wholeExpr(s.Expr), As: unquoteName(s.As),
+			Pos: modelPos(s.Pos)})
 	}
 	if r.Rate != nil {
 		out.OutputFirstEvery = l.durationOrParam(r.Rate.Every)
@@ -224,7 +226,7 @@ func (l *lowerer) sortSize(n *NumTok) int64 {
 func (l *lowerer) source(s *Source) model.Source {
 	out := model.Source{Stream: unquoteName(s.Stream), Pos: modelPos(s.Pos)}
 	if s.Filter != nil {
-		out.Filter = l.expr(s.Filter)
+		out.Filter = l.wholeExpr(s.Filter)
 	}
 	return out
 }
@@ -304,11 +306,14 @@ func (l *lowerer) records(in []*Record) []model.Record {
 	return out
 }
 
-// ---- expressions: each level folds its repetition to the left ----
+// ---- expressions: each level folds its repetition to the left, up to the limit on their parts (parts.go) ----
 
 func (l *lowerer) expr(e *Expr) model.Expr {
 	out := l.andExpr(e.Left)
 	for _, r := range e.Rest {
+		if !l.joins(r.Pos) {
+			break
+		}
 		out = model.Expr{Kind: model.ExprOr, Args: []model.Expr{out, l.andExpr(r)}, Pos: modelPos(e.Pos)}
 	}
 	return out
@@ -317,6 +322,9 @@ func (l *lowerer) expr(e *Expr) model.Expr {
 func (l *lowerer) andExpr(e *AndExpr) model.Expr {
 	out := l.notExpr(e.Left)
 	for _, r := range e.Rest {
+		if !l.joins(r.Pos) {
+			break
+		}
 		out = model.Expr{Kind: model.ExprAnd, Args: []model.Expr{out, l.notExpr(r)}, Pos: modelPos(e.Pos)}
 	}
 	return out
@@ -379,6 +387,9 @@ func (l *lowerer) comparison(c *Comparison) model.Expr {
 func (l *lowerer) sum(s *Sum) model.Expr {
 	out := l.term(s.Left)
 	for _, r := range s.Rest {
+		if !l.joins(r.Term.Pos) {
+			break
+		}
 		out = model.Expr{Kind: model.ExprArith, Op: r.Op, Args: []model.Expr{out, l.term(r.Term)}, Pos: modelPos(s.Pos)}
 	}
 	return out
@@ -387,6 +398,9 @@ func (l *lowerer) sum(s *Sum) model.Expr {
 func (l *lowerer) term(t *Term) model.Expr {
 	out := l.atom(t.Left)
 	for _, r := range t.Rest {
+		if !l.joins(r.Atom.Pos) {
+			break
+		}
 		out = model.Expr{Kind: model.ExprArith, Op: r.Op, Args: []model.Expr{out, l.atom(r.Atom)}, Pos: modelPos(t.Pos)}
 	}
 	return out

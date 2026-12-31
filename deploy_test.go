@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"regexp"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -167,6 +168,118 @@ func TestARuleNestedTooDeepIsRefusedAndARunningRuleGoesOn(t *testing.T) {
 	fcStop(t, ctx, h)
 	if got := len(out.Received()); got != 1 {
 		t.Errorf("the running rule alerted %d times; want once", got)
+	}
+}
+
+// fcBlocklistSrc alerts on every address that its filter lets through: the first %s is a statement before the streams,
+// the second the filter's condition.
+const fcBlocklistSrc = `language cep/0.1;
+%sstream Traffic (ip string, ts timestamp) time ts watermark bounded 1 min;
+stream Alerts (ip string, ts timestamp);
+rule Blocklisted intent 'Alert on traffic of a listed address.' from Traffic[
+%s
+] select ip insert into Alerts;
+`
+
+// fcBlocklist is a condition of parts addresses, 10.0.0.0 and the ones after it, joined by or.
+func fcBlocklist(parts int) string {
+	var b strings.Builder
+	for i := range parts {
+		if i > 0 {
+			b.WriteString(" or ")
+		}
+		fmt.Fprintf(&b, "ip == '10.%d.%d.%d'", i>>16, i>>8&255, i&255)
+	}
+	return b.String()
+}
+
+// fcTooManyParts deploys fcBlocklistSrc with parts addresses, which must be one finding at its 1,001st, and returns it.
+func fcTooManyParts(t *testing.T, ctx context.Context, r *cep.Runtime, parts int) cep.Diagnostic {
+	t.Helper()
+	_, err := r.Deploy(ctx, "too long", fmt.Sprintf(fcBlocklistSrc, "", fcBlocklist(parts)))
+	de, ok := errors.AsType[*cep.DeployError](err)
+	if !ok {
+		t.Fatalf("Deploy of %d addresses: error %T; want a *DeployError", parts, err)
+	}
+	if len(de.Diagnostics) != 1 {
+		t.Fatalf("Deploy of %d addresses: %d findings; want one", parts, len(de.Diagnostics))
+	}
+	// Up to the 1,001st address the line holds 10 addresses with a last number of one digit, 90 of two and 156 of
+	// three for each of the first three 256es, and 10, 90 and 132 of the 232 after them; each is 15 characters and
+	// its digits, and the " or " after it is 4: 1,000 * 19 + 40 * 1 + 360 * 2 + 600 * 3 characters.
+	if d := de.Diagnostics[0]; d.Code != "E-SYN-006" || d.Line != 5 || d.Col != 21561 {
+		t.Fatalf("Deploy of %d addresses: %s at %d:%d; want E-SYN-006 at 5:21561", parts, d.Code, d.Line, d.Col)
+	}
+	return de.Diagnostics[0]
+}
+
+// fcAlertsOn starts h, sends one record of each address, stops h and returns the addresses out received.
+func fcAlertsOn(t *testing.T, ctx context.Context, h *cep.AppHandle, out *inmemory.Sink, addresses ...string) []string {
+	t.Helper()
+	fcStart(t, ctx, h)
+	for i, ip := range addresses {
+		fcSend(t, ctx, fcInput(t, h, "Traffic"), func(w cepio.RowWriter) error {
+			w.SetString(w.AttrIndex("ip"), ip)
+			w.SetTimestamp(w.AttrIndex("ts"), fcAt(float64(i)))
+			return nil
+		})
+	}
+	fcStop(t, ctx, h)
+	var alerts []string
+	for _, rec := range out.Received() {
+		alerts = append(alerts, rec.Values[0].(string))
+	}
+	return alerts
+}
+
+// TestAConditionOfTooManyPartsIsRefusedAndARunningRuleGoesOn: a condition of 1,000 parts deploys, runs and alerts; one
+// so long that a walk over it would overflow the stack, and end every rule with the process, is one finding at its
+// 1,001st part, and the running rule goes on.
+//
+// Under the race detector the long one has 3,000 parts: reading 300,000 there takes more than a minute, and the same
+// code refuses both.
+func TestAConditionOfTooManyPartsIsRefusedAndARunningRuleGoesOn(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	out, bind := fcSink("Alerts")
+	h := fcDeploy(t, ctx, r, "longest", fmt.Sprintf(fcBlocklistSrc, "", fcBlocklist(1000)), bind)
+
+	parts := 300_000
+	if fcRaceEnabled(t) {
+		parts = 3000
+	}
+	fcTooManyParts(t, ctx, r, parts)
+
+	// 10.0.3.231 is the 1,000th address, 10.0.3.232 would be the one after it.
+	if got := fcAlertsOn(t, ctx, h, out, "10.0.3.232", "10.0.3.231", "10.0.0.0"); !slices.Equal(got, []string{"10.0.3.231", "10.0.0.0"}) {
+		t.Errorf("the running rule alerted on %v; want 10.0.3.231 and 10.0.0.0", got)
+	}
+}
+
+// TestTheFixForTooManyPartsDeploys: the table and the two conditions that the finding shows, written into the refused
+// program as they stand, are a program that deploys and tells a listed address from another.
+func TestTheFixForTooManyPartsDeploys(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	var shown []string // the fix's quoted texts that are parts of a program, a table and the conditions on it
+	for _, m := range regexp.MustCompile("`([^`]+)`").FindAllStringSubmatch(fcTooManyParts(t, ctx, r, 1001).Fix, -1) {
+		if strings.Contains(m[1], " ") {
+			shown = append(shown, m[1])
+		}
+	}
+	if len(shown) != 3 {
+		t.Fatalf("the fix shows %q; want a table and two conditions", shown)
+	}
+	listed := func(w cepio.RowWriter) error { w.SetString(w.AttrIndex("ip"), "10.0.0.7"); return nil }
+	for i, want := range []string{"10.0.0.7", "192.0.2.1"} {
+		out, bind := fcSink("Alerts")
+		h := fcDeploy(t, ctx, r, shown[i+1], fmt.Sprintf(fcBlocklistSrc, shown[0]+"\n", shown[i+1]), bind,
+			cep.WithTableRows("Blocked", listed))
+		if got := fcAlertsOn(t, ctx, h, out, "10.0.0.7", "192.0.2.1"); !slices.Equal(got, []string{want}) {
+			t.Errorf("%s: alerts on %v; want %s", shown[i+1], got, want)
+		}
 	}
 }
 

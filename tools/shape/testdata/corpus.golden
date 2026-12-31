@@ -70,6 +70,7 @@
 {"file":"../../docs/language/invalid/e-syn-003-in-list.cep","verdict":"reject","code":"E-SYN-003","stage":"grammar","shapes":[]}
 {"file":"../../docs/language/invalid/e-syn-004-select-star.cep","verdict":"reject","code":"E-SYN-004","stage":"grammar","shapes":[]}
 {"file":"../../docs/language/invalid/e-syn-005-nested-too-deep.cep","verdict":"reject","code":"E-SYN-005","stage":"lowering","shapes":[]}
+{"file":"../../docs/language/invalid/e-syn-006-too-many-parts.cep","verdict":"reject","code":"E-SYN-006","stage":"lowering","shapes":[]}
 {"file":"../../docs/language/invalid/e-ttl-001-partition-missing-ttl.cep","verdict":"reject","code":"E-TTL-001","stage":"grammar","shapes":[]}
 {"file":"../../docs/language/invalid/e-txt-001-unsuffixed-text-operator.cep","verdict":"reject","code":"E-TXT-001","stage":"grammar","shapes":[]}
 {"file":"../../docs/language/invalid/e-win-001-cron-missing-timezone.cep","verdict":"reject","code":"E-WIN-001","stage":"grammar","shapes":[]}
