@@ -48,4 +48,4 @@ Go also has the fixed names `helpers_test.go`, `helpers_internal_test.go`, `main
 ## What the guide does not do
 
 - It does not change behaviour. A name that cannot get better without changing what the code does is forwarded, not forced.
-- Every rename is proven by the rename proof ([S1.1c-12's plan check §2](../sprints/s1-1c-12-plan-check.md#2-seams)), never by review alone.
+- Every rename is proven by the rename proof ([S1.1c-12's plan check §2](../sprints/s1-1c-12-plan-check.md#2-seams)), never by review alone. Where the proof refuses for a limit of the tool, and not for a clash of names, putting the old names back counts instead: every file of the commit must then equal the file before it, byte for byte ([31](../sprints/decisions.md#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design)).
