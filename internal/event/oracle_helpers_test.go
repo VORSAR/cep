@@ -3,12 +3,8 @@ package event_test
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"math"
-	"strconv"
 	"strings"
-	"testing"
 	"unicode/utf8"
 
 	"github.com/vorsar/cep/internal/event"
@@ -228,141 +224,6 @@ func oracleObjectText(raw []byte) string {
 	return string(out)
 }
 
-// decodeResult is one decoder call, with a panic caught so that a test names the payload that caused it.
-type decodeResult struct {
-	values   []event.Value
-	dec      event.Decoded
-	err      error
-	panicked any
-}
-
-func decodeSafe(d *event.Decoder, b []byte, dst []event.Value) (r decodeResult) {
-	defer func() {
-		if p := recover(); p != nil {
-			r.panicked = p
-		}
-	}()
-	r.values, r.dec, r.err = d.Decode(b, dst)
-	r.dec.Depth = 0 // the oracle does not measure depth; TestDecodeReportsTheDeepestNesting pins it
-	return r
-}
-
-// newDecoderSafe builds a decoder and fails the test, naming the schema, if NewDecoder panics.
-func newDecoderSafe(t testing.TB, s event.Schema) (d *event.Decoder) {
-	t.Helper()
-	defer func() {
-		if p := recover(); p != nil {
-			t.Fatalf("NewDecoder(%s) panicked: %v", s.Stream(), p)
-		}
-	}()
-	return event.NewDecoder(s)
-}
-
-// sameValue compares two Values field by field: floats by their bits (so -0 and +0 differ), Obj as a string.
-func sameValue(a, b event.Value) bool {
-	return a.Kind == b.Kind && a.Null == b.Null && a.Str == b.Str && a.I == b.I &&
-		math.Float64bits(a.F) == math.Float64bits(b.F) && a.B == b.B && a.T == b.T && a.D == b.D &&
-		sameObj(a.Obj, b.Obj)
-}
-
-// sameObj compares Obj without ==, which panics on a non-comparable dynamic type such as []byte.
-func sameObj(a, b any) bool {
-	if a == nil || b == nil {
-		return a == nil && b == nil
-	}
-	as, aok := a.(string)
-	bs, bok := b.(string)
-	return aok && bok && as == bs
-}
-
-func showValue(v event.Value) string {
-	if v.Obj != nil {
-		return fmt.Sprintf("{Kind:%v Null:%v Str:%q I:%d F:%v(bits %#x) B:%v T:%d D:%d Obj:%T(%q)}",
-			v.Kind, v.Null, v.Str, v.I, v.F, math.Float64bits(v.F), v.B, v.T, v.D, v.Obj, fmt.Sprint(v.Obj))
-	}
-	return fmt.Sprintf("{Kind:%v Null:%v Str:%q I:%d F:%v(bits %#x) B:%v T:%d D:%d Obj:nil}",
-		v.Kind, v.Null, v.Str, v.I, v.F, math.Float64bits(v.F), v.B, v.T, v.D)
-}
-
-// echoLimit is the error contract's bound: a message quotes at most this many payload bytes.
-const echoLimit = 64
-
-// errorShape checks a decoder rejection against the DecodeError contract (the error contract): a *DecodeError with a known
-// reason; Attr "" exactly for DecodeSyntax, otherwise a declared attribute that Msg names; 0 <= Offset <= len(b);
-// Msg names the offset, holds no raw control byte, newline or invalid UTF-8 (payload bytes appear only through
-// %q), and no run of more than echoLimit payload bytes, raw or %q-quoted. It returns "" or what is wrong.
-func errorShape(s event.Schema, b []byte, err error) (string, *event.DecodeError) {
-	var de *event.DecodeError
-	if !errors.As(err, &de) || de == nil {
-		return fmt.Sprintf("the error %v (%T) is not a *event.DecodeError", err, err), nil
-	}
-	var faults []string
-	if de.Reason < event.DecodeSyntax || de.Reason > event.DecodeNull {
-		faults = append(faults, fmt.Sprintf("Reason %d is not one of the four", de.Reason))
-	}
-	if de.Reason == event.DecodeSyntax && de.Attr != "" {
-		faults = append(faults, fmt.Sprintf("a DecodeSyntax names attribute %q; want \"\"", de.Attr))
-	}
-	if de.Reason != event.DecodeSyntax {
-		found := false
-		for i := range s.NumAttrs() {
-			found = found || s.Attr(i).Name == de.Attr
-		}
-		if !found {
-			faults = append(faults, fmt.Sprintf("Attr %q is not a declared attribute", de.Attr))
-		} else if !strings.Contains(de.Msg, de.Attr) {
-			faults = append(faults, fmt.Sprintf("Msg %q does not name the attribute %q", de.Msg, de.Attr))
-		}
-	}
-	if de.Offset < 0 || de.Offset > len(b) {
-		faults = append(faults, fmt.Sprintf("Offset %d is outside the payload's %d bytes", de.Offset, len(b)))
-	}
-	if de.Msg == "" {
-		faults = append(faults, "Msg is empty")
-	}
-	if !strings.Contains(de.Msg, strconv.Itoa(de.Offset)) {
-		faults = append(faults, fmt.Sprintf("Msg %q does not name the offset %d", de.Msg, de.Offset))
-	}
-	if !utf8.ValidString(de.Msg) {
-		faults = append(faults, fmt.Sprintf("Msg holds invalid UTF-8: %q", de.Msg))
-	}
-	if i := strings.IndexFunc(de.Msg, func(r rune) bool { return r < 0x20 || r == 0x7f }); i >= 0 {
-		faults = append(faults, fmt.Sprintf("Msg holds a raw control byte %#x at %d: %q", de.Msg[i], i, de.Msg))
-	}
-	if i := echoes(de.Msg, b); i >= 0 {
-		faults = append(faults, fmt.Sprintf("Msg echoes more than %d payload bytes (from offset %d): %q", echoLimit, i, de.Msg))
-	}
-	return strings.Join(faults, "; "), de
-}
-
-// echoes returns the first offset i where b[i:i+echoLimit+1] appears in msg, raw or as %q quotes it, or -1. A
-// window is quoted only when it holds a byte %q may change (a control byte, a quote, a backslash or a non-ASCII
-// byte); otherwise its quoted form is its raw form.
-func echoes(msg string, b []byte) int {
-	if len(msg) <= echoLimit {
-		return -1
-	}
-	special := make([]int, len(b)+1) // special[i]: how many of b[:i] %q may change
-	for i, c := range b {
-		special[i+1] = special[i]
-		if c < 0x20 || c >= 0x7f || c == '"' || c == '\\' {
-			special[i+1]++
-		}
-	}
-	for i := 0; i+echoLimit < len(b); i++ {
-		w := string(b[i : i+echoLimit+1])
-		if strings.Contains(msg, w) {
-			return i
-		}
-		if special[i+echoLimit+1] > special[i] {
-			if q := strconv.Quote(w); strings.Contains(msg, q[1:len(q)-1]) {
-				return i
-			}
-		}
-	}
-	return -1
-}
-
 // disagreement compares the decoder's result with the oracle's and checks the decoder's own contract (the value
 // count, dst reuse aside, and the error shape). It returns "" when they agree.
 func disagreement(s event.Schema, b []byte, want outcome, got decodeResult) string {
@@ -420,44 +281,6 @@ func showOutcome(o outcome) string {
 		parts[i] = showValue(v)
 	}
 	return fmt.Sprintf("values [%s] Decoded %+v", strings.Join(parts, " "), o.dec)
-}
-
-func reasonName(r event.DecodeReason) string {
-	switch r {
-	case event.DecodeSyntax:
-		return "DecodeSyntax"
-	case event.DecodeType:
-		return "DecodeType"
-	case event.DecodeMissing:
-		return "DecodeMissing"
-	case event.DecodeNull:
-		return "DecodeNull"
-	}
-	return fmt.Sprintf("DecodeReason(%d)", uint8(r))
-}
-
-// clip shows a payload in a failure message: quoted, its middle cut when it is long (the nesting cases are 20 kB).
-func clip(b []byte) string {
-	const keep = 120
-	if len(b) <= 2*keep {
-		return fmt.Sprintf("%q", b)
-	}
-	return fmt.Sprintf("%q...(%d bytes)...%q", b[:keep], len(b)-2*keep, b[len(b)-keep:])
-}
-
-// mustSchema builds a schema or fails the test.
-func mustSchema(t testing.TB, stream string, timeAttr int, attrs ...event.Attr) event.Schema {
-	t.Helper()
-	s, err := event.NewSchema(stream, attrs, timeAttr)
-	if err != nil {
-		t.Fatalf("NewSchema(%s): %v", stream, err)
-	}
-	return s
-}
-
-func req(name string, t event.Type) event.Attr { return event.Attr{Name: name, Type: t} }
-func opt(name string, t event.Type) event.Attr {
-	return event.Attr{Name: name, Type: t, Optional: true}
 }
 
 // oracleRFC3339Ms is the oracle's timestamp step: a strict RFC 3339 reader,
