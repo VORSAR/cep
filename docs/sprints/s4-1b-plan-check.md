@@ -62,7 +62,8 @@ Each is on `main` directly, never on another branch. Every pattern rule stays re
 | **b14b** | the generated logs compared, progress, order, table copy, evidence limits | 1.0 | merges after b13 | 500 |
 | **b16** | *from the break-it (27):* a record's arrival is the moment it is handed in; SPEC rev 17 | in the growth | merges after b3, before b13 | 250 |
 | **b17** | *from the break-it (29):* a rule nested more than 100 levels deep is refused; SPEC rev 18 | in the growth | merges after b16, before b13 | 200 |
-| **b15** | what is left of the break-it's findings; the close-out | in the growth | b14a, b14b | — |
+| **b18** | *from b17 (30):* an expression with more than 1,000 parts is refused; the README on a sink that hangs (32); SPEC rev 19 | in the growth | merges after b14b | 250 |
+| **b15** | what is left of the break-it's findings; the close-out | in the growth | b18 | — |
 
 **What runs at the same time**
 
@@ -75,12 +76,13 @@ Each is on `main` directly, never on another branch. Every pattern rule stays re
 | 5 | b13, b14a, b14b | 3 |
 | 6 | the blind break-it, two angles, on b13, b14a and b14b together | 2 |
 | 7 | b16, b17, and the documents a user reads (on b13's branch); then a blind review of b16 | 3 |
+| 8 | b18, on b13's branch until that is merged | 1 |
 
 **b13 and b14.** b14a and b14b are written on b13's branch. Their pull requests open on `main` when their branches start (ground rule 19a), marked "merge after b13". Until b13 is merged they show its commits too; then they are rebased. b13 does not merge before the tests of both pass on it and the break-it has read all three. The three then merge one after the other, on the same day.
 
 **The survey findings, beside the jobs** (25). One agent at a time takes small findings from [the list](s1-1c-13-findings.md#still-to-do-the-list-the-s4x-sprints-pick-from), four to six in a pull request, only in files that no job above touches. Its pull requests need nothing and hold up nothing. The first batch: G4-118, G4-121, G4-122, G4-216, G7-5 and G8-108.
 
-**What the break-it finds.** A blocker, or any wrong or missing alert, is fixed **before b13 merges**: in b13, in b14a or b14b, or in a pull request of its own under the refusal. b15 holds only the rest. *(As it went, 2026-12-30: 230,000 random logs against an independent reading of the rules and 3,300 live runs against their replays gave no wrong and no missing alert of the matcher. Two faults of the engine around it did lose alerts: the arrival time after a stall, fixed in b16 (27), and one busy agent that slows all, a warning until S4.1d (28). An older crash of the parser is fixed in b17 (29). What the README and the comments said wrongly is corrected on b13's branch.)*
+**What the break-it finds.** A blocker, or any wrong or missing alert, is fixed **before b13 merges**: in b13, in b14a or b14b, or in a pull request of its own under the refusal. b15 holds only the rest. *(As it went, 2026-12-30: 230,000 random logs against an independent reading of the rules and 3,300 live runs against their replays gave no wrong and no missing alert of the matcher. Two faults of the engine around it did lose alerts: the arrival time after a stall, fixed in b16 (27), and one busy agent that slows all, a warning until S4.1d (28). An older crash of the parser is fixed in b17 (29), and the same crash by a very long condition in b18 (30). Several sources on one stream can still lose alerts behind a sink that hangs: documented, and S5.1's to fix (32). What the README and the comments said wrongly is corrected on b13's branch.)*
 
 **The file check.** Every file that two pull requests touch, with the reason they are never open at once:
 
