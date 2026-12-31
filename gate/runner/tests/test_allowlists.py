@@ -85,12 +85,14 @@ def list_text(**over: object) -> str:
 PREFIX = "tools/allowlists/purity.json: "
 
 
-class Load(unittest.TestCase):
+class RefusalTest(unittest.TestCase):
     def assertRefused(self, text: str, want: str, name: str = "purity") -> None:
         with self.assertRaises(ValueError) as caught:
             allowlists.load(text, name)
         self.assertEqual(str(caught.exception), want)
 
+
+class Load(RefusalTest):
     def test_rules(self):
         # "smells" is the rule of tools/allowlists/smells.json, "testreach" of tools/allowlists/testreach.json.
         self.assertEqual(
@@ -204,13 +206,8 @@ def smells_text(**over: object) -> str:
     return json.dumps({"schema": 1, "note": "n", "rule": "smells", "entries": [entry]})
 
 
-class Cap(unittest.TestCase):
+class Cap(RefusalTest):
     """Each size exclusion carries the number of findings it drops, a positive integer `cap`, on rule smells only."""
-
-    def assertRefused(self, text: str, want: str, name: str) -> None:
-        with self.assertRaises(ValueError) as caught:
-            allowlists.load(text, name)
-        self.assertEqual(str(caught.exception), want)
 
     def test_a_cap_is_read_on_a_smells_entry(self):
         got = allowlists.load(smells_text(), "smells").entries
