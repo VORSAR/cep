@@ -10,7 +10,7 @@ from gate.proofs.drivers import support
 README = "docs/README.md"
 
 
-class DoclinksRed(support.DriverTest):
+class DoclinksPlanted(support.DriverTest):
     def setUp(self):
         super().setUp()
         self.tracked = self.world.tracked(".")
