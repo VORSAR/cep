@@ -62,6 +62,9 @@ type RowReader interface {
 // Emitter is a source's way into one stream. Emit allocates the row, calls fill, checks it and ingests it; EndBatch
 // closes batchID (every row of the batch was emitted). Both block for backpressure and return ctx's error when it ends
 // first; both are safe for concurrent use. batchID "" on Emit means no batch; EndBatch("") is an error.
+//
+// A row arrives when fill has returned, before Emit waits for room. Rows a source has read and still holds have not
+// arrived: that wait counts as the stream's own delay, and past the stream's bound it can make them late.
 type Emitter interface {
 	Emit(ctx context.Context, batchID string, fill func(RowWriter) error) error
 	EndBatch(ctx context.Context, batchID string) error
