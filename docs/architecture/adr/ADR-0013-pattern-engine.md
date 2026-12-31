@@ -37,3 +37,9 @@ SEMANTICS §6 is fully pinned and executable (`docs/language/checks/`, incl. the
 - Port ALL `6.x ·` harness checks first (they are the spec); then the kill-switch composite, then RT-01/RT-10 interaction cases with the clock.
 - The defeat test runs against events from ANY input stream slot the watcher names, including events that arrive before step-1 matches (two-stream ordering comes from the merged release order, already guaranteed by clock.Instance).
 - State registered for snapshots via `pattern.State.Walk` (partials: firstTs, nextStep, defeated, seq, capture refs; completion timers derivable — ADR-0006 invariant).
+
+*(Annotated 2026-12-31, S4.1b, where the engine as built differs from the text above; [the design note](../../sprints/s4-1-design.md) has the reasons.)*
+- *Decision 2 and the note on `Walk`: a match in progress holds its start, the time of its last event, its spawn order, and whether it is marked for release or ready to be given out, in place of `firstTs`, `defeated` and `seq`. Its captures have one slot per element of the pattern, absences included.*
+- *Decision 6: `Program.OnEvent` takes one event, not the released batch. The clock fires discards between two events of a batch, and a program that took the batch whole would miss their order.*
+- *Decision 7: what is built is `MatchesHigh`, the most matches one key had open at once, in the rule's public counters. There is no ceiling yet, `gate/tripwire.json` says so, and the tripwire's rules hold no pattern. The limit and its measurements are S4.1d's.*
+- *Consequences: matches in progress come from Go's allocator. S4.1d adds the list of released ones, one per key and capped.*

@@ -27,7 +27,7 @@ graph TD
         PB["Playback driver\nvirtual clock"] -. replaces arrival + clock .-> ING
     end
     %% annotated 2026-11-04: the parser is participle v2, not goyacc (ADR-0002 as amended)
-    RULES["rule files (.cep)\nor Go builder calls"] --> PARSE["Parser (participle v2) + Validator\n62-code catalog"] --> MODEL["Rule model (IR)"] --> PLAN["Planner"] --> RT
+    RULES["rule files (.cep)\nor Go builder calls"] --> PARSE["Parser (participle v2) + Validator\nerror catalog"] --> MODEL["Rule model (IR)"] --> PLAN["Planner"] --> RT
 ```
 
 Everything runs in one process. There is no server, no cluster, no external store in Phase 1. The same engine object runs live (real arrival, wall-clock-driven idleness) and in playback (virtual clock, byte-identical outputs) — one code path, two clock implementations (ADR-0005).
@@ -146,13 +146,13 @@ api/exports.golden                        the hand-written public-export law fil
 .githooks/, Makefile, tools.json          the gate (ADR-0005; DEVELOPMENT.md is the doctrine; ADR-0015 the mechanism catalog)
 ```
 
-*(Annotated 2026-11-06 — built so far: the 13 packages `internal/{event, model, parser, validate, expr, clock, metrics, table, text, partition, plan, playback, runtime}`; `gate/`; `tools/archcheck/` (the import, clock, purity and globals checks); `tools/shape/` (the grammar differential's Go side); `tools/importcheck/rules.json` (the layer law `archcheck` reads); `tools/deps-allowlist.json`; `.githooks/`, `Makefile`, `tools.json`. Everything else above is design for later sprints: `tools/analyzers/`, `tools/allowlists/` and `gate/law.json` are S1.1c's, `api/exports.golden` is S3.3's, and the cards in [sprint-plan.md](../sprints/sprint-plan.md) name the sprint for the rest.)* *(Annotated 2026-11-11, S1.1c-1: `gate/law.json` is built (with `gate/sprints.json`, `gate/current-sprint` and `conformance/notbuilt.json`), and `api/exports.golden` since S3.3-1; `tools/allowlists/` is S1.1c-2's; there is no `tools/analyzers/` — the analyzer is `tools/archcheck/` (owner, 2026-11-04).)* *(Annotated 2026-11-12, S1.1c-2: `tools/allowlists/` is built — six lists in one grammar — with `gate/known-issues.json`; `tools/archcheck/` gains the `-tests` (the sleep fence) and `-cases` (the proof counts) modes.)*
+*(Annotated 2026-11-06 — built so far: the 13 packages `internal/{event, model, parser, validate, expr, clock, metrics, table, text, partition, plan, playback, runtime}`; `gate/`; `tools/archcheck/` (the import, clock, purity and globals checks); `tools/shape/` (the grammar differential's Go side); `tools/importcheck/rules.json` (the layer law `archcheck` reads); `tools/deps-allowlist.json`; `.githooks/`, `Makefile`, `tools.json`. Everything else above is design for later sprints: `tools/analyzers/`, `tools/allowlists/` and `gate/law.json` are S1.1c's, `api/exports.golden` is S3.3's, and the cards in [sprint-plan.md](../sprints/sprint-plan.md) name the sprint for the rest.)* *(Annotated 2026-11-11, S1.1c-1: `gate/law.json` is built (with `gate/sprints.json`, `gate/current-sprint` and `conformance/notbuilt.json`), and `api/exports.golden` since S3.3-1; `tools/allowlists/` is S1.1c-2's; there is no `tools/analyzers/` — the analyzer is `tools/archcheck/` (owner, 2026-11-04).)* *(Annotated 2026-11-12, S1.1c-2: `tools/allowlists/` is built — six lists in one grammar — with `gate/known-issues.json`; `tools/archcheck/` gains the `-tests` (the sleep fence) and `-cases` (the proof counts) modes.)* *(Annotated 2026-12-31, S4.1b: `internal/pattern` is built, the fourteenth package.)*
 
 **Import rules (MUST; enforced by a gate check).** *Owner decision 2026-11-02: where a rule below lists the packages a package may import, the list is **exhaustive** — §2a's "any lower layer" is the outer bound, not a licence; a connection not listed here or in the exception table is red, and adding one is a `rules.json` change visible in the LAW Δ block.*
 1. `internal/event` imports nothing from this module. Everything else may import it.
 2. `internal/model` imports only `internal/event`.
 3. `internal/parser` and package `rule` import `internal/model` (both are front-ends; neither imports the other).
-4. `internal/plan` imports `model`, `expr`, `partition` (instance/OpState construction) and the operator packages (`pattern`, `window`, `text`, `table`); plan's emission stage owns rate limiting (anchors live in `partition.Instance` — the former one-if `ratelimit` package is folded here per the round-2 elegance note). `internal/validate` imports `model`, `expr` (typing tables), and `window` (the `windowspec` extent helper) — all downward. *(Annotated 2026-11-06, S3.2b-1 (combined review C3): the anchors live in the body's per-key `OpState`, as ADR-0006 §2 records, not in `partition.Instance`; `plan` does not import `clock`, and implements a timer-free state and body through `partition.NoTimers` and `partition.TimerFree`.)*
+4. `internal/plan` imports `model`, `expr`, `partition` (instance/OpState construction) and the operator packages (`pattern`, `window`, `text`, `table`); plan's emission stage owns rate limiting (anchors live in `partition.Instance` — the former one-if `ratelimit` package is folded here per the round-2 elegance note). `internal/validate` imports `model`, `expr` (typing tables), and `window` (the `windowspec` extent helper) — all downward. *(Annotated 2026-11-06, S3.2b-1 (combined review C3): the anchors live in the body's per-key `OpState`, as ADR-0006 §2 records, not in `partition.Instance`; `plan` does not import `clock`, and implements a timer-free state and body through `partition.NoTimers` and `partition.TimerFree`.)* *(Annotated 2026-12-31, S4.1b: a pattern's state and body have timers. `plan` names their type through the alias `partition.Timer`, because it may not import `clock`.)*
 5. Operator packages (`pattern`, `window`, `expr`, `text`, `table`, `partition`) import `event` and `clock` only — never `runtime`, never `io`, never each other — except the **exception table** (exhaustive; the gate enforces it verbatim):
 
    | Edge | Why |
@@ -253,7 +253,7 @@ graph LR
     end
     DSL -->|produces| IR["internal/model.App\n(the one IR)"]
     BLD -->|produces| IR
-    IR --> VAL["internal/validate\n62-code catalog"]
+    IR --> VAL["internal/validate\nerror catalog"]
     VAL --> PLN["internal/plan\noperator graphs"]
     PLN --> RT["internal/runtime"]
     subgraph "seam interfaces (owned low, implemented high)"
@@ -357,7 +357,7 @@ Sibling-repo adapters (decision #10) implement exactly the three Phase-1 interfa
 
 ## 8. What Phase 1 explicitly does NOT build (so agents do not)
 
-No snapshots/restore (Phase 2 — but `internal/runtime` state lives behind interfaces that a snapshotter can walk; see ADR-0006 §"snapshot seam"). No joins, group-by, counting, sequences, `or`-patterns (reserved words; **the parser's keyword table rejects them with E-RES-001** — errors.md marks it [parse]; consistency review S5 fixed this document's wrong "validator" attribution). **No rule-consumption of derived streams** (owner decision 2026-11-01 — a rule reading another rule's output stream is rejected at validation; the error code is assigned in the spec rev-3 batch at S1's plan check; the Phase-2 min-merge watermark design is recorded in ADR-0004 §6). No NATS/Kafka/OTel connectors (sibling repos / Phase 3). No LLM constructs (Phase 4; `llm:` namespace rejected). No hot reload, no management API (Phase 5). No distributed anything, ever in this repo.
+No snapshots/restore (Phase 2 — but `internal/runtime` state lives behind interfaces that a snapshotter can walk; see ADR-0006 §"snapshot seam"). No joins, group-by, counting, strict `sequence` (the reserved word; steps joined by `->` are built), `or`-patterns (reserved words; **the parser's keyword table rejects them with E-RES-001** — errors.md marks it [parse]; consistency review S5 fixed this document's wrong "validator" attribution). **No rule-consumption of derived streams** (owner decision 2026-11-01 — a rule reading another rule's output stream is rejected at validation; the error code is assigned in the spec rev-3 batch at S1's plan check; the Phase-2 min-merge watermark design is recorded in ADR-0004 §6). No NATS/Kafka/OTel connectors (sibling repos / Phase 3). No LLM constructs (Phase 4; `llm:` namespace rejected). No hot reload, no management API (Phase 5). No distributed anything, ever in this repo.
 
 ## 9. Glossary (for agent briefs)
 
