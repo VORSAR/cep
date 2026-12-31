@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"runtime/debug"
+	"slices"
 	"strings"
 	"testing"
 
@@ -112,9 +114,22 @@ rule R
   insert into O;
 `
 
+// fcRaceEnabled says the test binary was built with -race, read from its build settings.
+func fcRaceEnabled(t *testing.T) bool {
+	t.Helper()
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		t.Fatal("the test binary has no build info")
+	}
+	return slices.Contains(info.Settings, debug.BuildSetting{Key: "-race", Value: "true"})
+}
+
 // TestARuleNestedTooDeepIsRefusedAndARunningRuleGoesOn: a rule nested 100 levels deep deploys, runs and alerts; one
 // nested so deep that a walk over it would overflow the stack, and end every rule with the process, is one finding at
 // its 101st level, and the running rule goes on.
+//
+// Under the race detector the deep one has 3,000 levels: reading 200,000 there takes several seconds, which the
+// repeated runs have no room for, and the same code refuses both.
 func TestARuleNestedTooDeepIsRefusedAndARunningRuleGoesOn(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -127,7 +142,11 @@ func TestARuleNestedTooDeepIsRefusedAndARunningRuleGoesOn(t *testing.T) {
 	h := fcDeploy(t, ctx, r, "deepest", nested(100), bind)
 	fcStart(t, ctx, h)
 
-	_, err := r.Deploy(ctx, "too deep", nested(200_000))
+	levels := 200_000
+	if fcRaceEnabled(t) {
+		levels = 3000
+	}
+	_, err := r.Deploy(ctx, "too deep", nested(levels))
 	var de *cep.DeployError
 	if !errors.As(err, &de) {
 		t.Fatalf("Deploy: error %T; want a *DeployError", err)
