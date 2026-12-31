@@ -1029,11 +1029,11 @@
       ],
       "proofs": [
         {
-          "path": "gate/proofs/drivers/test_coverage_inclusion_below_floor.py",
+          "path": "gate/proofs/drivers/test_coverage_inclusion_below_floor_planted.py",
           "cases": 1
         },
         {
-          "path": "gate/proofs/drivers/test_coverage_inclusion_no_tests.py",
+          "path": "gate/proofs/drivers/test_coverage_inclusion_no_tests_planted.py",
           "cases": 1
         }
       ],
@@ -1520,7 +1520,7 @@
         ":(glob,exclude)gate/proofs/drivers/test_aging_planted.py",
         ":(glob,exclude)gate/proofs/drivers/test_archcheck_planted.py",
         ":(glob,exclude)gate/proofs/drivers/test_cifresh_planted.py",
-        ":(glob,exclude)gate/proofs/drivers/test_coverage_inclusion_no_tests.py",
+        ":(glob,exclude)gate/proofs/drivers/test_coverage_inclusion_no_tests_planted.py",
         ":(glob,exclude)gate/proofs/drivers/test_determinism_macos_planted.py",
         ":(glob,exclude)gate/proofs/drivers/test_parity_version.py",
         ":(glob,exclude)gate/proofs/drivers/test_racestress_partition_planted.py",
@@ -1613,7 +1613,7 @@
         ":(glob)gate/proofs/drivers/test_aging_planted.py",
         ":(glob)gate/proofs/drivers/test_archcheck_planted.py",
         ":(glob)gate/proofs/drivers/test_cifresh_planted.py",
-        ":(glob)gate/proofs/drivers/test_coverage_inclusion_no_tests.py",
+        ":(glob)gate/proofs/drivers/test_coverage_inclusion_no_tests_planted.py",
         ":(glob)gate/proofs/drivers/test_determinism_macos_planted.py",
         ":(glob)gate/proofs/drivers/test_parity_version.py",
         ":(glob)gate/proofs/drivers/test_racestress_partition_planted.py",
