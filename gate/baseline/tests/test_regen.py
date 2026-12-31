@@ -52,9 +52,9 @@ def out(user: str, ts: str = "2026-01-01T10:00:00Z", scope: str = "admin") -> st
     return f'{{"attrs":{attrs},"stream":"GrantAlerts","ts":"{ts}"}}'
 
 
-A = out("alice", "2026-01-01T10:00:00Z")
-B = out("bob", "2026-01-01T10:01:00Z")
-C = out("carol", "2026-01-01T10:02:00Z")
+ALICE = out("alice", "2026-01-01T10:00:00Z")
+BOB = out("bob", "2026-01-01T10:01:00Z")
+CAROL = out("carol", "2026-01-01T10:02:00Z")
 
 
 def block(
@@ -98,17 +98,17 @@ def text(b: Baseline) -> str:
 # boolean and an int among an output's attributes.
 ODD = '{"attrs":{"flag":true,"n":-3,"note":null,"risk":0.75,"ts":"2026-01-01T00:00:01.001Z"},"stream":"S"}'
 SAMPLE = baseline(
-    block(1, K1, A),
+    block(1, K1, ALICE),
     block(2, K2),
-    block(3, K3, ODD, B, counts=(("errored", 0), ("key_errors", 2), ("late", 0), ("panics", 0))),
+    block(3, K3, ODD, BOB, counts=(("errored", 0), ("key_errors", 2), ("late", 0), ("panics", 0))),
 )
 SAMPLE_TEXT = (
     f'{{"file":"{GROUPED_KEYS}","format":1,"source_sha256":"{SHA_A}","spec_rev":9}}\n'
-    f'{{"block":1,"counts":{{"errored":0,"key_errors":0,"late":0,"panics":0}},"key":"{K1}","outputs":[{A}],'
+    f'{{"block":1,"counts":{{"errored":0,"key_errors":0,"late":0,"panics":0}},"key":"{K1}","outputs":[{ALICE}],'
     f'"rule":"{ADMIN_SCOPE_GRANT}"}}\n'
     f'{{"block":2,"counts":{{"errored":0,"key_errors":0,"late":0,"panics":0}},"key":"{K2}","outputs":[],'
     f'"rule":"{ADMIN_SCOPE_GRANT}"}}\n'
-    f'{{"block":3,"counts":{{"errored":0,"key_errors":2,"late":0,"panics":0}},"key":"{K3}","outputs":[{ODD},{B}],'
+    f'{{"block":3,"counts":{{"errored":0,"key_errors":2,"late":0,"panics":0}},"key":"{K3}","outputs":[{ODD},{BOB}],'
     f'"rule":"{ADMIN_SCOPE_GRANT}"}}\n'
 )
 
@@ -132,7 +132,7 @@ class Format(unittest.TestCase):
             "a header that is not JSON": "not json\n" + SAMPLE_TEXT.split("\n", 1)[1],
             "a header without its format": f'{{"file":"{GROUPED_KEYS}","source_sha256":"{SHA_A}","spec_rev":9}}\n',
             "a block line cut short": header + '{"block":1,"counts":{"errored":0\n',
-            "a block line without its key": header + line(block(1, K1, A)).replace(f'"key":"{K1}",', ""),
+            "a block line without its key": header + line(block(1, K1, ALICE)).replace(f'"key":"{K1}",', ""),
             "a block line that is a list": header + "[1,2]\n",
         }
         for name, bad in cases.items():
@@ -145,75 +145,79 @@ class Classify(unittest.TestCase):
         return regen.classify(old, new, rev, frozenset(accept))
 
     def test_no_change_gives_no_verdict(self):
-        old = files(baseline(block(1, K1, A, B), block(2, K2)))
+        old = files(baseline(block(1, K1, ALICE, BOB), block(2, K2)))
         self.assertEqual(self.classify(old, dict(old)), [])
 
     def test_a_format_other_than_1_is_refused_as_format_change(self):
-        new = baseline(block(1, K1, A))
-        verdicts = self.classify(files(baseline(block(1, K1, A), fmt=2)), files(new))
+        new = baseline(block(1, K1, ALICE))
+        verdicts = self.classify(files(baseline(block(1, K1, ALICE), fmt=2)), files(new))
         self.assertTrue(verdicts, "a stored format 2 gives a verdict even with every block equal")
         self.assertEqual({(v.file, v.cls, v.recorded) for v in verdicts}, {(GROUPED_KEYS, "format-change", False)})
 
     def test_a_new_key_is_recorded_as_additive(self):
-        added = block(2, K2, C)
-        verdicts = self.classify(files(baseline(block(1, K1, A))), files(baseline(block(1, K1, A), added, sha=SHA_B)))
+        added = block(2, K2, CAROL)
+        verdicts = self.classify(
+            files(baseline(block(1, K1, ALICE))), files(baseline(block(1, K1, ALICE), added, sha=SHA_B))
+        )
         self.assertEqual(verdicts, [verdict(added, "additive-new-block", True)])
 
     def test_a_file_only_in_the_new_run_is_additive_for_each_block(self):
         first, second = (
-            block(1, K1, A, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
+            block(1, K1, ALICE, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
             block(2, K2, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
         )
-        new = files(baseline(block(1, K3, A)), baseline(first, second, file=PARAMS_AND_QUOTING))
-        verdicts = self.classify(files(baseline(block(1, K3, A))), new)
+        new = files(baseline(block(1, K3, ALICE)), baseline(first, second, file=PARAMS_AND_QUOTING))
+        verdicts = self.classify(files(baseline(block(1, K3, ALICE))), new)
         self.assertEqual(
             verdicts, [verdict(first, "additive-new-block", True), verdict(second, "additive-new-block", True)]
         )
 
     def test_a_gone_key_with_the_source_changed_is_recorded_as_removed(self):
-        gone = block(2, K2, C)
-        verdicts = self.classify(files(baseline(block(1, K1, A), gone)), files(baseline(block(1, K1, A), sha=SHA_B)))
+        gone = block(2, K2, CAROL)
+        verdicts = self.classify(
+            files(baseline(block(1, K1, ALICE), gone)), files(baseline(block(1, K1, ALICE), sha=SHA_B))
+        )
         self.assertEqual(verdicts, [verdict(gone, "block-removed", True)])
 
     def test_a_file_only_in_the_old_baseline_is_removed_for_each_block(self):
         first, second = (
-            block(1, K1, A, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
-            block(2, K2, B, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
+            block(1, K1, ALICE, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
+            block(2, K2, BOB, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
         )
-        old = files(baseline(block(1, K3, A)), baseline(first, second, file=PARAMS_AND_QUOTING))
-        verdicts = self.classify(old, files(baseline(block(1, K3, A))))
+        old = files(baseline(block(1, K3, ALICE)), baseline(first, second, file=PARAMS_AND_QUOTING))
+        verdicts = self.classify(old, files(baseline(block(1, K3, ALICE))))
         self.assertEqual(verdicts, [verdict(first, "block-removed", True), verdict(second, "block-removed", True)])
 
     def test_a_gone_key_with_the_source_unchanged_is_refused_as_vanished(self):
-        gone = block(2, K2, C)
-        verdicts = self.classify(files(baseline(block(1, K1, A), gone)), files(baseline(block(1, K1, A))))
+        gone = block(2, K2, CAROL)
+        verdicts = self.classify(files(baseline(block(1, K1, ALICE), gone)), files(baseline(block(1, K1, ALICE))))
         self.assertEqual(verdicts, [verdict(gone, "block-vanished", False)])
 
     def test_another_number_of_outputs_is_refused_as_count_change(self):
-        new = block(1, K1, A, B, C)
-        verdicts = self.classify(files(baseline(block(1, K1, A, B))), files(baseline(new)))
+        new = block(1, K1, ALICE, BOB, CAROL)
+        verdicts = self.classify(files(baseline(block(1, K1, ALICE, BOB))), files(baseline(new)))
         self.assertEqual(verdicts, [verdict(new, "count-change", False)])
 
     def test_the_same_outputs_in_another_order_are_refused_as_ordering_change(self):
-        new = block(1, K1, B, A, C)
-        verdicts = self.classify(files(baseline(block(1, K1, A, B, C))), files(baseline(new)))
+        new = block(1, K1, BOB, ALICE, CAROL)
+        verdicts = self.classify(files(baseline(block(1, K1, ALICE, BOB, CAROL))), files(baseline(new)))
         self.assertEqual(verdicts, [verdict(new, "ordering-change", False)])
 
     def test_a_moved_ts_is_refused_as_timestamp_drift(self):
-        new = block(1, K1, A, out("bob", "2026-01-01T10:01:00.001Z"))
-        verdicts = self.classify(files(baseline(block(1, K1, A, B))), files(baseline(new)))
+        new = block(1, K1, ALICE, out("bob", "2026-01-01T10:01:00.001Z"))
+        verdicts = self.classify(files(baseline(block(1, K1, ALICE, BOB))), files(baseline(new)))
         self.assertEqual(verdicts, [verdict(new, "timestamp-drift", False)])
 
     def test_the_same_outputs_with_other_counts_are_refused_as_drop_change(self):
-        new = block(1, K1, A, counts=LATE)
-        verdicts = self.classify(files(baseline(block(1, K1, A))), files(baseline(new)))
+        new = block(1, K1, ALICE, counts=LATE)
+        verdicts = self.classify(files(baseline(block(1, K1, ALICE))), files(baseline(new)))
         self.assertEqual(verdicts, [verdict(new, "drop-change", False)])
 
     def spec_rev_case(self, accept: tuple[str, ...], *, rev: int = REV + 1) -> tuple[Block, list[Verdict]]:
         """Output 2 of block 2 changes `scope` only; SPEC's rev is `rev`, every header's REV."""
-        new = block(2, K2, A, out("bob", "2026-01-01T10:01:00Z", scope="admin:all"))
-        old = files(baseline(block(1, K1, A), block(2, K2, A, B)))
-        return new, self.classify(old, files(baseline(block(1, K1, A), new)), rev=rev, accept=accept)
+        new = block(2, K2, ALICE, out("bob", "2026-01-01T10:01:00Z", scope="admin:all"))
+        old = files(baseline(block(1, K1, ALICE), block(2, K2, ALICE, BOB)))
+        return new, self.classify(old, files(baseline(block(1, K1, ALICE), new)), rev=rev, accept=accept)
 
     def test_a_spec_rev_named_by_its_block_is_recorded(self):
         new, verdicts = self.spec_rev_case((f"{PARAMS_AND_QUOTING}", f"{GROUPED_KEYS}:{ADMIN_SCOPE_GRANT}:2"))
@@ -248,48 +252,50 @@ class Classify(unittest.TestCase):
         named = (GROUPED_KEYS,)
         drift_and_value = out("bob", "2026-01-01T10:01:00.001Z", scope="admin:all")
         cases = [
-            ("count and drops: count-change", block(1, K1, A, B, C, counts=LATE), "count-change"),
-            ("order and drops: ordering-change", block(1, K1, B, A, counts=LATE), "ordering-change"),
+            ("count and drops: count-change", block(1, K1, ALICE, BOB, CAROL, counts=LATE), "count-change"),
+            ("order and drops: ordering-change", block(1, K1, BOB, ALICE, counts=LATE), "ordering-change"),
             (
                 "ts, a named value and drops: timestamp-drift",
-                block(1, K1, A, drift_and_value, counts=LATE),
+                block(1, K1, ALICE, drift_and_value, counts=LATE),
                 "timestamp-drift",
             ),
         ]
         for name, new, cls in cases:
             with self.subTest(name):
                 verdicts = self.classify(
-                    files(baseline(block(1, K1, A, B))), files(baseline(new)), rev=REV + 1, accept=named
+                    files(baseline(block(1, K1, ALICE, BOB))), files(baseline(new)), rev=REV + 1, accept=named
                 )
                 self.assertEqual(verdicts, [verdict(new, cls, False)])
         with self.subTest("format 2 and a count change: format-change"):
-            verdicts = self.classify(files(baseline(block(1, K1, A), fmt=2)), files(baseline(block(1, K1, A, B))))
+            verdicts = self.classify(
+                files(baseline(block(1, K1, ALICE), fmt=2)), files(baseline(block(1, K1, ALICE, BOB)))
+            )
             self.assertTrue(verdicts)
             self.assertEqual({(v.cls, v.recorded) for v in verdicts}, {("format-change", False)})
 
     def test_blocks_are_paired_by_the_full_key_text(self):
         # Two blocks of one rule with equal keys: the Go side writes the second as `<k>#2`; only that one changed.
         twin = K1 + "#2"
-        new = block(2, twin, A, B)
+        new = block(2, twin, ALICE, BOB)
         verdicts = self.classify(
-            files(baseline(block(1, K1, A), block(2, twin, A))), files(baseline(block(1, K1, A), new))
+            files(baseline(block(1, K1, ALICE), block(2, twin, ALICE))), files(baseline(block(1, K1, ALICE), new))
         )
         self.assertEqual(verdicts, [verdict(new, "count-change", False)])
 
     def test_blocks_are_paired_by_key_never_by_ordinal(self):
         # A block written first shifts every ordinal by one; only the new key gives a verdict.
-        added = block(1, K3, C)
-        old = files(baseline(block(1, K1, A), block(2, K2, B)))
-        new = files(baseline(added, block(2, K1, A), block(3, K2, B), sha=SHA_B))
+        added = block(1, K3, CAROL)
+        old = files(baseline(block(1, K1, ALICE), block(2, K2, BOB)))
+        new = files(baseline(added, block(2, K1, ALICE), block(3, K2, BOB), sha=SHA_B))
         self.assertEqual(self.classify(old, new), [verdict(added, "additive-new-block", True)])
 
     def test_verdicts_are_sorted_by_file_then_ordinal_then_key(self):
-        o10 = baseline(block(1, K1, A), block(2, K2, A))
-        o09 = baseline(block(1, K1, A, file=PARAMS_AND_QUOTING, rule=HIGH_RISK), file=PARAMS_AND_QUOTING)
-        n10 = baseline(block(1, K1, A, B), block(2, K2, B, A), sha=SHA_A)
+        o10 = baseline(block(1, K1, ALICE), block(2, K2, ALICE))
+        o09 = baseline(block(1, K1, ALICE, file=PARAMS_AND_QUOTING, rule=HIGH_RISK), file=PARAMS_AND_QUOTING)
+        n10 = baseline(block(1, K1, ALICE, BOB), block(2, K2, BOB, ALICE), sha=SHA_A)
         n09 = baseline(
-            block(1, K1, A, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
-            block(2, K3, C, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
+            block(1, K1, ALICE, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
+            block(2, K3, CAROL, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
             file=PARAMS_AND_QUOTING,
             sha=SHA_B,
         )
@@ -357,7 +363,7 @@ class Main(unittest.TestCase):
         return code, buf.getvalue()
 
     def old_and_new(self) -> tuple[Baseline, Baseline]:
-        return baseline(block(1, K1, A), rev=self.rev), baseline(block(1, K1, A, B), rev=self.rev)
+        return baseline(block(1, K1, ALICE), rev=self.rev), baseline(block(1, K1, ALICE, BOB), rev=self.rev)
 
     def test_tier1_red_is_refused_before_the_fresh_run(self):
         old, new = self.old_and_new()
@@ -383,10 +389,12 @@ class Main(unittest.TestCase):
 
     def test_one_refused_block_writes_nothing(self):
         # 09 gains a block (recorded on its own), 10's block 1 gains an output (refused): nothing is written.
-        o09 = baseline(block(1, K2, A, file=PARAMS_AND_QUOTING, rule=HIGH_RISK), file=PARAMS_AND_QUOTING, rev=self.rev)
+        o09 = baseline(
+            block(1, K2, ALICE, file=PARAMS_AND_QUOTING, rule=HIGH_RISK), file=PARAMS_AND_QUOTING, rev=self.rev
+        )
         n09 = baseline(
-            block(1, K2, A, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
-            block(2, K3, C, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
+            block(1, K2, ALICE, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
+            block(2, K3, CAROL, file=PARAMS_AND_QUOTING, rule=HIGH_RISK),
             file=PARAMS_AND_QUOTING,
             sha=SHA_B,
         )
@@ -401,8 +409,8 @@ class Main(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)
 
     def test_every_block_recorded_copies_the_fresh_files(self):
-        old = baseline(block(1, K1, A), rev=self.rev)
-        new = baseline(block(1, K1, A), block(2, K2, C), sha=SHA_B, rev=self.rev)
+        old = baseline(block(1, K1, ALICE), rev=self.rev)
+        new = baseline(block(1, K1, ALICE), block(2, K2, CAROL), sha=SHA_B, rev=self.rev)
         self.store(old)
         self.fresh_files(new)
         readme = self.snapshot()["README.md"]
@@ -412,7 +420,7 @@ class Main(unittest.TestCase):
         self.assertEqual(self.snapshot(), {GROUPED_KEYS + ".jsonl": text(new).encode(), "README.md": readme})
 
     def test_no_difference_prints_no_change(self):
-        old = baseline(block(1, K1, A, B), block(2, K2), rev=self.rev)
+        old = baseline(block(1, K1, ALICE, BOB), block(2, K2), rev=self.rev)
         self.store(old)
         self.fresh_files(old)
         before = self.snapshot()
@@ -422,8 +430,8 @@ class Main(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)
 
     def test_a_spec_rev_is_recorded_only_when_accepted(self):
-        old = baseline(block(1, K1, A, B), rev=self.rev - 1)
-        new = baseline(block(1, K1, A, out("bob", "2026-01-01T10:01:00Z", scope="admin:all")), rev=self.rev)
+        old = baseline(block(1, K1, ALICE, BOB), rev=self.rev - 1)
+        new = baseline(block(1, K1, ALICE, out("bob", "2026-01-01T10:01:00Z", scope="admin:all")), rev=self.rev)
         self.store(old)
         self.fresh_files(new)
         before = self.snapshot()
@@ -446,7 +454,7 @@ class Parse(unittest.TestCase):
         # parse promises a ValueError on a malformed line; a count that is an object raises TypeError, and a count
         # written as a string or a fraction is silently turned into an int.
         header = text(baseline()).split("\n")[0] + "\n"
-        good = line(block(1, K1, A))
+        good = line(block(1, K1, ALICE))
         cases = {
             "a count that is an object": good.replace('"late":0', '"late":{"n":1}'),
             "a count that is a string": good.replace('"late":0', '"late":"1"'),
@@ -461,7 +469,7 @@ class Parse(unittest.TestCase):
         # Keys are unique within a file (equal keys take #2, #3, …); a file holding one key twice cannot be paired by
         # key, and classify keeps only the last of the two.
         with self.assertRaises(ValueError):
-            regen.parse(text(baseline(block(1, K1, A), block(2, K1, B))))
+            regen.parse(text(baseline(block(1, K1, ALICE), block(2, K1, BOB))))
 
 
 class MainRefusals(unittest.TestCase):
@@ -474,10 +482,10 @@ class MainRefusals(unittest.TestCase):
     main = Main.main
 
     def test_a_stored_block_sharing_its_key_is_never_dropped_silently(self):
-        # The stored file holds K1 twice (block 1: A, block 2: B); the fresh run holds K1 once (B). The first stored
-        # block is gone, yet no verdict names it and the tool writes the fresh file over it, exit 0.
-        old = baseline(block(1, K1, A), block(2, K1, B), rev=self.rev)
-        new = baseline(block(1, K1, B), rev=self.rev)
+        # The stored file holds K1 twice (block 1: ALICE, block 2: BOB); the fresh run holds K1 once (BOB). The
+        # first stored block is gone, yet no verdict names it and the tool writes the fresh file over it, exit 0.
+        old = baseline(block(1, K1, ALICE), block(2, K1, BOB), rev=self.rev)
+        new = baseline(block(1, K1, BOB), rev=self.rev)
         self.store(old)
         self.fresh_files(new)
         before = self.snapshot()
@@ -496,7 +504,7 @@ class MainRefusals(unittest.TestCase):
         with open(os.path.join(corpus, GROUPED_KEYS), "wb") as f:
             f.write(src)
         sha = hashlib.sha256(src).hexdigest()
-        old = baseline(block(1, K1, A), sha=sha, rev=self.rev)
+        old = baseline(block(1, K1, ALICE), sha=sha, rev=self.rev)
         self.store(old)
         self.fresh_files()  # the fresh run wrote nothing for GROUPED_KEYS
         before = self.snapshot()
@@ -508,8 +516,8 @@ class MainRefusals(unittest.TestCase):
     def test_the_printed_accept_token_is_offered_only_when_it_can_record(self):
         # A value change under an unchanged SPEC rev can never be a spec-rev (the rev must be above the header's), yet
         # the tool prints "to accept it as a SPEC revision's change: ACCEPT <token>"; following it refuses again.
-        old = baseline(block(1, K1, A, B), rev=self.rev, sha=SHA_A)
-        new = baseline(block(1, K1, A, out("bob", "2026-01-01T10:01:00Z", scope="admin:all")), rev=self.rev)
+        old = baseline(block(1, K1, ALICE, BOB), rev=self.rev, sha=SHA_A)
+        new = baseline(block(1, K1, ALICE, out("bob", "2026-01-01T10:01:00Z", scope="admin:all")), rev=self.rev)
         self.store(old)
         self.fresh_files(new)
         token = f"{GROUPED_KEYS}:{ADMIN_SCOPE_GRANT}:1"
