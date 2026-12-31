@@ -163,6 +163,14 @@ sent 45,000 reads at once. The engine was busy for about 20 seconds, and alerts
 of other agents were lost, because their events came through too late. A limit
 for this comes before v0.1.0.
 
+A receiver of alerts that hangs can cost alerts too. While your sink waits for
+it, the queue of alerts fills up, and then the engine waits as well. If several
+sources feed one stream, some of the events that pile up meanwhile can come
+through too late for their rule. In a test with 12 sources and a receiver that
+hung for five minutes, 556 of 2,460 alerts were lost. So give your sink a timeout
+well below the time the stream waits for late records, two minutes in this
+example. The webhook that comes with cep will have to solve this before it ships.
+
 The full file is
 [docs/language/examples/01-agent-kill-switch.cep](docs/language/examples/01-agent-kill-switch.cep),
 with four tests in it. To run them:
