@@ -52,14 +52,18 @@ var fixes = map[string]string{
 	"E-STR-002":  "use a listed escape, or a triple-quoted raw string.",
 	"E-SYN-005": "take out the brackets that change nothing (`a and b and c` needs none), or split the condition over " +
 		"several rules, each with its own output stream.",
+	"E-SYN-006": "put a long list of values in the rows of a table, `table Blocked (ip string) primary key (ip);`, and " +
+		"write `ip in Blocked` or `ip not in Blocked`; split any other long `or` over several rules, each with its own " +
+		"output stream; add a long sum up before the event is sent.",
 	"E-WIN-004": "use a positive integer literal.",
 }
 
-// LoweringCodes are the [static] codes a grammar-valid file can still fail with in this package. Four are the
-// lowering's (lower.go): facts about a token's text that the model cannot hold, so no later stage could see them. The
-// fifth, E-SYN-005, is a statement nested too deep (nesting.go), found before the grammar runs. The grammar accepts
-// such a file, so the differential compares it by verdict only (tools/shape).
-var LoweringCodes = []string{"E-DUR-002", "E-STR-002", "E-SYN-005", "E-TYPE-001", "E-WIN-004"}
+// LoweringCodes are the [static] codes a grammar-valid file can still fail with in this package. Four are facts about
+// a token's text that the model cannot hold, so no stage after the lowering could see them (lower.go). Two are limits
+// that must hold before anything walks the program recursively: E-SYN-005, a statement nested too deep, found before
+// the grammar runs (nesting.go), and E-SYN-006, an expression with too many parts, found in the lowering (parts.go).
+// The grammar accepts such a file, so the differential compares it by verdict only (tools/shape).
+var LoweringCodes = []string{"E-DUR-002", "E-STR-002", "E-SYN-005", "E-SYN-006", "E-TYPE-001", "E-WIN-004"}
 
 // synonyms are the SQL or English spellings a generator reaches for, each with the construct's canonical form
 // (E-SYN-001: the message names it).

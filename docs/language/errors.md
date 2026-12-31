@@ -290,6 +290,10 @@ Fix: list the attributes.
 Rule: SPEC §2.5 — no statement nests more than 100 levels deep. The position is the first level too many. The levels are counted before the file is parsed, so this error comes before any other syntax mistake in the file.
 Fix: take out the brackets that change nothing (`a and b and c`<!--cep:expr--> needs none), or split the condition over several rules, each with its own output stream.
 
+### E-SYN-006 Too many parts in one expression **[static]**
+Rule: SPEC §2.5 — no expression has more than 1,000 parts. An expression is one filter or one select item, and the position is where its first part too many starts. A comparison, a `not` and the minus sign in front of a value join no parts.
+Fix: put a long list of values in the rows of a table, `table Blocked (ip string) primary key (ip);`<!--cep:statements-->, and write `ip in Blocked`<!--cep:expr--> or `ip not in Blocked`<!--cep:expr-->; split any other long `or` over several rules, each with its own output stream; add a long sum up before the event is sent.
+
 ### E-CMT-001 Unterminated block comment **[parse]**
 Rule: SPEC §2.2 — `/*` must close; an open comment swallows the rest of the file.
 Fix: close with `*/`.

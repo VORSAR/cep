@@ -1,0 +1,116 @@
+-- expect: E-SYN-006 (the sum inside the call has 1,000 parts, and the one after the call is part 1,001) @ 115:7
+language cep/0.1;
+
+stream S (k string, n int, ts timestamp)
+  time ts watermark bounded 1 min idle after 1 min;
+
+stream Out (total int, ts timestamp);
+
+rule R
+  intent 'Add up a thousand and one terms.'
+  from S
+  select
+    coalesce(
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n +
+      n + n + n + n + n + n + n + n + n + n
+    , 0) +
+      n as total
+  insert into Out;

@@ -10,7 +10,7 @@ type Entry struct {
 	Deploy      bool   // raised by cep.Deploy's expect stage, not by Check; its tests are the facade's and the runner's
 }
 
-// catalog holds every [static] code. The parser raises five of them (internal/parser LoweringCodes); the rest are this
+// catalog holds every [static] code. The parser raises six of them (internal/parser LoweringCodes); the rest are this
 // package's.
 var catalog = map[string]Entry{
 	"E-DUR-002":  {Title: "Malformed duration", Fix: "rewrite with integer counts in descending units."},
@@ -75,6 +75,10 @@ var catalog = map[string]Entry{
 	"E-SYN-005": {Title: "Nested too deep",
 		Fix: "take out the brackets that change nothing (`a and b and c` needs none), or split the condition over " +
 			"several rules, each with its own output stream."},
+	"E-SYN-006": {Title: "Too many parts in one expression",
+		Fix: "put a long list of values in the rows of a table, `table Blocked (ip string) primary key (ip);`, and write " +
+			"`ip in Blocked` or `ip not in Blocked`; split any other long `or` over several rules, each with its own output " +
+			"stream; add a long sum up before the event is sent."},
 	"E-TBL-001": {Title: "Membership against a composite key",
 		Fix: "restructure the table, or wait for composite-key membership (reserved)."},
 	"E-TBL-002": {Title: "Primary-key column optional or object",
