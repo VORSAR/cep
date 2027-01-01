@@ -46,7 +46,7 @@ Each is on `main` directly; [the plan check, §2](s4-1b-plan-check.md#2-the-pull
 | #163, #164 | b14a, b14b | live runs against their replays, `Stop` and the first alert through the public API; the generated logs compared, order, table copies, the limits of the evidence |
 | #174 | b18 | an expression with more than 1,000 parts is refused |
 | #175 | b15 | what the closing reviews found, the survey's list, the close-out |
-| #153, #156, #158, #160, #161, #165, #166, #169 to #173 | — | 59 survey findings in twelve batches, beside the jobs; #176, the thirteenth, was open at the close |
+| #153, #156, #158, #160, #161, #165, #166, #169 to #173 | — | 59 survey findings in twelve batches, beside the jobs; #176, the thirteenth, was merged by the owner after the close, on 2026-12-31 |
 
 ## Measured results
 
@@ -109,7 +109,7 @@ Each acceptance line of [the plan check, §3](s4-1b-plan-check.md#3-acceptance),
 
 **Reviews of single jobs.** Eleven of the jobs (b1 to b3, b5 to b11 and b16) had a blind review of their own before their pull request was merged; what they found was fixed there.
 
-**Survey findings:** 60 fixed, one in b1 and 59 in twelve pull requests beside the jobs; 46 are left on [the list](s1-1c-13-findings.md#still-to-do-the-list-the-s4x-sprints-pick-from). A thirteenth pull request (#176) with three more, and a part of a fourth, was open at the close.
+**Survey findings:** 60 fixed, one in b1 and 59 in twelve pull requests beside the jobs; 46 are left on [the list](s1-1c-13-findings.md#still-to-do-the-list-the-s4x-sprints-pick-from). A thirteenth pull request (#176), merged the same day after the close, fixed three more and a part of a fourth: 43 are left.
 
 **For S4.1c:** `pattern.New` refuses a program with an absence by a panic, which goes when absences are built. **For the next release's notes:** an `expect` block now fails when a record made an alert impossible, so a test that passed can turn red (26); a record's arrival is the moment it is handed in (27); a rule file nested more than 100 levels deep, or with an expression of more than 1,000 parts, is refused (29, 30); `UnfiredTimers` counts less than before (22).
 
@@ -130,7 +130,7 @@ Verify (G4)  ☑ T4 strict-gate / CI exit 0, run complete ☐ owner's check: the
              ☑ every acceptance line met by its named proof (the table above)
 Exit (G5)    ☑ every PR of the plan check's list, ≤ 100 commits each; #142 to #149, #153 to #156, #158, #160, #161, #165, #166 and
                #168 to #173 merged by the owner, the other eleven by the coordinator on the owner's word (33)
-             ☐ main CI green on the merge commit, and a nightly run on it (the coordinator reads both and tells the owner)
+             ☑ main CI green on the merge commit (`6baf2e60f`), and a nightly run, 23 of 23 jobs, on the commit before the close-out, which changed texts only
              ☑ sprint record + five-line retro ☑ known issues (none new; the rest is in the backlog) ☑ sprint-plan §Status line
              ☑ documents reconciled (plan + reasons only) ☑ memory updated
              ☑ worktrees removed ☑ points and duration recorded (13 SP as sized; b16, b17, b18 and the survey findings on top; 2026-12-30 to 2026-12-31)
