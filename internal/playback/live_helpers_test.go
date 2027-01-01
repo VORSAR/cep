@@ -22,6 +22,7 @@ import (
 	"github.com/vorsar/cep/internal/plan"
 	"github.com/vorsar/cep/internal/playback"
 	"github.com/vorsar/cep/internal/runtime"
+	"github.com/vorsar/cep/internal/table"
 )
 
 // runOutputs is one run's outputs and its counters.
@@ -160,6 +161,7 @@ type liveRun struct {
 	t      testing.TB
 	p      *plan.App
 	r      *runtime.Runtime
+	tables *table.Set // the app's tables, as the runtime writes them
 	ctx    context.Context
 	cancel context.CancelFunc
 	mu     sync.Mutex
@@ -170,7 +172,7 @@ type liveRun struct {
 // none); every derived stream gets a sink. The runtime closes at the test's end.
 func startLive(t testing.TB, p *plan.App, shards int, now func() int64, rec runtime.Recorder) *liveRun {
 	t.Helper()
-	l := &liveRun{t: t, p: p, res: runOutputs{outs: map[int][]string{}}}
+	l := &liveRun{t: t, p: p, tables: freshTables(t, p), res: runOutputs{outs: map[int][]string{}}}
 	var sinks []runtime.SinkBinding
 	for i, s := range p.Streams {
 		if !s.Derived {
@@ -184,7 +186,7 @@ func startLive(t testing.TB, p *plan.App, shards int, now func() int64, rec runt
 			return nil
 		}})
 	}
-	app := runtime.FromPlan(p, freshTables(t, p), sinks)
+	app := runtime.FromPlan(p, l.tables, sinks)
 	app.Recorder = rec
 	r, err := runtime.Start(runtime.Config{Shards: shards, Now: now, TickEvery: 0}, []runtime.App{app})
 	if err != nil {
