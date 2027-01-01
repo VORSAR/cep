@@ -874,13 +874,14 @@
       "id": "G2-71",
       "from": "docs/sprints/s1-1c-7-plants/CD1-event-K2.json#14",
       "file": "internal/event/decode.go",
-      "find": "if string(k) == InvisiblesAttr {",
-      "replace": "if string(key) == InvisiblesAttr {",
+      "find": "if d.events && string(k) == InvisiblesAttr {",
+      "replace": "if d.events && string(key) == InvisiblesAttr {",
       "test": "TestDecodeDifferential",
       "pkg": "internal/event",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "the plant from docs/sprints/s1-1c-7-plants/CD1-event-K2.json#14"
+      "guards": "the plant from docs/sprints/s1-1c-7-plants/CD1-event-K2.json#14",
+      "reanchored": true
     },
     {
       "id": "G2-72-pair",
