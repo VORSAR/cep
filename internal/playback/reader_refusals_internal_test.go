@@ -309,6 +309,43 @@ func TestReaderRefusesAPutRowWithAnUndeclaredColumn(t *testing.T) {
 		`table "T": the row has a column the table does not declare`}})
 }
 
+// TestReaderRefusesTheFlagsNameOutsideAnEvent: the key text_invisibles, written plainly or with an escape, is an
+// unknown key in every record that is no event: the envelope, the recording header, a rejected record and a table's row
+// that declares no such column. A delete row takes it only as a key column. Under an event's attrs it is still the
+// engine's flag: read over, and noted.
+func TestReaderRefusesTheFlagsNameOutsideAnEvent(t *testing.T) {
+	t.Parallel()
+	h := recordingHeader + "\n"
+	for _, key := range []string{`"text_invisibles":true`, `"text\u005finvisibles":null`} {
+		const envelope = "a key the log format does not define"
+		checkFaults(t, []faultCase{
+			{"the envelope of a table record, " + key, `{"table":"T","op":"put","row":{"k":"a","v":1},` + key + `}`, 1,
+				envelope},
+			{"the envelope of an event, " + key, `{"stream":"S","attrs":{"k":"a","ts":"` + recordingStart + `"},` + key + `}`, 1,
+				envelope},
+			{"the envelope of a stop, " + key, h + `{"stop":true,` + key + `}`, 2, envelope},
+			{"the recording header, " + key, `{"recording":{"start":"` + recordingStart + `",` + key + `}}`, 1,
+				"the recording header has a key other than start"},
+			{"a rejected record, " + key, h + rejectedLine("S", `{"reason":"syntax",`+key+`}`, recordingStart), 2,
+				"the rejected record has a key other than reason and attr"},
+			{"a put row, " + key, `{"table":"T","op":"put","row":{"k":"a","v":1,` + key + `}}`, 1,
+				`table "T": the row has a column the table does not declare`},
+			{"a delete row, " + key, `{"table":"T","op":"delete","row":{"k":"a",` + key + `}}`, 1,
+				`table "T": a delete row holds only the key columns`},
+		})
+		declared := &App{Tables: []Table{{Name: "N", Key: []string{"k"}, Attrs: []event.Attr{{Name: "k", Type: event.TString},
+			{Name: event.InvisiblesAttr, Type: event.TBool, Optional: true}}}}}
+		le := firstLoadError(t, declared, `{"table":"N","op":"delete","row":{"k":"a",`+key+`}}`)
+		if want := `table "N": a delete row holds only the key columns`; le.Line != 1 || le.Msg != want {
+			t.Errorf("a delete row with the declared column that is no key = line %d %q; want line 1 %q", le.Line, le.Msg, want)
+		}
+		recs := readAllRecords(t, readerTestApp(t), `{"stream":"S","attrs":{"k":"a","ts":"`+recordingStart+`",`+key+`}}`)
+		if len(recs) != 1 || recs[0].Kind != RecEvent || !recs[0].Info.Reserved || recs[0].Info.Unknown != 0 {
+			t.Errorf("an event whose attrs hold %s = %+v; want one event, the flag noted and no unknown key", key, recs)
+		}
+	}
+}
+
 // TestReaderChecksAnEventsKeys: every operand of the seven checks in eventKeys and arrivalKeys, refused
 // and accepted.
 func TestReaderChecksAnEventsKeys(t *testing.T) {

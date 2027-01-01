@@ -15,6 +15,8 @@ const maxLine = event.MaxLogLine
 var errReadLineTooLong = errors.New("line too long")
 
 // Reader reads a log one record at a time. Its first fault stops it: Next returns the same *LoadError from then on.
+// Only an event's attrs are read by an event's decoder (sdec). Everything else is no event, so the engine's name on a
+// stream, event.InvisiblesAttr, is there a table's column or an unknown key (event.NewRecordDecoder).
 type Reader struct {
 	br        *bufio.Reader
 	app       *App
@@ -46,9 +48,9 @@ func NewReader(src io.Reader, app *App) (*Reader, error) {
 		return nil, err
 	}
 	r := &Reader{
-		br: bufio.NewReaderSize(src, 64<<10), app: app, env: event.NewDecoder(envSchema), header: event.NewDecoder(hdrSchema),
-		rejected: event.NewDecoder(rejSchema),
-		streams:  map[string]int{}, tables: map[string]int{},
+		br: bufio.NewReaderSize(src, 64<<10), app: app, env: event.NewRecordDecoder(envSchema),
+		header: event.NewRecordDecoder(hdrSchema), rejected: event.NewRecordDecoder(rejSchema),
+		streams: map[string]int{}, tables: map[string]int{},
 	}
 	for i, s := range app.Streams {
 		r.streams[s.Schema.Stream()] = i
@@ -107,8 +109,8 @@ func (r *Reader) addTable(i int, t Table) error {
 	if err != nil {
 		return fmt.Errorf("playback: table %q's key: %w", t.Name, err)
 	}
-	r.tput = append(r.tput, event.NewDecoder(full))
-	r.tdel = append(r.tdel, event.NewDecoder(keys))
+	r.tput = append(r.tput, event.NewRecordDecoder(full))
+	r.tdel = append(r.tdel, event.NewRecordDecoder(keys))
 	r.tkey = append(r.tkey, keyIdx)
 	return nil
 }
