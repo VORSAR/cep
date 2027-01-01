@@ -189,6 +189,8 @@
 | 2026-12-27 | [S1.1c-16's build](#owner-decisions-2026-12-27--s11c-16s-build) |
 | 2026-12-27 | [S4.1's plan check](#owner-decisions-2026-12-27--s41s-plan-check) |
 | 2026-12-28 | [S4.1's plan after an independent review](#owner-decisions-2026-12-28--s41s-plan-after-an-independent-review) |
+| 2026-12-30 | [after the blind panel on S4.1's design](#owner-decisions-2026-12-30--after-the-blind-panel-on-s41s-design) |
+| 2027-01-01 | [the faults the code review of S4.1b found](#owner-decisions-2027-01-01--the-faults-the-code-review-of-s41b-found) |
 
 ## The decisions
 
@@ -2580,3 +2582,18 @@ Four answers to multiple-choice questions, and the plan's approval.
 *One on 2026-12-31, by message:*
 
 33. **The coordinator merges the rest of S4.1b's pull requests, each once its checks are green, and brings the sprint to its end; the next sprint does not start.** The owner's words: "can you keep merging these PRs correctly once the CI is green etc. Fix any problems along the way", and "don't start the next sprint. take current sprint to the finish line". An exception to ground rules 3 and 18, for this sprint only.
+
+### Owner decisions, 2027-01-01 — the faults the code review of S4.1b found
+
+An independent reviewer read S4.1b's code and the code around it after the sprint had closed, and agreed with the coordinator on how its findings are fixed: [S4.1b-2's plan check](s4-1b-2-plan-check.md). Five answers (multiple-choice questions, all as recommended):
+
+1. **The faults are fixed before S4.1c, in a sprint of their own, S4.1b-2:** nine small pull requests, with up to six agents at once in place of ground rule 17's two. An app is started, one event is pushed into the in-memory source, the source is closed and the app stopped: the event is lost every time. Part of it is that `EndBatch` refuses a batch id longer than about 2.7 million bytes, as a row's id already is. The accepted cost: S4.1c starts later.
+   - Rejected: only the wrong replay, the parameters and the batch ids first, which would leave the lost events, the crash and the hanging `Close` open during S4.1c; S4.1c first.
+2. **The public API gets one small, optional addition, `cepio.OpeningSource`,** an interface with one method, `Opening`, by which `Start` tells a source that it is about to be opened. Without it the in-memory source cannot know, when it is closed right after the start, that it still has to deliver. No existing source has to change.
+   - Rejected: leaving the API and only writing in the documentation that an event can be lost when `Close` follows `Start` at once.
+3. **Every successful `Stop` gives the same report, and a new field, `StopReport.SourcesRunning`, names the sources that had not returned.** A source hangs, the first `Stop` gives up at its time limit, and a second one succeeds. An error that the source returns after that is not shown.
+   - Rejected: a later `Stop` may add the late error, since two calls could then report different things, against what the documentation says.
+4. **An alert whose computed date lies outside the years 0 to 9999 counts as an alert that could not be made, in S4.1c** (brings forward what [2026-11-07](#owner-decisions-2026-11-07--s32cs-review-and-break-it), 2, had left to S5.1). A rule alerts once for each user and computes "contract end + 1 day", and one user's end date is 9999-12-31. Until now nobody gets that alert, it shows as an error of the receiver, and the rule stays silent for this user even when a later, valid match comes. Then it fails an `expect` block and uses up neither `once`, nor the skip, nor the rate limit. The accepted cost: it changes which later alerts arrive.
+   - Rejected: leaving it to S5.1.
+5. **An emoji written in a rule as the code `\uD83D\uDE00` is read as the one character,** as it is in an event, and half of such a code alone is refused with its line and column. Until now it became two replacement characters, so the rule never matched and nobody was told. A change of the language, in a pull request of its own after the nine, with the specification, the reference grammar and the editor extension.
+   - Rejected: refusing such codes, since rules and events would still differ; leaving it.
