@@ -676,13 +676,14 @@
       "id": "G2-108",
       "from": "docs/sprints/s1-1c-7-plants/B-K2a.json#11",
       "file": "internal/runtime/shutdown.go",
-      "find": "\treturn r.awaitGoroutines(ctx, first, failed)",
-      "replace": "\tif err := r.awaitGoroutines(ctx, first, failed); err != nil {\n\t\treturn err\n\t}\n\treturn ErrClosed",
+      "find": "\treturn errors.Join(failed...) // a removal that failed without ctx is reported, never dropped\n",
+      "replace": "\tif err := errors.Join(failed...); err != nil {\n\t\treturn err\n\t}\n\treturn ErrClosed\n",
       "test": "TestRecordingStampsNeverFallBelowTheStart",
       "pkg": "internal/playback",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "the plant from docs/sprints/s1-1c-7-plants/B-K2a.json#11"
+      "guards": "the plant from docs/sprints/s1-1c-7-plants/B-K2a.json#11",
+      "reanchored": true
     },
     {
       "id": "G2-96",
@@ -1201,13 +1202,14 @@
       "id": "g2-128",
       "from": "docs/sprints/s1-1c-7-plants/E1-C2.json#8",
       "file": "internal/runtime/shutdown.go",
-      "find": "\treturn r.awaitGoroutines(ctx, first, failed)\n}",
-      "replace": "\tif err := r.awaitGoroutines(ctx, first, failed); err != nil {\n\t\treturn ErrClosed\n\t}\n\treturn nil\n}",
+      "find": "\tif err := cmp.Or(early, late); err != nil {\n\t\treturn err\n\t}\n",
+      "replace": "\tif err := cmp.Or(early, late); err != nil {\n\t\treturn ErrClosed\n\t}\n",
       "test": "TestCloseStopsAnIdleRecorderItGaveUpOn",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "G2-128 K2a: a given-up Close returns ErrClosed instead of ctx's error"
+      "guards": "G2-128 K2a: a given-up Close returns ErrClosed instead of ctx's error",
+      "reanchored": true
     },
     {
       "id": "g2-111",
