@@ -13,14 +13,14 @@
 | Group | fixed | forwarded | rejected | on the S4.x list | OPEN | All |
 | --- | --: | --: | --: | --: | --: | --: |
 | G3 — history names in tests | 246 | 8 | 1 | 3 | 0 | 258 |
-| G4 — other weak names in tests | 195 | 16 | 0 | 23 | 0 | 234 |
+| G4 — other weak names in tests | 198 | 16 | 0 | 20 | 0 | 234 |
 | G7 — comments in test files | 168 | 1 | 0 | 1 | 0 | 170 |
 | G7 — history ids in production comments | 12 | 0 | 0 | 1 | 0 | 13 |
 | G8 — duplication and misplaced code in tests | 94 | 2 | 9 | 17 | 0 | 122 |
 | The renames S1.1c-7 carried | 30 | 0 | 0 | 0 | 0 | 30 |
 | The test names S1.1c-12 left here | 25 | 23 | 2 | 1 | 0 | 51 |
 | AR — the Python proof tools' architecture review | 7 | 3 | 0 | 0 | 0 | 10 |
-| **All** | **777** | **53** | **12** | **46** | **0** | **888** |
+| **All** | **780** | **53** | **12** | **43** | **0** | **888** |
 
 Every commit is on `main` and named by its sha there. [The last table](#the-commits) gives every subject.
 
@@ -184,7 +184,7 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 
 ## G4 — other weak names in tests
 
-**Fixed (195):**
+**Fixed (198):**
 
 | Commits | Findings |
 | --- | --- |
@@ -316,6 +316,9 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 | `3a78ef38` | G4-84 |
 | `1a8bb09d`, `b1f9b83c` | G4-85 |
 | `a5b09c4d`, `976541b3` | G4-83 |
+| `7deb9521` | G4-28 |
+| `ea24f151` | G4-31 |
+| `ff77c294` | G4-19 |
 
 **Forwarded (16):**
 
@@ -338,7 +341,7 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 | G4-204 | the local `expired` | S1.1c-15; owner, 2026-12-07 | — |
 | G4-206 | `rgCount`, `rgState` | S1.1c-15; owner, 2026-12-07 and 2026-12-17 | `ec18db58` |
 
-**On the S4.x list (23):** [the list](#still-to-do-the-list-the-s4x-sprints-pick-from) has them.
+**On the S4.x list (20):** [the list](#still-to-do-the-list-the-s4x-sprints-pick-from) has them.
 
 ## G7 — comments in test files
 
@@ -662,7 +665,7 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 
 Every S4.x sprint picks findings from this list and fixes them, until the list is empty: those of the directories it touches first, then others if there is room ([owner, 2026-12-17](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), "The last merges, the open survey findings and the file names", 2, and "The rules for test names before they go on", 6). A finding leaves the list when a commit does what is left or the owner rejects it: its row goes from here to its group's Fixed or Rejected table, with the commit or the reason, and the counts are corrected.
 
-The 46 findings stand by directory, so a sprint that touches a package finds its findings together. The lines are those of `main` @ 9d299dbb. A new name is the survey's proposal; a new file name must also pass the file-name rule, which is on since #105. **S** is a name, a comment or a few lines; **M** is a helper, a file name or many names; **L** drops a test or changes what production code does, so the checks are proven again.
+The 43 findings stand by directory, so a sprint that touches a package finds its findings together. The lines are those of `main` @ 9d299dbb. A new name is the survey's proposal; a new file name must also pass the file-name rule, which is on since #105. **S** is a name, a comment or a few lines; **M** is a helper, a file name or many names; **L** drops a test or changes what production code does, so the checks are proven again.
 
 | Finding | File and line | What is left | Size | Done |
 | --- | --- | --- | --- | --- |
@@ -685,18 +688,14 @@ The 46 findings stand by directory, so a sprint that touches a package finds its
 | **`tools/astequal` (1)** | | | | |
 | G4-234 | `astequal_test.go:16` | rename `src` to `files`; 24 test files call it | M | `5fe12273` |
 | **`gate/baseline/tests` (1)** | | | | |
-| G4-7 | `test_regen.py:40`, `:50`, `:55` to `:57`, `:70`, `:82`, `:91` | rename `K1` to `K3`, `A`, `B`, `C`, `out`, `files`, `line` and `text` for what they hold or build | M | `c2105d01`, `e9f1d812` |
+| G4-7 | `test_regen.py` | rename `K1` to `K3`, `out`, `files`, `line` and `text` for what they hold or build; the three outputs have their names | M | `c2105d01`, `e9f1d812`, `ffbccf1d` |
 | **`gate/bench/tests` (2)** | | | | |
 | G4-9 | `test_load.py:160`, `:290` | rename `Fake` to `FakeGoRuns` and `Real` to `RealGoRuns` | S | `655aa185` |
 | G4-10 | `support.py:499` | rename `Base` to `MutateToolTest` | M | `655aa185` |
-| **`gate/ci/tests` (1)** | | | | |
-| G4-19 | `test_parity_handoff_free.py` | a file name that says what it checks: no parity hand-off in the workflows or the Makefile | M | — |
 | **`gate/coverage/tests` (1)** | | | | |
 | G3-21 | `test_classify.py:11`, `:15`; `support.py:26`; `test_main.py:69` | rename `P` to `INTERNAL` and the fixture package `c29` to `truncated` | M | `9b623bda`, `10e6c65f` |
-| **`gate/proofs/drivers` (4)** | | | | |
-| G4-28 | `test_coverage_inclusion_below_floor.py`, `test_coverage_inclusion_no_tests.py` | file names that end in `_planted`, as the other drivers' do; they are named for their row now; `gate/law.json` names the files | M | `9944aa50` |
+| **`gate/proofs/drivers` (2)** | | | | |
 | G4-30 | `test_differential_swap.py` | a file name that covers the grouped-key plant too: `test_differential_planted.py`; `gate/law.json` names the file | M | — |
-| G4-31 | `test_doclinks_red.py`, `test_semantics_red.py` | file and class names that end in `_planted` and `Planted`; `gate/law.json` names the files | M | — |
 | G8-28 | `test_proofs_vacuity.py:10`, `:11`, `:24`; `test_pytests_vacuity.py:10`, `:11`, `:31` | the planted modules `GOOD` and `SKIPPED` and the check `assertNamesOnly` are in `support` once | M | — |
 | **`gate/runner/tests` (17)** | | | | |
 | G4-51 | `support.py:377` | rename `GateTest.good` to `passing_row` | S | — |
@@ -1168,3 +1167,7 @@ The 46 findings stand by directory, so a sprint that touches a package finds its
 | `69f61fe9` | event tests: the decoder's shared harness moves out of the oracle's file | `main` |
 | `69d87189` | event tests: the schema's rejection cases are named for the rule each breaks, not for its number | `main` |
 | `e7ddade5` | validate tests: the condition-operand cases are named by short sentences that say their input | `main` |
+| `7deb9521` | proof drivers: the file names of the coverage-inclusion row's two drivers end in _planted, as the other drivers' do | `main` |
+| `ea24f151` | proof drivers: the doclinks and semantics drivers' file and class names end in _planted and Planted, as the other drivers' do | `main` |
+| `ff77c294` | ci tests: the test that no workflow and no make target passes --parity-handoff has a file name that says so | `main` |
+| `ffbccf1d` | baseline tests: the regen tests' three outputs are named ALICE, BOB and CAROL, for the user each is about | `main` |
