@@ -13,6 +13,7 @@ import (
 	"errors"
 	goruntime "runtime"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -157,8 +158,9 @@ func TestInflightGateRefusesAfterClose(t *testing.T) {
 		}
 	}
 	var empty inflightGate
-	if ch := empty.close(); !closed(ch) {
-		t.Error("close of an empty gate: its channel is open; want it closed at once")
+	if ch, first := empty.close(); !closed(ch) || !first {
+		t.Errorf("close of an empty gate: its channel closed: %v, the first: %v; want it closed at once, and the first",
+			closed(ch), first)
 	}
 	if empty.enter() {
 		t.Error("enter after close: admitted; want refused")
@@ -168,9 +170,14 @@ func TestInflightGateRefusesAfterClose(t *testing.T) {
 	if !g.enter() || !g.enter() {
 		t.Fatal("enter before close: refused; want admitted")
 	}
-	ch := g.close()
-	if closed(ch) {
-		t.Error("close with two calls inside: its channel is closed; want it open")
+	ch, first := g.close()
+	if closed(ch) || !first {
+		t.Errorf("close with two calls inside: its channel closed: %v, the first: %v; want it open, and the first",
+			closed(ch), first)
+	}
+	if again, first := g.close(); closed(again) || first {
+		t.Errorf("a second close with two calls inside: its channel closed: %v, the first: %v; want it open, and not "+
+			"the first", closed(again), first)
 	}
 	if g.enter() {
 		t.Error("enter after close, calls inside: admitted; want refused")
@@ -182,6 +189,34 @@ func TestInflightGateRefusesAfterClose(t *testing.T) {
 	g.leave()
 	if !closed(ch) {
 		t.Error("the last call left: the channel is open; want it closed")
+	}
+	if late, first := g.close(); !closed(late) || first {
+		t.Errorf("a close after the last call left: its channel closed: %v, the first: %v; want it closed, and not the "+
+			"first", closed(late), first)
+	}
+}
+
+// Of many closes at once, one is the first; whoever has an answer finds the gate shut.
+func TestInflightGateNamesOneFirstClose(t *testing.T) {
+	t.Parallel()
+	for range raceRounds {
+		var g inflightGate
+		var firsts, entered atomic.Int32
+		var wg sync.WaitGroup
+		for range 8 {
+			wg.Go(func() {
+				if _, first := g.close(); first {
+					firsts.Add(1)
+				}
+				if g.enter() {
+					entered.Add(1)
+				}
+			})
+		}
+		wg.Wait()
+		if f, e := firsts.Load(), entered.Load(); f != 1 || e != 0 {
+			t.Fatalf("8 closes at once: %d were the first and %d found a way in; want 1 and 0", f, e)
+		}
 	}
 }
 

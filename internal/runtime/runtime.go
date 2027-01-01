@@ -184,14 +184,14 @@ type Runtime struct {
 	cfg   Config
 	// build stores the first list (New's empty, NewSync's apps); the router copies it on write at iAdd, and a removal
 	// leaves a tombstone in its slot without a copy; callers Load a snapshot
-	apps      atomic.Pointer[[]*appState]
-	shards    []*shard
-	intake    chan item
-	handoff   chan handoff
-	stopped   chan struct{}
-	closeOnce sync.Once
-	wg        sync.WaitGroup
-	inflight  inflightGate // Add and Activate run inside it; Close closes it first
+	apps     atomic.Pointer[[]*appState]
+	shards   []*shard
+	intake   chan item
+	handoff  chan handoff
+	stopped  chan struct{}
+	returned chan struct{}  // closed after stopped, once every goroutine in wg has returned
+	wg       sync.WaitGroup // the goroutines the runtime starts, none of them once stopped is closed
+	inflight inflightGate   // Add and Activate run inside it; Close closes it first
 	// removeFault is for the package's tests only: a non-nil error it returns is Remove's, before the router is asked
 	// (the seam TestCloseReportsARemoveError needs: nothing else makes Remove fail without ctx inside Close).
 	removeFault func(id AppID) error
