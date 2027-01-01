@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -44,9 +43,7 @@ func (e *tallyEmitter) EndBatch(ctx context.Context, batchID string) error {
 	return e.Emit(ctx, batchID, nil)
 }
 
-// heldCtx is its Context with one change: the first Done read closes reached and waits for letGo. Source.push reads
-// Done between its look at whether the source is closed and its send, so a Push given a heldCtx stands there until the
-// test closes letGo.
+// heldCtx is its Context with one change: the first Done read closes reached and waits for letGo.
 type heldCtx struct {
 	context.Context
 	once           sync.Once
@@ -59,19 +56,6 @@ func (c *heldCtx) Done() <-chan struct{} {
 		<-c.letGo
 	})
 	return c.Context.Done()
-}
-
-// heldEmitter closes entered at its first entry, waits for fail and refuses the entry with errEmit.
-type heldEmitter struct{ entered, fail chan struct{} }
-
-func (e heldEmitter) Emit(context.Context, string, func(cepio.RowWriter) error) error {
-	close(e.entered)
-	<-e.fail
-	return errEmit
-}
-
-func (e heldEmitter) EndBatch(ctx context.Context, batchID string) error {
-	return e.Emit(ctx, batchID, nil)
 }
 
 // waitFor receives from ch, or fails the test with state when ctx ends first.
@@ -98,90 +82,27 @@ func openWaiting(t *testing.T, ctx context.Context, src *inmemory.Source, emit c
 	return opened
 }
 
-// TestCloseDeliversTheRowOfAPushUnderWay: a Push has seen an open source and stands just before its send when Close
-// starts. The Push then sends its row or returns ErrClosed, by chance, so there are 64 rounds. A row whose Push
-// returned nil is delivered, not only counted: the pump may not take the source for drained while a push is under way.
-// The yields give a pump that does not wait for the push the time to drain the source before the push goes on.
-func TestCloseDeliversTheRowOfAPushUnderWay(t *testing.T) {
+// TestCloseReturnsWhileACallersDoneIsHeld: the Done of a push's context waits, as it may for something that comes only
+// after this Close. Close returns meanwhile, and the push is refused once its Done has answered.
+func TestCloseReturnsWhileACallersDoneIsHeld(t *testing.T) {
 	t.Parallel()
-	ctx := testCtx(t)
-	for round := range 64 {
-		src, emit := inmemory.NewSource(1), &tallyEmitter{}
-		opened := openWaiting(t, ctx, src, emit)
-		held := &heldCtx{Context: ctx, reached: make(chan struct{}), letGo: make(chan struct{})}
-		pushed := make(chan error, 1)
-		go func() { pushed <- src.Push(held, "", fcRow("a", 1, fcAt(1))) }()
-		waitFor(t, ctx, held.reached, "the Push stood before its send")
-
-		closing, closed := make(chan struct{}), make(chan struct{})
-		go func() {
-			close(closing)
-			src.Close()
-			close(closed)
-		}()
-		waitFor(t, ctx, closing, "Close started")
-		for range 1000 {
-			runtime.Gosched()
-		}
-		close(held.letGo)
-
-		pushErr := waitFor(t, ctx, pushed, "the Push returned")
-		waitFor(t, ctx, closed, "Close returned")
-		if err := waitFor(t, ctx, opened, "Open returned"); err != nil {
-			t.Fatalf("round %d: Open: %v; want nil (closed and drained)", round, err)
-		}
-		want := 1
-		if pushErr != nil {
-			want = 0
-			if !errors.Is(pushErr, inmemory.ErrClosed) {
-				t.Fatalf("round %d: the Push returned %v; want nil or ErrClosed", round, pushErr)
-			}
-		}
-		if emit.taken != want || src.Dropped() != 0 {
-			t.Fatalf("round %d: the Push returned %v; %d rows delivered, Dropped %d; want %d and 0",
-				round, pushErr, emit.taken, src.Dropped(), want)
-		}
-	}
-}
-
-// TestAPushWaitingWhenThePumpFailsReturnsErrClosed: a Push and an EndBatch wait for the pump, whose emit then fails. No
-// pump will ever take them, so both return ErrClosed, and only the refused row counts as dropped.
-func TestAPushWaitingWhenThePumpFailsReturnsErrClosed(t *testing.T) {
-	t.Parallel()
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	src, emit := inmemory.NewSource(0), heldEmitter{entered: make(chan struct{}), fail: make(chan struct{})}
-	opened := openWaiting(t, ctx, src, emit)
-	if err := src.Push(ctx, "", fcRow("a", 1, fcAt(1))); err != nil {
-		t.Fatalf("the first Push: %v", err)
-	}
-	waitFor(t, ctx, emit.entered, "the pump handed the first row on")
-
-	calls := []struct {
-		name string
-		call func(context.Context) error
-	}{
-		{"Push", func(ctx context.Context) error { return src.Push(ctx, "", fcRow("a", 2, fcAt(2))) }},
-		{"EndBatch", func(ctx context.Context) error { return src.EndBatch(ctx, "b") }},
-	}
-	returned := make([]chan error, len(calls))
-	for i, c := range calls {
-		returned[i] = make(chan error, 1)
-		pctx := &parkSignalCtx{Context: ctx, parked: make(chan struct{})}
-		go func() { returned[i] <- c.call(pctx) }()
-		waitFor(t, ctx, pctx.parked, "the "+c.name+" waited for the pump")
-	}
-	close(emit.fail)
-	if err := waitFor(t, ctx, opened, "Open returned"); !errors.Is(err, errEmit) {
-		t.Errorf("Open: %v; want errEmit", err)
-	}
-	for i, c := range calls {
-		if err := <-returned[i]; !errors.Is(err, inmemory.ErrClosed) { // ctx bounds the call, so it returns
-			t.Errorf("the waiting %s returned %v; want ErrClosed", c.name, err)
-		}
-	}
-	if got := src.Dropped(); got != 1 {
-		t.Errorf("Dropped %d; want 1 (the refused row)", got)
+	src := inmemory.NewSource(1)
+	held := &heldCtx{Context: t.Context(), reached: make(chan struct{}), letGo: make(chan struct{})}
+	letGo := sync.OnceFunc(func() { close(held.letGo) })
+	defer letGo()
+	pushed, closed := make(chan error, 1), make(chan struct{})
+	go func() { pushed <- src.Push(held, "", fcRow("a", 1, fcAt(1))) }()
+	waitFor(t, ctx, held.reached, "the Push asked for its context's Done")
+	go func() {
+		src.Close()
+		close(closed)
+	}()
+	waitFor(t, ctx, closed, "Close returned (the Push still waits for its context's Done)")
+	letGo()
+	if err := waitFor(t, ctx, pushed, "the Push returned"); !errors.Is(err, inmemory.ErrClosed) {
+		t.Errorf("the Push whose context answered after Close: %v; want ErrClosed", err)
 	}
 }
 

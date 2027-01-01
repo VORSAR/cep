@@ -197,8 +197,9 @@ func TestEndBatchIsCountedByTheStream(t *testing.T) {
 	}
 }
 
-// parkSignalCtx is its Context with one change: the first Done read closes parked. Source.push reads Done only in its
-// blocking select, after its expired-context check, so parked means the Push waits there with a live context.
+// parkSignalCtx is its Context with one change: the first Done read closes parked. Source.push reads Done once, after
+// its expired-context check, so parked means that the Push goes on with a live context to its send; Source.Open reads it
+// in its select.
 type parkSignalCtx struct {
 	context.Context
 	once   sync.Once
@@ -241,7 +242,7 @@ func TestSourceRefusesBadPushesAndHonoursItsContext(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- s.Push(pctx, "", fcRow("a", 1, fcAt(1))) }() // unbuffered, no pump: blocks until short ends
 	select {
-	case <-pctx.parked: // past the expired-context check: the Push waits in its select
+	case <-pctx.parked: // past the expired-context check: the Push can only wait
 	case <-ctx.Done():
 		t.Fatalf("ceiling hit before the Push reached its select: %v", ctx.Err())
 	}
