@@ -1,12 +1,12 @@
-# S4.1b-2 — plan check (2027-01-01; after two reviews, 2027-01-02)
+# S4.1b-2 — plan check (2027-01-01; after two reviews; approved by the owner, 2027-01-02)
 
 *How the faults that an independent code review found after S4.1b are fixed, before S4.1c builds on the same code. Line numbers are of `ffbccf1de`, `main` with #176 merged. A bare § is a section of this file. The design below was agreed with the independent reviewer in four rounds, and the code of every job was written once as a throw-away trial, against which the reviewer's tests and the existing ones ran; the trial is evidence for the design and is not merged.*
 
 ```
 Sprint S4.1b-2 — The engine keeps its promises at its edges · routine: full · SP 10 · cap 13 points and 2 weeks
-Entry (G0)   ☐ this plan approved by the owner ☑ dependencies merged: S4.1b closed, #176 on `main` ☑ `main` green (all checks on `6baf2e60f`, the nightly on `a43d5cec7`)
+Entry (G0)   ☑ this plan approved by the owner (2027-01-02) ☑ dependencies merged: S4.1b closed, #176 on `main` ☑ `main` green (all checks on `6baf2e60f`, the nightly on `a43d5cec7`)
              ☑ fits the cap ☑ test material: each job writes its own ☑ plan check reviewed by the architect and by QA (§8)
-             ☐ `gate/current-sprint` and the record: with the first job that is merged
+             ☑ `gate/current-sprint` and the record
 ```
 
 ## 1. Why, and what the sprint fixes
