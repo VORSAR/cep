@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	goruntime "runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -824,5 +826,151 @@ func TestUndeployAfterACancelledStopWaitsForTheHeldOutput(t *testing.T) {
 	defer mu.Unlock()
 	if delivered != 1 {
 		t.Errorf("the sink delivered %d outputs; want 1 (the held output is delivered, never dropped)", delivered)
+	}
+}
+
+// fcGoroutineID is the calling goroutine's id, from its stack's `goroutine <id> [` header.
+func fcGoroutineID() string {
+	buf := make([]byte, 64)
+	return strings.Fields(string(buf[:goruntime.Stack(buf, false)]))[1]
+}
+
+// fcIsInSelect says a goroutine whose stack holds every one of marks waits in a select.
+func fcIsInSelect(marks ...string) bool {
+	buf := make([]byte, 1<<16)
+	n := goruntime.Stack(buf, true)
+	for ; n == len(buf); n = goruntime.Stack(buf, true) {
+		buf = make([]byte, 2*len(buf))
+	}
+next:
+	for s := range strings.SplitSeq(string(buf[:n]), "\n\n") {
+		if header, _, _ := strings.Cut(s, "\n"); !strings.Contains(header, " [select") {
+			continue
+		}
+		for _, m := range marks {
+			if !strings.Contains(s, m) {
+				continue next
+			}
+		}
+		return true
+	}
+	return false
+}
+
+// fcAwait polls cond until it holds, for 10 s at most, and names the state it waits for.
+func fcAwait(t *testing.T, ctx context.Context, state string, cond func() bool) {
+	t.Helper()
+	capped, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	for !cond() {
+		if capped.Err() != nil {
+			t.Fatalf("never seen: %s", state)
+		}
+		goruntime.Gosched()
+	}
+}
+
+// fcHeldEngine is a runtime whose router waits for app a's sink and takes no request until it goes on: a's Write holds
+// one output until its context ends or let is called, the sink's queue is full, and the router has the next output.
+// idle is a second app, never started: Close asks for its removal first.
+type fcHeldEngine struct {
+	r          *cep.Runtime
+	idle       *cep.AppHandle
+	writeEnded chan struct{} // closed once a's Write has seen its context end
+	let        func()
+}
+
+func fcNewHeldEngine(t *testing.T, ctx context.Context) *fcHeldEngine {
+	t.Helper()
+	w := &fcHeldEngine{writeEnded: make(chan struct{})}
+	release := make(chan struct{})
+	w.let = sync.OnceFunc(func() { close(release) })
+	ended := sync.OnceFunc(func() { close(w.writeEnded) })
+	sink := &fcFuncSink{mode: cepio.Append, write: func(wctx context.Context, _ cepio.OutEvent) error {
+		select {
+		case <-release:
+			return nil
+		case <-wctx.Done():
+			ended()
+			return wctx.Err()
+		}
+	}}
+	w.r = fcNew(t, cep.Config{Shards: 1, Intake: 4, SinkQueue: 1})
+	t.Cleanup(w.let)
+	a := fcDeploy(t, ctx, w.r, "a", fcFwdSrc, cep.WithSink("O", sink))
+	fcStart(t, ctx, a)
+	w.idle = fcDeploy(t, ctx, w.r, "idle", fcFwdSrc)
+	in := fcInput(t, a, "S")
+	for i := range 3 { // one in the Write, one in the sink's queue, one with the router
+		fcSend(t, ctx, in, fcRow("x", int64(i), fcAt(float64(i))))
+	}
+	self := fcGoroutineID()
+	fcAwait(t, ctx, "the router waiting for room in the sink's queue", func() bool {
+		return fcIsInSelect("internal/runtime.(*router).sendHead(",
+			"created by github.com/vorsar/cep/internal/runtime.New in goroutine "+self+"\n")
+	})
+	return w
+}
+
+// fcEndContextOnceWaiting runs call on its own goroutine with a live context and ends that context once the goroutine
+// waits in method. stillWaits says it waits there all the same: a cancel wakes whoever waits for it before it returns.
+func fcEndContextOnceWaiting(t *testing.T, ctx context.Context, method string,
+	call func(ctx context.Context) error) (done <-chan error, stillWaits bool) {
+	t.Helper()
+	cctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	id, answered := make(chan string, 1), make(chan error, 1)
+	go func() { id <- fcGoroutineID(); answered <- call(cctx) }()
+	marks := []string{"goroutine " + <-id + " [", method}
+	fcAwait(t, ctx, "a wait in "+method, func() bool { return fcIsInSelect(marks...) })
+	cancel()
+	return answered, fcIsInSelect(marks...)
+}
+
+// TestACloseThatGivesUpEndsTheContextOfAHeldWrite: one app's Write holds the engine up, so the removal of another app,
+// which Close waits for, is never answered. Close returns at its deadline all the same, and ends the Write's context.
+func TestACloseThatGivesUpEndsTheContextOfAHeldWrite(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	w := fcNewHeldEngine(t, ctx)
+	done, _ := fcEndContextOnceWaiting(t, ctx, "(*Runtime).Close(", w.r.Close)
+	capped, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("Close, its context ended while it waited: %v; want context.Canceled", err)
+		}
+	case <-capped.Done():
+		t.Error("Close did not return within 10 s of its context's end")
+	}
+	select {
+	case <-w.writeEnded:
+	case <-capped.Done():
+		t.Fatal("the held Write never saw its context end")
+	}
+	if err := w.r.Close(ctx); err != nil {
+		t.Errorf("a later Close, the Write returned: %v; want nil", err)
+	}
+}
+
+// TestUndeployWaitsPastItsDeadlineOnceTheEngineHasTheRemoval: an Undeploy whose removal is queued waits for the
+// engine's answer, whatever its context does, so no app goes behind a caller that was told it did not.
+func TestUndeployWaitsPastItsDeadlineOnceTheEngineHasTheRemoval(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	w := fcNewHeldEngine(t, ctx)
+	done, stillWaits := fcEndContextOnceWaiting(t, ctx, "(*AppHandle).Undeploy(", w.idle.Undeploy)
+	if !stillWaits {
+		t.Error("Undeploy stopped waiting when its context ended; want it to wait for the engine's answer")
+	}
+	w.let()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("Undeploy, the Write let go: %v; want nil", err)
+		}
+	case <-ctx.Done():
+		t.Fatal("Undeploy never returned: the ceiling")
 	}
 }
