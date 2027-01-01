@@ -67,7 +67,7 @@ type recQ struct {
 	isSettled bool // the goroutine's: settled is closed
 
 	mu      sync.Mutex // guards the results, read by Stats outside the cut
-	records int64      // the records written
+	records int64      // the records written, until the cut
 	failed  bool       // the recording has ended: a full queue (set by the router at once) or the Recorder's failure
 	err     string
 	cutOff  bool // a drain's deadline cut the recording off while it still had writes to make (cut, once)
@@ -260,7 +260,9 @@ func (q *recQ) handle(it recItem) {
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	q.records++
+	if !q.cutOff { // Records stays the count at the cut; what was queued is still written
+		q.records++
+	}
 }
 
 // end is the recording's end at err, its Recorder's error or panic, and the only way a recording fails through its
