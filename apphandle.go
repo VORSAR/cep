@@ -82,7 +82,7 @@ func (a *AppHandle) Stop(ctx context.Context) (StopReport, error) {
 
 // Undeploy stops the app if it is started and removes it; its sinks' context ends at the removal, before the
 // flushers are awaited, so a Write still blocked on its context returns. A stopped app is removed without a second
-// Stop.
+// Stop. Once the engine has taken the removal, Undeploy waits for its answer even past ctx's deadline.
 func (a *AppHandle) Undeploy(ctx context.Context) error {
 	err := a.rt.Remove(ctx, a.id)
 	if errors.Is(err, runtime.ErrActive) || errors.Is(err, runtime.ErrDrainIncomplete) {
