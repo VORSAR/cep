@@ -308,6 +308,77 @@ func TestARecordingFailsBeforeItSettles(t *testing.T) {
 	}
 }
 
+// rfHeldEvents is a gatedRecorder whose header passes the closed gate, so its first held call is an event's.
+type rfHeldEvents struct{ *gatedRecorder }
+
+func (h rfHeldEvents) Header(int64) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.lines++
+	return nil
+}
+
+// rfLive is a recording held in its first event, with the header written.
+func rfLive(t *testing.T, ctx context.Context) (*gatedRecorder, *Runtime, AppID) {
+	t.Helper()
+	w := newGatedRecorder()
+	r, id, _ := rfRecorded(t, ctx, rfHeldEvents{w}, rfRoom)
+	rfSend(t, ctx, r, id, 1)
+	waitOrFail(t, ctx, w.entered, "the recorder never reached the event")
+	return w, r, id
+}
+
+// TestRecordsStaysAtTheDrainsCut: Records is the count of the lines written when the drain's deadline cut the
+// recording off, and stays it once the writer goes on: what is queued is still written and flushed, and not counted.
+func TestRecordsStaysAtTheDrainsCut(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name  string
+		held  func(*testing.T, context.Context) (*gatedRecorder, *Runtime, AppID)
+		atCut int64 // the lines written at the cut
+		lines int   // the lines written in the end
+	}{
+		{"a live recording", rfLive, 1, 3}, // the header; the event and the stop after it
+		{"a recording that a full queue ended", overflowedRecording, 0, 65},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			ctx := ceilingCtx(t)
+			w, r, id := c.held(t, ctx)
+			t.Cleanup(func() { w.let(); closeOrFail(t, r) })
+			dctx, cancel := context.WithCancel(ctx) // the drain's deadline passes once it waits for the recording
+			defer cancel()
+			r.recordingWait = cancel
+			if _, err := r.Drain(dctx, id); err != nil {
+				t.Fatalf("Drain: %v; want success at its deadline", err)
+			}
+			r.recordingWait = nil
+			records := func() int64 {
+				st, err := r.Stats(ctx)
+				if err != nil {
+					t.Fatalf("Stats: %v", err)
+				}
+				if rs := st.Recording[id]; !rs.Failed || !strings.Contains(rs.Err, "incomplete") {
+					t.Errorf("Recording %+v after the cut; want Failed, incomplete", rs)
+				}
+				return st.Recording[id].Records
+			}
+			atCut := records()
+			w.let()
+			if err := r.Remove(ctx, id); err != nil { // returns once the recorder goroutine has
+				t.Fatalf("Remove: %v", err)
+			}
+			if after := records(); atCut != c.atCut || after != c.atCut {
+				t.Errorf("Records %d at the cut and %d once the writer had finished; want %d and %d", atCut, after, c.atCut,
+					c.atCut)
+			}
+			if lines, flushedAt := w.written(); lines != c.lines || flushedAt != c.lines {
+				t.Errorf("%d lines written, flushed after line %d; want %d, flushed after the last", lines, flushedAt, c.lines)
+			}
+		})
+	}
+}
+
 // TestAFailedRecordingKeepsItsFirstCause: whatever ends the recording first is what Stats names. A drain's cut is
 // added to an earlier cause; a writer's fault after another cause is not.
 func TestAFailedRecordingKeepsItsFirstCause(t *testing.T) {
