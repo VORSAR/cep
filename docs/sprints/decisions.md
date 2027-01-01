@@ -2597,3 +2597,8 @@ An independent reviewer read S4.1b's code and the code around it after the sprin
    - Rejected: leaving it to S5.1.
 5. **An emoji written in a rule as the code `\uD83D\uDE00` is read as the one character,** as it is in an event, and half of such a code alone is refused with its line and column. Until now it became two replacement characters, so the rule never matched and nobody was told. A change of the language, in a pull request of its own after the nine, with the specification, the reference grammar and the editor extension.
    - Rejected: refusing such codes, since rules and events would still differ; leaving it.
+
+*One more on 2027-01-02, from the architecture review of the plan, as recommended:*
+
+6. **A stop that a source merely noticed is no source error.** An app is stopped while its source is still sending; nothing is wrong. In about three of four such stops the report named a source error, "the app is stopped", since the source's next event is refused and the source returns that refusal. `SourceErrors` then shows only real faults. A real error that comes together with the refusal is still shown.
+   - Rejected: leaving it and saying so in the documentation, since people would learn to ignore the field.
