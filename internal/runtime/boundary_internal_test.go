@@ -25,12 +25,18 @@ var bcAttrs = []event.Attr{
 // holds 4 items; rec, when set, records the app.
 func bcBuild(t *testing.T, timeAttr int, rec Recorder) *Runtime {
 	t.Helper()
+	return bcBuildStream(t, "s", timeAttr, rec)
+}
+
+// bcBuildStream is bcBuild with the source stream under another name.
+func bcBuildStream(t *testing.T, stream string, timeAttr int, rec Recorder) *Runtime {
+	t.Helper()
 	app := passThroughApp(t, func(event.Event) error { return nil })
-	s, err := event.NewSchema("s", bcAttrs, timeAttr)
+	s, err := event.NewSchema(stream, bcAttrs, timeAttr)
 	if err != nil {
 		t.Fatal(err)
 	}
-	app.Schemas[0], app.Recorder = s, rec
+	app.Streams[0].Name, app.Schemas[0], app.Recorder = stream, s, rec
 	r, err := build(Config{Shards: 1, Mailbox: 1, Intake: 4, SinkQueue: 1, RecordQueue: 4, Now: func() int64 {
 		return fixedStartMs
 	}}, []App{app})
@@ -394,6 +400,9 @@ func TestBoundaryRefusalsStateTheirRuleWithNoProcessReference(t *testing.T) {
 		"ts":               {send(func(e *event.Event) { e.Ts = fixedStartMs }), fmt.Sprintf(`runtime: app 0 stream "s": Ts %d differs from the time attribute "ts", %d: an event-time stream's time is its attribute`, fixedStartMs, fixedStartMs+1), false},
 		"line":             {send(func(e *event.Event) { e.Values[1].Str = long }), fmt.Sprintf(`runtime: app 0 stream "s": the event could not fit one recording line of %d bytes`, event.MaxLogLine), false},
 		"unrecordable":     {send(func(e *event.Event) { e.Values[1].Str = bad }), `runtime: app 0 stream "s": attribute "o"` + u8, false},
+		"batch id":         {send(func(e *event.Event) { e.BatchID = bad }), `runtime: app 0 stream "s": the batch id` + u8, false},
+		"batch end":        {bcBuild(t, 3, nil).BatchEnd(ceilingCtx(t), 0, 0, bad), `runtime: app 0 stream "s": the batch id` + u8, false},
+		"batch end line":   {bcBuild(t, 3, nil).BatchEnd(ceilingCtx(t), 0, 0, long), `runtime: app 0 stream "s": the batch id has 2796203 bytes; the most on this stream is 2796159, so that it fits a recording line`, false},
 		"required":         {send(func(e *event.Event) { e.Values[0] = event.Value{Kind: event.TString, Null: true} }), `runtime: app 0 stream "s": attribute "k" is null, and it is not optional`, false},
 		"NaN":              {send(func(e *event.Event) { e.Values[2] = event.Value{Kind: event.TFloat, F: math.NaN()} }), `runtime: app 0 stream "s": attribute "f" is NaN: NaN and infinities are never values`, false},
 		"row float":        {CheckRows("T", []event.Attr{{Name: "x", Type: event.TFloat}}, [][]event.Value{{{Kind: event.TFloat, F: math.Inf(1)}}}), `row 0: attribute 0 "x": the float +Inf is not finite`, false},
