@@ -3,10 +3,12 @@ package cep_test
 // The recording: WithRecording, and its replay through playback.
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 
@@ -230,5 +232,72 @@ func TestRecordingWriterErrorMarksTheRecordingFailed(t *testing.T) {
 	}
 	if err := h.Undeploy(ctx); err != nil {
 		t.Errorf("Undeploy: %v", err)
+	}
+}
+
+// typedNilWriter is a recording writer that refuses every write with a nil pointer in a non-nil error, as a writer does
+// that returns its own error variable without a check: the error's Error panics.
+type typedNilWriter struct{}
+
+func (typedNilWriter) Write([]byte) (int, error) {
+	var err *os.PathError
+	return 0, err
+}
+
+// TestARecordingWritersErrorWithoutATextIsNamedByItsType: an error of the recording's writer whose own Error panics
+// fails the recording, which names the error's type; the process goes on and every output is delivered.
+func TestARecordingWritersErrorWithoutATextIsNamedByItsType(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	sink, bind := fcSink("O")
+	h := fcDeploy(t, ctx, r, "typednil", fcFwdSrc, bind, cep.WithRecording(typedNilWriter{}))
+	fcStart(t, ctx, h)
+	in := fcInput(t, h, "S")
+	for i := range 3 {
+		fcSend(t, ctx, in, fcRow("a", int64(i), fcAt(float64(i+1))))
+	}
+	fcStop(t, ctx, h)
+	if st, want := fcStats(t, ctx, h), (cep.RecordingStats{Failed: true, FailReason: "*fs.PathError"}); st.Recording != want {
+		t.Errorf("Recording %+v; want %+v", st.Recording, want)
+	}
+	if n := len(sink.Received()); n != 3 {
+		t.Errorf("%d outputs; want 3 (a failed recording drops no output)", n)
+	}
+}
+
+// panickingWriter is a recording writer whose Write panics; called receives once for each call.
+type panickingWriter struct{ called chan struct{} }
+
+func (w panickingWriter) Write([]byte) (int, error) {
+	w.called <- struct{}{}
+	panic("the recording's writer broke") //nolint:forbidigo // PERMANENT reason="a planted panic: the test proves the engine recovers or reports it" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S4.1b
+}
+
+// TestAPanicInTheLastFlushOfARecordingIsSurvived: a buffered recording writes nothing until its last flush when the app
+// is never stopped. Close with a context that has ended gives up on the app, and its recording flushes as the
+// runtime ends: a writer that panics there does not end the process, and a second Close finds every goroutine returned.
+func TestAPanicInTheLastFlushOfARecordingIsSurvived(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	w := panickingWriter{called: make(chan struct{}, 8)}
+	_, bind := fcSink("O")
+	h := fcDeploy(t, ctx, r, "flushpanic", fcFwdSrc, bind, cep.WithRecording(bufio.NewWriter(w)))
+	fcStart(t, ctx, h)
+	fcSend(t, ctx, fcInput(t, h, "S"), fcRow("a", 1, fcAt(1)))
+	if st := fcStats(t, ctx, h); st.Recording.Failed {
+		t.Fatalf("Recording %+v before the Close; want it not failed, its lines in the buffer", st.Recording)
+	}
+	ended, cancel := context.WithCancel(ctx)
+	cancel()
+	if err := r.Close(ended); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Close with an ended context: %v; want context.Canceled", err)
+	}
+	if err := r.Close(ctx); err != nil {
+		t.Fatalf("the second Close: %v; want nil, every goroutine returned", err)
+	}
+	if n := len(w.called); n != 1 {
+		t.Errorf("the writer was called %d times; want once, by the last flush", n)
 	}
 }

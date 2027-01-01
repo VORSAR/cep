@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -62,12 +63,12 @@ type recQ struct {
 	ended  bool
 	queued int64 // the router's: records put
 
-	broken    bool // the goroutine's: the Recorder failed or panicked; it is never called again
+	broken    bool // the goroutine's: the Recorder failed or panicked, in a flush too; it is never called again (end)
 	isSettled bool // the goroutine's: settled is closed
 
 	mu      sync.Mutex // guards the results, read by Stats outside the cut
-	records int64
-	failed  bool // the recording has ended: a full queue (set by the router at once) or the Recorder's failure
+	records int64      // the records written
+	failed  bool       // the recording has ended: a full queue (set by the router at once) or the Recorder's failure
 	err     string
 	cutOff  bool // a drain's deadline cut the recording off while it still had writes to make (cut, once)
 }
@@ -252,21 +253,23 @@ func (q *recQ) handle(it recItem) {
 	if q.broken {
 		return
 	}
-	err := q.call(it)
-	if err != nil {
-		q.broken = true
+	if err := q.call(it); err != nil {
+		q.end(err)
 		q.settle() // the output is final: the Recorder is never called again, nothing is flushed
+		return
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	switch {
-	case err != nil:
-		if !q.failed {
-			q.failed, q.err = true, err.Error()
-		}
-	default:
-		q.records++
-	}
+	q.records++
+}
+
+// end is the recording's end at err, its Recorder's error or panic, and the only way a recording fails through its
+// Recorder: it is never called again. The text is made first, by err's own code, which may take its time: the lock is
+// not held, since the router takes it for every record and for Stats. Then the failure is published, an earlier cause
+// kept (fail). The caller settles after it, so whoever waited for settled reads the failure.
+func (q *recQ) end(err error) {
+	q.broken = true
+	q.fail(faultText(err))
 }
 
 // settle closes settled once: the goroutine's, after an ended recording's last write and flush, or at its return.
@@ -277,21 +280,54 @@ func (q *recQ) settle() {
 	}
 }
 
-// flush flushes a Recorder that can, unless it has failed: a file then ends on a whole line.
+// recordFlusher is a Recorder that holds lines back until Flush.
+type recordFlusher interface{ Flush() error }
+
+// flush flushes a Recorder that can, unless it has failed: a file then ends on a whole line. A flush that fails, by an
+// error or a panic, fails the recording: lines counted as written are missing from its output.
 func (q *recQ) flush() {
-	if f, ok := q.rec.(interface{ Flush() error }); ok && !q.broken {
-		_ = f.Flush()
+	f, ok := q.rec.(recordFlusher)
+	if !ok || q.broken {
+		return
+	}
+	if err := callFlush(f); err != nil {
+		q.end(err)
 	}
 }
 
-// call hands one record to the Recorder; a panic is the recording's failure, never the process's, as a
-// sink's is counted.
-func (q *recQ) call(it recItem) (err error) {
+// callFlush calls Flush; a panic is its error (recoverRecorder).
+func callFlush(f recordFlusher) (err error) {
+	defer recoverRecorder(&err)
+	return f.Flush()
+}
+
+// recoverRecorder, deferred around a call of the Recorder, makes a panic the call's error: it is the recording's
+// failure, never the process's, as a sink's is counted.
+func recoverRecorder(err *error) {
+	if p := recover(); p != nil {
+		*err = errors.New("runtime: the recorder panicked: " + faultText(p))
+	}
+}
+
+// faultText is the text of an error, or of a panic's value. That text is made by the fault's own methods, and these can
+// panic too: on a nil pointer in a non-nil error, or with the fault itself, where fmt, which recovers one panic of a
+// value's method, passes on the second. So it recovers by itself, and names a fault without a text, or with an empty
+// one, by its type, which calls none of its methods.
+func faultText(fault any) (text string) {
 	defer func() {
-		if p := recover(); p != nil {
-			err = fmt.Errorf("runtime: the recorder panicked: %v", p)
+		if recover() != nil || text == "" {
+			text = fmt.Sprintf("%T", fault)
 		}
 	}()
+	if err, ok := fault.(error); ok {
+		return err.Error()
+	}
+	return fmt.Sprint(fault)
+}
+
+// call hands one record to the Recorder; a panic is its error (recoverRecorder).
+func (q *recQ) call(it recItem) (err error) {
+	defer recoverRecorder(&err)
 	switch it.kind {
 	case rHeader:
 		err = q.rec.Header(it.arrival)
