@@ -883,10 +883,11 @@ type fcHeldEngine struct {
 func fcNewHeldEngine(t *testing.T, ctx context.Context) *fcHeldEngine {
 	t.Helper()
 	w := &fcHeldEngine{writeEnded: make(chan struct{})}
-	release := make(chan struct{})
+	entered, release := make(chan struct{}), make(chan struct{})
 	w.let = sync.OnceFunc(func() { close(release) })
-	ended := sync.OnceFunc(func() { close(w.writeEnded) })
+	enter, ended := sync.OnceFunc(func() { close(entered) }), sync.OnceFunc(func() { close(w.writeEnded) })
 	sink := &fcFuncSink{mode: cepio.Append, write: func(wctx context.Context, _ cepio.OutEvent) error {
+		enter()
 		select {
 		case <-release:
 			return nil
@@ -903,6 +904,12 @@ func fcNewHeldEngine(t *testing.T, ctx context.Context) *fcHeldEngine {
 	in := fcInput(t, a, "S")
 	for i := range 3 { // one in the Write, one in the sink's queue, one with the router
 		fcSend(t, ctx, in, fcRow("x", int64(i), fcAt(float64(i))))
+		// The Write has the first before the next comes: one yet to begin would free the queue, and the router, later.
+		select {
+		case <-entered:
+		case <-ctx.Done():
+			t.Fatal("the sink was never called: the ceiling")
+		}
 	}
 	self := fcGoroutineID()
 	fcAwait(t, ctx, "the router waiting for room in the sink's queue", func() bool {
