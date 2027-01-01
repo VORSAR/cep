@@ -20,10 +20,14 @@ var literalGrammar = participle.MustBuild[SignedLiteral](
 )
 
 // ParseLiteral parses one literal as a param default is written (SPEC §2.4: a signed number, a string, a duration,
-// a timestamp, true or false) with the parser's own lowering, so a deployment override and a default never differ.
-// The error, if any, is a *Error named "literal".
+// a timestamp, true or false) with the parser's own lowering, so a deployment override and a default never differ. Like
+// a source, the text is UTF-8 (SPEC §2.1); unlike a source, it may not begin with a byte order mark, which opens only a
+// file. The error, if any, is a *Error named "literal", at its place in text.
 func ParseLiteral(text string) (model.Literal, error) {
 	const name = "literal"
+	if at := invalidUTF8(text); at.Line > 0 {
+		return model.Literal{}, newError(name, "E-SYN-001", at, "the text is not UTF-8: this byte starts no character")
+	}
 	tokens, _, err := lexAll(name, text)
 	if err != nil {
 		e := lexError(name, text, err)
