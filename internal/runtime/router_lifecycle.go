@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/vorsar/cep/internal/clock"
 )
@@ -25,26 +26,38 @@ func (rt *router) ingestLifecycle(it item) {
 }
 
 // add installs an app: the state built with its start, the time its Add was handed in raised to the last stamp,
-// published without routes, then mAdd to every shard under a token; take completes it.
+// listed without routes, then mAdd to every shard under a token; take completes it.
 func (rt *router) add(it item) {
 	r := rt.r
+	start := rt.raiseStamp(it.now)
+	a := r.newAppState(AppID(len(r.appList())), *it.add, start)
 	if r.addHold != nil { // the package's tests only
 		r.addHold()
 	}
-	if r.stopping() { // Close stopped the runtime meanwhile: install nothing
+	if !r.listApp(a) { // Close stopped the runtime meanwhile: install nothing
+		a.cancelSrc()
 		it.reply <- reply{err: ErrClosed}
 		return
 	}
-	start := rt.raiseStamp(it.now)
-	apps := r.appList()
-	a := r.newAppState(AppID(len(apps)), *it.add, start)
-	next := append(append([]*appState(nil), apps...), a)
-	r.apps.Store(&next)
 	rt.token++
 	rt.installs[rt.token] = &installWait{app: a, reply: it.reply}
 	for sid := range r.shards {
 		rt.push(send{shard: sid, msg: message{kind: mAdd, app: a.id, token: rt.token, add: &a.app}})
 	}
+}
+
+// listApp puts a at the end of the app list, and refuses once the runtime is stopped: one step under inflight.mu, which
+// stopRuntime takes to stop the runtime before it goes through the list. So an app is in the list by then, and told of
+// the stop, or never gets there. Only the router adds to the list, so a's id is still its place.
+func (r *Runtime) listApp(a *appState) bool {
+	r.inflight.mu.Lock()
+	defer r.inflight.mu.Unlock()
+	if r.isStopped() {
+		return false
+	}
+	next := append(slices.Clone(r.appList()), a)
+	r.apps.Store(&next)
+	return true
 }
 
 // remove unregisters an app: the drain must be complete; the routes are dropped at once, mRemove goes to every shard

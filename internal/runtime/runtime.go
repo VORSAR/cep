@@ -195,8 +195,9 @@ type Runtime struct {
 	// removeFault is for the package's tests only: a non-nil error it returns is Remove's, before the router is asked
 	// (the seam TestCloseReportsARemoveError needs: nothing else makes Remove fail without ctx inside Close).
 	removeFault func(id AppID) error
-	// addHold is for the package's tests only: the router calls it as it begins an install, so a test can hold an Add
-	// in flight deterministically (TestCloseWaitsForAnAddInFlight). Set before the Add it holds.
+	// addHold is for the package's tests only: the router calls it once it has built an added app, before it lists the
+	// app, so a test can hold an Add in flight deterministically (TestCloseWaitsForAnAddInFlight). Set before the Add it
+	// holds.
 	addHold func()
 	// activateHold is for the package's tests only: Activate calls it between the router's answer and its tail, so a
 	// test can hold an activation there while Close gives up at its deadline.

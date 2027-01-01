@@ -64,9 +64,9 @@ func (a *appState) notifyRemoved() {
 
 // Close drains every active app and removes every app in reverse id order, then stops the router, the shards and
 // the ticker. Past ctx's deadline it signals every goroutine and returns ctx.Err(); a Write or a run that never
-// returns keeps its goroutine. Only the first Close does this, and only its own ctx ends it early. A later one waits,
-// until its own ctx's deadline, for the first to stop the runtime and for every goroutine to return: nil once they
-// have, ctx's error otherwise.
+// returns keeps its goroutine. Only the first Close does this, and only its own ctx ends it early; the removals that
+// failed before are joined to its error. A later one waits, until its own ctx's deadline, for the first to stop the
+// runtime and for every goroutine to return: nil once they have, ctx's error otherwise.
 func (r *Runtime) Close(ctx context.Context) error {
 	// The in-flight gate first: no Add or Activate begins from here, in the first Close and in every other.
 	idle, first := r.inflight.close()
@@ -75,10 +75,14 @@ func (r *Runtime) Close(ctx context.Context) error {
 	}
 	early, failed := r.shutDown(ctx, idle)
 	late := r.awaitReturned(ctx)
-	if err := cmp.Or(early, late); err != nil {
-		return err
+	err := cmp.Or(early, late)
+	if len(failed) == 0 {
+		return err // what ended it early as it is, or nil
 	}
-	return errors.Join(failed...) // a removal that failed without ctx is reported, never dropped
+	if err != nil && !errors.Is(err, ctx.Err()) { // a removal's own, which failed as ctx ended
+		failed = append(failed, ctx.Err())
+	}
+	return errors.Join(append([]error{err}, failed...)...) // a removal that failed is reported, never dropped
 }
 
 // shutDown is the first Close's work: the wait for the calls inside the in-flight gate, every app closed in reverse id
@@ -119,28 +123,33 @@ func (r *Runtime) closeApps(ctx context.Context) (first error, failed []error) {
 }
 
 // closeApp drains app id if the router started it, then removes it: stop is the error that ends Close's loop (a
-// failure at ctx's deadline), failed a removal that failed without one; nil, nil for an Undeploy that got there first.
+// failure at ctx's deadline), failed a removal that failed without one. An Undeploy that got there first, at either
+// step, is nothing to report: stop is then ctx's own error, which is nil while ctx goes on.
 func (r *Runtime) closeApp(ctx context.Context, id int, a *appState) (stop, failed error) {
 	if a.started.Load() { // activated by the router, whatever the caller-side phase reads
-		if _, err := r.Drain(ctx, AppID(id)); err != nil && ctx.Err() != nil {
+		switch _, err := r.Drain(ctx, AppID(id)); {
+		case errors.Is(err, ErrRemoved):
+			return ctx.Err(), nil
+		case err != nil && ctx.Err() != nil:
 			return err, nil
 		}
 	}
-	if err := r.remove(ctx, AppID(id), r.request); err != nil { // ctx ends the wait for the router's answer too
-		switch {
-		case ctx.Err() != nil:
-			return err, nil
-		case !errors.Is(err, ErrRemoved): // an Undeploy got there first: nothing to report
-			return nil, fmt.Errorf("runtime: Close: app %d: %w", id, err)
-		}
+	switch err := r.remove(ctx, AppID(id), r.request); { // ctx ends the wait for the router's answer too
+	case err == nil:
+		return nil, nil
+	case errors.Is(err, ErrRemoved):
+		return ctx.Err(), nil
+	case ctx.Err() != nil:
+		return err, nil
+	default:
+		return nil, fmt.Errorf("runtime: Close: app %d: %w", id, err)
 	}
-	return nil, nil
 }
 
 // stopRuntime closes r.stopped under inflight.mu, then ends every app's sink context and runs its OnRemoved if no
 // Remove did.
 func (r *Runtime) stopRuntime() {
-	r.inflight.mu.Lock() // excludes Activate's and Run's goroutine starts
+	r.inflight.mu.Lock() // excludes Activate's and Run's goroutine starts, and the router's listing of an added app
 	close(r.stopped)
 	r.inflight.mu.Unlock()
 	for _, a := range r.appList() {

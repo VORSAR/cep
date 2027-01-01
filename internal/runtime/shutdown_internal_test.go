@@ -8,6 +8,7 @@ package runtime
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -93,6 +94,8 @@ func newHeldRouter(t *testing.T, ctx context.Context) *heldRouter {
 		if err := r.Send(ctx, w.busy, sourceEvent(i)); err != nil {
 			t.Fatalf("Send %d: %v", i, err)
 		}
+		// The sink has the first before the next comes: a flusher yet to run would free its queue, and the router, later.
+		waitOrFail(t, ctx, w.sink.entered, "the sink was never called")
 	}
 	self, pos := rsSelfID(), rsSelectAt(t, "case head.sink.q <- head.si:")
 	if !pollUntil(ctx, func() bool { return rsParkedAt(self, pos) && len(r.intake) == 0 }) {
@@ -213,7 +216,113 @@ func TestCloseBesideARemovalOfTheSameApp(t *testing.T) {
 	}
 }
 
-// firstClose is a Close that waits: holdFirstClose's cases.
+// checkedContext calls onCheck before each Err, on the goroutine that asks.
+type checkedContext struct {
+	context.Context
+	onCheck func()
+}
+
+func (c checkedContext) Err() error { c.onCheck(); return c.Context.Err() }
+
+// competingRemoval is an ordinary removal that takes app from under a Close, and ends Close's context after it if ends.
+type competingRemoval struct {
+	r    *Runtime
+	app  AppID
+	ends bool
+	err  error // the removal's
+}
+
+// beforeCloses returns the context for a Close that finds app, and has the removal come before Close's own step: before
+// its removal, right after that looked the app up; or before its drain, as that asks the context before it queues its
+// item. The context ends before Close looks at it again.
+func (c *competingRemoval) beforeCloses(ctx context.Context, step string) context.Context {
+	cctx, cancel := context.WithCancel(ctx)
+	remove := func() { c.err = c.r.Remove(ctx, c.app) }
+	end := func() {
+		if c.ends {
+			cancel()
+		}
+	}
+	if step == "removal" {
+		c.r.removeFault = func(AppID) error { c.r.removeFault = nil; remove(); end(); return nil }
+		return cctx
+	}
+	checks := 0
+	return checkedContext{Context: cctx, onCheck: func() {
+		switch checks++; checks {
+		case 1:
+			remove()
+		case 2:
+			end()
+		}
+	}}
+}
+
+// An ordinary removal takes an app that Close has found and not yet removed. That is nothing for Close to report: it
+// returns its context's error if that has ended, and goes on with the next app otherwise.
+func TestCloseReportsNothingOfARemovalThatCameFirst(t *testing.T) {
+	t.Parallel()
+	for _, step := range []string{"drain", "removal"} {
+		for ends, want := range map[bool]error{true: context.Canceled, false: nil} {
+			t.Run(fmt.Sprintf("before the %s, context ends %v", step, ends), func(t *testing.T) {
+				t.Parallel()
+				ctx := ceilingCtx(t)
+				r := oneShardRuntime(t)
+				t.Cleanup(func() { closeOrFail(t, r) })
+				var removed [2]atomic.Int32
+				competing := &competingRemoval{r: r, ends: ends, err: errors.New("it never ran")}
+				for i := range removed {
+					app := passThroughApp(t, func(event.Event) error { return nil })
+					app.OnRemoved = func() { removed[i].Add(1) }
+					competing.app = addAndActivate(t, ctx, r, app) // the last one added: Close begins there
+				}
+				if _, err := r.Drain(ctx, competing.app); err != nil { // it can be removed from here
+					t.Fatalf("Drain: %v", err)
+				}
+				err := r.Close(competing.beforeCloses(ctx, step))
+				if !errors.Is(err, want) || errors.Is(err, ErrRemoved) {
+					t.Errorf("Close: %v; want %v", err, want)
+				}
+				if competing.err != nil {
+					t.Errorf("the ordinary removal: %v; want nil", competing.err)
+				}
+				if err := r.Close(ctx); err != nil {
+					t.Errorf("a later Close: %v; want nil", err)
+				}
+				if first, last := removed[0].Load(), removed[1].Load(); first != 1 || last != 1 {
+					t.Errorf("OnRemoved calls: %d and %d; want 1 for each app", first, last)
+				}
+			})
+		}
+	}
+}
+
+// Close's context ends as its second removal fails: its error holds the context's and both removals'.
+func TestCloseJoinsItsContextsErrorWithEveryRemovals(t *testing.T) {
+	t.Parallel()
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
+	addPassThroughApp(t, ctx, r)
+	addPassThroughApp(t, ctx, r)
+	cctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	faults := [2]error{errors.New("app 0's planted Remove fault"), errors.New("app 1's planted Remove fault")}
+	r.removeFault = func(app AppID) error {
+		if app == 0 { // the last one Close asks for
+			cancel()
+		}
+		return faults[app]
+	}
+	err := r.Close(cctx)
+	for _, want := range []error{context.Canceled, faults[0], faults[1]} {
+		if !errors.Is(err, want) {
+			t.Errorf("Close: %v; want it to hold %v", err, want)
+		}
+	}
+}
+
+// firstClose is a Close that waits for what let ends.
 type firstClose struct {
 	ownCall
 	waitsIn string // the (*Runtime) method it waits in
@@ -305,27 +414,39 @@ func TestASecondCloseGivesUpWhileTheFirstGoesOn(t *testing.T) {
 	}
 }
 
-// The first Close gives up at its deadline while a second one, with time left, waits: the second gets nil once the
-// goroutines the first left running have returned.
+// The first Close gives up at its deadline while a second one, with time left, waits. The first returns its context's
+// error as it is, joined with that of a removal that had failed before; the second gets nil once the goroutines the
+// first left running have returned.
 func TestAFirstCloseGivesUpWhileASecondGoesOn(t *testing.T) {
 	t.Parallel()
-	ctx := ceilingCtx(t)
-	r := oneShardRuntime(t)
-	cctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	first := closeBehindASink(nil)(t, cctx, r)
-	t.Cleanup(func() { first.let(); closeOrFail(t, r) })
-	first.awaitHeldUp(t, ctx, first.waitsIn)
-	second := startCall(func() error { return r.Close(ctx) })
-	second.awaitHeldUp(t, ctx, "Close")
-	cancel()
-	if err := first.answer(t, ctx, "the first Close"); !errors.Is(err, context.Canceled) {
-		t.Errorf("the first Close: %v; want context.Canceled", err)
-	}
-	second.awaitHeldUp(t, ctx, "Close") // the sink still holds its flusher
-	first.let()
-	if err := second.answer(t, ctx, "the second Close"); err != nil {
-		t.Errorf("the second Close, the sink let go: %v; want nil", err)
+	for name, fault := range map[string]error{
+		"no removal failed": nil, "a removal failed before": errors.New("a planted Remove fault"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := ceilingCtx(t)
+			r := oneShardRuntime(t)
+			cctx, cancel := context.WithCancel(ctx)
+			defer cancel()
+			first := closeBehindASink(fault)(t, cctx, r)
+			t.Cleanup(func() { first.let(); closeOrFail(t, r) })
+			first.awaitHeldUp(t, ctx, first.waitsIn)
+			second := startCall(func() error { return r.Close(ctx) })
+			second.awaitHeldUp(t, ctx, "Close")
+			cancel()
+			err := first.answer(t, ctx, "the first Close")
+			if !errors.Is(err, context.Canceled) || !errors.Is(err, fault) && fault != nil {
+				t.Errorf("the first Close: %v; want context.Canceled, with the removal's error: %v", err, fault)
+			}
+			if fault == nil && err != context.Canceled {
+				t.Errorf("the first Close: %#v; want its context's error itself, not wrapped", err)
+			}
+			second.awaitHeldUp(t, ctx, "Close") // the sink still holds its flusher
+			first.let()
+			if err := second.answer(t, ctx, "the second Close"); err != nil {
+				t.Errorf("the second Close, the sink let go: %v; want nil", err)
+			}
+		})
 	}
 }
 
