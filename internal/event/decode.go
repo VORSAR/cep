@@ -6,7 +6,8 @@ import (
 	"strconv"
 )
 
-// InvisiblesAttr is the engine-owned attribute name (SPEC §4.2): a payload value under it is ignored.
+// InvisiblesAttr is the attribute name the engine owns on a stream (SPEC §4.2): an event's payload value under it is
+// ignored. In a record that is no event, such as a table's row, it is a name like any other.
 const InvisiblesAttr = "text_invisibles"
 
 // MaxDepth is encoding/json's nesting limit, the top-level object counted: a payload nested deeper is a syntax
@@ -24,17 +25,20 @@ const MaxIntakeDepth = MaxDepth - 4
 // intake accepts is one the log reader can read back.
 const MaxLogLine = 16 << 20
 
-// Decoder decodes one JSON object per call into one stream's values (ADR-0010 §3). It is immutable after NewDecoder
+// Decoder decodes one JSON object per call into its schema's values (ADR-0010 §3). NewDecoder builds the decoder of a
+// stream's events, for which InvisiblesAttr is the engine's flag: a payload never sets it. NewRecordDecoder builds the
+// decoder of a record that is no event, for which the name has no meaning of its own. Both are immutable once built
 // and safe for concurrent use.
 type Decoder struct {
 	schema   Schema
-	index    map[string]int // every declared name but InvisiblesAttr
-	reserved int            // the declared InvisiblesAttr slot, or -1
+	index    map[string]int // every declared name, without InvisiblesAttr in an event's decoder
+	reserved int            // an event's declared InvisiblesAttr slot, or -1; always -1 for a record that is no event
+	events   bool           // the payloads are events: an InvisiblesAttr key is the engine's flag
 }
 
-// NewDecoder builds the decoder for s.
+// NewDecoder builds the decoder of the events of stream s: it ignores a payload's value under InvisiblesAttr.
 func NewDecoder(s Schema) *Decoder {
-	d := &Decoder{schema: s, index: make(map[string]int, s.NumAttrs()), reserved: -1}
+	d := &Decoder{schema: s, index: make(map[string]int, s.NumAttrs()), reserved: -1, events: true}
 	for i := range s.NumAttrs() {
 		if name := s.attrs[i].Name; name == InvisiblesAttr {
 			d.reserved = i
@@ -45,11 +49,22 @@ func NewDecoder(s Schema) *Decoder {
 	return d
 }
 
+// NewRecordDecoder builds the decoder of a record of s that is no event: a table's row, or the envelope of a
+// recording's line. An attribute named InvisiblesAttr is decoded by its type as any other is, and the key is unknown
+// when s does not declare it.
+func NewRecordDecoder(s Schema) *Decoder {
+	d := &Decoder{schema: s, index: make(map[string]int, s.NumAttrs()), reserved: -1}
+	for i := range s.NumAttrs() {
+		d.index[s.attrs[i].Name] = i
+	}
+	return d
+}
+
 // Decoded is what a successful decode reports besides the values.
 type Decoded struct {
 	Ts       int64 // the event time from the schema's time attribute; 0 for a `time arrival` stream
 	Unknown  int   // payload keys the schema does not declare, each occurrence: skipped
-	Reserved bool  // the payload carried InvisiblesAttr: ignored
+	Reserved bool  // an event's payload carried InvisiblesAttr: ignored; false from a NewRecordDecoder
 	Depth    int   // the payload's deepest nesting, the top-level object counted 1; the intake takes MaxIntakeDepth
 }
 
@@ -83,12 +98,12 @@ type span struct {
 // Decode appends the schema's NumAttrs values to dst[:0], in attribute order, and returns them. It agrees with
 // encoding/json reading the payload into a map[string]json.RawMessage and each value into its attribute's Go type,
 // with no coercion, a timestamp read by parseRFC3339 and an object or array kept in CleanObject's form: the document
-// is one JSON object; a repeated key keeps its last value; an undeclared key is skipped and counted in Unknown; the
-// key InvisiblesAttr, declared or not, is skipped uncounted and sets Reserved, and a declared InvisiblesAttr slot
-// decodes as false, never null; any other attribute absent or null is a null when optional and a fault otherwise,
-// and always a fault for the time attribute. The whole payload is read before anything but a syntax fault is
-// reported: a syntax fault anywhere wins, then the first faulting attribute in schema order. On error the values are
-// nil and Decoded is zero.
+// is one JSON object; a repeated key keeps its last value; an undeclared key is skipped and counted in Unknown; an
+// attribute absent or null is a null when optional and a fault otherwise, and always a fault for the time attribute.
+// In an event, which NewDecoder's decoder reads, the key InvisiblesAttr is an exception, declared or not: it is skipped
+// uncounted and sets Reserved, and a declared InvisiblesAttr slot decodes as false, never null. The whole payload is
+// read before anything but a syntax fault is reported: a syntax fault anywhere wins, then the first faulting attribute
+// in schema order. On error the values are nil and Decoded is zero.
 func (d *Decoder) Decode(b []byte, dst []Value) ([]Value, Decoded, error) {
 	n := len(d.schema.attrs)
 	var stack [16]span
@@ -120,26 +135,26 @@ func (d *Decoder) Decode(b []byte, dst []Value) ([]Value, Decoded, error) {
 }
 
 // record notes one top-level member: a declared key keeps its last value's span, so a repeated key decodes its last
-// value, as encoding/json does.
+// value, as encoding/json does. An event's InvisiblesAttr is never in index, so it is only noted in info.
 func (d *Decoder) record(key []byte, start, end int, spans []span, info *Decoded) {
 	var buf [64]byte
 	k := key
 	if needsUnescape(key) {
 		k = appendUnescaped(buf[:0], key)
 	}
-	if string(k) == InvisiblesAttr {
-		info.Reserved = true
-		return
-	}
 	if i, ok := d.index[string(k)]; ok {
 		spans[i] = span{start: start, end: end, seen: true}
+		return
+	}
+	if d.events && string(k) == InvisiblesAttr {
+		info.Reserved = true
 		return
 	}
 	info.Unknown++
 }
 
-// value is attribute i's value from its last occurrence: false for the declared InvisiblesAttr slot; a null or a
-// fault when it is absent or null; else its value read by its type.
+// value is attribute i's value from its last occurrence: false for an event's declared InvisiblesAttr slot; a null or
+// a fault when it is absent or null; else its value read by its type.
 //
 // Its result is named and filled in place, and no helper on this path takes or returns a Value. Value has more fields
 // than the compiler's limit of 4 for keeping a struct in registers, so each Value handed to or from a helper, inlined
