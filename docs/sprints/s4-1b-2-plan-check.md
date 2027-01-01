@@ -126,7 +126,7 @@ type OpeningSource interface {
 }
 ```
 
-**In `AppHandle.Start`.** `opening(src) (over func())` gives an empty function for a source without `Opening` or with a nil `over`. It is called after `Activate` has succeeded and directly before `Run`: an error before the activation leaves the source untouched, since `Start` may then be called again. Each run is `defer over()`, then `src.Open(ctx, …)`. When `Run` refuses, every `over` is called, each by a `defer`, so that none is left out. So the promise lasts as long as the `Open` that the engine really calls, also when it is the `Open` of a type that embeds `*inmemory.Source`.
+**In `AppHandle.Start`.** `opening(src) (over func())` gives an empty function for a source without `Opening` or with a nil `over`. It is called after `Activate` has succeeded and directly before `Run`: an error before the activation leaves the source untouched, since `Start` may then be called again. Each run calls `openUntil(ctx, src, emit, over)`, which is `defer over()` and `src.Open(ctx, emit)` and nothing else, and looks at the error only after that (P6c). So `over` is said as soon as `Open` has returned, and an error whose own method blocks holds up no `Close` of the source. When `Run` refuses, every `over` is called, each by a `defer`, so that none is left out. So the promise lasts as long as the `Open` that the engine really calls, also when it is the `Open` of a type that embeds `*inmemory.Source`.
 
 **The call is protected where it is made.** A type that embeds `*inmemory.Source`, and sets it only in its own `Open`, has the method by promotion and nothing behind it: the call panics, sometimes before any method body runs, so a check of the receiver does not help. `Start` would then panic after the activation and leave an app that is live without its source. So `opening` recovers and gives the empty function: such a source behaves as today. That a panic in `Open` ends the process ([2026-11-08](decisions.md#owner-decisions-2026-11-08--s33-1s-review-and-break-it), 2) stays; the engine sends `Opening` to types whose authors never wrote it.
 
@@ -150,6 +150,7 @@ The public name and its signature: the owner, 2. ADR-0008 §1 gets a note.
 - `TestAWrapperThatHandsOnDelivers`, `TestAWrapperThatFailsFirstEndsItsSource` (a push after it is refused, and a second `Deploy` of it reports `ErrReopened` and does not panic), `TestAWrapperThatNeverHandsOnHoldsNoClose` with nothing pushed.
 - `TestASecondDeployOfASourceLeavesTheFirstRunning`, once the first app's `Open` has begun; and the second app's `Start` refused before it has.
 - The root package: `TestASourceMadeInsideOpenStillStarts`, for a type that embeds the source directly, through a second type, and through one whose `Opening` checks its receiver: `Start` returns nil, `Open` runs once, its row is delivered, the report names nothing. `TestAnOpeningThatPanicsCostsNoOtherSource` (`testing/synctest`): a second source, with an accepted push, delivers and closes.
+- The root package: `TestCloseDoesNotWaitForTheJudgingOfAnError`: a wrapper returns an error without handing on, and the error's `Is` is held; meanwhile `EndBatch` returns `ErrClosed`, `Close` returns and `Dropped` is 1; afterwards the report has the error. It is red only once P6c judges errors, so it is written there.
 - The root package: `TestAStartThatFailsBeforeItsActivationCanBeRepeated`, which then delivers; a `Start` that `Run` refuses, then `Close`.
 
 ### P5. The recorder's errors stay the recording's
@@ -184,13 +185,13 @@ The public name and its signature: the owner, 2. ADR-0008 §1 gets a note.
 - `Run` answers `ErrDrained` under `runMu` once `waited` is set: a source is either in the list or never starts.
 - The phases and `holds` stay as they are. The comments of `holdDraining` and `releaseDraining` are rewritten, since they describe the long lock.
 
-**Tests**, in `internal/runtime`. `TestEveryStopKeepsItsOwnDeadline`: `Drain`, `Remove` after it, and `Close`, behind a `Drain` and behind a `Close` that wait for a source; begun with a live context that ends once the caller is seen waiting, and with one that had ended. Each returns before the source is let go. Each waits 10 s at most, so that a red run is short. The same through `Stop` and `Undeploy` in the root package. A `Drain` whose quiet item cannot be queued while others wait for the turn. `TestRunAfterTheRunsAreListedIsRefused`, paused between the gate and the lock. The tests of `drain_holds_internal_test.go` and of the lifecycle races stay as they are, but for the call they make.
+**Tests**, in `internal/runtime`. `TestEveryStopKeepsItsOwnDeadline`: `Drain`, `Remove` after it, and `Close`, behind a `Drain` and behind a `Close` that wait for a source; begun with a live context that ends once the caller is seen waiting, and with one that had ended. Each returns before the source is let go. Each waits 10 s at most, so that a red run is short. The same through `Stop` and `Undeploy` in the root package. A `Drain` whose quiet item cannot be queued while others wait for the turn. A second `Stop` without a deadline that waits for the turn when the runtime stops gets `ErrClosed` before the source is let go. `TestRunAfterTheRunsAreListedIsRefused`, paused between the gate and the lock. The tests of `drain_holds_internal_test.go` and of the lifecycle races stay as they are, but for the call they make.
 
 ### P6c. One report, and no error lost in it
 
 - `runtime.SaysOnly(err error, want ...error) bool`: every error joined in `err` is one of `want`. It walks at most `maxErrorSteps` (10,000) steps and compares no errors, since joined errors can share parts and need not be comparable. A joined error without parts counts as itself. Past the limit, and when a method of the error panics, the answer is no. That a source's panic ends the process ([2026-11-08](decisions.md#owner-decisions-2026-11-08--s33-1s-review-and-break-it), 2) is about `Open`, and stays.
 - `runReturn` asks it for `context.Canceled`. It is called once, on the source's own goroutine, before `done` closes: what an error's own methods do holds up no caller.
-- F39: the facade's run asks it for `context.Canceled` and `ErrStopped`, and returns nil when the source said nothing else (the owner, 6). Only the facade can, since `mapErr` keeps the engine's error as text. What `Emit` answers stays as it is.
+- F39: the facade's run, after `openUntil` has returned, asks it for `context.Canceled` and `ErrStopped`, and returns nil when the source said nothing else (the owner, 6). Only the facade can, since `mapErr` keeps the engine's error as text. What `Emit` answers stays as it is.
 - `DrainResult` gets `Running []bool`. `runResult()` looks at the runs when the barrier, the sinks and the recording are done. `reported(res)` keeps the first such result under `runMu` and returns a copy to every `Drain` that succeeds.
 - A `Drain` that fails returns `runResult()` as it stands then, and keeps nothing: the first `Stop` that gives up is where an operator must read which source hangs. Before any source was asked to end, it is empty.
 - `StopReport` gets `SourcesRunning []string`: the bound sources whose `Open` had not returned when the engine stopped waiting, or had returned an error whose own methods had not. `SourceErrors` holds what `Open` returned and nothing else (the owner, 3). ADR-0012 §3 gets a note.
@@ -260,7 +261,7 @@ The public name and its signature: the owner, 2. ADR-0008 §1 gets a note.
 
 ## 8. Where the reviews' findings went
 
-Two reviews on 2027-01-01, each without the other's findings and without the trial. Both approve with changes, and every finding is worked in. The independent reviewer, who agreed the design, went on testing it and found one more. The coordinator repeated the runs behind A1, A2, A4, Q1, Q2, Q3 and Q5, and the corrected designs of P4b and P6c ran in the trial.
+Two reviews on 2027-01-01, each without the other's findings and without the trial. Both approve with changes, and every finding is worked in. The independent reviewer, who agreed the design, went on testing it and found two more. The coordinator repeated the runs behind A1, A2, A4, Q1, Q2, Q3 and Q5, and the corrected designs of P4b and P6c ran in the trial.
 
 | Finding | Severity | What it was | Where it went |
 |---|---|---|---|
@@ -268,6 +269,7 @@ Two reviews on 2027-01-01, each without the other's findings and without the tri
 | Q2 | blocker | tests with contexts that had already ended stay green with F1 and F17 in place | P6a and P6b: live contexts that end during the wait |
 | Q3 | blocker | the tests "at any moment" of P4a and P4b miss two real faults | two forced tests |
 | the independent reviewer | blocker | `Start` panics for a type that embeds a source and makes it only in its `Open` | P4b: the call is protected where it is made, two tests |
+| the independent reviewer | blocker | an error whose method blocks holds up the `Close` of a source whose `Open` has returned | P4b and P6c: `openUntil` |
 | A2 | should-fix | a normal stop of a busy source reports a source error | F39, P6c (the owner, 6) |
 | A3 | should-fix | P6b's first test needs P6a | §2 |
 | A4 | should-fix | a `Close` before `Start` still loses the rows | P4b's comment and test, acceptance line 4 |
