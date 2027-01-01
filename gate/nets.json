@@ -1295,13 +1295,14 @@
       "id": "g10-21-revert",
       "from": "docs/sprints/s1-1c-7-plants/E1-C6-G10-21-revert.json#0",
       "file": "internal/runtime/lifecycle.go",
-      "find": "stream < len(a.app.Streams) &&\n\t\t!a.app.Streams[stream].Derived {",
-      "replace": "stream < len(a.app.Streams) {",
+      "find": "checkBatchEnd(app, &a.app, stream, batch) == nil {",
+      "replace": "stream >= 0 && stream < len(a.app.Streams) {",
       "test": "TestABatchEndOnADerivedStreamOnceStopBeganIsNeitherTakenNorCounted",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "G10-21 K1h: the refused branch queues a derived stream's batch end again (the Derived check removed)"
+      "guards": "G10-21 K1h: the refused branch queues a derived stream's batch end again (the Derived check removed)",
+      "reanchored": true
     },
     {
       "id": "g10-1-apply-revert",

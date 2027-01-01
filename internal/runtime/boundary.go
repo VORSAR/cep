@@ -10,10 +10,19 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// The Go boundary: Send and TableWrite refuse, with an error to the caller, every value a recording cannot copy
-// exactly, so a recording always replays to the live run's alerts. SendPayload's values come from the decoder and
+// The Go boundary: Send, BatchEnd and TableWrite refuse, with an error to the caller, every value a recording cannot
+// copy exactly, so a recording always replays to the live run's alerts. SendPayload's values come from the decoder and
 // need no such check; its payload is held to the format's limits instead, recording or not, so detection never
 // depends on the recording setting.
+
+// checkUTF8 is the rule for every text a caller hands in, a string value or a batch id: well-formed UTF-8. Anything
+// else would be recorded as U+FFFD, and two texts could become one. The caller names the text in front of the error.
+func checkUTF8(text string) error {
+	if !utf8.ValidString(text) {
+		return errors.New("holds malformed UTF-8, which a recording would replace with U+FFFD")
+	}
+	return nil
+}
 
 // recordable says v can be written to a log line and read back as itself: a string of well-formed UTF-8, an object
 // as its exact JSON text (event.RecordableObjectDepth; never bytes), a timestamp RFC 3339 can write. Kind, null and NaN
@@ -24,9 +33,7 @@ func recordable(v event.Value) (objectDepth int, err error) {
 	}
 	switch v.Kind {
 	case event.TString:
-		if !utf8.ValidString(v.Str) {
-			return 0, errors.New("holds malformed UTF-8, which a recording would replace with U+FFFD")
-		}
+		return 0, checkUTF8(v.Str)
 	case event.TObject:
 		text, ok := v.Obj.(string)
 		if !ok {
@@ -90,6 +97,10 @@ func rowBound(table string, attrs []event.Attr, row []event.Value) int {
 // payloadLimit is the longest payload whose recording line fits a log line: the line's limit less the envelope.
 func payloadLimit(stream string) int { return event.MaxLogLine - 256 - len(stream) }
 
+// batchIDLimit is the longest id whose batch-end line fits a log line with every byte escaped at worst, as lineBound
+// counts a row's id.
+func batchIDLimit(stream string) int { return payloadLimit(stream) / 6 }
+
 // SendPayload hands one source event of app, as a JSON payload, to the intake. The payload is
 // decoded on the caller's goroutine with the stream's decoder; a payload that fails its stream's schema, or the
 // format's limits, is not an error to the caller: it enters the intake as a rejected item, counted and recorded
@@ -100,8 +111,8 @@ func (r *Runtime) SendPayload(ctx context.Context, app AppID, stream int, payloa
 	if err != nil {
 		return err
 	}
-	if stream < 0 || stream >= len(a.app.Streams) || a.app.Streams[stream].Derived {
-		return fmt.Errorf("runtime: app %d: stream %d is not a source stream", app, stream)
+	if err := checkSourceStream(app, &a.app, stream); err != nil {
+		return err
 	}
 	reject := func(fault *event.DecodeError) error {
 		return r.enqueue(ctx, item{kind: iReject, app: app, stream: stream, fault: fault})
@@ -163,11 +174,45 @@ func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {
 	return r.enqueue(ctx, item{kind: iEvent, app: app, ev: e})
 }
 
-// checkEvent is Send's check of e, in order: a source stream, one value per attribute, each value (checkValues), an
-// event-time stream's Ts equal to its time attribute, and one recording line.
+// checkSourceStream is every entry point's check of its stream: only a source stream takes input.
+func checkSourceStream(app AppID, a *App, stream int) error {
+	if stream < 0 || stream >= len(a.Streams) || a.Streams[stream].Derived {
+		return fmt.Errorf("runtime: app %d: stream %d is not a source stream", app, stream)
+	}
+	return nil
+}
+
+// checkBatchID holds a batch id to the rule of a string value. "" is for the caller to judge: a row in no batch has it,
+// and no batch ends with it.
+func checkBatchID(id string) error {
+	if err := checkUTF8(id); err != nil {
+		return fmt.Errorf("the batch id %v", err)
+	}
+	return nil
+}
+
+// checkBatchEnd is BatchEnd's check, in order: a source stream, the batch id (checkBatchID), and one recording line.
+func checkBatchEnd(app AppID, a *App, stream int, batch string) error {
+	if err := checkSourceStream(app, a, stream); err != nil {
+		return err
+	}
+	name := a.Schemas[stream].Stream()
+	if err := checkBatchID(batch); err != nil {
+		return fmt.Errorf("runtime: app %d stream %q: %v", app, name, err)
+	}
+	if limit := batchIDLimit(name); len(batch) > limit {
+		return fmt.Errorf(
+			"runtime: app %d stream %q: the batch id has %d bytes; the most on this stream is %d, so that it fits a "+
+				"recording line", app, name, len(batch), limit)
+	}
+	return nil
+}
+
+// checkEvent is Send's check of e, in order: a source stream, one value per attribute, each value (checkValues), the
+// batch id (checkBatchID), an event-time stream's Ts equal to its time attribute, and one recording line.
 func checkEvent(app AppID, a *App, e event.Event) error {
-	if e.StreamID < 0 || e.StreamID >= len(a.Streams) || a.Streams[e.StreamID].Derived {
-		return fmt.Errorf("runtime: app %d: stream %d is not a source stream", app, e.StreamID)
+	if err := checkSourceStream(app, a, e.StreamID); err != nil {
+		return err
 	}
 	sch := a.Schemas[e.StreamID]
 	if len(e.Values) != sch.NumAttrs() {
@@ -176,6 +221,9 @@ func checkEvent(app AppID, a *App, e event.Event) error {
 	}
 	if err := checkValues(app, sch, e.Values); err != nil {
 		return err
+	}
+	if err := checkBatchID(e.BatchID); err != nil {
+		return fmt.Errorf("runtime: app %d stream %q: %v", app, sch.Stream(), err)
 	}
 	if ta := sch.TimeAttr(); ta != event.ArrivalTime && e.Ts != e.Values[ta].T {
 		return fmt.Errorf(

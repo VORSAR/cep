@@ -176,32 +176,33 @@ func (r *Runtime) Run(ctx context.Context, app AppID, runs ...func(ctx context.C
 }
 
 // BatchEnd hands a source's batch-close signal for stream to the intake, behind the events before it.
-// An empty batch id is an error (the recording's reader refuses one). Once the app's drain has
-// begun it is refused with ErrDrained; a source stream's is still queued, and the router counts it in AfterDrain once
-// it has run the drain. A refused Send is not queued, so it is not counted.
+// An empty batch id is an error (the recording's reader refuses one), and so is an id a recording cannot copy exactly:
+// malformed UTF-8, or longer than a recording line is sure to hold (checkBatchEnd). Once the app's drain has begun it
+// is refused with ErrDrained; one that passes checkBatchEnd is still queued, and the router counts it in AfterDrain
+// once it has run the drain. A refused Send is not queued, so it is not counted.
 func (r *Runtime) BatchEnd(ctx context.Context, app AppID, stream int, batch string) error {
 	if batch == "" {
 		return fmt.Errorf("runtime: app %d: an empty batch id cannot end a batch", app)
 	}
 	a, err := r.gate(app)
-	if errors.Is(err, ErrDrained) { // refused; a source stream's is queued, and the router counts it once drained
+	if errors.Is(err, ErrDrained) { // refused; a valid one is queued, and the router counts it once drained
 		r.queueRefusedBatchEnd(ctx, app, stream, batch)
 		return err
 	}
 	if err != nil {
 		return err
 	}
-	if stream < 0 || stream >= len(a.app.Streams) || a.app.Streams[stream].Derived {
-		return fmt.Errorf("runtime: app %d: stream %d is not a source stream", app, stream)
+	if err := checkBatchEnd(app, &a.app, stream, batch); err != nil {
+		return err
 	}
 	return r.enqueue(ctx, item{kind: iBatchEnd, app: app, stream: stream, batch: batch})
 }
 
-// queueRefusedBatchEnd queues a batch end BatchEnd refused with ErrDrained, for a source stream only: the router
-// counts it in AfterDrain once it has run the drain. A derived stream takes no batch end, so none reaches the router.
+// queueRefusedBatchEnd queues a batch end BatchEnd refused with ErrDrained: the router counts it in AfterDrain once it
+// has run the drain. One that checkBatchEnd refuses, on a derived stream or with an id no recording can copy, is not
+// queued: until the drain has run, the router would still record it.
 func (r *Runtime) queueRefusedBatchEnd(ctx context.Context, app AppID, stream int, batch string) {
-	if a, err := r.appOf(app); err == nil && stream >= 0 && stream < len(a.app.Streams) &&
-		!a.app.Streams[stream].Derived {
+	if a, err := r.appOf(app); err == nil && checkBatchEnd(app, &a.app, stream, batch) == nil {
 		_ = r.enqueue(ctx, item{kind: iBatchEnd, app: app, stream: stream, batch: batch})
 	}
 }

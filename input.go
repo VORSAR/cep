@@ -27,8 +27,10 @@ func newStreamInput(rt *runtime.Runtime, app runtime.AppID, stream int, sch even
 }
 
 // SendRow allocates the row, calls fill, checks it and hands it to the engine, which keeps it. It blocks for
-// backpressure and respects ctx. batchID names the source batch the row belongs to; "" for none. A row dated more
-// than Config.MaxAhead past its arrival is no error here: the engine refuses it at intake and counts it in Rejected.
+// backpressure and respects ctx. batchID names the source batch the row belongs to; "" for none. Any other id must be
+// well-formed UTF-8 and, with the row, fit one recording line (16 MiB, every byte of a text counted as six), or SendRow
+// returns an error, whether or not the app records. A row dated more than Config.MaxAhead past its arrival is no error
+// here: the engine refuses it at intake and counts it in Rejected.
 //
 // The row arrives when fill has returned, before SendRow waits for room. What the caller held back before that counts
 // as the stream's own delay.
@@ -44,7 +46,9 @@ func (h *StreamInput) SendRow(ctx context.Context, batchID string, fill func(cep
 	return mapErr(h.rt.Send(ctx, h.app, e))
 }
 
-// EndBatch is the batch-close signal: recorded and counted; batchID must not be empty.
+// EndBatch is the batch-close signal: recorded and counted. batchID must not be empty, must be well-formed UTF-8 and
+// must fit one recording line: about 2.7 million bytes, and the error for a longer one names the exact number. This
+// holds whether or not the app records.
 func (h *StreamInput) EndBatch(ctx context.Context, batchID string) error {
 	return mapErr(h.rt.BatchEnd(ctx, h.app, h.stream, batchID))
 }
