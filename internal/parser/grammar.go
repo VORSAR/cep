@@ -442,7 +442,7 @@ type Literal struct {
 	Number    string    `parser:"| @Number"`
 	True      bool      `parser:"| @'true'"`
 	False     bool      `parser:"| @'false'"`
-	Timestamp string    `parser:"| 'timestamp' @(String|RawString)"`
+	Timestamp *StrTok   `parser:"| 'timestamp' @@"`
 }
 
 type SignedLiteral struct {

@@ -41,7 +41,10 @@ func TestLoweringRefusesTokenTextTheModelCannotHold(t *testing.T) {
 		{"an unknown escape in the intent", strings.Replace(program("", "", "", ""), "intent 'x'", `intent 'a\q'`, 1), "E-STR-002", `'a\q'`},
 		{"an unknown escape in a todo", program("", "", ` todo '\q'`, ""), "E-STR-002", `'\q'`},
 		{"an unknown escape in a cron string", program(` window cron('0 * * * *', 'UTC\q') emit on close late events drop`, "", "", ""), "E-STR-002", `'UTC\q'`},
+		{"an unknown escape in a timestamp", program("", `[ts > timestamp '2026\q']`, "", ""), "E-STR-002", `'2026\q'`},
 		{"an integer out of range", program("", "[n > 99999999999999999999]", "", ""), "E-TYPE-001", "99999999999999999999"},
+		{"an integer out of range after an emoji written as two codes", program("", `[k == '\uD83D\uDE00' and n > 99999999999999999999]`, "", ""),
+			"E-TYPE-001", "99999999999999999999"},
 		{"a timestamp that is not UTC", program("", "[ts > timestamp '2026-01-01T00:00:00+01:00']", "", ""), "E-TYPE-001", "timestamp '"},
 	}
 	for _, c := range cases {

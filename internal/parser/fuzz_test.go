@@ -29,6 +29,8 @@ func FuzzParse(f *testing.F) {
 	}
 	f.Add("")
 	f.Add("language cep/0.1;")
+	f.Add(`language cep/0.1; param p string = '\uD83D\uDE00';`)       // an emoji as its two halves
+	f.Add(`language cep/0.1; param p string = '\uDE00\uD83D\uD83D';`) // halves without their other one
 	f.Fuzz(func(t *testing.T, src string) {
 		r, err := parser.Parse("fuzz", src)
 		if err != nil {
