@@ -835,8 +835,9 @@ func fcGoroutineID() string {
 	return strings.Fields(string(buf[:goruntime.Stack(buf, false)]))[1]
 }
 
-// fcIsInSelect says a goroutine whose stack holds every one of marks waits in a select.
-func fcIsInSelect(marks ...string) bool {
+// fcIsHeldUp says a goroutine whose stack holds every one of marks waits in a select or for a lock: a call that waits
+// behind another one's lock is the one that misses its deadline, and it must be seen waiting too.
+func fcIsHeldUp(marks ...string) bool {
 	buf := make([]byte, 1<<16)
 	n := goruntime.Stack(buf, true)
 	for ; n == len(buf); n = goruntime.Stack(buf, true) {
@@ -844,7 +845,8 @@ func fcIsInSelect(marks ...string) bool {
 	}
 next:
 	for s := range strings.SplitSeq(string(buf[:n]), "\n\n") {
-		if header, _, _ := strings.Cut(s, "\n"); !strings.Contains(header, " [select") {
+		header, _, _ := strings.Cut(s, "\n")
+		if !strings.Contains(header, " [select") && !strings.Contains(header, " [sync.Mutex.Lock") {
 			continue
 		}
 		for _, m := range marks {
@@ -913,7 +915,7 @@ func fcNewHeldEngine(t *testing.T, ctx context.Context) *fcHeldEngine {
 	}
 	self := fcGoroutineID()
 	fcAwait(t, ctx, "the router waiting for room in the sink's queue", func() bool {
-		return fcIsInSelect("internal/runtime.(*router).sendHead(",
+		return fcIsHeldUp("internal/runtime.(*router).sendHead(",
 			"created by github.com/vorsar/cep/internal/runtime.New in goroutine "+self+"\n")
 	})
 	return w
@@ -929,9 +931,9 @@ func fcEndContextOnceWaiting(t *testing.T, ctx context.Context, method string,
 	id, answered := make(chan string, 1), make(chan error, 1)
 	go func() { id <- fcGoroutineID(); answered <- call(cctx) }()
 	marks := []string{"goroutine " + <-id + " [", method}
-	fcAwait(t, ctx, "a wait in "+method, func() bool { return fcIsInSelect(marks...) })
+	fcAwait(t, ctx, "a wait in "+method, func() bool { return fcIsHeldUp(marks...) })
 	cancel()
-	return answered, fcIsInSelect(marks...)
+	return answered, fcIsHeldUp(marks...)
 }
 
 // TestACloseThatGivesUpEndsTheContextOfAHeldWrite: one app's Write holds the engine up, so the removal of another app,
@@ -980,4 +982,72 @@ func TestUndeployWaitsPastItsDeadlineOnceTheEngineHasTheRemoval(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("Undeploy never returned: the ceiling")
 	}
+}
+
+// TestStopUndeployAndCloseKeepTheirDeadlineBehindAnotherStop: a Stop or a Close waits, with time left, for a source
+// that does not return. Whoever comes after it is answered by its own deadline, and not once the source lets go.
+func TestStopUndeployAndCloseKeepTheirDeadlineBehindAnotherStop(t *testing.T) {
+	t.Parallel()
+	type lifecycleCall func(ctx context.Context, r *cep.Runtime, a *cep.AppHandle) error
+	stop := func(ctx context.Context, _ *cep.Runtime, a *cep.AppHandle) error { _, err := a.Stop(ctx); return err }
+	undeploy := func(ctx context.Context, _ *cep.Runtime, a *cep.AppHandle) error { return a.Undeploy(ctx) }
+	closeAll := func(ctx context.Context, r *cep.Runtime, _ *cep.AppHandle) error { return r.Close(ctx) }
+	const inDrain, inClose = "internal/runtime.(*Runtime).Drain(", "internal/runtime.(*Runtime).Close("
+	for first, begin := range map[string]lifecycleCall{"Stop": stop, "Close": closeAll} {
+		for name, tc := range map[string]struct {
+			call    lifecycleCall
+			waitsIn string
+		}{"Stop": {stop, inDrain}, "Undeploy": {undeploy, inDrain}, "Close": {closeAll, inClose}} {
+			t.Run(name+" behind a "+first, func(t *testing.T) {
+				t.Parallel()
+				ctx := fcCeiling(t)
+				asked, release := make(chan struct{}), make(chan struct{})
+				let := sync.OnceFunc(func() { close(release) })
+				src := fcFuncSource(func(sctx context.Context, _ cepio.Emitter) error {
+					<-sctx.Done()
+					close(asked)
+					<-release
+					return nil
+				})
+				r := fcNew(t, cep.Config{Shards: 1})
+				t.Cleanup(let)
+				a := fcDeploy(t, ctx, r, "a", fcFwdSrc, cep.WithSource("S", src))
+				fcStart(t, ctx, a)
+				began := make(chan error, 1)
+				go func() { began <- begin(ctx, r, a) }()
+				fcReceive(t, ctx, asked, "the source's context to end")
+
+				call := func(cctx context.Context) error { return tc.call(cctx, r, a) }
+				done, _ := fcEndContextOnceWaiting(t, ctx, tc.waitsIn, call)
+				err := fcReceive(t, ctx, done, name+"'s answer, its context ended while it waited")
+				if !errors.Is(err, context.Canceled) {
+					t.Errorf("%s, its context ended while it waited: %v; want context.Canceled", name, err)
+				}
+				ended, cancel := context.WithCancel(ctx)
+				cancel()
+				if err := call(ended); !errors.Is(err, context.Canceled) {
+					t.Errorf("%s with a context that had ended: %v; want context.Canceled", name, err)
+				}
+				let()
+				err = fcReceive(t, ctx, began, "the first "+first+"'s answer, the source let go")
+				if stopped := name == "Close" && errors.Is(err, cep.ErrClosed); err != nil && !stopped {
+					t.Errorf("the first %s, the source let go: %v; want nil, or ErrClosed if a Close gave up meanwhile", first, err)
+				}
+			})
+		}
+	}
+}
+
+// fcReceive receives from ch, for 10 s at most, and names what it waits for.
+func fcReceive[T any](t *testing.T, ctx context.Context, ch <-chan T, what string) T {
+	t.Helper()
+	capped, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	select {
+	case v := <-ch:
+		return v
+	case <-capped.Done():
+		t.Fatalf("never seen within 10 s: %s", what)
+	}
+	return *new(T) // never reached: Fatalf ends the test
 }
