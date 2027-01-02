@@ -63,7 +63,10 @@ class Classes(support.CoverageTest):
         self.assertEqual(verdict.line(), "FAIL ex.com/m/internal/gen 16.66% (1/6) < 90%")
 
     def test_the_floor_is_a_parameter(self):
-        self.assertEqual(lines(self.evaluate(("eightnine",), floor=88)), [f"PASS {P}eightnine 88.88% (8/9) >= 88%"])
+        self.assertEqual(
+            lines(self.evaluate(("eightnine",), floor=88)),
+            [f"PASS {P}eightnine 88.88% (8/9) >= 88%"],
+        )
         self.assertEqual(lines(self.evaluate(("ninety",), floor=91)), [f"FAIL {P}ninety 90.00% (9/10) < 91%"])
 
     def test_duplicated_blocks_count_once_with_the_higher_count(self):
