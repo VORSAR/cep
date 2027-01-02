@@ -137,7 +137,7 @@ class HappyPath(InstallTest):
         self.assertRegex(os.path.basename(src), rf"^tmp\.{os.getpid()}\.[a-z0-9_]+$")
 
 
-class Skip(InstallTest):
+class PresentTool(InstallTest):
     def test_a_second_install_with_the_url_unreachable_downloads_nothing(self):
         # The first run's fetch is the witness that the seam sees downloads.
         home = self.pin([Member("demo/bin/demo")])
@@ -445,7 +445,8 @@ class Race(InstallTest):
         self.assertEqual(os.listdir(home), [".complete"])
 
     def test_every_errno_a_lost_race_can_raise_counts_as_lost(self):
-        # macOS raises EACCES for a read-only loser, Linux ENOTEMPTY or EEXIST.
+        # macOS raises EACCES for a read-only loser, Linux ENOTEMPTY or EEXIST; either may raise EPERM when the cache
+        # is a sticky directory.
         for number in (errno.EACCES, errno.ENOTEMPTY, errno.EEXIST, errno.EPERM):
             with self.subTest(errno=errno.errorcode[number]):
                 home = self.pin([Member("demo/bin/demo")])
@@ -660,7 +661,7 @@ class ExecGate(Exec):
         self.assert_refused(code, lines, "permission denied", "run make tools")
 
 
-class Main(InstallTest):
+class CommandLine(InstallTest):
     def test_a_bad_command_line_prints_the_usage(self):
         for argv in ([], ["bogus"], ["install", "extra"], ["exec"], ["exec", "x"], ["clean-tools", "x"]):
             with self.subTest(argv=argv):

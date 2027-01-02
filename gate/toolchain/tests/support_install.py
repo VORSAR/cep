@@ -3,6 +3,7 @@ what a test of `exec` needs besides: a stand-in for the pinned interpreter, and 
 
 import io
 import os
+from collections.abc import Callable
 
 from gate.toolchain import install, manifest
 from gate.toolchain.tests import support
@@ -67,6 +68,7 @@ class Exec(InstallTest):
         """A cache holding only the gate's interpreter; returns the absolute path of the interpreter."""
         return pin_stand_in_interpreter(self.repo, self.cache, self.INTERPRETER, exec_sha256)
 
-    def recorder(self) -> tuple[list, object]:
+    def recorder(self) -> tuple[list[tuple[str, list[str]]], Callable[[str, list[str]], None]]:
+        """The calls made so far, and an execv that adds its path and argv to them and returns."""
         calls: list[tuple[str, list[str]]] = []
         return calls, lambda path, argv: calls.append((path, argv))
