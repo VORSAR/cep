@@ -3,6 +3,7 @@
 package inmemory
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"sync"
@@ -80,16 +81,18 @@ func (s *Source) push(ctx context.Context, it queuedEntry) error {
 		return ErrClosed
 	case <-ended:
 		s.pushing.RUnlock()
-		return ctx.Err()
+		// A Done that is closed is an end, also of a context whose Err names none: the entry was not queued, and nil
+		// would say that it was.
+		return cmp.Or(ctx.Err(), context.Canceled)
 	}
 }
 
 // Push blocks until the pump or the buffer takes the row, the source closes or ctx ends; ErrClosed after Close, or once
-// Open has returned (StopReport.SourceErrors has the reason). Once one Push has returned ErrClosed, no later one is
-// accepted. A row that waits in the buffer has not arrived yet: it arrives when the pump hands it to the engine. Push
-// refuses a batchID of malformed UTF-8. The engine refuses one that is too long for its stream, when the pump hands the
-// row on, and that ends the source. A fill must neither close its own source nor wait for its own pump to take another
-// entry: it runs on the pump, so either would wait for itself.
+// Open has returned (StopReport.SourceErrors has the reason). Once one Push has returned ErrClosed, no Push that begins
+// later is accepted. A row that waits in the buffer has not arrived yet: it arrives when the pump hands it to the
+// engine. Push refuses a batchID of malformed UTF-8. The engine refuses one that is too long for its stream, when the
+// pump hands the row on, and that ends the source. A fill must neither close its own source nor wait for its own pump
+// to take another entry: it runs on the pump, so either would wait for itself.
 func (s *Source) Push(ctx context.Context, batchID string, fill func(cepio.RowWriter) error) error {
 	if fill == nil {
 		return errors.New("inmemory: Push with a nil fill")

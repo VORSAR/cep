@@ -280,3 +280,35 @@ func TestPushRefusesAMalformedBatchID(t *testing.T) {
 		t.Errorf("%d entries reached the emitter; want 4 (no refused id was queued)", emit.taken)
 	}
 }
+
+// doneWithoutErr is a context whose Done is closed while its Err still says nil: it breaks Context's contract.
+type doneWithoutErr struct {
+	context.Context
+	done chan struct{}
+}
+
+func (c doneWithoutErr) Done() <-chan struct{} { return c.done }
+func (c doneWithoutErr) Err() error            { return nil }
+
+// TestAPushThatItsContextEndedNeverReturnsNil: a push that gives up because its context's Done is closed has not queued
+// its entry, so it returns an error whatever that context's Err says. Nil would promise a row that is neither
+// delivered nor counted.
+func TestAPushThatItsContextEndedNeverReturnsNil(t *testing.T) {
+	ctx := testCtx(t)
+	src := inmemory.NewSource(0) // no buffer and no pump yet: the push can only give up
+	done := make(chan struct{})
+	close(done)
+	err := src.Push(doneWithoutErr{Context: ctx, done: done}, "b", func(cepio.RowWriter) error { return nil })
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("Push with a context that is done and names no error: %v; want context.Canceled", err)
+	}
+	emit := &tallyEmitter{}
+	opened := openWaiting(t, ctx, src, emit)
+	src.Close()
+	if err := waitFor(t, ctx, opened, "Open's return after Close"); err != nil {
+		t.Errorf("Open after Close: %v; want nil", err)
+	}
+	if emit.taken != 0 || src.Dropped() != 0 {
+		t.Errorf("%d emitted and %d counted in Dropped after a push that gave up; want none", emit.taken, src.Dropped())
+	}
+}
