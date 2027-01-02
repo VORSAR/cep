@@ -49,7 +49,7 @@ def edits() -> list[tuple[str, object, str]]:
 
         return edit
 
-    def fifth_rule(doc):
+    def add_exclusion_rule(doc):
         doc["linters"]["exclusions"]["rules"].append({"path": "x", "linters": ["lll"]})
 
     def less_errcheck(doc):
@@ -97,7 +97,7 @@ def edits() -> list[tuple[str, object, str]]:
             "linters.settings.forbidigo.exclude-godoc-examples: missing (pinned False)",
         ),
         ('exclusions.paths=["x"]', put("linters", "exclusions", "paths", value=["x"]), "linters.exclusions.paths…"),
-        ("a fifth exclusions.rules entry", fifth_rule, "linters.exclusions.rules…"),
+        ("one exclusions.rules entry added", add_exclusion_rule, "linters.exclusions.rules…"),
         ('run.build-tags=["x"]', put("run", "build-tags", value=["x"]), "run.build-tags…"),
         ("output.formats.json.path", formats, "output.formats…"),
         (
