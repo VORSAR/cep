@@ -33,7 +33,7 @@ func hpPin(t *testing.T, what string, want float64, f func()) {
 func newHotPathRouter(t *testing.T, shards int, keyAttrs []int, keyTypes []event.Type) *inPlaceRouter {
 	t.Helper()
 	return buildInPlaceRouter(t, 1, shards, func(app *App) {
-		*app = hpApp(t, false, app.Sinks[0].Sink)
+		*app = hpApp(t, false, func(*hpQuiet) {}, app.Sinks[0].Sink)
 		app.Rules[0].KeyAttrs, app.Rules[0].KeyTypes = [][]int{keyAttrs}, keyTypes
 	})
 }

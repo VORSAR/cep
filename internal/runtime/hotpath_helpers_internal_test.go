@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -16,11 +17,16 @@ import (
 	"github.com/vorsar/cep/internal/partition"
 )
 
-// hpQuiet is an on-arrival body that emits nothing.
-type hpQuiet struct{ partition.TimerFree }
+// hpQuiet is an on-arrival body that emits nothing and counts its events. Each shard has one of its own, so the count
+// is a plain field: a Stats cut, which every shard answers behind the events before it, makes it the benchmark's to
+// read.
+type hpQuiet struct {
+	partition.TimerFree
+	seen int64
+}
 
 func (*hpQuiet) NewState(*partition.Instance) partition.OpState { return cgState{} }
-func (*hpQuiet) OnEvent(*partition.Instance, event.Event)       {}
+func (b *hpQuiet) OnEvent(*partition.Instance, event.Event)     { b.seen++ }
 
 // hpEcho is an on-arrival body that emits each event on stream out (1), its values shared: the take→sink path with
 // no allocation of the body's own.
@@ -34,9 +40,9 @@ func (b *hpEcho) OnEvent(_ *partition.Instance, e event.Event) {
 	b.emit(event.Event{StreamID: 1, Ts: e.Ts, Values: e.Values})
 }
 
-// hpApp is passThroughApp with its rule keyed by k (TTL 60 s); emitting picks hpEcho as its body, otherwise hpQuiet; sink is
-// bound to out.
-func hpApp(tb testing.TB, emitting bool, sink Sink) App {
+// hpApp is passThroughApp with its rule keyed by k (TTL 60 s); emitting picks hpEcho as its body, otherwise a hpQuiet
+// that made is told of; sink is bound to out.
+func hpApp(tb testing.TB, emitting bool, made func(*hpQuiet), sink Sink) App {
 	tb.Helper()
 	app := passThroughApp(tb, sink)
 	app.Rules[0].KeyAttrs, app.Rules[0].TTL = [][]int{{0}}, hpTTL
@@ -44,7 +50,9 @@ func hpApp(tb testing.TB, emitting bool, sink Sink) App {
 		if emitting {
 			return &hpEcho{emit: emit}
 		}
-		return &hpQuiet{}
+		body := &hpQuiet{}
+		made(body)
+		return body
 	}
 	return app
 }
@@ -82,19 +90,36 @@ func hpPayloads(from, n int, rejected bool) [][]byte {
 type hpWorld struct {
 	r       *Runtime
 	outs    *atomic.Int64 // the sink's calls
+	events  int64         // the events handed in, warm ones too: the boundary refuses each, or a quiet body must see it
 	batches int64         // the batch ends handed in, each of which the router must have counted
-	// allSent is set once the benchmark hands in nothing more: from then on only the ticker reads the world's clock, and
-	// ticks counts its reads.
-	allSent atomic.Bool
-	ticks   atomic.Int64
+
+	mu    sync.Mutex
+	quiet []*hpQuiet // the quiet bodies, one to a shard
+
+	clockReads atomic.Int64 // of a world with a ticker: one for each event handed in and one for each tick
 }
 
-// now is the clock of a world with a ticker: fixedNow, which counts the ticker's reads once everything is sent.
-// Before that it writes nothing, so the sender and the ticker share no written word that the engine does not have.
-func (w *hpWorld) now() int64 {
-	if w.allSent.Load() {
-		w.ticks.Add(1)
+// addQuiet takes a quiet body as its shard makes it.
+func (w *hpWorld) addQuiet(body *hpQuiet) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.quiet = append(w.quiet, body)
+}
+
+// seen is the events that the quiet bodies have had. It is read behind a Stats cut.
+func (w *hpWorld) seen() int64 {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var n int64
+	for _, body := range w.quiet {
+		n += body.seen
 	}
+	return n
+}
+
+// now is the clock of a world with a ticker: fixedNow, which counts its reads.
+func (w *hpWorld) now() int64 {
+	w.clockReads.Add(1)
 	return fixedNow()
 }
 
@@ -113,7 +138,7 @@ func hpStartWith(b *testing.B, cfg Config, recorded, emitting bool) *hpWorld {
 	if cfg.TickEvery > 0 {
 		cfg.Now = w.now
 	}
-	app := hpApp(b, emitting, func(event.Event) error { w.outs.Add(1); return nil })
+	app := hpApp(b, emitting, w.addQuiet, func(event.Event) error { w.outs.Add(1); return nil })
 	if recorded {
 		app.Recorder = acceptingRecorder{}
 	}
@@ -147,6 +172,9 @@ func (w *hpWorld) assertRejectedAndEmitted(b *testing.B, rejected int64, emitted
 		b.Fatalf("stream s: %+v, rule %+v; want %d rejected, %d batch ends and no late event, key error or purge", s, rs,
 			rejected, w.batches)
 	}
+	if got, want := w.seen(), w.events-rejected; emitted < 0 && got != want {
+		b.Fatalf("the rule's bodies had %d events; want %d, every event handed in and not refused", got, want)
+	}
 	if emitted < 0 {
 		return
 	}
@@ -158,13 +186,28 @@ func (w *hpWorld) assertRejectedAndEmitted(b *testing.B, rejected int64, emitted
 	}
 }
 
-// assertTicking fails the run unless the ticker ticks: nothing is sent any more, so the next read of the world's clock
-// is a tick's. It runs untimed, after the Stats cut.
-func (w *hpWorld) assertTicking(b *testing.B) {
+// startTimer starts the timed region once the engine is done with the warm inputs: a Stats cut waits for the router and
+// every shard to have had them, or their rest would count as the timed inputs' time and bytes.
+func (w *hpWorld) startTimer(b *testing.B) {
 	b.Helper()
-	w.allSent.Store(true)
-	if !pollUntil(ceilingCtx(b), func() bool { return w.ticks.Load() > 0 }) {
-		b.Fatal("the ticker read the clock no more: the run measured a runtime without ticks")
+	if _, err := w.r.Stats(ceilingCtx(b)); err != nil {
+		b.Fatalf("Stats after the warm inputs: %v", err)
+	}
+	w.clockReads.Store(0)
+	b.ResetTimer()
+}
+
+// reportTicks adds the run's ticks per event to its result, and fails a run of hpTickedRun or longer that had none.
+// reads is the clock's reads from the timer's start to the last send's return: one is each of the b.N events', the rest
+// are the ticker's. It reads the clock for a tick only once the router has answered the one before, so a second read
+// says that a tick was handled. It is called once the timer has stopped.
+func reportTicks(b *testing.B, reads int64) {
+	b.Helper()
+	ticks := reads - int64(b.N)
+	b.ReportMetric(float64(ticks)/float64(b.N), "ticks/op")
+	if b.Elapsed() >= hpTickedRun && ticks < 2 {
+		b.Fatalf("%d ticks in %v beside %d events; want 2 at least: the run measured a runtime without ticks", ticks,
+			b.Elapsed(), b.N)
 	}
 }
 
@@ -182,6 +225,9 @@ const (
 	// hpTickEvery is the ticking world's interval, short beside the time a tick waits in the full intake behind the
 	// events there: so the intake always holds a tick or is about to, one to about a thousand events
 	hpTickEvery = 100 * time.Microsecond
+	// hpTickedRun is how long a run must be for its ticks to be judged: some fifty times what a tick takes with its
+	// interval and its wait in the full intake. A shorter run, as the benchmark's first ones are, can have none.
+	hpTickedRun = 50 * time.Millisecond
 )
 
 // hpEv is event i of stream s: key hpKey(i), ts fixedStartMs + i ms.
