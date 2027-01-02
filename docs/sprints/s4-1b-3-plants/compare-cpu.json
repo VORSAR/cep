@@ -1,0 +1,18 @@
+[
+ {
+  "id": "compare-alloc-cpu",
+  "note": "the allocation pass keeps -test.cpu=1 whatever --cpu says, so a comparison at 4 CPUs counts the allocations of a run at 1",
+  "file": "gate/bench/compare.py",
+  "find": "f\"-test.cpu={args.cpu}\"]\n    flags += [f\"-test.benchtime={args.alloc_iters}x\"",
+  "replace": "\"-test.cpu=1\"]\n    flags += [f\"-test.benchtime={args.alloc_iters}x\"",
+  "py": "gate.bench.tests.test_compare.Verdict.test_the_comparison_runs_at_the_cpus_it_is_given"
+ },
+ {
+  "id": "compare-parse-cpu",
+  "note": "the --cpu value does not reach gorun.parse_bench, so at 4 CPUs every benchmark keeps the -4 that go test adds to its name",
+  "file": "gate/bench/compare.py",
+  "find": "gorun.parse_bench(result.stdout, cpu=cpu)",
+  "replace": "gorun.parse_bench(result.stdout, cpu=1)",
+  "py": "gate.bench.tests.test_compare.RealGo.test_a_parallel_benchmark_compares_with_itself_at_four_cpus"
+ }
+]
