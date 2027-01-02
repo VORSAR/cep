@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -84,8 +85,9 @@ func yieldUntil(t *testing.T, reached func() bool, state string) {
 	}
 }
 
-// hasGoroutineIn says whether one goroutine's stack holds every one of calls.
-func hasGoroutineIn(calls ...string) bool {
+// hasGoroutineIn says whether the stack of one goroutine holds every one of marks: a call as it is printed there, or
+// the goroutine's state in its brackets.
+func hasGoroutineIn(marks ...string) bool {
 	buf := make([]byte, 1<<16)
 	n := runtime.Stack(buf, true)
 	for n == len(buf) { // it may be cut off
@@ -93,7 +95,7 @@ func hasGoroutineIn(calls ...string) bool {
 		n = runtime.Stack(buf, true)
 	}
 	for stack := range strings.SplitSeq(string(buf[:n]), "\n\n") {
-		if !slices.ContainsFunc(calls, func(call string) bool { return !strings.Contains(stack, call) }) {
+		if !slices.ContainsFunc(marks, func(mark string) bool { return !strings.Contains(stack, mark) }) {
 			return true
 		}
 	}
@@ -208,41 +210,43 @@ func TestThePumpDeliversTheEntryOfAPushUnderWay(t *testing.T) {
 	}
 }
 
-// TestAPushWaitingWhenThePumpFailsReturnsErrClosed: a call waits for the pump, whose emit then fails. The call is the
-// only one that holds the lock, so once a writer is turned away it is past its look at an open source. No pump will
-// ever take its entry: it returns ErrClosed, and only the refused entry counts as dropped.
+// TestAPushWaitingWhenThePumpFailsReturnsErrClosed: a call waits for the pump, whose emit then fails. No pump will ever
+// take its entry, so the failure wakes it: it returns ErrClosed, and only the refused entry counts as dropped. The emit
+// fails once the call is seen in its wait; a call that had yet to look at the source would be refused without waiting.
+// The cases run one after the other, since each looks for the one goroutine of this test that waits in a push.
 func TestAPushWaitingWhenThePumpFailsReturnsErrClosed(t *testing.T) {
 	t.Parallel()
+	test := t.Name()
 	fill := func(cepio.RowWriter) error { return nil }
-	for name, call := range map[string]func(context.Context, *Source) error{
-		"Push":     func(ctx context.Context, src *Source) error { return src.Push(ctx, "", fill) },
-		"EndBatch": func(ctx context.Context, src *Source) error { return src.EndBatch(ctx, "b") },
+	for _, tt := range []struct {
+		name string
+		call func(context.Context, *Source) error
+	}{
+		{"Push", func(ctx context.Context, src *Source) error { return src.Push(ctx, "", fill) }},
+		{"EndBatch", func(ctx context.Context, src *Source) error { return src.EndBatch(ctx, "b") }},
 	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
+		t.Run(tt.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 			defer cancel()
 			src, emit := NewSource(0), heldEmitter{entered: make(chan struct{}), fail: make(chan struct{})}
+			failEmit := sync.OnceFunc(func() { close(emit.fail) })
+			defer failEmit()
 			opened, returned := make(chan error, 1), make(chan error, 1)
 			go func() { opened <- src.Open(ctx, emit) }()
 			if err := src.Push(ctx, "", fill); err != nil {
 				t.Fatalf("the first Push: %v", err)
 			}
 			<-emit.entered // the pump has the first row, so it emits it
-			go func() { returned <- call(ctx, src) }()
+			go func() { returned <- tt.call(ctx, src) }()
 			yieldUntil(t, func() bool {
-				if !src.pushing.TryLock() {
-					return true
-				}
-				src.pushing.Unlock()
-				return false
-			}, "the call was past its look at the source")
-			close(emit.fail)
+				return hasGoroutineIn(test+".func", "[select]", "inmemory.(*Source).push(")
+			}, "the call waited for the pump")
+			failEmit()
 			if err := <-opened; !errors.Is(err, errHeldEmit) {
 				t.Errorf("Open: %v; want the emit's error", err)
 			}
 			if err := <-returned; !errors.Is(err, ErrClosed) { // ctx bounds the call, so it returns
-				t.Errorf("the waiting %s: %v; want ErrClosed", name, err)
+				t.Errorf("the waiting %s: %v; want ErrClosed", tt.name, err)
 			}
 			if got := src.Dropped(); got != 1 {
 				t.Errorf("Dropped %d; want 1 (the refused row)", got)
