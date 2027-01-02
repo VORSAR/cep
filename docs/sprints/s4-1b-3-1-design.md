@@ -21,7 +21,7 @@ differ: `Activate` is `Start`, `Drain` is `Stop`, `ErrDrained` is `cep.ErrStoppe
 | L2's word as §4.6 lays it out (two states, `idle` closed once, the item by pointer), on today's `phase`, `holds` and run turn | run for this note, laid over `main` with the trial's L1, L2 and L3a (`3c3deab7e`): the root package, `internal/runtime` and `conformance/scenario` green, but for R's test that only L34 turns green. Of the fourteen forced tests that the trial wrote on L34's form twelve are green on this one too, 5 times at 1 and 4 CPUs under the race detector; §9.3 says what becomes of the other two |
 | a test seam with a step's name in place of two seams (§8.2) | **read, not run** |
 | the numbers of §8.1 and §12 | the spike's runs and a comparison of 2027-01-02 on an Apple M4 Pro; not repeated here |
-| every planted defect | the trial planted 36 faults in its own code by a script, this note four more. None is in `gate/nets.json` yet: each job proves its own red |
+| every planted defect | the trial planted 36 faults in its own code by a script, this note eleven more, and L0's five on its draft. None is in `gate/nets.json` yet: each job proves its own red |
 
 ## 1. What is settled, and why
 
@@ -519,11 +519,11 @@ faster or inside the noise with either form. So clarity decides.
 | | For | Against |
 |---|---|---|
 | **one word, recommended** | one authority for "does this app take input": the admission and the count are one step, so no order of two writes has to be argued; a call refused at the second look is told the state of that moment (`ErrRemoved` after a removal) without a third look | `Load`, `Store` and the swap of the phase are methods with a loop; the gate's first look reads the line that every sender writes |
-| two words | the phase stays a plain atomic; L34's diff is smaller by about 100 lines | "sealed" is a second copy of "stopping", to be kept in step: T5 must store the phase and seal. Either order is safe, but it is one more thing to know; `nowRefused` has to translate `ErrDrained` into `ErrRemoved` |
+| two words | the phase stays a plain atomic; L34's diff is smaller by about 100 lines | "sealed" is a second, later copy of "stopping": T5 writes the phase, `settle` seals as in L2, and a call that passed the gate before T5 can still join the count until then. That is right too, but it is one more order to know; and a refusal at the second look has to look at the phase again (`nowRefused`) to tell `ErrRemoved` from `ErrDrained` |
 
-L34 makes the change in a commit of its own (§9.5, commit 7). If a reviewer wants two words, that commit is left out,
-L2's `seal` stays, and T5 is "store the phase, then `seal`"; nothing else in this note changes but
-`TestASendHeldOverARemovalIsToldOfIt`'s mechanism.
+L34 makes the change in a commit of its own (§9.5, commit 7). If a reviewer wants two words, that commit is left out:
+T5 stays the store of the phase, `settle` keeps L2's `seal`, and `enqueueInput` gets the trial's `nowRefused`. Nothing
+else in this note changes.
 
 ### 8.2 The test seams
 
@@ -627,15 +627,15 @@ context end, and the two wait for each other until the bound of either: a limit 
 on `main` and on the trial. The engine cannot see it. The comments of the five calls say: *"The methods of ctx must
 not call the engine's lifecycle: Deploy, Start, Stop, Undeploy, Close."*
 
-**Planted defects.**
+**Planted defects,** each tried on L0's draft for this note and red at an assertion.
 
 | The fault | Caught by |
 |---|---|
-| `stopRuns` gets the caller's context in place of the bound | `TestALifecycleCallFromACallsOwnContextReturns`, `Stop` inside `Stop` |
+| `awaitRuns` takes its bound once it has the run turn | `TestALifecycleCallFromACallsOwnContextReturns`, the rows of `Stop`, `Undeploy` and `Close` |
 | `awaitRuns` asks for the answer before it gives the run turn back | `TestALifecycleCallFromTheContextOfACallAtItsDeadlineReturns` |
 | `Activate` takes its bound inside the in-flight gate | the first test, `Close` inside `Start` |
 | `Add` takes its bound inside the in-flight gate | the first test, `Close` inside `Deploy` |
-| `Add` leaves the clock to `enqueue` | `TestACloseCalledFromAnAddsClockReturns` |
+| `add` reads the clock, inside the gate, and `Add` does not | `TestACloseCalledFromAnAddsClockReturns`. A second reading beside the first is caught by `TestEnqueueStampsEachItemThatArrives` |
 
 Re-anchored: `g2-112` (`Add`'s text in `lifecycle.go`). L34 re-anchors the first three on the turn.
 
@@ -685,7 +685,6 @@ plants. 4. the comments and the known issue.
 | `TestAnInputThatTheAbortOvertakesBeforeItsSendIsRefused` (F7) | held at `"looked"`, for all four calls | `ErrClosed`; nothing recorded, no output |
 | `TestAnInputThatTheAbortOvertakesAfterItsEffectIsToldErrClosed` | held at `"queued"`, at once or after a wait for room, until the output, the record or the row is seen | `ErrClosed`, with the effect there |
 | `TestErrClosedAtTheAbortSaysNothingOfTheInput` | a call that is not out when the runtime stops, its item taken by the router | `ErrClosed`, and the input is in the recording, which has no stop |
-| `TestNoSendReturnsNilOnceTheRuntimeHasStopped` | many senders meet the abort | no nil from a call begun or let go after `Close` has returned its deadline's error. In L2 a refusal is `ErrClosed` or `ErrDrained`: `Close`'s own `Drain` closes the gate for a moment although its context has ended (§9.2). From L34 on only `ErrClosed`, and the test is tightened there |
 | `TestATableWritesContextErrorSaysNothingOfTheRow` | a table write waits for its answer behind a held router when its context ends | the context's error, and the row is applied later |
 | `TestARefusalAtTheGateIsCountedOnASourceStream` | L1's table, and each row once more as a refusal at the second look | each counted once |
 | `TestARemovalWaitsForTheCallInside` | the removal of a live app beside a held call; in L2 by `Remove`, `Drain`, `Remove`, as the facade does, in L34 by `Undeploy` | the row is delivered before the app is gone |
@@ -693,6 +692,10 @@ plants. 4. the comments and the known issue.
 The trial's texts of these tests are written on L34's form. For L2 the word is `a.inside.word`, and the helpers `call`,
 `begin` and `turnWorld` of the trial's `turn_internal_test.go` come with them, without what looks at the turn.
 `TestASendHeldOverARemovalIsToldOfIt` is L34's: L2 answers `ErrDrained` there.
+
+One test of the trial is **not** built: `TestNoSendReturnsNilOnceTheRuntimeHasStopped`, many senders that meet the
+abort. Tried for this note: with both looks at the abort bit taken out it stays green, 3 of 3. So it shows nothing that
+the forced tests do not.
 
 **An existing test that changes and that the plan does not name:** `TestAWaitingEventKeepsTheTimeItWasHandedInAt`
 (`requests_arrival_internal_test.go:299`): its witness `isParkedInSelect(sender, "enqueue")` (`:316`) becomes `"offer"`.
@@ -711,7 +714,9 @@ Without the change it runs 60 seconds to its ceiling.
 | `enqueueInput` enters the count before the first `ctx.Err()` (not tried) | `TestAStopCalledFromASendsContextReturns` |
 | `stopRuntime` sets no abort bit | `TestTheAbortReachesACallInside` |
 | `offer` does not look at the abort bit | the same test |
-| `leave` does not say that the runtime has stopped | `TestAnInputThatTheAbortOvertakesBeforeItsSendIsRefused` |
+| `leave` does not say that the runtime has stopped | `TestAnInputThatTheAbortOvertakesBeforeItsSendIsRefused`, `TestAnInputThatTheAbortOvertakesAfterItsEffectIsToldErrClosed`, `TestErrClosedAtTheAbortSaysNothingOfTheInput` |
+| a table write waits for the router past its context's end | `TestATableWritesContextErrorSaysNothingOfTheRow` |
+| `Send` queues through `enqueue` (the revert; red on `main`) | `TestASendPastTheGateIsDecidedBeforeTheBarrier`, `TestASendLetGoAfterTheEngineHasStoppedIsRefused` |
 | a refusal at the second look is not counted | `TestASenderWaitingForRoomIsWokenByTheSeal` |
 | `TableWrite` queues through `enqueue` | the same test, the table write's row. Tried for this note: the trial's row goes red as a deadlock of its bubble and not at an assertion. L2 gives that write a context with a deadline and asserts that it was back before it |
 | `seal` before the quiet item is queued (not tried) | `TestDrainOfAnActiveAppWithAnExpiredContextLeavesItActive` (`lifecycle_deadlines_internal_test.go:57`): its `Send` after the failed `Drain` is refused |
@@ -731,7 +736,7 @@ changed so.
 a complexity of 11 where the linter allows 10. The first stop passes `b.done`, a repeated one `closedChan()`. Its wait
 has a third case, `r.stopped` (`ErrClosed`), and after the wait it looks at the run's return once more.
 
-**Tests, both red on `main`.**
+**Tests, all three red on `main`.**
 
 - `TestTheAbortEndsALeadingStop` (R, `lifecycle_abort_test.go`, root): a `Stop` without a deadline waits for its source;
   a `Close` gives up. The `Stop` returns `ErrClosed`.
@@ -760,10 +765,9 @@ The facade: `cep.go` (`ErrStarting` and its case in `mapErr`), `apphandle.go` (`
 
 **Commits, each green by itself:**
 
-1. The facade's `Start` is cut into the activation and `openSources`; `TestNoSourceOpensBehindAStop`, green on both
-   sides.
-2. `Undeploy` moves into the runtime, the facade calls it; the witness in
-   `TestStopUndeployAndCloseKeepTheirDeadlineBehindAnotherStop`.
+1. The facade's `Start` is cut into the activation and `openSources`; `TestNoSourceOpensBehindAStop`, with a helper of
+   the package `cep`'s own tests that makes the two calls with a stop between them. It guards what holds today.
+2. `Undeploy` moves into the runtime, and the facade calls it.
 3. Renames: `phaseDraining` → `phaseStopping`, `openHold` → `launchHold`.
 4. **The mechanism, in one commit:** the turn, the attempt, the table, `phaseStopped`, `ErrStarting`, `StartError`;
    `holds`, `opened`, `started`, `draining`, `runTurn` and their functions go; the existing tests change as §10 says;
@@ -771,7 +775,7 @@ The facade: `cep.go` (`ErrStarting` and its case in `mapErr`), `apphandle.go` (`
    cut between the turn and the attempt. In this commit a start still runs inside the in-flight gate.
 5. A start runs outside the in-flight gate (the owner's second answer), with its test.
 6. `withdrawStarts` in `Close`, with its row; that row is seen red before (§4.5).
-7. The phase moves into the word of L2 (§8.1); `seal` goes.
+7. The phase moves into the word of L2 (§8.1); `seal` goes; `TestASendHeldOverARemovalIsToldOfIt`.
 8. The other forced tests of the table below.
 9. The model test.
 10. The new plants.
@@ -786,7 +790,7 @@ in `internal/runtime`, under virtual time unless said otherwise.
 |---|---|---|
 | `TestAStartsBoundWithdrawsItsActivation` (R) | a start behind a router that a sink holds; its bound ends | it is back at its bound with the context's error, the app is deployed and can be started |
 | `TestAStopBeatsAStartThatTheRouterHasNotTaken` → `TestAStopBeatsAnActivationThatIsQueued`, `TestAWithdrawalReachesAStartThatWaitsForRoom`, `TestAContenderThatWaitsSeesTheStartPublished` row 3 | a start waits for room, or for the answer; a second start; a `Drain` | the second start: `ErrStarting`, at once. Start and `Drain` are back while the router is still held; the start's error is a `StartError` that wraps `ErrDrained`; no drain item is queued |
-| `TestAWaitingStopWithdrawsEveryStartThatGetsAheadOfIt` → `TestACallWithdrawsOnlyTheAttemptItLoaded`, `TestAContenderThatWaitsSeesTheStartPublished` rows 1 and 2 | a `Drain` waits behind a start that its own bound ended, and a second start takes the turn first; the same with an ended context | the second start is withdrawn too; with an ended context neither. **P4's spin is shown at an assertion:** on a committed start `take` is called twice; both times the same open channel, and the attempt's word unchanged |
+| `TestAWaitingStopWithdrawsEveryStartThatGetsAheadOfIt` → `TestACallWithdrawsOnlyTheAttemptItLoaded`, `TestAContenderThatWaitsSeesTheStartPublished` rows 1 and 2 | a `Drain` waits behind a start that its own bound ended, and a second start takes the turn first; the same with an ended context | the second start is withdrawn too; with an ended context neither. **To add to the trial's test, so that P4's spin is red at an assertion:** on a committed start `take` is called twice; both times the same open channel, and the attempt's word unchanged |
 | `TestAStopThatWithdrewAStartNeedsNoTurn` (F1) | a `Drain` withdrew a start; a removal gets the turn before the `Drain` is awake and keeps it at a held router | the `Drain` returns nil at once |
 | `TestOnlyALiveCallWithdrawsAStart` | two calls withdraw one start at once; one with an ended context | one wins, `cancel` is closed once; the ended one withdraws nothing |
 | `TestACommittedStartGoesLiveAndAStopWaitsForIt` → `TestAStartsBoundAfterTheCommitStillGoesLive`, `TestTheGateOpensOnlyOnceTheAppsGoroutinesRun` | held at `commitHold`, `activateHold` and `launchHold` | the start goes live whatever its bound does; a `Drain` is parked, is answered by its own bound, or stops the live app; at `launchHold` the phase is not live yet |
@@ -798,7 +802,6 @@ in `internal/runtime`, under virtual time unless said otherwise.
 | `TestARemovalMeetsAStartAtEachStep` | `Undeploy`, `Remove` or `Close`'s work against a start at each of its steps | before the commit it withdraws the start and removes; after it, it waits, stops and removes, and a bare `Remove` is refused |
 | `TestACallFindsTheAppRemovedBeforeItsSinkLetsGo`, `TestACallBehindARemovalDoesNotWaitForItsSink` (I25, F5) | a removal waits for a sink that ignores its context; a new call, and a `Drain` that waited for the turn before | both are told `ErrRemoved` before the sink lets go. The second test is needed: the first alone does not catch "the markers under the turn" |
 | `TestASourcesRowThatWaitsForRoomAtTheStop` | a source's last row, with a context of its own, waits for room while a stop commits | delivered once there is room; behind a stop that gave up, a second stop refuses it and frees the source |
-| `TestWithdrawnStartsKeepTheirPlacesInTheIntake` (F16) | many starts that their bounds ended, behind a held router | each item keeps its place until the router passes it; the next start waits for room, to its bound |
 | `TestAnUndeployBeforeTheBarrierCutsNoOutput` (F18) | a shard holds the barrier's answer back; a `Drain` has given up; an `Undeploy` | the sinks keep their context until the output is out |
 | `TestASendHeldOverARemovalIsToldOfIt` | a call held past the gate over a stop and a removal | `ErrRemoved` |
 | `TestLifecycleCallsAtOnceAnswerAsTheModelDoes` | three to six goroutines of lifecycle calls, some with bounds that end, some from inside their own contexts; three senders; a held router in half the rounds, a `Close` that may give up in half; 400 rounds, seeded | some order of the calls explains every answer; the two sums of §9.3, row by row. It is not under virtual time |
@@ -806,7 +809,10 @@ in `internal/runtime`, under virtual time unless said otherwise.
 | `TestAnUndeployFreesACallThatWaitsAtAHungSink` (root) → `TestAnUndeployBesideAStopThatWaitsAtASink`, `TestASecondUndeployFreesOneThatWaitsAtAHungSink` | a `Stop`, an `Undeploy` or a `Close` waits at a sink without a deadline; an `Undeploy` | it removes the app and frees the first one |
 | `TestASecondUndeployBehindOneThatWaitsForASource` (root, I28) | the second `Undeploy` comes while the first waits for a source; then the source returns and a `Write` hangs; or the second runs out of time before it has the turn | the second removes the app, the first returns `cep.ErrUndeployed`; or nothing is given up. The first case is red on `main` |
 | `TestCloseWaitsForTheFlushThatAStopGaveUpOn` (root) | a `Stop` ran out of time at a sink; a `Close` with time | the output is delivered |
-| `TestAStopWithdrawsAStartBehindAHeldRouter` (root, **not in the trial**) | as the second test, through the facade | a second `Start`: `errors.Is` `cep.ErrStarting`; the withdrawn one: `errors.Is` `cep.ErrStopped` |
+| `TestAStopWithdrawsAStartBehindAHeldRouter` (root, **not in the trial**) | as `TestAStopBeatsAStartThatTheRouterHasNotTaken`, through the facade | a second `Start`: `errors.Is` `cep.ErrStarting`; the withdrawn one: `errors.Is` `cep.ErrStopped` |
+
+One test of the trial is **not** built: `TestWithdrawnStartsKeepTheirPlacesInTheIntake`. It pins a cost (F16, §15) and
+no promise, and L5 may end that cost.
 
 L0's two tests stay as they are and now guard the turn. Kept and named: `TestRunAfterTheRunsAreListedIsRefused`,
 `TestRunRacingDrainIsListedOrRefused` (the gap until L4b), `TestADrainWithAnEndedContextStillReportsTheRuns`
@@ -842,7 +848,15 @@ tried on the trial's code but for those marked:
 | a removal keeps the turn while it waits for the last markers | `TestACallBehindARemovalDoesNotWaitForItsSink` |
 | the router removes an app whose barrier is not through | `TestAnUndeployBeforeTheBarrierCutsNoOutput` |
 | the gate opens before the app's goroutines run | `TestACommittedStartGoesLiveAndAStopWaitsForIt` |
-| `openSources` runs its sources without `Run`'s look at `waited` | `TestRunAfterTheRunsAreListedIsRefused` |
+| `Run` does not look at `waited` | `TestRunAfterTheRunsAreListedIsRefused` |
+| `openSources` opens a source without asking `Run` (not tried) | `TestNoSourceOpensBehindAStop` |
+| a removal does not withdraw a start | `TestARemovalMeetsAStartAtEachStep` |
+| `takeTurn` goes on without the turn | `TestACallBehindTheTurnKeepsItsDeadlineAndChangesNothing` |
+| T5 wakes the calls that wait for room | `TestASourcesRowThatWaitsForRoomAtTheStop` |
+| the second look says `ErrDrained` of a removed app | `TestASendHeldOverARemovalIsToldOfIt` |
+| a stop that gave up at a sink ends the sinks' context | `TestUndeployAfterACancelledStopWaitsForTheHeldOutput` |
+| a repeated stop does not wait for the first one's flush | `TestCloseWaitsForTheFlushThatAStopGaveUpOn`; and, once tightened, `TestRetriedDrainWaitsForTheSameFlush` |
+| a waiter that lost the withdrawal looks again without waiting (not tried) | `TestAWaitingStopWithdrawsEveryStartThatGetsAheadOfIt`, its new row |
 | a start runs inside the in-flight gate (not tried) | `TestACloseWithTimeLeftEndsAStartThatTheRouterHasNotTaken`, row 1 |
 | `Close` does not withdraw the pending starts before it waits | the same test, the new row (red for this note: it is the trial as it stands) |
 | `StartError` does not unwrap (not tried) | `TestAStopWithdrawsAStartBehindAHeldRouter` |
@@ -933,9 +947,9 @@ L2. At the end `main` before L1 against `main` after L34.
 
 **How.** Alternating pairs, the order of the two binaries changed at every round, on a machine with nothing else
 running; at least 10 rounds; every sample is kept and goes into the record. Two controls in the same run: a copy of
-the first binary, and a binary with a known slowdown of about 5 % in `Send`. **A workload whose controls do not tell 5
-% from 0 is inconclusive,** and is run again on a quieter machine; "no difference seen" in the noise clears nothing. A
-row at 5 % or more beyond the controls is run once more, separately, before it counts.
+the first binary, and a binary with a known slowdown of about 5 % in `Send`. **A workload whose controls cannot tell
+these two apart is inconclusive,** and is run again on a quieter machine; "no difference seen" in the noise clears
+nothing. A row at 5 % or more beyond the controls is run once more, separately, before it counts.
 
 **The noise seen so far** (a binary against itself, 95 % of the differences within):
 
@@ -968,7 +982,8 @@ four senders side by side with no router, `parallel` at 4 CPUs: 5 % (the spike),
 - **`SendCallerSide/parallel` at 4 CPUs is a part of a path.** No program can send without a router, and behind one
   (about 1,100 ns an event) the difference is not to be seen. So this row does not stop L2 by itself: its number, with
   the sentence above, goes into the pull request and to the owner before the merge. Above 13 %, the most seen so far, L2
-  looks for the cause before it goes on.
+  looks for the cause before it goes on. **The reviewers should say whether they agree with this reading:** the rule's
+  words are "a function or path", and `Send` by itself is a function.
 - `SendCallerSide/alone` must not be slower than `main` at all; it is expected 25 to 35 % faster.
 
 ## 13. The risk of each change
