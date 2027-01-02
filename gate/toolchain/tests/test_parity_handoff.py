@@ -31,7 +31,7 @@ def canonical(doc: object) -> bytes:
     return (json.dumps(doc, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
 
 
-def point(link: str, target: str) -> None:
+def retarget_symlink(link: str, target: str) -> None:
     """Retarget a symlink in one step, as a reinstall or a hostile hand would."""
     os.symlink(target, link + ".tmp")
     os.replace(link + ".tmp", link)
@@ -216,7 +216,7 @@ class Reader(HandoffTest):
             (removed, "share", False),
         ):
             with self.subTest(change=change.__name__):
-                tools = self.fresh(change.__name__)
+                tools = self.tools_in_fresh_cache(change.__name__)
                 _, _, scratch_a = self.run_check(tools, f"{change.__name__}-a", run_id=RUN_A)
                 home = self.home("go")
                 planted = os.path.join(home, rel)
@@ -233,7 +233,7 @@ class Reader(HandoffTest):
 
     def test_a_home_with_another_realpath_is_hashed_for_real(self):
         # go's home in B's cache links to a real copy: the same bytes, another realpath. Only ruff is a candidate.
-        tools = self.fresh("realpath")
+        tools = self.tools_in_fresh_cache("realpath")
         _, _, scratch_a = self.run_check(tools, "realpath-a", run_id=RUN_A)
         copy = os.path.join(self.world, "elsewhere", os.path.basename(self.home("go")))
         shutil.copytree(self.home("go"), copy, symlinks=True)
@@ -252,7 +252,7 @@ class Reader(HandoffTest):
 
     def test_a_repinned_tool_is_hashed_for_real(self):
         # B's own pin for go is not the entry's: go is no candidate, and its real hash names the difference.
-        ruff, go = self.fresh("pin")
+        ruff, go = self.tools_in_fresh_cache("pin")
         _, _, scratch_a = self.run_check([ruff, go], "pin-a", run_id=RUN_A)
         repinned = dataclasses.replace(go, tree_sha256="ee" * 32)
         outcome, children, _ = self.run_check(
@@ -265,7 +265,7 @@ class Reader(HandoffTest):
 
     def test_a_failed_details_child_hashes_every_candidate(self):
         # One capped child reads every candidate's details, so when it fails, each of them is hashed.
-        tools = self.fresh("details")
+        tools = self.tools_in_fresh_cache("details")
         _, _, scratch_a = self.run_check(tools, "details-a", run_id=RUN_A)
 
         def fails(argv: list[str]) -> list[str] | None:
@@ -293,10 +293,10 @@ class Reader(HandoffTest):
         def retargeting(argv, **kw):
             if DETAILS in argv or argv[-1] != home:
                 return parity.popen(argv, **kw)
-            point(home, second)
+            retarget_symlink(home, second)
             proc = parity.popen(argv, **kw)
             proc.wait()  # the child resolved and hashed the second tree; parity's own wait then reads its exit
-            point(home, first)
+            retarget_symlink(home, first)
             return proc
 
         _, _, scratch_a = self.run_check([go], "a", run_id=RUN_A, spawn=retargeting)
@@ -320,7 +320,7 @@ class Reader(HandoffTest):
         self.assertEqual(outcome, parity.Outcome(reasons=(), covered=2, taken=0, taken_from=""))
         self.assertEqual(children.argvs, [])
 
-    def fresh(self, label: str) -> list[manifest.Tool]:
+    def tools_in_fresh_cache(self, label: str) -> list[manifest.Tool]:
         """Two tools in a cache of this subtest's own, with PATH naming only them."""
         self.cache = os.path.join(self.world, f"cache-{label}")
         self.env = {"PATH": os.defpath}
@@ -353,7 +353,7 @@ class Faults(HandoffTest):
             f.write(data)
         return path
 
-    def assertFault(self, path: str, fault: str) -> None:
+    def assert_fault(self, path: str, fault: str) -> None:
         marker = os.path.join(self.world, "probed")
         tool = self.tool("go", source=b"#!/bin/sh\n: > " + marker.encode() + b"\necho go 1.0\n")
         self.runs += 1
@@ -412,7 +412,7 @@ class Faults(HandoffTest):
         }
         for label, (data, fault) in cases.items():
             with self.subTest(fault=label):
-                self.assertFault(self.given(label.replace(" ", "-"), data), fault)
+                self.assert_fault(self.given(label.replace(" ", "-"), data), fault)
 
     def test_an_unopenable_hand_off_names_its_strerror(self):
         target = self.given("target", canonical(VALID))
@@ -426,13 +426,13 @@ class Faults(HandoffTest):
             ("a directory", directory, "not a regular file"),
         ):
             with self.subTest(fault=label):
-                self.assertFault(path, fault)
+                self.assert_fault(path, fault)
 
     def test_a_fifo_hand_off_is_refused_without_blocking(self):
         # A plain open() of a FIFO with no writer would block for ever; the test's ceiling would catch it.
         fifo = os.path.join(self.world, "handoff.fifo")
         os.mkfifo(fifo)
-        self.assertFault(fifo, "not a regular file")
+        self.assert_fault(fifo, "not a regular file")
 
 
 if __name__ == "__main__":
