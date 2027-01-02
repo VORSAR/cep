@@ -39,7 +39,7 @@ from gate.runner.tests.support_vulndb import ROOT, SHA, db_entry, member_db, sem
 TESTDATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "testdata", "vulndb")
 
 
-def real(entry_id: str) -> dict:
+def real_entry(entry_id: str) -> dict:
     with open(os.path.join(TESTDATA, f"{entry_id}.json"), "rb") as f:
         return json.loads(f.read())
 
@@ -503,14 +503,14 @@ class Agreement(unittest.TestCase):
     def test_the_testdata_holds_exactly_the_real_entries_and_their_notice(self):
         self.assertEqual(sorted(os.listdir(TESTDATA)), sorted([*(f"{i}.json" for i in REAL), "NOTICE.md"]))
         for entry_id in REAL:
-            self.assertEqual(real(entry_id)["id"], entry_id)
+            self.assertEqual(real_entry(entry_id)["id"], entry_id)
 
     def test_the_agreement_table_has_39_rows(self):
         self.assertEqual(len(AGREEMENT), 39)  # a row lost from the table fails no other test
 
     def test_every_row_agrees(self):
         for module, version, entry_id, verdict, mode in AGREEMENT:
-            e = PLANTED[entry_id] if entry_id in PLANTED else real(entry_id)
+            e = PLANTED[entry_id] if entry_id in PLANTED else real_entry(entry_id)
             with self.subTest(f"{module}@{version} {entry_id} ({mode})"):
                 got = scan({}, version, [e]) if module == "stdlib" else scan({module: version}, "go1.27.4", [e])
                 hit = any(f.id == entry_id and f.module == module for f in got)
@@ -519,12 +519,12 @@ class Agreement(unittest.TestCase):
     def test_two_entries_for_one_module_are_each_judged_by_their_own_ranges(self):
         # The DIFFERS row "query over GO-2023-1758 + PLANTED GO-2099-0003": query mode returned both entries; the
         # matcher, given both, reports only the planted one, which affects every version (the witness that it ran).
-        got = scan({"github.com/mutagen-io/mutagen": "v0.16.7"}, "go1.27.4", [PLANTED_MUT, real("GO-2023-1758")])
+        got = scan({"github.com/mutagen-io/mutagen": "v0.16.7"}, "go1.27.4", [PLANTED_MUT, real_entry("GO-2023-1758")])
         self.assertEqual([f.id for f in got], ["GO-2099-0003"])
 
     def test_a_withdrawn_real_entry_still_matches_by_range(self):
         # GO-2024-2730 is skipped only because it is withdrawn: its range holds every version.
-        e = real("GO-2024-2730")
+        e = real_entry("GO-2024-2730")
         self.assertTrue(e["withdrawn"])
         self.assertTrue(vulndb.affected("v1.2.2", e["affected"][0]["ranges"]))
 
