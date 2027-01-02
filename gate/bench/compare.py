@@ -1,16 +1,19 @@
 """The time-and-allocation verdict between two prebuilt test binaries.
 
     python3.15 -I -B gate/bench/compare.py --before <test binary> --after <test binary> --bench <regex> \\
-        [--dir <package dir>] [--pairs 10] [--benchtime 1s] [--alloc-iters 20000] \\
+        [--dir <package dir>] [--cpu 1] [--pairs 10] [--benchtime 1s] [--alloc-iters 20000] \\
         [--before-label <text>] [--after-label <text>]
 
+One comparison is at one number of CPUs, `cpu`: a change judged at 1 and at 4 takes two. Above 1 go test ends every
+benchmark's name with -<cpu>; the names printed here are without it.
+
 Time: `pairs` ABBA pairs (before then after when the pair's index is even, after then before when odd) at
--test.cpu=1 -test.count=1, one ns/op sample per benchmark per run. Allocations: each binary twice at a fixed
--test.benchtime=<alloc-iters>x -test.benchmem (alloc-iters is a plain count; the x is added here); allocs/op compared
-exactly, and a side whose own two runs disagree on it is unjudgeable; B/op compared exactly when each side's two runs
-agree, else each side's range is printed and B/op is left out of that benchmark's verdict (scheduling-dependent
-batching moves bytes, never counts). The statistic is the exact two-sided Mann-Whitney p conditional on the observed
-ties. A benchmark costs if its allocations differ, or if p < 0.05 and
+-test.cpu=<cpu> -test.count=1, one ns/op sample per benchmark per run. Allocations: each binary twice at
+-test.cpu=<cpu> and a fixed -test.benchtime=<alloc-iters>x -test.benchmem (alloc-iters is a plain count; the x is
+added here); allocs/op compared exactly, and a side whose own two runs disagree on it is unjudgeable; B/op compared
+exactly when each side's two runs agree, else each side's range is printed and B/op is left out of that benchmark's
+verdict (scheduling-dependent batching moves bytes, never counts). The statistic is the exact two-sided Mann-Whitney p
+conditional on the observed ties. A benchmark costs if its allocations differ, or if p < 0.05 and
 median(after) > 1.02 x median(before). Exit 0 no cost, 1 costs, 2 an error; the last line says which.
 """
 
@@ -81,13 +84,14 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--after", required=True)
     parser.add_argument("--bench", required=True)
     parser.add_argument("--dir", default=".")
+    parser.add_argument("--cpu", default="1")
     parser.add_argument("--pairs", default="10")
     parser.add_argument("--benchtime", default="1s")
     parser.add_argument("--alloc-iters", default="20000")
     parser.add_argument("--before-label", default="before")
     parser.add_argument("--after-label", default="after")
     args = parser.parse_args(list(argv))
-    for name in ("pairs", "alloc_iters"):
+    for name in ("cpu", "pairs", "alloc_iters"):
         value = getattr(args, name)
         if not value.isdecimal() or int(value) < 1:
             raise Error(f"--{name.replace('_', '-')} takes a positive count, got {value!r}")
@@ -101,7 +105,7 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
     return args
 
 
-def _run(binary: str, flags: list[str], cwd: str) -> list[gorun.Bench]:
+def _run(binary: str, flags: list[str], cwd: str, cpu: int) -> list[gorun.Bench]:
     result = gorun.run([binary, *flags], cwd=cwd, timeout_s=RUN_TIMEOUT_S)
     if result.timed_out:
         raise Error(f"{binary} ran past {RUN_TIMEOUT_S:.0f}s")
@@ -109,7 +113,7 @@ def _run(binary: str, flags: list[str], cwd: str) -> list[gorun.Bench]:
         tail = " | ".join(result.stderr.splitlines()[-STDERR_TAIL:])
         raise Error(f"{binary} exited {result.exit}: {tail}")
     try:
-        benches = gorun.parse_bench(result.stdout, cpu=1)
+        benches = gorun.parse_bench(result.stdout, cpu=cpu)
     except gorun.ParseError as e:
         raise Error(f"{binary}: {e}") from None
     names = [b.name for b in benches]
@@ -129,14 +133,14 @@ def _check_names(names: set[str], benches: list[gorun.Bench], what: str) -> None
 
 
 def _time_pass(args: argparse.Namespace) -> tuple[list[str], dict[str, dict[str, list[Fraction]]]]:
-    flags = ["-test.run=^$", f"-test.bench={args.bench}", "-test.cpu=1", f"-test.benchtime={args.benchtime}"]
-    flags.append("-test.count=1")
+    flags = ["-test.run=^$", f"-test.bench={args.bench}", f"-test.cpu={args.cpu}"]
+    flags += [f"-test.benchtime={args.benchtime}", "-test.count=1"]
     samples: dict[str, dict[str, list[Fraction]]] = {"before": {}, "after": {}}
     names: set[str] | None = None
     for i in range(args.pairs):
         order = ("before", "after") if i % 2 == 0 else ("after", "before")
         for side in order:
-            benches = _run(getattr(args, side), flags, args.dir)
+            benches = _run(getattr(args, side), flags, args.dir, args.cpu)
             if names is None:
                 names = {b.name for b in benches}
             _check_names(names, benches, f"{side}'s time run {i + 1}")
@@ -161,13 +165,13 @@ class Allocs:
 
 
 def _alloc_pass(args: argparse.Namespace, names: list[str]) -> dict[str, dict[str, Allocs]]:
-    flags = ["-test.run=^$", f"-test.bench={args.bench}", "-test.cpu=1", f"-test.benchtime={args.alloc_iters}x"]
-    flags.append("-test.benchmem")
+    flags = ["-test.run=^$", f"-test.bench={args.bench}", f"-test.cpu={args.cpu}"]
+    flags += [f"-test.benchtime={args.alloc_iters}x", "-test.benchmem"]
     allocs: dict[str, dict[str, Allocs]] = {}
     for side in ("before", "after"):
         runs = []
         for k in range(2):
-            benches = _run(getattr(args, side), flags, args.dir)
+            benches = _run(getattr(args, side), flags, args.dir, args.cpu)
             _check_names(set(names), benches, f"{side}'s allocation run {k + 1}")
             runs.append({b.name: (b.allocs_per_op, b.bytes_per_op) for b in benches})
         for name in names:
@@ -246,6 +250,7 @@ def judge(args: argparse.Namespace) -> tuple[int, list[str]]:
     for name in names:
         for side in ("before", "after"):
             lines.append(f"samples {name} {side}: {' '.join(_format_ns(v) for v in samples[side][name])}")
+    lines.append(f"cpu: {args.cpu}")
     for side in ("before", "after"):
         binary = getattr(args, side)
         lines.append(f"{side} label: {getattr(args, side + '_label')}")
