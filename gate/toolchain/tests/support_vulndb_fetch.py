@@ -7,8 +7,8 @@ from datetime import UTC, datetime
 NOW = datetime(2026, 11, 13, 9, 30, 15, tzinfo=UTC)
 NOW_TEXT = "2026-11-13T09:30:15Z"
 URL = "https://vuln.go.dev/vulndb.zip"
-OLD_ZIP = b"PK-the-earlier-copy"
-OLD_STAMP = b'{"fetched":"2026-11-10T00:00:00Z","sha256":"00","url":"https://vuln.go.dev/vulndb.zip"}\n'
+EARLIER_ZIP = b"PK-the-earlier-copy"
+EARLIER_STAMP = b'{"fetched":"2026-11-10T00:00:00Z","sha256":"00","url":"https://vuln.go.dev/vulndb.zip"}\n'
 
 
 def database(members: dict[str, bytes]) -> bytes:
