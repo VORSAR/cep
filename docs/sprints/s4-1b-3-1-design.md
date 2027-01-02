@@ -17,12 +17,12 @@ is `Start`, `Drain` is `Stop`, `ErrDrained` is `cep.ErrStopped`, `ErrRemoved` is
 | L0 turns its red tests green on `main` alone | run on `main` with L0's draft: both tests of §9.1 green, 3 times at 1 and 4 CPUs under the race detector; the root package, `conformance/scenario` and `internal/runtime` green, but for one row of one test that L0 changes |
 | the clock fault (§9.1) is on `main`; F8 (§9.4) is on `main`, and L0 does not end it | run: each red at its assertion |
 | L2's word as §4.6 lays it out (two states, `idle` closed once, the item by pointer), on today's `phase`, `holds` and run turn | run on `main` with the trial's L1, L2 and L3a (`3c3deab7e`): the three packages green, but for R's test that only L34 turns green. Of the fourteen forced tests that the trial wrote on L34's form twelve are green on this one too; §9.3 says what becomes of the other two |
-| one test seam with a step's name (§8.2) | **read, not run:** the trial has two |
+| one test seam with a step's name, and its three places (§8.2) | run in a copy of the trial, which has two seams: `internal/runtime` green, the rows after a wait held at the second send, and the faults of `leave` and of the look at the abort bit still red |
 | the numbers of §8.1 and §12 | the spike's runs and a comparison on an Apple M4 Pro; not repeated here |
-| every planted defect | tried by a script in the trial's or L0's draft; the mark "not tried" stands where that is not so. None is in `gate/nets.json` yet: each job proves its own red |
+| every planted defect | tried in the trial or in L0's draft, each red at an assertion. One row of a test is still to be written in another form, which §9.3 says. None is in `gate/nets.json` yet: each job proves its own red |
 
-**What the two design reviews changed.** "A" is the architecture review (not the transitions
-A1 and A2 of §3), "Q" the review of the tests.
+**What the two design reviews changed.** "A" is the architecture review (not the transitions A1 and A2 of §3), "Q" the
+review of the tests.
 
 | Finding | What the note says now | Where |
 |---|---|---|
@@ -603,9 +603,8 @@ at `"queued"`. The spike measured two seams at 0.9 ns of about 65. L2 measures i
 
 ### 8.3 F4: behind a full intake a `Stop` refuses no input until its first item is queued
 
-*What a user sees* is the example of §1.4, 2. From L34 on the app is live until the stop's first item has a place. A
-`SendRow` in that time waits for room like any other, and can be taken, which is then true: it is processed ahead of the
-barrier. If the `Stop` runs out of time first, the app is live and nothing was refused or counted.
+*What a user sees* is the example of §1.4, 2. A `SendRow` that is taken while the `Stop` still waits for its place is
+processed ahead of the barrier.
 
 **This turns round an assertion that the plan wanted kept.** Plan §6 says that
 `TestADrainThatCannotQueueLeavesItsTurnToTheNext` passes unchanged, and plan §4 that no test's assertion is weakened.
@@ -772,7 +771,7 @@ it stays green, so it shows nothing that the forced tests do not.
 | a table write waits for the router past its context's end | `TestATableWritesContextErrorSaysNothingOfTheRow` |
 | `Send` queues through `enqueue` (the revert; red on `main`) | `TestASendPastTheGateIsDecidedBeforeTheBarrier`, `TestASendLetGoAfterTheEngineHasStoppedIsRefused` |
 | `TableWrite` queues through `enqueue` | the same test, the table write's row. The trial's row goes red as a deadlock of its bubble and not at an assertion. L2 gives that write a context with a deadline and asserts that it was back before it |
-| `seal` before the quiet item is queued (not tried: it needs L2's own form) | `TestDrainOfAnActiveAppWithAnExpiredContextLeavesItActive` (`lifecycle_deadlines_internal_test.go:57`): its `Send` after the failed `Drain` is refused |
+| `seal` before the quiet item is queued (tried on L2's own form, `3c3deab7e`) | `TestDrainOfAnActiveAppWithAnExpiredContextLeavesItActive` (`lifecycle_deadlines_internal_test.go:57`): its `Send` after the failed `Drain` is refused |
 
 "`enter` adds first and takes it back on a refusal" (plan §6) is not planted: taken back through `leave` it is the same
 fault as "counts a call of a sealed app", and taken back by a plain subtraction no test can force the instant. Two
@@ -898,7 +897,7 @@ at the assertion.
 
 **Planted defects.** The nineteen retired entries and their successors are those of plan §6, with the tests renamed as
 §16 says. The successor of `recheck-P1` to `-P3` is caught by `TestACommittedStartGoesLiveAndAStopWaitsForIt`. New, each
-tried on the trial's code and red at an assertion, but for those marked:
+tried on the trial's code and red at an assertion:
 
 | The fault | Caught by |
 |---|---|
@@ -935,8 +934,8 @@ tried on the trial's code and red at an assertion, but for those marked:
 | `commitStart` does not watch `closing` | the same test, the app deployed later |
 | `closing` is closed only after the wait for the calls inside the gate | the same test, the `Add` in flight |
 | `tryStart` does not look at the closed gate | the same test, the start held in its own context: it is told that the app is stopped, and not `ErrClosed` |
-| a stopped app may start again | `TestAnUndeployThatGaveUpAfterItWithdrewAStartLeavesTheAppStopped` (not tried) |
-| a refusal at the second look is not counted | `TestLifecycleCallsAtOnceAnswerAsTheModelDoes`, a second entry for it (not tried) |
+| (1) a stopped app may start again; (2) a removal that gave up after it withdrew a start puts the app back | `TestAnUndeployThatGaveUpAfterItWithdrewAStartLeavesTheAppStopped` |
+| a refusal at the second look is not counted | `TestLifecycleCallsAtOnceAnswerAsTheModelDoes`, a second entry for it |
 
 Not planted, since no test can force them: T7 as a store (§3); the plan's "publishes `starting` before it stores the
 attempt" (there is one step now); "T5, then `endRuns`" the other way round: a source could then see its context end
@@ -1015,12 +1014,15 @@ at all.
 every pair, prints every sample (`samples <name> <side>: …`) and compares the allocations. Its verdict does not fit,
 since it calls 2 % a cost and knows no control. `gate/bench/mutate.py` does not fit: it plants a fault and reads one
 test as red or green. No gate file changes for this. L2 writes a throw-away script of some 60 lines that makes the
-calls below and joins the samples; its text and every sample go into the sprint's record. The runner and the variable
-of step 1 were tried with one workload; the spin and the script were not.
+calls below and joins the samples; its text and every sample go into the sprint's record. The runner, the spin, both
+controls and the script were tried with one workload, `BatchEndPath` at 1 CPU, on a loaded machine: 12 pairs of each
+control took a minute. A first length for 5 % showed 2.6 %, so step 2 is needed, and step 4 rightly called that
+inconclusive. At 4 CPUs the noise there hid every length.
 
 1. **The spin.** In `slow` every benchmark's loop calls `spin(n)`, a counted loop without a clock. `n` is looked up
-   once, before the timer starts, by `b.Name()`, in a JSON file that the environment variable `CEP_BENCH_SPIN` names.
-   `compare.py` hands its environment on to the binaries.
+   once, before the timer starts, by `b.Name()`, in a JSON file that the environment variable `CEP_BENCH_SPIN` names:
+   one file for each number of CPUs, which `b.Name()` does not say. `compare.py` hands its environment on to the
+   binaries.
 2. **Its length, from the first round,** for each workload and each number of CPUs. Run `before` once: 5 % of its
    ns/op, times the number of CPUs where the loop is `b.RunParallel`, is the first length. Run `slow` once. At 4 CPUs
    the router works beside the sender and can hide a spin: as long as `slow` is not 4 to 6 % above `before`, change the
@@ -1117,8 +1119,6 @@ run without the turn. **A caller that ran out of time may have changed something
   the first, whoever calls it. *For a repair:* it is the one pair left. *Against:* `Close` would have to take its
   bound before its gate and be answered after the runtime's stop, while it compares and joins errors on the way
   (`shutdown.go:70-86`); the comment of §9.1 covers it. Not recommended for this part.
-- **A derived context over a custom one** whose `Err` calls the lifecycle (§9.1).
-- **No fairness of the turn** (§5).
 - **Withdrawn starts keep their places** in the intake until the router passes them, so other apps' senders wait behind
   them (F16); L5's place outside the intake can end it.
 - **The register of planted defects** was not touched by the trial: 47 entries stand in files that this part changes.
