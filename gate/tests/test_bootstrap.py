@@ -37,7 +37,7 @@ runpy.run_path(sys.argv[0], run_name="__main__")
 class BootstrapTest(support.ToolchainTest):
     def setUp(self) -> None:
         super().setUp()
-        support.copy_gate(self.repo)
+        support.copy_bootstrap_and_installer(self.repo)
         self.bootstrap = os.path.join(self.repo, "gate", "bootstrap.py")
         self.env = {"VORSAR_CEP_TOOLS_CACHE": self.cache, "HOME": self.world, "PATH": os.defpath}
         self.logs = os.path.join(self.world, "logs")

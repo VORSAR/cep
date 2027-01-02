@@ -70,7 +70,7 @@ def wait_past_ctime_of(path: str, probe: str) -> int:
     return before
 
 
-def restore_write(root: str) -> None:
+def restore_write_permission(root: str) -> None:
     """Give a test's read-only tree back to the temporary directory's cleanup."""
     os.chmod(root, 0o700)
     for dirpath, dirnames, filenames in os.walk(root):
@@ -105,7 +105,7 @@ class ToolchainTest(unittest.TestCase):
         self.addCleanup(faulthandler.cancel_dump_traceback_later)
         tmp = tempfile.TemporaryDirectory(prefix="gate-toolchain-")
         self.addCleanup(tmp.cleanup)
-        self.addCleanup(restore_write, tmp.name)
+        self.addCleanup(restore_write_permission, tmp.name)
         self.world = os.path.realpath(tmp.name)
         self.cache = os.path.join(self.world, "cache")
         self.repo = os.path.join(self.world, "repo")
@@ -189,7 +189,7 @@ def write_tools(repo: str, tools: list[dict]) -> str:
     return path
 
 
-def copy_gate(repo: str) -> None:
+def copy_bootstrap_and_installer(repo: str) -> None:
     """Copy the real bootstrap and installer into a fixture repository (real copies, never links)."""
     for rel in (
         "gate/__init__.py",
