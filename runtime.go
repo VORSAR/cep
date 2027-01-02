@@ -18,7 +18,9 @@ func New(cfg Config) (*Runtime, error) {
 	return &Runtime{rt: rt}, nil
 }
 
-// Close stops every app in reverse deploy order, then the engine. Past ctx's deadline it returns ctx's error with
-// any goroutine that did not return still running. A second Close waits, until its own ctx's deadline, for the
-// goroutines the first left running: nil once they have all returned, ctx's error otherwise.
+// Close stops every app in reverse deploy order, then the engine. Past ctx's deadline it returns ctx's error, joined
+// with the error of each removal that had failed (errors.Is finds each of them), with any goroutine that did not
+// return still running. Only the first Close does this. A later one waits, until its own ctx's deadline, for the first
+// to stop the engine and for every goroutine to return: nil once they have, ctx's error otherwise, also while the
+// first is still at work.
 func (r *Runtime) Close(ctx context.Context) error { return mapErr(r.rt.Close(ctx)) }

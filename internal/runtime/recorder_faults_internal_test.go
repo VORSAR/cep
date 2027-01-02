@@ -20,14 +20,14 @@ import (
 type rfSelfPanicking struct{}
 
 func (e rfSelfPanicking) Error() string {
-	panic(e) //nolint:forbidigo // PERMANENT reason="a planted panic: the test proves the engine recovers or reports it" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S4.1b
+	panic(e) //nolint:forbidigo // PERMANENT reason="a planted panic: the test proves the engine recovers or reports it" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S4.1b-2
 }
 
 // rfSelfPanickingText is rfSelfPanicking for a value that is no error but has a String method.
 type rfSelfPanickingText struct{}
 
 func (s rfSelfPanickingText) String() string {
-	panic(s) //nolint:forbidigo // PERMANENT reason="a planted panic: the test proves the engine recovers or reports it" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S4.1b
+	panic(s) //nolint:forbidigo // PERMANENT reason="a planted panic: the test proves the engine recovers or reports it" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S4.1b-2
 }
 
 // rfReturn is a writer's fault that returns err, rfPanic one that panics with value.
@@ -35,7 +35,7 @@ func rfReturn(err error) func() error { return func() error { return err } }
 
 func rfPanic(value any) func() error {
 	return func() error {
-		panic(value) //nolint:forbidigo // PERMANENT reason="a planted panic: the test proves the engine recovers or reports it" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S4.1b
+		panic(value) //nolint:forbidigo // PERMANENT reason="a planted panic: the test proves the engine recovers or reports it" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S4.1b-2
 	}
 }
 

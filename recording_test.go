@@ -271,7 +271,7 @@ type panickingWriter struct{ called chan struct{} }
 
 func (w panickingWriter) Write([]byte) (int, error) {
 	w.called <- struct{}{}
-	panic("the recording's writer broke") //nolint:forbidigo // PERMANENT reason="a planted panic: the test proves the engine recovers or reports it" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S4.1b
+	panic("the recording's writer broke") //nolint:forbidigo // PERMANENT reason="a planted panic: the test proves the engine recovers or reports it" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S4.1b-2
 }
 
 // TestAPanicInTheLastFlushOfARecordingIsSurvived: a buffered recording writes nothing until its last flush when the app
