@@ -85,7 +85,7 @@ class Spawner:
         return proc
 
 
-def child(path: str, body: str) -> tuple[str, ...]:
+def planted_child_argv(path: str, body: str) -> tuple[str, ...]:
     write_file(path, body.encode(), 0o444)
     return (sys.executable, "-I", "-B", path)
 
@@ -93,7 +93,7 @@ def child(path: str, body: str) -> tuple[str, ...]:
 class TreeDigest(ParityTest):
     def test_the_child_spawned_is_tree_child_read_when_called(self):
         # A default argument bound at import would never see this reassignment.
-        planted = child(os.path.join(self.world, "prints.py"), PRINTS)
+        planted = planted_child_argv(os.path.join(self.world, "prints.py"), PRINTS)
         home = self.home("go")
         os.makedirs(home)
         spawn = Spawner(self)
@@ -103,7 +103,7 @@ class TreeDigest(ParityTest):
         self.assertEqual(got, parity.TreeResult(real=REAL, details=DETAILS, digest=DIGEST))
 
     def test_an_argv_given_is_the_child_spawned(self):
-        planted = child(os.path.join(self.world, "prints.py"), PRINTS)
+        planted = planted_child_argv(os.path.join(self.world, "prints.py"), PRINTS)
         home = self.home("go")
         os.makedirs(home)
         spawn = Spawner(self)
@@ -111,7 +111,7 @@ class TreeDigest(ParityTest):
         self.assertEqual(spawn.argvs, [[*planted, home]])
 
     def test_the_lines_are_read_from_the_end_so_a_realpath_may_hold_a_newline(self):
-        planted = child(os.path.join(self.world, "prints.py"), PRINTS_NEWLINE)
+        planted = planted_child_argv(os.path.join(self.world, "prints.py"), PRINTS_NEWLINE)
         home = self.home("go")
         os.makedirs(home)
         got = parity.tree_digest(home, spawn=Spawner(self), argv=planted)
@@ -119,7 +119,7 @@ class TreeDigest(ParityTest):
 
     def test_a_child_that_printed_fewer_than_three_lines_matches_no_pin(self):
         # A garbled answer is read as no digest at all, as a garbled digest always was: the tree differs.
-        planted = child(os.path.join(self.world, "prints.py"), f"print({DIGEST!r})\n")
+        planted = planted_child_argv(os.path.join(self.world, "prints.py"), f"print({DIGEST!r})\n")
         home = self.home("go")
         os.makedirs(home)
         self.assertEqual(parity.tree_digest(home, spawn=Spawner(self), argv=planted), parity.TreeResult("", "", ""))
@@ -127,7 +127,7 @@ class TreeDigest(ParityTest):
     def test_a_child_past_its_cap_is_killed_with_its_group_and_the_cap_named(self):
         # The cap fires, the child's own process group is killed (never Group.signal), the error names it.
         marker = os.path.join(self.world, "pids")
-        planted = (*child(os.path.join(self.world, "blocks.py"), BLOCKS), marker)
+        planted = (*planted_child_argv(os.path.join(self.world, "blocks.py"), BLOCKS), marker)
         home = self.home("go")
         os.makedirs(home)
         spawn = Spawner(self, marker=marker)
@@ -150,7 +150,7 @@ class TreeFailure(ParityTest):
     def test_a_hash_past_its_cap_is_its_own_reason_not_a_differing_tree(self):
         # A slow disk is not a damaged tool; `make clean-tools tools` would not help.
         marker = os.path.join(self.world, "pids")
-        planted = (*child(os.path.join(self.world, "blocks.py"), BLOCKS), marker)
+        planted = (*planted_child_argv(os.path.join(self.world, "blocks.py"), BLOCKS), marker)
         tool = self.tool("go")
         spawn = Spawner(self, marker=marker)
         with mock.patch.object(parity, "TREE_CHILD", planted), mock.patch.object(parity, "TREE_CAP_S", SMALL_CAP_S):
@@ -210,7 +210,7 @@ class TreeFailure(ParityTest):
         )
 
     def planted_failure(self, body: str) -> list[str]:
-        planted = child(os.path.join(self.world, "planted.py"), body)
+        planted = planted_child_argv(os.path.join(self.world, "planted.py"), body)
         with mock.patch.object(parity, "TREE_CHILD", planted):
             return self.reasons_with_spawn(Spawner(self))
 
