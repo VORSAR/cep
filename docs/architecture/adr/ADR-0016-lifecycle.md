@@ -181,8 +181,8 @@ binding's index in option order. (Today `bind` lists the program's annotated sou
    3. The launch, in one step that excludes the runtime's abort: the flushers and the recorder start, every run is
       registered and launched, and the gate opens. If the abort got there first, nothing is launched: the start's
       goroutine hands every session to a cleanup worker and returns `ErrClosed` (I4). That is the end of a
-      committed attempt in a runtime that is closing, not a rollback: the starting rows are written and recorded,
-      the ticks were opened, and no retry is offered.
+      committed attempt in a runtime that is closing, not a rollback: the starting rows are applied and their
+      records queued, though no recorder has run to write them; the ticks were opened; and no retry is offered.
 5. `Start` returns nil. The app is `live`.
 
 The sources are prepared before the starting rows are written, and emit nothing before them. The effect of
@@ -208,11 +208,12 @@ releases at once a session that arrives late.
    1. the ticks are quiet for the app from this instant (2026-11-04, item 3; 2026-11-07, 1). **This commits the
       stop.** A stop whose context ended before it leaves the app as it was. It needs no room in the intake (I14).
       Today the quiet item is queued into the same bounded intake as the events, so a held router with a full
-      intake would hold every cutoff. How the router learns of the cutoff in order is S4.1b-3's design; a candidate
-      is that the cutoff publishes its instant, and the router leaves out of the app every tick that carries that
-      instant or a later one;
+      intake would hold every cutoff. How the router learns of the cutoff in order is S4.1b-3's design. A time
+      alone cannot order it: two ticks can carry the cutoff's own instant, and a tick can be queued after the
+      cutoff with a time that was read before it. It takes one ordering point that the admission of a tick and the
+      cutoff share, or a place in the intake that is always free for the cutoff;
    2. the gate closes: the program's input is refused and counted, and `Begin` fails. No silence that the refusal
-      creates can fire an alert: a tick that still counts for the app carries an earlier time than any refusal;
+      creates can fire an alert: a tick that still counts for the app is ordered before the cutoff;
    3. every source is told: `Quiesce`, each on a worker of its own. A queue closes its own gate here.
 
    A bound that comes inside step 2 first completes it.
@@ -248,12 +249,19 @@ error that arrives later never changes it (2027-01-01, 3). When an outstanding r
 applies, with `Config.CleanupBudget`. A session is never released while its run, its `Quiesce` or an admitted unit
 could still use what it holds.
 
-**`Undeploy`.** Of an app that is live or stopping, it first runs the stop under its own bound, and waits for the
-sinks as a stop does. Asking to remove an app never cuts a delivery: an `Undeploy` that runs out of time there
-returns its error, with the app as a stop left it. Once the barrier is through, the removal is queued, and **when the
-router has taken it, the removal cannot be undone.** At that point, and before any flusher is waited for, the sinks'
-contexts end. A `Write` that waits only for its context returns; its flusher calls `Finish` once, with
-`Config.CleanupBudget`, and ends. That is a discard, and it is reported as one, apart from a flush that succeeded.
+**`Undeploy`** has two paths, as today. Which one it takes depends on whether the app's barrier is through when the
+removal is tried: the last shard's answer is that point, and it comes before any flusher has taken its marker.
+
+- **The barrier is not through** (the app is live, or a stop of it was cut off before its barrier): `Undeploy` runs
+  the stop under its own bound, and waits for the sinks as a stop does. Asking to remove an app never cuts a
+  delivery: an `Undeploy` that runs out of time here returns its error and discards nothing.
+- **The barrier is through** (for example after a `Stop` that ran out of time at a sink): the removal is queued at
+  once, without waiting again for a `Write` or a `Finish` that is under way. **When the router has taken it, the
+  removal cannot be undone.** At that point, and before any flusher is waited for, the sinks' contexts end. A `Write`
+  that waits only for its context returns; its flusher calls `Finish` once, with `Config.CleanupBudget`, and ends.
+  That is a discard, and it is reported as one, apart from a flush that succeeded. Until then another `Stop` still
+  waits for the same flush.
+
 `Close` takes every app the same way, and its abort ends the sinks' contexts without waiting for anything.
 `Undeploy` does not wait for an outstanding session: that stays the runtime's. A flusher that ended at the stop needs
 no last marker from the removal.
@@ -440,12 +448,16 @@ type ConnectorStatus struct {
 	Sink   bool           // false: the stream's source
 	Index  int            // a sink's place among the stream's bindings
 	State  ConnectorState // Scheduled, Prepared, Running, Ended, Failed, Outstanding, Released; Writing, Finished
-	Errs   []StepError    // every failure of the session, in the order they arose
+	Errs   []StepError    // the failures of the steps that run once, in the order they arose
+	// A sink's Write can fail at every output for as long as the app lives, so its failures are counted, and only the
+	// last error is kept. Nothing of an output is kept with it.
+	WriteErrors  int64
+	LastWriteErr error
 }
 
-// StepError is one failure of a session and the step it arose in.
+// StepError is the failure of a step that runs once for a session.
 type StepError struct {
-	Step string // "prepare", "run", "quiesce", "release", "write", "finish"
+	Step string // "prepare", "run", "quiesce", "release", "finish"
 	Err  error
 }
 
@@ -545,7 +557,7 @@ producers, each with its own units; a sink that dials a loopback listener in `Pr
 | Test | Sprint | It must show |
 | --- | --- | --- |
 | `TestASendPastTheGateIsDecidedBeforeTheBarrier` (and for `SendPayload`, `BatchEnd`, a table write; a shared, a copied and a newly made handle) | S4.1b-3 | M6's sequence with the `Stop` running beside the sender: the seal is seen, then the sender is let go. Nil and the row before the stop record with its output, or an error and a count |
-| `TestTheCutoffNeedsNoRoomInTheIntake` | S4.1b-3 | the router held and the intake full through the cutoff, more apps than free slots, a producer parked: a `Close` gives every app its cutoff before its bound, the parked producer is refused, a tick queued before the cutoff counts and a later one does not; and the same while an earlier `Stop` holds one app's turn |
+| `TestTheCutoffNeedsNoRoomInTheIntake` | S4.1b-3 | the router held and the intake full through the cutoff, more apps than free slots, a producer parked: a `Close` gives every app its cutoff before its bound, the parked producer is refused, a tick queued before the cutoff counts and a later one does not, also when both carry the cutoff's own time, and for a tick held between the reading of its clock and its queuing; a sibling app gets both ticks; and the same while an earlier `Stop` holds one app's turn |
 | `TestAStartsBoundAfterTheCommitStillGoesLive` | S4.1b-3 | held right after the router's commit and before its answer, the start's context ends: `Start` returns nil, and the app is live with its runs |
 | `TestARefusedInputIsNotRecorded` | S4.1b-3 | M3's sequence for rows, payloads and batch ends: nothing refused is in the recording; `AfterDrain` counts each |
 | `TestAStopAndAStartMeetAtTheCommit` (also `Undeploy`, `Close`; before and after the router's answer) | S4.1b-3 | each row of the state table: one winner, the loser's exact error, the app's state, no session without an owner, no run after a rollback was reported |
@@ -566,8 +578,9 @@ producers, each with its own units; a sink that dials a loopback listener in `Pr
 | `TestASavedIntakeFailsOnceItsRunHasEnded` | S4.1b-4 | a source ends or fails while its sibling is live: its saved `Begin` fails, its earlier unit is accounted for once, the sibling still admits |
 | `TestAnAdmittedBodyIsRevokedAtTheDeadline` | S4.1b-4 | the stop returns at its bound; the next `Emit` fails with `ErrStopped`; nothing is recorded after the stop record |
 | `TestTheLastWriteComesBeforeFinish` | S4.1b-4 | an output still queued at the barrier, a slow sink: the count of `Write`s equals the outputs; `Finish` once, after the last |
-| `TestFinishFollowsAWriteThatTheRemovalEnded` | S4.1b-4 | a `Write` that waits for its context: the stop returns its error at its bound and drops nothing; an `Undeploy` queues the removal, the router takes it, the `Write` sees its context end, `Finish` follows once, and the app is removed. A `Write` that ignores its context is `Outstanding`, and `Finish` is not called |
+| `TestFinishFollowsAWriteThatTheRemovalEnded` | S4.1b-4 | a `Write` that waits for its context: the stop returns its error at its bound and drops nothing; an `Undeploy` queues the removal, the router takes it, the `Write` sees its context end, `Finish` follows once, and the app is removed. An `Undeploy` of an app whose stop was cut off before its barrier waits for the held output and cuts nothing. A `Write` that ignores its context is `Outstanding`, and `Finish` is not called |
 | `TestAFlushHeldAcrossAStopsBoundDeliversOnce` | S4.1b-4 | a sink that buffers: `Finish` is held across the first `Stop`'s bound, goes on at a second `Stop`, and the output is acknowledged once; a flush that fails for good shows in every later call |
+| `TestManyFailedWritesKeepBoundedState` | S4.1b-4 | ten thousand failing `Write`s and then a `Finish` that fails: the count is exact, one last error is kept, the cause of `Finish` is kept with its step, and a status read earlier does not change |
 | `TestAPushAfterARevokedBacklogIsCounted` | S4.1b-4 | the queue's `Quiesce` held, the bound revokes the backlog, the pump held before it enters, then a `Push` into the empty buffer: the entry is in `Dropped`, and no push succeeds after the release |
 | `TestAHealthySessionIsReleasedBesideAHungOne` | S4.1b-4 | two sources, one whose run never returns: after the first `Stop`'s bound the other's listener is released; and the same for a healthy app beside a hung one at `Close`'s deadline |
 | `TestAHungRunIsNamedAndStaysTracked` | S4.1b-4 | three stops: one that fails at its bound, one that succeeds with `SourcesRunning`, one that gets the same report; `Connectors()` shows `Outstanding`, then `Released` after the late return |
