@@ -85,8 +85,8 @@ Binding on every implementation. The signatures of section 7 may change; these m
 
 | # | Invariant | Instrument |
 | --- | --- | --- |
-| I1 | At a start, every sink is prepared before any source, and every source before the app is live. At a stop, every source has ended before the drain barrier, and every sink is finished after its last output. | `TestTheStartAndStopCallsComeInTheFixedOrder` |
-| I2 | Everything that can fail in a start happens before the commit. A failed start leaves no starting row, no tick, no output, no recording activity and no running source. A source bound by `cepio.Scheduled` is the named exception: it can fail after the commit, and says so in its state. | `TestStartFailsWhenASecondListenerIsTaken` |
+| I1 | At a start, every sink is prepared before any source, and every source before the app is live. At a stop, before the drain barrier every source has ended, or is cut off from the intake with every call it had entered decided; and every sink is finished after its last output. | `TestTheStartAndStopCallsComeInTheFixedOrder` |
+| I2 | Everything that can fail in a start happens before the commit. A failed start leaves no starting row, no tick, no output, no recording activity and no running source. A source bound by `cepio.Scheduled` is the named exception: it can fail after the commit, and says so in its state. A start that the runtime's abort ends after its commit is no failed start in this sense: its effects stay, and the runtime is closing. | `TestStartFailsWhenASecondListenerIsTaken` |
 | I3 | Every session a start prepared has exactly one owner at every moment, and is released exactly once. | a ledger in every fixture; `TestEverySessionIsReleasedOnce` |
 | I4 | A committed session's run is launched, or the session is released: always. A stop that comes at the same moment sees no run of the attempt, or all of them. | `TestAStopAndAStartMeetAtTheCommit` |
 | I5 | A stop has one cutoff per app. From it on, no new work is admitted: not from the program, not through `Begin`. A queue's own gate closes when the cutoff tells the queue, and what it had accepted until then is admitted work. | `TestEveryUnitIsAdmittedOrRefusedAcrossTheCutoff` |
@@ -94,10 +94,11 @@ Binding on every implementation. The signatures of section 7 may change; these m
 | I7 | Before the drain barrier is queued, every admitted unit is complete or revoked, and every call that passed the gate has been decided. No caller is told nil for something behind the barrier. | `TestASendPastTheGateIsDecidedBeforeTheBarrier` |
 | I8 | An input refused at the gate is counted, and never queued or recorded. | `TestARefusedInputIsNotRecorded` |
 | I9 | No connector code runs under a lock of the runtime, or on the router's or a shard's goroutine. | `TestNoConnectorFunctionRunsUnderALifecycleLock`; an `archcheck` rule |
-| I10 | Every wait of a lifecycle call is bounded: by the caller's context, and for a caller without a deadline by `Config.Grace`. That covers the wait for the turn. Past the bound, what has not returned is named, stays tracked, and is never reported as released. Two waits go past a caller's context, each with its own end: a start that failed waits for its rollback for at most `Config.CleanupBudget` more; and a removal that is queued waits for the router's answer or the runtime's abort, as today. | `TestEveryConnectorCallThatIgnoresItsContextIsAnsweredAtTheDeadline` |
+| I10 | Every wait of a lifecycle call is bounded: by the caller's context, and for a caller without a deadline by `Config.Grace`. That covers the wait for the turn. Past the bound, what has not returned is named, stays tracked, and is never reported as released. Two waits go past a caller's context, each with its own end: a start that failed waits for its rollback for at most `Config.CleanupBudget` more; and a removal that is queued waits for the router's answer or the runtime's abort, as today. When `Config.Grace` ends a wait whose caller's context has not ended, the call returns an error that wraps `context.DeadlineExceeded` and names the engine's limit. | `TestEveryConnectorCallThatIgnoresItsContextIsAnsweredAtTheDeadline` |
 | I11 | The engine never finds a lifecycle operation by asserting a type or by reflection. A binding is an explicit value, and a type offers a plan or a plain interface, never both. | an `archcheck` rule; a decoy test |
 | I12 | A complete recording replays the same outputs: the header first, each input at its place in intake order, the stop record with the barrier. A recording that was cut stays visibly incomplete. The counter of refused inputs is not part of what replays. | `TestARecordingAcrossAStopWithAdmittedWorkReplaysTheSame` |
 | I13 | The lifecycle operations of one app run one at a time. | `TestAStopAndAStartMeetAtTheCommit` |
+| I14 | The cutoff waits for no room in the intake and for no turn: it takes effect for every app it is given, also while the intake is full and the router held, and it keeps its order against the ticks. | `TestTheCutoffNeedsNoRoomInTheIntake` |
 
 ### 3. States
 
@@ -143,15 +144,15 @@ place of `prepared`. A sink's session is `prepared` → `writing` → `finished`
 | --- | --- |
 | **`New`** 1. build | configuration, queues, clocks and the stop signals exist; nothing is admitted |
 | 2. core | the router, then each shard in ascending id, has acknowledged that its loop runs |
-| 3. ticker | if `Config.TickEvery > 0`: its loop has acknowledged, and only then is its first timer armed |
+| 3. ticker | if `Config.TickEvery > 0`: its loop has acknowledged, with its first timer armed |
 | 4. admission | `New` returns: `Deploy` is possible only from here |
 | **`Close`** 1. admission | no new `Deploy` or `Start` begins; every attempt under way is cancelled; the calls inside are waited for |
-| 2. cutoff | every live app gets its cutoff (section 6, step 2), in reverse deploy order. The cutoff waits for nothing, so one app's hung source does not take the time of another app's handover |
+| 2. cutoff | every live app gets its cutoff (section 6, step 2), in reverse deploy order. The cutoff waits for nothing (I14), also not for the turn of an app that another call is stopping, so one app's hung source does not take the time of another app's handover |
 | 3. apps | every app in reverse deploy order: the rest of its stop, then its removal, each waited for |
 | 4. ticker | the ticker is told on a signal of its own and joined while the router still answers. From here no tick is in flight and none can come |
 | 5. core | one signal to the router and the shards, all joined. They exchange work in both directions, so no order among them is claimed |
 | 6. closed | published when every tracked goroutine has returned |
-| **At `Close`'s deadline** | one abort signal to everything. The abort only signals. A start it finds between its commit and its launch is rolled back by that start's own goroutine, which returns `ErrClosed`. Every session is released by the rule of section 6. A sink's `Finish` is called by its flusher once its `Write` has returned, or by the rollback's worker where no flusher exists. `Close` returns its context's error joined with one error per binding that has not returned; they stay tracked |
+| **At `Close`'s deadline** | one abort signal to everything. The abort only signals. A start it finds between its commit and its launch is ended by that start's own goroutine, which releases its sessions and returns `ErrClosed`. Every session is released by the rule of section 6. A sink's `Finish` is called by its flusher once its `Write` has returned, or by the rollback's worker where no flusher exists. `Close` returns its context's error joined with one error per binding that has not returned; they stay tracked |
 
 ### 5. An app starts
 
@@ -174,10 +175,14 @@ binding's index in option order. (Today `bind` lists the program's annotated sou
       and records the tables' starting rows, and opens the app's ticks, as today. An attempt that its bound or a
       cancel withdrew first (pending to withdrawn) is an item that does nothing. **The router's compare-and-swap is
       the commit.** Before it, the way back is the rollback; after it, the way down is the stop. So a stop can beat
-      an activation that is queued, and a held-up router holds no start past its bound.
+      an activation that is queued, and a held-up router holds no start past its bound. From the commit on, the
+      start's goroutine finishes the launch whatever its caller's context does, and `Start` returns nil: a bound
+      that ends after the commit does not turn a live app into an error.
    3. The launch, in one step that excludes the runtime's abort: the flushers and the recorder start, every run is
       registered and launched, and the gate opens. If the abort got there first, nothing is launched: the start's
-      goroutine hands every session to the rollback's worker and returns `ErrClosed` (I4).
+      goroutine hands every session to a cleanup worker and returns `ErrClosed` (I4). That is the end of a
+      committed attempt in a runtime that is closing, not a rollback: the starting rows are written and recorded,
+      the ticks were opened, and no retry is offered.
 5. `Start` returns nil. The app is `live`.
 
 The sources are prepared before the starting rows are written, and emit nothing before them. The effect of
@@ -200,25 +205,31 @@ releases at once a session that arrives late.
 1. **Reserve.** A later `Stop` joins the one under way and is answered by its own deadline (as built by job P6b). A
    caller that leaves does not cancel the stop it joined.
 2. **Cutoff,** three acts one after the other, none of which waits:
-   1. the quiet item is queued: the ticks stop for the app (2026-11-04, item 3; 2026-11-07, 1). **This commits the
-      stop.** A stop whose context ended before it leaves the app as it was;
+   1. the ticks are quiet for the app from this instant (2026-11-04, item 3; 2026-11-07, 1). **This commits the
+      stop.** A stop whose context ended before it leaves the app as it was. It needs no room in the intake (I14).
+      Today the quiet item is queued into the same bounded intake as the events, so a held router with a full
+      intake would hold every cutoff. How the router learns of the cutoff in order is S4.1b-3's design; a candidate
+      is that the cutoff publishes its instant, and the router leaves out of the app every tick that carries that
+      instant or a later one;
    2. the gate closes: the program's input is refused and counted, and `Begin` fails. No silence that the refusal
-      creates can fire an alert: a tick that still reaches the app was queued before the quiet item, and carries an
-      earlier time than any refusal;
+      creates can fire an alert: a tick that still counts for the app carries an earlier time than any refusal;
    3. every source is told: `Quiesce`, each on a worker of its own. A queue closes its own gate here.
 
    A bound that comes inside step 2 first completes it.
 3. **Handover.** Units admitted before the cutoff finish: their rows and batch ends go to the engine. The runtime
    waits until every unit is complete, and every `Quiesce` and every run has returned.
 4. **Settle.** The runtime seals every handle of the program's input and every unit, and waits until each call that
-   had entered is decided (I7). A call that waits for room in the intake is woken by the seal. Then it waits for the
-   releases, until its bound.
+   had entered is decided (I7). A call that waits for room in the intake is woken by the seal. The releases are not
+   waited for here.
 5. **Barrier,** as today: the drain item; the clocks one past the newest event; each shard's answer; a marker
    through each sink queue; the recording's stop record, which is queued with the barrier and says only that the
    replay's input ended.
-6. **Finish the sinks.** Each flusher calls `Finish` once, after its last `Write` has returned, and ends. The
-   recorder's goroutine ends when the stop record is written. The app is `stopped`: it holds no connection and no
-   goroutine of a connector, unless `Connectors()` names one as `outstanding`.
+6. **Finish the sinks.** Each flusher calls `Finish` once, after its last `Write` has returned, and ends. `Finish`
+   runs under the session's own context, as `Write` does, and not under a caller's: a `Stop` that runs out of time
+   while a sink flushes returns its error, the flush goes on, and a later `Stop` waits for the same one. A flush that
+   fails for good is kept with its step and shown to every later call. The recorder's goroutine ends when the stop
+   record is written. The stop then joins the sources' releases, until its bound. The app is `stopped`: it holds no
+   connection and no goroutine of a connector, unless `Connectors()` names one as `outstanding`.
 
 **The release is the session's own rule,** not a step of one caller's stop. A worker the runtime tracks releases a
 source's session, once, as soon as the cutoff or the abort has come and its run, its `Quiesce` and its units are over
@@ -237,9 +248,15 @@ error that arrives later never changes it (2027-01-01, 3). When an outstanding r
 applies, with `Config.CleanupBudget`. A session is never released while its run, its `Quiesce` or an admitted unit
 could still use what it holds.
 
-`Undeploy` runs the stop if it has not run, then frees the engine's state. It ends the sinks' contexts, as today: a
-flusher whose `Write` then returns calls `Finish` with `Config.CleanupBudget` and ends. It does not wait for an
-outstanding session: that stays the runtime's. A flusher that ended at the stop needs no last marker from the removal.
+**`Undeploy`.** Of an app that is live or stopping, it first runs the stop under its own bound, and waits for the
+sinks as a stop does. Asking to remove an app never cuts a delivery: an `Undeploy` that runs out of time there
+returns its error, with the app as a stop left it. Once the barrier is through, the removal is queued, and **when the
+router has taken it, the removal cannot be undone.** At that point, and before any flusher is waited for, the sinks'
+contexts end. A `Write` that waits only for its context returns; its flusher calls `Finish` once, with
+`Config.CleanupBudget`, and ends. That is a discard, and it is reported as one, apart from a flush that succeeded.
+`Close` takes every app the same way, and its abort ends the sinks' contexts without waiting for anything.
+`Undeploy` does not wait for an outstanding session: that stays the runtime's. A flusher that ended at the stop needs
+no last marker from the removal.
 
 ### 7. The connector contract
 
@@ -352,7 +369,7 @@ path that waits.
 | `Quiesce` | a worker per source | the stop's bound | once per launched session |
 | `Release` | a worker per source, by the rule of section 6; in a rollback, the rollback's worker | the stop's bound; in a rollback or after a bound, `Config.CleanupBudget` | once per prepared session |
 | `Write` | the binding's flusher | the sink's, which ends at the removal and at `Close`, as today | per output |
-| `Finish` | the flusher; in a rollback, the rollback's worker | the stop's bound; after the sink's context has ended, and in a rollback, `Config.CleanupBudget` | once |
+| `Finish` | the flusher; in a rollback, the rollback's worker | the session's own, as `Write`'s: no waiting `Stop` ends it. After the sink's context has ended, and in a rollback, `Config.CleanupBudget` | once |
 
 **Errors, panics, calls that do not return.**
 
@@ -392,9 +409,13 @@ A transport must say which of these its answer to its own client certifies:
 - `Push` and `EndBatch` are accepted until the source's gate closes: at its `Quiesce`, at the program's `Close`, or
   when the pump ends. Closing the gate first wakes a push that waits, then waits for the pushes under way, as
   `refusePushes` does today; both send paths of `push` are inside it. `Push` itself does not change.
-- `Close` on an idle source closes the gate and returns. On a reserved or running one it returns only when every
-  accepted entry is handed over or counted in `Dropped`: when the pump has ended, or when a rollback has released
-  the source.
+- `Close` on an idle source closes the gate and returns. On a reserved or running one it returns only when the
+  pump has ended, with every accepted entry handed over or counted in `Dropped`, or when a rollback has released the
+  source, with its entries kept in the buffer for the next attempt.
+- At a bound the backlog unit is revoked. An entry accepted after that cannot be handed over: the pump counts it in
+  `Dropped` when it runs, and the session's `Release` after a stop closes the gate for good and counts what is
+  left. So every accepted entry ends in one of three ways: handed over, counted in `Dropped`, or, after a rollback,
+  kept for the next attempt. No push succeeds once a session is released after a stop.
 - So `Start, Push, Close, Stop` and `Start, Push, Stop` deliver each row once, and so does `Push, Close, Start, Stop`
   on a buffered source. (An unbuffered `Push` before the start waits for a pump, so that order needs a buffer.)
   `Dropped` counts only what a bound or a failure of the pump cut off. A row that is handed over can still be
@@ -419,8 +440,13 @@ type ConnectorStatus struct {
 	Sink   bool           // false: the stream's source
 	Index  int            // a sink's place among the stream's bindings
 	State  ConnectorState // Scheduled, Prepared, Running, Ended, Failed, Outstanding, Released; Writing, Finished
-	Step   string         // where Err arose: "prepare", "run", "quiesce", "release", "write", "finish"
-	Err    error
+	Errs   []StepError    // every failure of the session, in the order they arose
+}
+
+// StepError is one failure of a session and the step it arose in.
+type StepError struct {
+	Step string // "prepare", "run", "quiesce", "release", "write", "finish"
+	Err  error
 }
 
 func (a *AppHandle) Connectors() []ConnectorStatus
@@ -470,8 +496,11 @@ A spike on `d3692cb92`, nine alternating rounds, an identical binary as control,
 | 4 CPUs | −0.5 % | −0.5 % | −0.3 % | −0.2 % |
 | 14 CPUs | −0.7 % | +0.4 % | +2.7 % | +1.2 % |
 
-The run at 14 CPUs spread by 44 % from round to round, so its figures say little. The design takes the count on the
-caller's own handle (a `StreamInput`, a unit): nothing is shared between producers. The build measures again.
+The run at 14 CPUs spread by 44 % from round to round, so its figures say little. A unit counts on itself: nothing
+is shared between producers. For the program's input the place of the count is chosen by measurement in S4.1b-3's
+design note: a `StreamInput` is safe for many goroutines, can be copied, and `AppHandle.Input` makes a new one at
+each call, so a count on the handle must register with the cutoff and keep bounded memory; a count on the app, or on
+a few shared slots, needs neither. The build measures again.
 
 ## Consequences
 
@@ -515,7 +544,9 @@ producers, each with its own units; a sink that dials a loopback listener in `Pr
 
 | Test | Sprint | It must show |
 | --- | --- | --- |
-| `TestASendPastTheGateIsDecidedBeforeTheBarrier` (and for `SendPayload`, `BatchEnd`) | S4.1b-3 | M6's sequence: nil and the row before the stop record with its output, or an error and a count |
+| `TestASendPastTheGateIsDecidedBeforeTheBarrier` (and for `SendPayload`, `BatchEnd`, a table write; a shared, a copied and a newly made handle) | S4.1b-3 | M6's sequence with the `Stop` running beside the sender: the seal is seen, then the sender is let go. Nil and the row before the stop record with its output, or an error and a count |
+| `TestTheCutoffNeedsNoRoomInTheIntake` | S4.1b-3 | the router held and the intake full through the cutoff, more apps than free slots, a producer parked: a `Close` gives every app its cutoff before its bound, the parked producer is refused, a tick queued before the cutoff counts and a later one does not; and the same while an earlier `Stop` holds one app's turn |
+| `TestAStartsBoundAfterTheCommitStillGoesLive` | S4.1b-3 | held right after the router's commit and before its answer, the start's context ends: `Start` returns nil, and the app is live with its runs |
 | `TestARefusedInputIsNotRecorded` | S4.1b-3 | M3's sequence for rows, payloads and batch ends: nothing refused is in the recording; `AfterDrain` counts each |
 | `TestAStopAndAStartMeetAtTheCommit` (also `Undeploy`, `Close`; before and after the router's answer) | S4.1b-3 | each row of the state table: one winner, the loser's exact error, the app's state, no session without an owner, no run after a rollback was reported |
 | `TestAStopBeatsAnActivationThatIsQueued` | S4.1b-3 | the router is held; a `Stop` cancels; the withdrawn item writes no starting row and records nothing; the app is `stopped`; the start returns its `*StartError` |
@@ -535,7 +566,9 @@ producers, each with its own units; a sink that dials a loopback listener in `Pr
 | `TestASavedIntakeFailsOnceItsRunHasEnded` | S4.1b-4 | a source ends or fails while its sibling is live: its saved `Begin` fails, its earlier unit is accounted for once, the sibling still admits |
 | `TestAnAdmittedBodyIsRevokedAtTheDeadline` | S4.1b-4 | the stop returns at its bound; the next `Emit` fails with `ErrStopped`; nothing is recorded after the stop record |
 | `TestTheLastWriteComesBeforeFinish` | S4.1b-4 | an output still queued at the barrier, a slow sink: the count of `Write`s equals the outputs; `Finish` once, after the last |
-| `TestFinishFollowsAWriteThatTheRemovalEnded` | S4.1b-4 | a `Write` that waits for its context: the stop returns its error at its bound and drops nothing; `Undeploy` ends the context, and `Finish` follows once. A `Write` that ignores its context is `Outstanding`, and `Finish` is not called |
+| `TestFinishFollowsAWriteThatTheRemovalEnded` | S4.1b-4 | a `Write` that waits for its context: the stop returns its error at its bound and drops nothing; an `Undeploy` queues the removal, the router takes it, the `Write` sees its context end, `Finish` follows once, and the app is removed. A `Write` that ignores its context is `Outstanding`, and `Finish` is not called |
+| `TestAFlushHeldAcrossAStopsBoundDeliversOnce` | S4.1b-4 | a sink that buffers: `Finish` is held across the first `Stop`'s bound, goes on at a second `Stop`, and the output is acknowledged once; a flush that fails for good shows in every later call |
+| `TestAPushAfterARevokedBacklogIsCounted` | S4.1b-4 | the queue's `Quiesce` held, the bound revokes the backlog, the pump held before it enters, then a `Push` into the empty buffer: the entry is in `Dropped`, and no push succeeds after the release |
 | `TestAHealthySessionIsReleasedBesideAHungOne` | S4.1b-4 | two sources, one whose run never returns: after the first `Stop`'s bound the other's listener is released; and the same for a healthy app beside a hung one at `Close`'s deadline |
 | `TestAHungRunIsNamedAndStaysTracked` | S4.1b-4 | three stops: one that fails at its bound, one that succeeds with `SourcesRunning`, one that gets the same report; `Connectors()` shows `Outstanding`, then `Released` after the late return |
 | `TestASourceThatFailsWhileLiveShowsInItsState` | S4.1b-4 | a listener that fails and one that ends: `Failed` with its cause and `Ended`, before any `Stop`, also while the router is held up |
@@ -566,7 +599,8 @@ All of 2027-01-02, in [the decisions record](../../sprints/decisions.md#owner-de
 - 5: a `Stop` that runs out of time drops no output; a sink's context ends only at `Undeploy` and `Close`.
 - 6: two sprints right after S4.1b-2 and before S4.1c, S4.1b-3 and S4.1b-4. Findings F36, F19, F20 and F39 move
   into them, and F36 may be fixed a few days after 2027-01-30.
-- 7: `Config.Grace`, 30 s, and `Config.CleanupBudget`, 10 s.
+- 7: `Config.Grace`, 30 s, and `Config.CleanupBudget`, 10 s. How a configuration says "no limit" apart from "not
+  set" is settled in S4.1b-3's design note.
 - 8: a source's panic in a new function ends the process; a sink's in `Prepare` fails the start; a sink's in
   `Finish` is counted.
 - 9: this ADR; its public names are settled with S4.1b-4's design.
