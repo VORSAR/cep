@@ -1,0 +1,20 @@
+[
+ {
+  "id": "rule-escape-pair",
+  "note": "after an emoji's two codes only the first is skipped, so its low half is read again by itself and the rule is refused",
+  "file": "internal/parser/literal.go",
+  "find": "\t\t\treturn 10\n",
+  "replace": "\t\t\treturn 4\n",
+  "test": "TestTwoHalvesAreTheOneCharacterAnEventReads",
+  "pkg": "internal/parser"
+ },
+ {
+  "id": "rule-escape-half",
+  "note": "a low half without its high half is taken for a character of its own, so the rule is accepted with U+FFFD in its place and never matches",
+  "file": "internal/parser/literal.go",
+  "find": "if !utf16.IsSurrogate(code) {",
+  "replace": "if !utf16.IsSurrogate(code) || code >= 0xDC00 {",
+  "test": "TestHalfACharacterIsRefusedWhereItStands",
+  "pkg": "internal/parser"
+ }
+]

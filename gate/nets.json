@@ -3250,6 +3250,30 @@
       "timeout": "120s",
       "expect": "caught",
       "guards": "the --cpu value does not reach gorun.parse_bench, so at 4 CPUs every benchmark keeps the -4 that go test adds to its name"
+    },
+    {
+      "id": "rule-escape-pair",
+      "from": "docs/sprints/s4-1b-3-plants/rule-escapes.json#0",
+      "file": "internal/parser/literal.go",
+      "find": "\t\t\treturn 10\n",
+      "replace": "\t\t\treturn 4\n",
+      "test": "TestTwoHalvesAreTheOneCharacterAnEventReads",
+      "pkg": "internal/parser",
+      "timeout": "120s",
+      "expect": "caught",
+      "guards": "after an emoji's two codes only the first is skipped, so its low half is read again by itself and the rule is refused"
+    },
+    {
+      "id": "rule-escape-half",
+      "from": "docs/sprints/s4-1b-3-plants/rule-escapes.json#1",
+      "file": "internal/parser/literal.go",
+      "find": "if !utf16.IsSurrogate(code) {",
+      "replace": "if !utf16.IsSurrogate(code) || code >= 0xDC00 {",
+      "test": "TestHalfACharacterIsRefusedWhereItStands",
+      "pkg": "internal/parser",
+      "timeout": "120s",
+      "expect": "caught",
+      "guards": "a low half without its high half is taken for a character of its own, so the rule is accepted with U+FFFD in its place and never matches"
     }
   ],
   "retired": [
