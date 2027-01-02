@@ -122,6 +122,21 @@ class Verdict(unittest.TestCase):
         alloc_argv = ["-test.run=^$", "-test.bench=.", "-test.cpu=1", "-test.benchtime=1000x", "-test.benchmem"]
         self.assertEqual({tuple(a) for _, kind, a in log if kind == "time"}, {tuple(time_argv)})
         self.assertEqual({tuple(a) for _, kind, a in log if kind == "alloc"}, {tuple(alloc_argv)})
+        self.assertIn("cpu: 1", out.splitlines())
+
+    def test_the_comparison_runs_at_the_cpus_it_is_given(self):
+        # go test ends every name with -4 at 4 CPUs; a name that ends so by itself keeps its own -4
+        names = ("BenchmarkA", "BenchmarkA/shards-4")
+        time = {"out": support.output({f"{name}-4": (1000,) for name in names})}
+        alloc = {"out": support.output({f"{name}-4": (500, 64, 2) for name in names})}
+        before, after = self.pair([time], [time], [alloc], [alloc])
+        code, out = self.compare(before, after, "--cpu", "4", "--pairs", "2")
+        self.assertEqual(code, 0, out)
+        log = support.read_log(self.log)
+        cpu_flags = {(kind, flag) for _, kind, argv in log for flag in argv if flag.startswith("-test.cpu=")}
+        self.assertEqual(cpu_flags, {("time", "-test.cpu=4"), ("alloc", "-test.cpu=4")})
+        self.assertEqual([line.split(": median ")[0] for line in out.splitlines()[:2]], list(names), out)
+        self.assertIn("cpu: 4", out.splitlines())
 
     def test_a_benchmark_reported_twice_is_named_alone(self):
         twice = {
@@ -183,7 +198,13 @@ class Verdict(unittest.TestCase):
 
     def test_bad_arguments_are_exit_2(self):
         before, after = self.pair([run_out(1000)], [run_out(1000)])
-        for extra in (["--pairs", "21"], ["--alloc-iters", "1000x"], ["--pairs", "0"]):
+        for extra in (
+            ["--pairs", "21"],
+            ["--alloc-iters", "1000x"],
+            ["--pairs", "0"],
+            ["--cpu", "0"],
+            ["--cpu", "1,4"],
+        ):
             with self.subTest(extra=extra):
                 code, out = self.compare(before, after, *extra)
                 self.assertEqual(code, 2, out)
@@ -198,7 +219,10 @@ MODULE = "module example.com/b\n\ngo 1.27\n"
 BENCH = """\
 package b
 
-import "testing"
+import (
+\t"sync"
+\t"testing"
+)
 
 var sink []int
 
@@ -207,26 +231,62 @@ func BenchmarkGrow(b *testing.B) {
 \t\tsink = make([]int, 8)
 \t}
 }
+
+// BenchmarkShared has one sender on each CPU, all behind one lock.
+func BenchmarkShared(b *testing.B) {
+\tvar mu sync.Mutex
+\tb.RunParallel(func(pb *testing.PB) {
+\t\tfor pb.Next() {
+\t\t\tvalue := make([]int, 8)
+\t\t\tmu.Lock()
+\t\t\tsink = value
+\t\t\tmu.Unlock()
+\t\t}
+\t})
+}
+
+// BenchmarkParks has a sender that waits, at every value, until the receiver has taken it.
+func BenchmarkParks(b *testing.B) {
+\tvalues, taken := make(chan []int), make(chan struct{})
+\tgo func() {
+\t\tfor sink = range values {
+\t\t\ttaken <- struct{}{}
+\t\t}
+\t}()
+\tfor i := 0; i < b.N; i++ {
+\t\tvalues <- make([]int, 8)
+\t\t<-taken
+\t}
+\tclose(values)
+}
 """
 
 
 class RealGo(unittest.TestCase):
-    def test_a_real_test_binary_against_itself(self):
+    def setUp(self) -> None:
         faulthandler.dump_traceback_later(300, exit=True)
         self.addCleanup(faulthandler.cancel_dump_traceback_later)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        env = {**gate_env.clean_env(os.environ, []), "GOPROXY": "off"}
-        go = shutil.which("go", path=env["PATH"])
+        self.dir = tmp.name
+        self.env = {**gate_env.clean_env(os.environ, []), "GOPROXY": "off"}
+        go = shutil.which("go", path=self.env["PATH"])
         self.assertIsNotNone(go, "the pinned go is on PATH")
         for name, text in (("go.mod", MODULE), ("b_test.go", BENCH)):
-            with open(os.path.join(tmp.name, name), "w", encoding="utf-8") as f:
+            with open(os.path.join(self.dir, name), "w", encoding="utf-8") as f:
                 f.write(text)
-        binary = os.path.join(tmp.name, "b.test")
-        subprocess.run([go, "test", "-c", "-o", binary], cwd=tmp.name, env=env, check=True, capture_output=True)
-        argv = ["--before", binary, "--after", binary, "--bench", "Grow", "--dir", tmp.name, "--pairs", "2"]
-        argv += ["--benchtime", "100x", "--alloc-iters", "1000", "--before-label", "c^", "--after-label", "c"]
-        code, out = support.compare(argv, tmp.name, env)
+        self.binary = os.path.join(self.dir, "b.test")
+        argv = [go, "test", "-c", "-o", self.binary]
+        subprocess.run(argv, cwd=self.dir, env=self.env, check=True, capture_output=True)
+
+    def compare(self, bench: str, *extra: str) -> tuple[int, str]:
+        """The binary against itself: 2 pairs of 100 iterations, 1000 iterations for the allocations."""
+        argv = ["--before", self.binary, "--after", self.binary, "--bench", bench, "--dir", self.dir, "--pairs", "2"]
+        argv += ["--benchtime", "100x", "--alloc-iters", "1000", *extra]
+        return support.compare(argv, self.dir, self.env)
+
+    def test_a_real_test_binary_against_itself(self):
+        code, out = self.compare("Grow", "--before-label", "c^", "--after-label", "c")
         self.assertEqual(code, 0, out)
         lines = out.splitlines()
         self.assertEqual(lines[-1], "verdict: no cost")
@@ -242,6 +302,15 @@ class RealGo(unittest.TestCase):
         m = re.search(r", p ([0-9.e+-]+), ", lines[0])
         self.assertIsNotNone(m, out)
         self.assertGreaterEqual(float(m[1]), 0.3333)  # at pairs 2 the smallest two-sided p is 2/6 = 1/3
+
+    def test_a_parallel_benchmark_compares_with_itself_at_four_cpus(self):
+        code, out = self.compare("^Benchmark(Parks|Shared)$", "--cpu", "4")
+        self.assertEqual(code, 0, out)
+        lines = out.splitlines()
+        self.assertEqual(lines[-1], "verdict: no cost")
+        for line, name in zip(lines[:2], ("BenchmarkParks", "BenchmarkShared"), strict=True):
+            self.assertTrue(line.startswith(f"{name}: "), out)  # as the source has it, without the -4 of the run
+            self.assertIn("allocs/op 1/1", line)  # the value; what starts the senders is far below 1 per op
 
 
 if __name__ == "__main__":
