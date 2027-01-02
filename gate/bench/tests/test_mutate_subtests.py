@@ -1,13 +1,13 @@
 """mutate.py --subtest: one subtest of a Go test as the target, run and judged by its own result line.
 
-The fixture Go module and Base, the repository each test owns, are support.py's.
+The fixture Go module and MutateToolTest, the repository each test owns, are support.py's.
 """
 
 import re
 import subprocess
 import unittest
 
-from gate.bench.tests.support import CAUGHT, Base
+from gate.bench.tests.support import CAUGHT, MutateToolTest
 
 
 def ran(out: str) -> list[str]:
@@ -15,7 +15,7 @@ def ran(out: str) -> list[str]:
     return [line for line in out.splitlines() if line.startswith("ran: ")]
 
 
-class Subtests(Base):
+class Subtests(MutateToolTest):
     """--subtest: the level path rewritten as go test names it, QuoteMeta'd and anchored per level, a probe counting
     the runs first, and the subtest's own FAIL, PASS or SKIP line judged."""
 

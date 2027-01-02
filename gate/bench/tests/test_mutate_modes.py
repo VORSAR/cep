@@ -1,7 +1,7 @@
 """mutate.py's other ways to run: --py (a unittest id under the pytests row's shim), a batch file whose entries carry
 expectations, --repeat, and the entry points another tool calls (head_commit, run_args, run_one).
 
-The fixture Go module and Base, the repository each Go test owns, are support.py's.
+The fixture Go module and MutateToolTest, the repository each Go test owns, are support.py's.
 """
 
 import contextlib
@@ -16,7 +16,7 @@ import unittest
 
 from gate.bench import mutate
 from gate.bench.tests import support
-from gate.bench.tests.support import CALC, CAUGHT, FIND, PY_CALC, PY_FIND, PY_TESTS, Base
+from gate.bench.tests.support import CALC, CAUGHT, FIND, PY_CALC, PY_FIND, PY_TESTS, MutateToolTest
 
 PY_TWO = """\
 import sys
@@ -221,7 +221,7 @@ class PyMode(unittest.TestCase):
         self.assertEqual(out.splitlines()[-1], "counts: red 1, green 1, timeout 0, invalid 0", out)
 
 
-class Expect(Base):
+class Expect(MutateToolTest):
     """--expect: each entry at its old and its new revision, in one worktree per revision reset between entries."""
 
     def setUp(self) -> None:
@@ -320,7 +320,7 @@ class Expect(Base):
                 self.assertIn(fragment, out.splitlines()[-1])
 
 
-class Repeat(Base):
+class Repeat(MutateToolTest):
     def test_a_deterministic_catch_is_caught_3_of_3_and_the_hogs_are_gone(self):
         code, out = self.single("TestAdd", CAUGHT, "--repeat", "3", "--load")
         self.assertEqual(code, 0, out)

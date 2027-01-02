@@ -157,7 +157,7 @@ class LoadToolTest(unittest.TestCase):
         return [line.strip() for line in ps.stdout.splitlines() if fake in line]
 
 
-class Fake(LoadToolTest):
+class FakeGoRuns(LoadToolTest):
     def test_a_passing_run_stops_the_hogs(self):
         code, out = self.load(["--hogs", "2", "--", "-count=2", "./..."], self.fake(event("pass", "TestOK") * 2))
         self.assertEqual(code, 0, out)
@@ -287,7 +287,7 @@ class Fake(LoadToolTest):
             proc.kill()
 
 
-class Real(LoadToolTest):
+class RealGoRuns(LoadToolTest):
     def setUp(self) -> None:
         super().setUp()
         self.module = os.path.join(self.tmp, "mod")

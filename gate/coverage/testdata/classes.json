@@ -45,10 +45,10 @@
 {"Action":"run","Package":"ex.com/m/internal/eightnine","Test":"TestF"}
 {"Action":"pass","Package":"ex.com/m/internal/eightnine","Test":"TestF","Elapsed":0}
 {"Action":"pass","Package":"ex.com/m/internal/eightnine","Elapsed":0.1}
-{"Action":"start","Package":"ex.com/m/internal/c29"}
-{"Action":"run","Package":"ex.com/m/internal/c29","Test":"TestF"}
-{"Action":"pass","Package":"ex.com/m/internal/c29","Test":"TestF","Elapsed":0}
-{"Action":"pass","Package":"ex.com/m/internal/c29","Elapsed":0.1}
+{"Action":"start","Package":"ex.com/m/internal/truncated"}
+{"Action":"run","Package":"ex.com/m/internal/truncated","Test":"TestF"}
+{"Action":"pass","Package":"ex.com/m/internal/truncated","Test":"TestF","Elapsed":0}
+{"Action":"pass","Package":"ex.com/m/internal/truncated","Elapsed":0.1}
 {"Action":"start","Package":"ex.com/m/internal/gen"}
 {"Action":"run","Package":"ex.com/m/internal/gen","Test":"TestF"}
 {"Action":"pass","Package":"ex.com/m/internal/gen","Test":"TestF","Elapsed":0}

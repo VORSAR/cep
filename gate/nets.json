@@ -3047,7 +3047,7 @@
       "file": "gate/bench/load.py",
       "find": "\n    def exit(self, status: int = 0, message: str | None = None) -> NoReturn:\n        \"\"\"Reached only from --help, after the usage is printed (error is overridden above).\"\"\"\n        raise Helped\n",
       "replace": "",
-      "py": "gate.bench.tests.test_load.Fake.test_help_prints_the_usage_and_exits_0_before_any_go_command",
+      "py": "gate.bench.tests.test_load.FakeGoRuns.test_help_prints_the_usage_and_exits_0_before_any_go_command",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-4 G10-3 load.py: revert plant"

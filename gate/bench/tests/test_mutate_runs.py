@@ -2,7 +2,7 @@
 tracked file never written. The outcomes and their exit codes, a test in another package, the one worktree every
 command reads, the files a test build compiles, and a SIGTERM mid-run.
 
-The fixture Go module and Base, the repository each test owns, are support.py's.
+The fixture Go module and MutateToolTest, the repository each test owns, are support.py's.
 """
 
 import contextlib
@@ -17,12 +17,12 @@ import unittest
 
 from gate import wait
 from gate.bench.tests import support
-from gate.bench.tests.support import BROKEN, CALC, CAUGHT, FIND, PY_FIND, PY_TESTS, Base
+from gate.bench.tests.support import BROKEN, CALC, CAUGHT, FIND, PY_FIND, PY_TESTS, MutateToolTest
 
 CAP_S = 60
 
 
-class Outcomes(Base):
+class Outcomes(MutateToolTest):
     def test_a_caught_mutation_is_red(self):
         code, out = self.single("TestAdd")
         self.assertEqual(code, 0, out)
@@ -74,7 +74,7 @@ class Outcomes(Base):
         self.assertEqual(out.splitlines()[-1], "outcome: invalid", out)
 
 
-class OtherPackage(Base):
+class OtherPackage(MutateToolTest):
     """--pkg: the designated test lives in another package (a guard test of the mutated package's contract)."""
 
     def test_a_mutation_caught_by_a_test_in_another_package_is_red(self):
@@ -112,7 +112,7 @@ class OtherPackage(Base):
 PY_ADD = "    def test_add(self):\n"
 
 
-class OneTree(Base):
+class OneTree(MutateToolTest):
     """Every run, Go and Python, in the run's worktree of HEAD with the plant committed, one way of running for both:
     an uncommitted edit never reaches a run, a data file read at run time is planted, and the `head:` line names the
     tree tested."""
@@ -160,7 +160,7 @@ class OneTree(Base):
         self.assertEqual(out.splitlines()[-1], "counts: red 0, green 2, timeout 0, invalid 0", out)
 
 
-class Compiled(Base):
+class Compiled(MutateToolTest):
     """A .go plant in a file ./<pkg>'s test build never compiles is refused before any build: `go list -deps -test`
     at the revision planted names the files compiled. A non-.go plant is applied in the worktree (OneTree)."""
 
@@ -267,7 +267,7 @@ with open(out, "w", encoding="utf-8") as f:
 ADD_FAILURE = "    m_test.go:14: Add(2, 3) != 5\n"
 
 
-class RawEvents(Base):
+class RawEvents(MutateToolTest):
     """run_side(..., raw=True), the ledger's plant runs: go test -json without -v, its stdout the events unchanged (go
     writes OutputType "error" only without -v); without raw, every existing caller's path: -v and the shown text."""
 
@@ -343,7 +343,7 @@ class RawEvents(Base):
         self.assertEqual(timeless, want, got)
 
 
-class StopMidRun(Base):
+class StopMidRun(MutateToolTest):
     def test_sigterm_mid_run_leaves_the_file_and_no_process_of_the_group(self):
         fifo = os.path.join(self.tmp, "hold.fifo")
         os.mkfifo(fifo)

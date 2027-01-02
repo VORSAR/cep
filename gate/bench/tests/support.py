@@ -1,6 +1,6 @@
 """Fakes and helpers the gate/bench tools' tests share: scripted `go test -bench` binaries for compare.py, every
 invocation's argv logged; the git, fake go and tool runners; and the fixture of mutate.py's tests (test_mutate_*.py):
-a Go module and Base, the committed repository of it each test owns."""
+a Go module and MutateToolTest, the committed repository of it each test owns."""
 
 import contextlib
 import faulthandler
@@ -165,8 +165,8 @@ def alive(pid: int) -> bool:
     return True
 
 
-# mutate.py's fixture: a Go module with one package under test, and Base, the committed repository of it that each
-# test owns.
+# mutate.py's fixture: a Go module with one package under test, and MutateToolTest, the committed repository of it that
+# each test owns.
 
 MODULE = "module example.com/m\n\ngo 1.27\n"
 
@@ -491,7 +491,7 @@ CAUGHT = "return a - b"
 BROKEN = "return a +"
 
 
-class Base(unittest.TestCase):
+class MutateToolTest(unittest.TestCase):
     def setUp(self) -> None:
         faulthandler.dump_traceback_later(600, exit=True)
         self.addCleanup(faulthandler.cancel_dump_traceback_later)

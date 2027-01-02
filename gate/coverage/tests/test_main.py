@@ -66,7 +66,7 @@ class Command(support.CoverageTest):
 
 class Classes(Command):
     def test_every_class_through_the_command_line(self):
-        for name in ("build", "c29", "crashed", "eightnine", "full", "ninety", "notests", "skipped", "zero"):
+        for name in ("build", "crashed", "eightnine", "full", "ninety", "notests", "skipped", "truncated", "zero"):
             self.package(f"internal/{name}")
         self.package("internal/zerofail")
         self.package("internal/gen", ("real.go", ""), ("gen.go", HEADER))
