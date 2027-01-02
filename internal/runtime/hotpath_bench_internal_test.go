@@ -87,10 +87,10 @@ func hpSendAll(b *testing.B, w *hpWorld) int64 {
 	return w.clockReads.Load()
 }
 
-// BenchmarkSendPathWaitingForRoom is Send's path with an intake of one item, where about every third send finds the
-// intake full and parks until the router has taken an item. The two after it do not wait: the first goes straight to
-// the router, which waits by then, and the second fills the intake. So what a change adds to the wait shows here as a
-// third of it.
+// BenchmarkSendPathWaitingForRoom is Send's path with an intake of one item, where some of the sends, about every third
+// with one sender, find the intake full and park until the router has taken an item. The others do not wait: one goes
+// straight to the router, which waits by then, and the next fills the intake. The scheduler decides the share, so the
+// figure is of this mixture, and what a change adds to the wait alone cannot be worked out from it.
 func BenchmarkSendPathWaitingForRoom(b *testing.B) {
 	b.ReportAllocs()
 	w := hpStartWith(b, Config{Shards: 1, Intake: 1}, false, false)
