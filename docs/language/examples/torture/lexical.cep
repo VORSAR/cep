@@ -33,7 +33,7 @@ rule LexicalTorture
                                    or text has_any_ci(${terms})
                                    or text contains_cs 'it\'s a \'quoted\' word'
                                    or text contains_cs "say \"hi\" and a \\ backslash"
-                                   or text contains_cs 'tab\tnewline\ncarriage\rreturné'
+                                   or text contains_cs 'tab\tnewline\ncarriage\rreturn \u00E9 \uD83D\uDE00'
                                    or text starts_with_cs '''raw \n stays A literal'''
                                    or text ends_with_cs """raw "double" and 'single' quotes"""
                                    or text contains_match_ci '''wire\s+transfer'''

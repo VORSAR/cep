@@ -6,7 +6,7 @@ through `tools/shape`) over the whole corpus — `docs/language/examples/**`, `d
 `docs/language/invalid/*` — and fails on any disagreement:
 
 1. **Verdict.** Both accept, or both reject. A file the engine rejects outside its grammar (a lowering code:
-   `E-TYPE-001`, `E-DUR-002` — the grammar accepts it, the model cannot hold it; or `E-SYN-005` and
+   `E-TYPE-001`, `E-DUR-002`, `E-STR-002` — the grammar accepts it, the model cannot hold it; or `E-SYN-005` and
    `E-SYN-006` — the grammar accepts it, the engine refuses its depth or the number of its parts) counts as a grammar accept and is compared by verdict only.
 2. **Shape.** For a file both accept, the list of S-expressions below must be byte-identical on both sides.
 

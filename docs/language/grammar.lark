@@ -275,6 +275,10 @@ NAME: /(?!(?i:language|param|stream|table|rule|intent|partition|by|of|ttl|from|e
 // Backticked identifiers: letters/digits/underscore/hyphen/dot/space only —
 // no operators, newlines, backslashes or `${` lookalikes (SPEC §2.3).
 BACKTICKED: /`[A-Za-z_][A-Za-z0-9_\-. ]*`/
+// A one-line string takes any character after a backslash here. Which escapes
+// there are, and that a character past U+FFFF is two codes (\uD83D\uDE00), a
+// high half and straight after it a low half, is SPEC §2.4's static rule
+// E-STR-002: the engine refuses what breaks it when it reads the string.
 STRING: /'''(.|\n)*?'''/ | /"""(.|\n)*?"""/
       | /'([^'\\\n]|\\.)*'/ | /"([^"\\\n]|\\.)*"/
 
