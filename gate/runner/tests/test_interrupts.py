@@ -99,7 +99,7 @@ class Signals(support.GateTest):
         self.assertEqual(self.reason("x"), "interrupted")
 
 
-class Points(support.GateTest):
+class InterruptAtEachSchedulerPoint(support.GateTest):
     """An interrupt at each scheduler point leaves complete, valid files."""
 
     def test_during_parity(self):
