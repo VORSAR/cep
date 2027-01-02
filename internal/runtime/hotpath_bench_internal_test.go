@@ -8,9 +8,10 @@ package runtime
 // The world: stream s (k string, ts timestamp, event time) and passThroughApp's derived stream out; one on-arrival rule keyed
 // by k (KeyAttrs [[0]], TTL 60 s) whose body emits nothing (emitting: one output per event, to out's one sink); five
 // resident keys (ka to ke, in turn); 2,000 warm events through the benchmark's own entry point; b.N events prebuilt
-// before the timer starts, ts ascending in 1 ms steps; a Stats cut after the loop, inside the timed region, so every
-// event has been through the router and its shard. The counters the cut returns are checked once the timer stops: an
-// event that took a side path (late, a key error, a reject where none is meant) fails the benchmark.
+// before the timer starts, ts ascending in 1 ms steps; a Stats cut before the timer starts, so that the warm events'
+// work is over, and one after the loop, inside the timed region, so that every event has been through the router and
+// its shard. What the cut returns is checked once the timer stops: an event that took a side path (late, a key error,
+// a reject where none is meant) fails the benchmark, and so does one that never reached the rule.
 //
 // Where a benchmark's world differs, its own comment says how: senders side by side hand in events of one date, batch
 // ends stand in for events, the intake holds one item, a ticker runs.
@@ -45,14 +46,14 @@ func BenchmarkSendPath(b *testing.B) {
 		b.Run(c.name, func(b *testing.B) {
 			b.ReportAllocs()
 			w := hpStartWith(b, Config{Shards: c.shards, TickEvery: c.tickEvery}, c.recorded, c.emitting)
-			hpSendAll(b, w)
+			reads := hpSendAll(b, w)
 			emitted := int64(-1)
 			if c.emitting {
 				emitted = int64(hpWarm + b.N)
 			}
 			w.assertRejectedAndEmitted(b, 0, emitted)
 			if c.tickEvery > 0 {
-				w.assertTicking(b)
+				reportTicks(b, reads)
 			}
 		})
 	}
@@ -67,19 +68,23 @@ func hpWarmUp(b *testing.B, w *hpWorld) {
 			b.Fatalf("warm Send: %v", err)
 		}
 	}
+	w.events += hpWarm
 }
 
-// hpSendAll warms w and sends b.N events in turn from one goroutine; the timer runs from the first of them on.
-func hpSendAll(b *testing.B, w *hpWorld) {
+// hpSendAll warms w and sends b.N events in turn from one goroutine; the timer runs from the first of them on. It
+// returns how often the world's clock, if it counts, was read while it sent them.
+func hpSendAll(b *testing.B, w *hpWorld) int64 {
 	b.Helper()
 	hpWarmUp(b, w)
 	ctx, evs := ceilingCtx(b), hpEvents(hpWarm, b.N)
-	b.ResetTimer()
+	w.events += int64(b.N)
+	w.startTimer(b)
 	for i := range b.N {
 		if err := w.r.Send(ctx, 0, evs[i]); err != nil {
 			b.Fatalf("Send: %v", err)
 		}
 	}
+	return w.clockReads.Load()
 }
 
 // BenchmarkSendPathWaitingForRoom is Send's path with an intake of one item, where about every third send finds the
@@ -105,7 +110,8 @@ func BenchmarkSendPathParallel(b *testing.B) {
 			w := hpStart(b, shards, false, false)
 			hpWarmUp(b, w)
 			ctx, evs := ceilingCtx(b), hpEventsOfOneDate()
-			b.ResetTimer()
+			w.events += int64(b.N)
+			w.startTimer(b)
 			b.RunParallel(func(pb *testing.PB) {
 				for i := 0; pb.Next(); i++ {
 					if err := w.r.Send(ctx, 0, evs[i%len(evs)]); err != nil {
@@ -140,7 +146,8 @@ func BenchmarkSendPayloadPath(b *testing.B) {
 				}
 			}
 			ps := hpPayloads(hpWarm, b.N, c.rejected)
-			b.ResetTimer()
+			w.events = int64(hpWarm + b.N)
+			w.startTimer(b)
 			for i := range b.N {
 				if err := w.r.SendPayload(ctx, 0, 0, ps[i]); err != nil {
 					b.Fatalf("SendPayload: %v", err)
@@ -169,7 +176,8 @@ func BenchmarkSendPayloadPathParallel(b *testing.B) {
 				}
 			}
 			ps := hpPayloadsOfOneDate()
-			b.ResetTimer()
+			w.events = int64(hpWarm + b.N)
+			w.startTimer(b)
 			b.RunParallel(func(pb *testing.PB) {
 				for i := 0; pb.Next(); i++ {
 					if err := w.r.SendPayload(ctx, 0, 0, ps[i%len(ps)]); err != nil {
@@ -196,7 +204,7 @@ func BenchmarkBatchEndPath(b *testing.B) {
 	}
 	ids := hpBatchIDs(hpWarm, b.N)
 	w.batches = int64(hpWarm + b.N)
-	b.ResetTimer()
+	w.startTimer(b)
 	for i := range b.N {
 		if err := w.r.BatchEnd(ctx, 0, 0, ids[i]); err != nil {
 			b.Fatalf("BatchEnd: %v", err)
