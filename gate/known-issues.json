@@ -121,6 +121,62 @@
       "decision": "docs/sprints/decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built",
       "correctness": false,
       "opened": "2026-12-17"
+    },
+    {
+      "id": "S4.1b-2-1",
+      "first_seen": "S4.1b-2",
+      "forward": "S4.1b-4",
+      "decision": "docs/sprints/decisions.md#owner-decisions-2027-01-02--s41b-2s-close",
+      "correctness": true,
+      "opened": "2027-01-02"
+    },
+    {
+      "id": "S4.1b-2-2",
+      "first_seen": "S4.1b-2",
+      "forward": "S4.1b-3",
+      "decision": "docs/sprints/decisions.md#owner-decisions-2027-01-02--s41b-2s-close",
+      "correctness": true,
+      "opened": "2027-01-02"
+    },
+    {
+      "id": "S4.1b-2-3",
+      "first_seen": "S4.1b-2",
+      "forward": "S4.1b-3",
+      "decision": "docs/sprints/decisions.md#owner-decisions-2027-01-02--s41b-2s-close",
+      "correctness": false,
+      "opened": "2027-01-02"
+    },
+    {
+      "id": "S4.1b-2-4",
+      "first_seen": "S4.1b-2",
+      "forward": "S4.1b-3",
+      "decision": "docs/sprints/decisions.md#owner-decisions-2027-01-02--s41b-2s-close",
+      "correctness": false,
+      "opened": "2027-01-02"
+    },
+    {
+      "id": "S4.1b-2-5",
+      "first_seen": "S4.1b-2",
+      "forward": "S4.1b-3",
+      "decision": "docs/sprints/decisions.md#owner-decisions-2027-01-02--s41b-2s-close",
+      "correctness": false,
+      "opened": "2027-01-02"
+    },
+    {
+      "id": "S4.1b-2-6",
+      "first_seen": "S4.1b-2",
+      "forward": "S4.1b-4",
+      "decision": "docs/sprints/decisions.md#owner-decisions-2027-01-02--s41b-2s-close",
+      "correctness": false,
+      "opened": "2027-01-02"
+    },
+    {
+      "id": "S4.1b-2-7",
+      "first_seen": "S4.1b-2",
+      "forward": "S4.1b-4",
+      "decision": "docs/sprints/decisions.md#owner-decisions-2027-01-02--s41b-2s-close",
+      "correctness": false,
+      "opened": "2027-01-02"
     }
   ]
 }
