@@ -12,49 +12,109 @@ package runtime
 // event has been through the router and its shard. The counters the cut returns are checked once the timer stops: an
 // event that took a side path (late, a key error, a reject where none is meant) fails the benchmark.
 //
+// Where a benchmark's world differs, its own comment says how: senders side by side hand in events of one date, batch
+// ends stand in for events, the intake holds one item, a ticker runs.
+//
 // The path loops run for b.N, not b.Loop: the events are prebuilt for b.N before the timer starts, and the Stats cut
 // after the loop must be timed, which b.Loop's timer (stopped when it returns false) would leave out.
 
 import (
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/vorsar/cep/internal/partition"
 )
 
 // BenchmarkSendPath is Send's path: the Go boundary's checks, the intake, ingest, route, the shard's process and,
-// emitting, take and the sink's queue.
+// emitting, take and the sink's queue. ticking: the runtime's own ticker hands in a tick every hpTickEvery beside the
+// sender; the ticks move no clock, as stream s has no idle time.
 func BenchmarkSendPath(b *testing.B) {
 	for _, c := range []struct {
 		name               string
 		shards             int
 		recorded, emitting bool
+		tickEvery          time.Duration
 	}{
-		{"shards=1", 1, false, false},
-		{"shards=4", 4, false, false},
-		{"shards=1/recorded", 1, true, false},
-		{"emitting", 1, false, true},
+		{"shards=1", 1, false, false, 0},
+		{"shards=4", 4, false, false, 0},
+		{"shards=1/recorded", 1, true, false, 0},
+		{"shards=1/ticking", 1, false, false, hpTickEvery},
+		{"emitting", 1, false, true, 0},
 	} {
 		b.Run(c.name, func(b *testing.B) {
 			b.ReportAllocs()
-			w := hpStart(b, c.shards, c.recorded, c.emitting)
-			ctx := ceilingCtx(b)
-			for _, e := range hpEvents(0, hpWarm) {
-				if err := w.r.Send(ctx, 0, e); err != nil {
-					b.Fatalf("warm Send: %v", err)
-				}
-			}
-			evs := hpEvents(hpWarm, b.N)
-			b.ResetTimer()
-			for i := range b.N {
-				if err := w.r.Send(ctx, 0, evs[i]); err != nil {
-					b.Fatalf("Send: %v", err)
-				}
-			}
+			w := hpStartWith(b, Config{Shards: c.shards, TickEvery: c.tickEvery}, c.recorded, c.emitting)
+			hpSendAll(b, w)
 			emitted := int64(-1)
 			if c.emitting {
 				emitted = int64(hpWarm + b.N)
 			}
 			w.assertRejectedAndEmitted(b, 0, emitted)
+			if c.tickEvery > 0 {
+				w.assertTicking(b)
+			}
+		})
+	}
+}
+
+// hpWarmUp sends the world's warm events.
+func hpWarmUp(b *testing.B, w *hpWorld) {
+	b.Helper()
+	ctx := ceilingCtx(b)
+	for _, e := range hpEvents(0, hpWarm) {
+		if err := w.r.Send(ctx, 0, e); err != nil {
+			b.Fatalf("warm Send: %v", err)
+		}
+	}
+}
+
+// hpSendAll warms w and sends b.N events in turn from one goroutine; the timer runs from the first of them on.
+func hpSendAll(b *testing.B, w *hpWorld) {
+	b.Helper()
+	hpWarmUp(b, w)
+	ctx, evs := ceilingCtx(b), hpEvents(hpWarm, b.N)
+	b.ResetTimer()
+	for i := range b.N {
+		if err := w.r.Send(ctx, 0, evs[i]); err != nil {
+			b.Fatalf("Send: %v", err)
+		}
+	}
+}
+
+// BenchmarkSendPathWaitingForRoom is Send's path with an intake of one item, where about every third send finds the
+// intake full and parks until the router has taken an item. The two after it do not wait: the first goes straight to
+// the router, which waits by then, and the second fills the intake. So what a change adds to the wait shows here as a
+// third of it.
+func BenchmarkSendPathWaitingForRoom(b *testing.B) {
+	b.ReportAllocs()
+	w := hpStartWith(b, Config{Shards: 1, Intake: 1}, false, false)
+	hpSendAll(b, w)
+	w.assertRejectedAndEmitted(b, 0, -1)
+}
+
+// BenchmarkSendPathParallel is Send's path with a sender on every CPU, all of them on stream s of one app. Their events
+// carry one date, one event per resident key, sent over and over: side by side they reach the intake in any order, so
+// of two dates the older could come second and be late, and the scheduler would decide how many events move the clock,
+// each of which costs every shard a message. With one date the first event moves the clock and no other does, so every
+// run does the same work and allocates the same.
+func BenchmarkSendPathParallel(b *testing.B) {
+	for _, shards := range []int{1, 4} {
+		b.Run(fmt.Sprintf("shards=%d", shards), func(b *testing.B) {
+			b.ReportAllocs()
+			w := hpStart(b, shards, false, false)
+			hpWarmUp(b, w)
+			ctx, evs := ceilingCtx(b), hpEventsOfOneDate()
+			b.ResetTimer()
+			b.RunParallel(func(pb *testing.PB) {
+				for i := 0; pb.Next(); i++ {
+					if err := w.r.Send(ctx, 0, evs[i%len(evs)]); err != nil {
+						b.Errorf("Send: %v", err)
+						return
+					}
+				}
+			})
+			w.assertRejectedAndEmitted(b, 0, -1)
 		})
 	}
 }
@@ -93,6 +153,56 @@ func BenchmarkSendPayloadPath(b *testing.B) {
 			w.assertRejectedAndEmitted(b, rejected, -1)
 		})
 	}
+}
+
+// BenchmarkSendPayloadPathParallel is SendPayload's path with a sender on every CPU, on payloads of one date as
+// BenchmarkSendPathParallel's events are.
+func BenchmarkSendPayloadPathParallel(b *testing.B) {
+	for _, shards := range []int{1, 4} {
+		b.Run(fmt.Sprintf("shards=%d", shards), func(b *testing.B) {
+			b.ReportAllocs()
+			w := hpStart(b, shards, false, false)
+			ctx := ceilingCtx(b)
+			for _, p := range hpPayloads(0, hpWarm, false) {
+				if err := w.r.SendPayload(ctx, 0, 0, p); err != nil {
+					b.Fatalf("warm SendPayload: %v", err)
+				}
+			}
+			ps := hpPayloadsOfOneDate()
+			b.ResetTimer()
+			b.RunParallel(func(pb *testing.PB) {
+				for i := 0; pb.Next(); i++ {
+					if err := w.r.SendPayload(ctx, 0, 0, ps[i%len(ps)]); err != nil {
+						b.Errorf("SendPayload: %v", err)
+						return
+					}
+				}
+			})
+			w.assertRejectedAndEmitted(b, 0, -1)
+		})
+	}
+}
+
+// BenchmarkBatchEndPath is BatchEnd's path: the boundary's checks of the stream and the id, the intake, and the
+// router's count of the batch end. It ends at the router: a batch end reaches no shard.
+func BenchmarkBatchEndPath(b *testing.B) {
+	b.ReportAllocs()
+	w := hpStart(b, 1, false, false)
+	ctx := ceilingCtx(b)
+	for _, id := range hpBatchIDs(0, hpWarm) {
+		if err := w.r.BatchEnd(ctx, 0, 0, id); err != nil {
+			b.Fatalf("warm BatchEnd: %v", err)
+		}
+	}
+	ids := hpBatchIDs(hpWarm, b.N)
+	w.batches = int64(hpWarm + b.N)
+	b.ResetTimer()
+	for i := range b.N {
+		if err := w.r.BatchEnd(ctx, 0, 0, ids[i]); err != nil {
+			b.Fatalf("BatchEnd: %v", err)
+		}
+	}
+	w.assertRejectedAndEmitted(b, 0, -1)
 }
 
 // BenchmarkRouteKey is routeKey alone, by its cases.

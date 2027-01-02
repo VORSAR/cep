@@ -5,6 +5,7 @@ package runtime
 // gate/bench/compare.py compares the benchmarks built before and after a change by name. Prefix: hp.
 
 import (
+	"fmt"
 	"math"
 	"strconv"
 	"sync/atomic"
@@ -62,8 +63,11 @@ func hpPayload(i int, rejected bool) []byte {
 	if rejected {
 		k = strconv.Itoa(i)
 	}
-	return []byte(`{"k":` + k + `,"ts":"` + hpTs(i) + `"}`)
+	return hpObject(k, i)
 }
+
+// hpObject is the JSON payload of stream s with k as its key's JSON text, dated event i's ts.
+func hpObject(k string, i int) []byte { return []byte(`{"k":` + k + `,"ts":"` + hpTs(i) + `"}`) }
 
 // hpPayloads is payloads from to from+n-1.
 func hpPayloads(from, n int, rejected bool) [][]byte {
@@ -76,20 +80,44 @@ func hpPayloads(from, n int, rejected bool) [][]byte {
 
 // hpWorld is one benchmark run's world.
 type hpWorld struct {
-	r    *Runtime
-	outs *atomic.Int64 // the sink's calls
+	r       *Runtime
+	outs    *atomic.Int64 // the sink's calls
+	batches int64         // the batch ends handed in, each of which the router must have counted
+	// allSent is set once the benchmark hands in nothing more: from then on only the ticker reads the world's clock, and
+	// ticks counts its reads.
+	allSent atomic.Bool
+	ticks   atomic.Int64
+}
+
+// now is the clock of a world with a ticker: fixedNow, which counts the ticker's reads once everything is sent.
+// Before that it writes nothing, so the sender and the ticker share no written word that the engine does not have.
+func (w *hpWorld) now() int64 {
+	if w.allSent.Load() {
+		w.ticks.Add(1)
+	}
+	return fixedNow()
 }
 
 // hpStart starts the world's runtime on shards shards (recorded: with a Recorder that accepts every call), closed at
 // the run's cleanup.
 func hpStart(b *testing.B, shards int, recorded, emitting bool) *hpWorld {
 	b.Helper()
+	return hpStartWith(b, Config{Shards: shards}, recorded, emitting)
+}
+
+// hpStartWith is hpStart on a configuration of the benchmark's own; its clock is the world's, whatever cfg.Now says.
+func hpStartWith(b *testing.B, cfg Config, recorded, emitting bool) *hpWorld {
+	b.Helper()
 	w := &hpWorld{outs: new(atomic.Int64)}
+	cfg.Now = fixedNow
+	if cfg.TickEvery > 0 {
+		cfg.Now = w.now
+	}
 	app := hpApp(b, emitting, func(event.Event) error { w.outs.Add(1); return nil })
 	if recorded {
 		app.Recorder = acceptingRecorder{}
 	}
-	r, err := Start(Config{Shards: shards, Now: fixedNow}, []App{app})
+	r, err := Start(cfg, []App{app})
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -103,8 +131,8 @@ func hpStart(b *testing.B, shards int, recorded, emitting bool) *hpWorld {
 }
 
 // assertRejectedAndEmitted takes the Stats cut that ends the timed region, stops the timer, and fails the run unless every event took
-// its path: rejected of them refused by the boundary, none late, none a key error. emitted (when not -1) is the
-// outputs the sink must have had once the app is drained (the drain runs untimed).
+// its path: rejected of them refused by the boundary, none late, none a key error, and every batch end counted. emitted
+// (when not -1) is the outputs the sink must have had once the app is drained (the drain runs untimed).
 func (w *hpWorld) assertRejectedAndEmitted(b *testing.B, rejected int64, emitted int64) {
 	b.Helper()
 	ctx := ceilingCtx(b)
@@ -114,8 +142,10 @@ func (w *hpWorld) assertRejectedAndEmitted(b *testing.B, rejected int64, emitted
 		b.Fatalf("Stats: %v", err)
 	}
 	s, rs := st.Streams[0][0], st.Rules[0][0]
-	if s.Late != 0 || s.Rejected != rejected || s.AfterDrain != 0 || rs.KeyErrors != 0 || rs.Purged != 0 {
-		b.Fatalf("stream s: %+v, rule %+v; want %d rejected and no late event, key error or purge", s, rs, rejected)
+	if s.Late != 0 || s.Rejected != rejected || s.AfterDrain != 0 || rs.KeyErrors != 0 || rs.Purged != 0 ||
+		s.Batches != w.batches {
+		b.Fatalf("stream s: %+v, rule %+v; want %d rejected, %d batch ends and no late event, key error or purge", s, rs,
+			rejected, w.batches)
 	}
 	if emitted < 0 {
 		return
@@ -125,6 +155,16 @@ func (w *hpWorld) assertRejectedAndEmitted(b *testing.B, rejected int64, emitted
 	}
 	if got := w.outs.Load(); got != emitted {
 		b.Fatalf("the sink had %d outputs after the drain; want %d, one per event", got, emitted)
+	}
+}
+
+// assertTicking fails the run unless the ticker ticks: nothing is sent any more, so the next read of the world's clock
+// is a tick's. It runs untimed, after the Stats cut.
+func (w *hpWorld) assertTicking(b *testing.B) {
+	b.Helper()
+	w.allSent.Store(true)
+	if !pollUntil(ceilingCtx(b), func() bool { return w.ticks.Load() > 0 }) {
+		b.Fatal("the ticker read the clock no more: the run measured a runtime without ticks")
 	}
 }
 
@@ -139,6 +179,9 @@ const (
 	hpTTL  = 60_000 // the rule's TTL, ms: each key sees an event every 5 ms, which re-arms its TTL, so no key is purged
 	hpKeys = 5      // resident keys
 	hpWarm = 2_000  // warm events, before the timer starts
+	// hpTickEvery is the ticking world's interval, short beside the time a tick waits in the full intake behind the
+	// events there: so the intake always holds a tick or is about to, one to about a thousand events
+	hpTickEvery = 100 * time.Microsecond
 )
 
 // hpEv is event i of stream s: key hpKey(i), ts fixedStartMs + i ms.
@@ -155,6 +198,34 @@ func hpEvents(from, n int) []event.Event {
 		evs[i] = hpEv(from + i)
 	}
 	return evs
+}
+
+// hpEventsOfOneDate is one event per resident key, each dated event hpWarm's ts, for senders that run side by side: see
+// BenchmarkSendPathParallel. They share the events, whose values nobody changes.
+func hpEventsOfOneDate() []event.Event {
+	evs := hpEvents(hpWarm, hpKeys)
+	for i := range evs {
+		evs[i].Ts, evs[i].Values[1].T = evs[0].Ts, evs[0].Ts
+	}
+	return evs
+}
+
+// hpPayloadsOfOneDate is hpEventsOfOneDate's events as JSON payloads.
+func hpPayloadsOfOneDate() [][]byte {
+	ps := make([][]byte, hpKeys)
+	for i := range ps {
+		ps[i] = hpObject(strconv.Quote(hpKey(hpWarm+i)), hpWarm)
+	}
+	return ps
+}
+
+// hpBatchIDs is the ids of batch ends from to from+n-1, all of one length.
+func hpBatchIDs(from, n int) []string {
+	ids := make([]string, n)
+	for i := range n {
+		ids[i] = fmt.Sprintf("batch-%010d", from+i)
+	}
+	return ids
 }
 
 // hpKeyValues is an event's values for routeKey's cases: k, ts and a float -0.0.
