@@ -255,8 +255,8 @@ error that arrives later never changes it (2027-01-01, 3). When an outstanding r
 applies, with `Config.CleanupBudget`. A session is never released while its run, its `Quiesce` or an admitted unit
 could still use what it holds.
 
-**`Undeploy`** has two paths, as today. Which one it takes depends on whether the app's barrier is through when the
-removal is tried: the last shard's answer is that point, and it comes before any flusher has taken its marker.
+**`Undeploy`** of an app that was activated has two paths, as today; an app that was only deployed is removed at
+once (section 3). Which path it takes depends on whether the app's barrier is through when the removal is tried: the last shard's answer is that point, and it comes before any flusher has taken its marker.
 
 - **The barrier is not through** (the app is live, or a stop of it was cut off before its barrier): `Undeploy` runs
   the stop under its own bound, and waits for the sinks as a stop does. Asking to remove an app never cuts a
@@ -568,7 +568,7 @@ producers, each with its own units; a sink that dials a loopback listener in `Pr
 | Test | Sprint | It must show |
 | --- | --- | --- |
 | `TestASendPastTheGateIsDecidedBeforeTheBarrier` (and for `SendPayload`, `BatchEnd`, a table write; a shared, a copied and a newly made handle) | S4.1b-3 | M6's sequence with the `Stop` running beside the sender: the seal is seen, then the sender is let go. Nil and the row before the stop record with its output, or an error and a count |
-| `TestTheCutoffNeedsNoRoomInTheIntake` | S4.1b-3 | the router held and the intake full through the cutoff, more apps than free slots, a producer parked: a `Close` gives every app its cutoff before its bound, the parked producer is refused, a tick queued before the cutoff counts and a later one does not, also when both carry the cutoff's own time, and for a tick held between the reading of its clock and its queuing; a sibling app gets both ticks; and the same while an earlier `Stop` holds one app's turn |
+| `TestTheCutoffNeedsNoRoomInTheIntake` | S4.1b-3 | two fixtures. (1) App A is stopped and app B stays live: a tick queued before A's cutoff counts for A and a later one does not, also when both carry the cutoff's own time, and for a tick held between the reading of its clock and its queuing; B's recording has every tick. (2) The runtime is closed with the router held and the intake full through the cutoff, more apps than free slots, a producer parked and one app's turn held by an earlier `Stop`: every app gets its cutoff before `Close`'s bound, the parked producer is refused, and no app takes a tick after its cutoff |
 | `TestAStartsBoundAfterTheCommitStillGoesLive` | S4.1b-3 | held right after the router's commit and before its answer, the start's context ends: `Start` returns nil, and the app is live with its runs |
 | `TestARefusedInputIsNotRecorded` | S4.1b-3 | M3's sequence for rows, payloads and batch ends: nothing refused is in the recording; `AfterDrain` counts each |
 | `TestAStopAndAStartMeetAtTheCommit` (also `Undeploy`, `Close`; before and after the router's answer) | S4.1b-3 | each row of the state table: one winner, the loser's exact error, the app's state, no session without an owner, no run after a rollback was reported |
