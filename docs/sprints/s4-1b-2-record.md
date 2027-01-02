@@ -132,15 +132,15 @@ Review (G3)  ☑ independent review of P1, P4a, P6a and P6b, and of P2, P3 and P
              ☑ QA break-it run: nothing broken that a job promised (Q1 to Q4)
              ☑ every finding fixed (#188), forwarded (the owner's consent for F36: decisions, 2027-01-02, S4.1b-2's close, 1) or sent to the backlog
 Verify (G4)  ☑ T4 strict-gate / CI exit 0, run complete (#188's checks on its last commit, 16 of 16)
-             ☐ owner's check passed — awaited: the owner, the list above
+             ☑ owner's check passed (the owner, 2027-01-02: [decisions](decisions.md#owner-decisions-2027-01-02--s41b-3s-plan), 14)
              ☑ every acceptance line of the seven jobs met by its named proof (the table above; line 4's built half with less force, A1);
                line 7 and the other half of line 4 moved with P6c and P4b
 Exit (G5)    ☑ every PR of the list, #177 to #188, at most 5 commits each, merged by the owner
              ☑ main CI green on the merge commit — run `53310193136` on `5f94cb141`, the last merge (#188), green;
                the nightly on `eeeba8a9f` (run `53282133550`), which holds the seven jobs, is green
              ☑ sprint record + five-line retro ☑ known issues (S4.1b-2-1 to S4.1b-2-7) ☑ sprint-plan §Status line
-             ☑ documents reconciled (the plan check's §4 in #186, its §7 here) ☐ memory updated — the coordinator's, at the close
-             ☐ worktrees removed — the coordinator's, once the close-out is merged
+             ☑ documents reconciled (the plan check's §4 in #186, its §7 here) ☑ memory updated
+             ☑ worktrees removed (the sprint's branches and worktrees are gone)
              ☑ points and duration recorded (10 SP planned; 7 built: P1 1, P2 0.5, P3 0.5, P4a 1, P5 1, P6a 1.5, P6b 1.5; 3 moved with P4b
                and P6c; 2027-01-01 to 2027-01-02)
              ☑ the row closed in gate/sprints.json as in the plan table
