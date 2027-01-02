@@ -60,9 +60,9 @@ deployed first. Your program calls `Close` while one alert is still on its way.
   hangs, it uses up the time of `Close`, and "escalate" is cut off with what it still holds. A program that fears this
   calls `Stop` on its apps side by side before `Close`.
 - **All at the same moment.** This is what the accepted design says (ADR-0016 §4, `Close`, step 2). *For:* every app's
-  sources are told at once, so a slow app does not delay the others' sources. *Against:* "escalate" refuses the last
-  alert in every normal close. The engine counts it, and nobody else is told. In this part the gain is small too: a hung
-  app still holds up the emptying of the next one.
+  sources are told at once, so a slow app does not delay the others' sources. *Against:* "escalate" refuses such a last
+  alert even in a normal close. The engine counts it, and nobody else is told. In this part the gain is small too: a
+  hung app still holds up the emptying of the next one.
 
 The design was accepted without this example in it. The recommended answer changes it (§4, step 2, and "for no turn" in
 invariant I14), so the ADR gets a note. S4.1b-4 looks at it again once its sources need time to hand over what they have
@@ -121,11 +121,10 @@ Each is small and on `main` by itself, and `main` is right after each one.
 every later job writes in, and from then on no job can add a wait without an end. L8b comes before L6, because a known
 issue hangs on it and none on L6. L6 comes last, because it is what is cut first (§8).
 
-**L9 before L7 leaves no gap.** The trial warned of one: a writer that hangs in its last flush would hold a `Stop` that
-returns today. Through the public API it holds it already. The recording's `Stop` record flushes the writer itself
-(`internal/playback/recorder.go:218-223`), and the drain waits for that record. *Run on `main`:* with the first flush
-held, a `Stop` without a deadline does not return, and a deadline that passes in it marks the recording incomplete. Only
-the second flush, which the removal makes, moves into the stop. L9 takes one of the two away (§5), so nothing is left.
+**L9 before L7 leaves no gap.** The trial warned that a writer that hangs in its last flush would then hold a `Stop`
+that returns today. Through the public API it holds it already: writing the stop record flushes
+(`internal/playback/recorder.go:218-223`), and the drain waits for that record. *Run on `main`.* Only the removal's
+second flush would move into the stop, and L9 takes one of the two away (§5).
 
 **What runs side by side.** One builder on the chain 2, 3, 4, 6, 7, 8 (9). Beside it, one agent: L9 while L4b is built,
 then K, then L8a while L5 is built. They share two files with the chain: `runtime.go`, where L9 changes comments only
@@ -451,13 +450,12 @@ More than 13 points with no answer on what goes.
 
 ## 8. Size
 
-The jobs of §4 add up to **11 points, and 12.5 with L6c**. Plan 1 §10 had about 12 for the same without K, and said that
-two findings were not in it; the trial has settled both, and they fit into L5 and L9.
-
-L6's first piece, a `Close` that ends a waiting start, is built in part 1 (the note, §1.3). L7 has half a point more,
-for the join of the two ends and for what `Close` asks. The sizes are estimates from reading, for L9 and L5 from the
-trial. **Unsure:** L5 on part 1's turn (the trial stood on today's `Drain`), half a point; L7, half a point; L6c, half a
-point to one. So with L6c the sprint can pass its cap, and without it there is room.
+**11 points, and 12.5 with L6c.** Plan 1 §10 had about 12 without K, and two findings were not in it: the trial has
+settled both, inside L5 and L9. L6 is smaller, because part 1 builds its first piece, a `Close` that ends a waiting
+start (the note, §1.3). L7 has half a point more, for the join of the two ends and for what `Close` asks. The sizes are
+estimates from reading, for L9 and L5 from the trial. **Unsure:** L5 on part 1's turn (the trial stood on today's
+`Drain`), half a point; L7, half a point; L6c, half a point to one. So with L6c the sprint can pass its cap, and without
+it there is room.
 
 **If it does not fit, in this order:** L6a goes to S4.1b-4 (nothing in this part reads it), then L6b to the same place.
 L8 and L9 cannot move without a new forward of their known issues. More than that is the owner's to choose.
@@ -491,7 +489,6 @@ must **not** be ticked when part 1 closes, only when part 2 does. And `gate/curr
 - **Part 1 is in review.** This plan uses its turn, its attempt, its admission word, `settle`, `runBarrier`,
   `finishStop` and `collectRuns`. A change there reaches the jobs marked [note]: L4b, L7, L5, L8b and L6c. L9, L8a, L6a,
   L6b and K do not depend on it. The plan is read again against part 1's merged code before the entry.
-- **`drain.go` is changed by four jobs.** They are one chain with one builder, each from `main`.
 - **Calls without a limit now give up after 30 seconds,** and a `Close` then drops what is still queued. The release
   notes begin with that, and with `Grace` and `NoLimit`.
 - **The interleavings.** Before the merge of L9, L4b, L7, L5 and L8b the lifecycle tests, every `synctest` test among
@@ -525,7 +522,7 @@ trial corrected.
 
 ## 13. To confirm
 
-- **The note's names and its mechanism,** each place marked [note], once it is approved.
+- **Each place marked [note],** once the note is approved.
 - **`limited`'s goroutine.** Read, not run: that no variant without it keeps the caller's `Err` away from the wait.
 - **The start of the runs after T3 in one hold of the lock:** read (`lifecycle.go:127-149`, `shutdown.go:151-155`), not
   run.
