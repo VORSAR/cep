@@ -12,21 +12,21 @@
 
 | Group | fixed | forwarded | rejected | on the S4.x list | OPEN | All |
 | --- | --: | --: | --: | --: | --: | --: |
-| G3 — history names in tests | 246 | 8 | 1 | 3 | 0 | 258 |
-| G4 — other weak names in tests | 198 | 16 | 0 | 20 | 0 | 234 |
-| G7 — comments in test files | 168 | 1 | 0 | 1 | 0 | 170 |
+| G3 — history names in tests | 247 | 8 | 1 | 2 | 0 | 258 |
+| G4 — other weak names in tests | 202 | 16 | 0 | 16 | 0 | 234 |
+| G7 — comments in test files | 169 | 1 | 0 | 0 | 0 | 170 |
 | G7 — history ids in production comments | 12 | 0 | 0 | 1 | 0 | 13 |
-| G8 — duplication and misplaced code in tests | 94 | 2 | 9 | 17 | 0 | 122 |
+| G8 — duplication and misplaced code in tests | 95 | 2 | 9 | 16 | 0 | 122 |
 | The renames S1.1c-7 carried | 30 | 0 | 0 | 0 | 0 | 30 |
 | The test names S1.1c-12 left here | 25 | 23 | 2 | 1 | 0 | 51 |
 | AR — the Python proof tools' architecture review | 7 | 3 | 0 | 0 | 0 | 10 |
-| **All** | **780** | **53** | **12** | **43** | **0** | **888** |
+| **All** | **787** | **53** | **12** | **36** | **0** | **888** |
 
-Every commit is on `main` and named by its sha there. [The last table](#the-commits) gives every subject.
+Every commit is on `main` and named by its sha there, but for the seven the last table places on `debt/batch-14`. [The last table](#the-commits) gives every subject.
 
 ## G3 — history names in tests
 
-**Fixed (246):**
+**Fixed (247):**
 
 | Commits | Findings |
 | --- | --- |
@@ -160,6 +160,7 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 | `e7227da4` | G3-87 |
 | `95ab6f40`, `69d87189` | G3-123 |
 | `83826564`, `529c4ff3`, `e7ddade5` | G3-241 |
+| `a462578d` | G3-89 |
 
 **Forwarded (8):**
 
@@ -180,11 +181,11 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 | --- | --- | --- |
 | G3-141 | the rest (`epPos`) needs more than 30 plants (owner, 2026-12-04) | `d7eba940`, `794df05f` |
 
-**On the S4.x list (3):** [the list](#still-to-do-the-list-the-s4x-sprints-pick-from) has them.
+**On the S4.x list (2):** [the list](#still-to-do-the-list-the-s4x-sprints-pick-from) has them.
 
 ## G4 — other weak names in tests
 
-**Fixed (198):**
+**Fixed (202):**
 
 | Commits | Findings |
 | --- | --- |
@@ -319,6 +320,10 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 | `7deb9521` | G4-28 |
 | `ea24f151` | G4-31 |
 | `ff77c294` | G4-19 |
+| `3b7a735d`, `5e8e3949` | G4-94 |
+| `0034a460` | G4-95 |
+| `3b7a735d`, `978f9c3e` | G4-97 |
+| `3b7a735d`, `e4021f18` | G4-99 |
 
 **Forwarded (16):**
 
@@ -341,11 +346,11 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 | G4-204 | the local `expired` | S1.1c-15; owner, 2026-12-07 | — |
 | G4-206 | `rgCount`, `rgState` | S1.1c-15; owner, 2026-12-07 and 2026-12-17 | `ec18db58` |
 
-**On the S4.x list (20):** [the list](#still-to-do-the-list-the-s4x-sprints-pick-from) has them.
+**On the S4.x list (16):** [the list](#still-to-do-the-list-the-s4x-sprints-pick-from) has them.
 
 ## G7 — comments in test files
 
-**Fixed (168):**
+**Fixed (169):**
 
 | Commits | Findings |
 | --- | --- |
@@ -387,14 +392,13 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 | `2657c753` | G7-5 |
 | `86047490`, `0387f492` | G7-14 |
 | `3c18fb3b`, `4ab30150`, `28c27204` | G7-55 |
+| `ca7ac610`, `b7ef1306` | G7-72 |
 
 **Forwarded (1):**
 
 | Finding | What is left | To, and who decided | Done |
 | --- | --- | --- | --- |
 | G7-105 | the messages' `ParseFile` (`internal/parser/corpus_test.go`) | S1.1c-15; owner, 2026-12-07 | — |
-
-**On the S4.x list (1):** [the list](#still-to-do-the-list-the-s4x-sprints-pick-from) has it.
 
 ## G7 — history ids in production comments
 
@@ -416,7 +420,7 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 
 ## G8 — duplication and misplaced code in tests
 
-**Fixed (94):**
+**Fixed (95):**
 
 | Commits | Findings |
 | --- | --- |
@@ -513,6 +517,7 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 | `68c71c53`, `f2d12e7e`, `e37fbf48`, `8213a3ef` | G8-141 |
 | `b85b16d0` | G8-65 |
 | `da3c1788`, `69f61fe9` | G8-107 |
+| `f81cb9de`, `7dfd2863` | G8-97 |
 
 **Forwarded (2):**
 
@@ -535,7 +540,7 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 | G8-131 | the rest: more than 30 plants (owner, 2026-12-04) | `2bb45d8d`, `9147d498` |
 | G8-163 | the doubles stay, since the runtime treats them differently; each says what keeps it apart (owner, 2026-12-17, answer 5) | `b91478f6`, `4bd65c20`, `73f1f5d8`, `6901a646` |
 
-**On the S4.x list (17):** [the list](#still-to-do-the-list-the-s4x-sprints-pick-from) has them.
+**On the S4.x list (16):** [the list](#still-to-do-the-list-the-s4x-sprints-pick-from) has them.
 
 ## The renames S1.1c-7 carried
 
@@ -665,7 +670,7 @@ Every commit is on `main` and named by its sha there. [The last table](#the-comm
 
 Every S4.x sprint picks findings from this list and fixes them, until the list is empty: those of the directories it touches first, then others if there is room ([owner, 2026-12-17](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), "The last merges, the open survey findings and the file names", 2, and "The rules for test names before they go on", 6). A finding leaves the list when a commit does what is left or the owner rejects it: its row goes from here to its group's Fixed or Rejected table, with the commit or the reason, and the counts are corrected.
 
-The 43 findings stand by directory, so a sprint that touches a package finds its findings together. The lines are those of `main` @ 9d299dbb. A new name is the survey's proposal; a new file name must also pass the file-name rule, which is on since #105. **S** is a name, a comment or a few lines; **M** is a helper, a file name or many names; **L** drops a test or changes what production code does, so the checks are proven again.
+The 36 findings stand by directory, so a sprint that touches a package finds its findings together. The lines are those of `main` @ 9d299dbb. A new name is the survey's proposal; a new file name must also pass the file-name rule, which is on since #105. **S** is a name, a comment or a few lines; **M** is a helper, a file name or many names; **L** drops a test or changes what production code does, so the checks are proven again.
 
 | Finding | File and line | What is left | Size | Done |
 | --- | --- | --- | --- | --- |
@@ -715,17 +720,10 @@ The 43 findings stand by directory, so a sprint that touches a package finds its
 | G8-71 | `test_vulns_row.py:381`, `:449` | one builder of a padded database zip for `_bulky` and `bomb` | M | — |
 | G8-81 | `test_rows_ruff.py:300`; `test_suppressions.py:470`, `:884` | the three classes that test `ruff_pin` are in `test_suppressions.py`, with one reader of `ruff.toml` | M | `24e7e9de` |
 | G8-83 | `test_apidiff.py:21`, `test_deps_rows.py:67`, `test_lawdelta_exemptions.py:21`, `test_main.py:234`, `test_parts.py:17`, `test_suppressions.py:546`, `test_t0.py:5` | `IDENTITY` comes from `support`, with `commit.gpgsign=false` | M | `55f28218` |
-| **`gate/toolchain/tests` (10)** | | | | |
+| **`gate/toolchain/tests` (3)** | | | | |
 | G3-88 | `test_vulndb_fetch.py:24`, `:56`, `:122`; `test_vulndb_fetch_refusals.py:111` | rename the parameter `sink_url_check` to `asked` and `main` to `run_main`; one `assert_refused` for the two `assertRefused` | M | — |
-| G3-89 | `support_vulndb_fetch.py:10`, `:11`; `test_vulndb_fetch.py:50`; `test_vulndb_fetch_refusals.py:105` | rename `OLD_ZIP`, `OLD_STAMP` and `plant_old_copy`: "earlier" for "old" | S | — |
-| G4-94 | `support.py:73`, `:192` | rename `restore_write` to `restore_write_permission` and `copy_gate` to `copy_bootstrap_and_installer` | S | `3b7a735d` |
-| G4-95 | `test_install.py:140`, `:448`, `:663`; `support_install.py:66` | rename `Skip` to `PresentTool` and `Main` to `CommandLine`; the comment at `:448` names `EPERM` too; `recorder` returns a typed callable, not `object` | S | — |
-| G4-97 | `test_parity_handoff.py:34`, `:323`, `:356` | rename `point` to `retarget_symlink`, `fresh` to `tools_in_fresh_cache` and `assertFault` to `assert_fault` | S | `3b7a735d` |
-| G4-99 | `test_tree_digest.py:88` | rename `child` to `planted_child_argv` | S | `3b7a735d` |
-| G7-72 | `test_toolchain_lines.py:59` | rename the parameter `what` to `label` | S | `ca7ac610` |
 | G8-88 | `test_archive_pins.py:57` and `:149`, `:103` and `:159` | one test for each of the two near-identical pairs. The owner keeps both tests of G8-17 and left this finding on the list on purpose (2026-12-17, ["The rules for test names before they go on"](decisions.md#owner-decisions-2026-12-06--s11c-13-scoped-down-the-tools-frozen-the-refactor-with-what-is-built), 5) | S | `2e9ce0a6` |
 | G8-96 | `test_parity_handoff.py:40`, `test_tree_digest.py:58` | one recording spawn fake for `Children` and `Spawner` | M | — |
-| G8-97 | `test_toolchain_lines.py:24` | `REPO` is `support.REPO` | S | `f81cb9de` |
 ## The commits
 
 | Commit | Subject | Where |
@@ -1171,3 +1169,10 @@ The 43 findings stand by directory, so a sprint that touches a package finds its
 | `ea24f151` | proof drivers: the doclinks and semantics drivers' file and class names end in _planted and Planted, as the other drivers' do | `main` |
 | `ff77c294` | ci tests: the test that no workflow and no make target passes --parity-handoff has a file name that says so | `main` |
 | `ffbccf1d` | baseline tests: the regen tests' three outputs are named ALICE, BOB and CAROL, for the user each is about | `main` |
+| `7dfd2863` | toolchain line tests: the repository's root comes from the tests' support module, not from a second copy of its rule | `debt/batch-14`, before its merge |
+| `5e8e3949` | toolchain tests: two helpers say what they do, restore_write_permission and copy_bootstrap_and_installer | `debt/batch-14`, before its merge |
+| `0034a460` | install tests: the classes Skip and Main are PresentTool and CommandLine, for what each is about | `debt/batch-14`, before its merge |
+| `978f9c3e` | parity hand-off tests: the helpers say what they do, retarget_symlink, tools_in_fresh_cache and assert_fault | `debt/batch-14`, before its merge |
+| `a462578d` | vulndb fetch tests: the copy a fetch finds is called the earlier copy, EARLIER_ZIP and EARLIER_STAMP, not the old one | `debt/batch-14`, before its merge |
+| `b7ef1306` | toolchain line tests: assert_agrees' parameter for the text before the stale lines is named label, not what | `debt/batch-14`, before its merge |
+| `e4021f18` | tree digest tests: the helper that writes a planted child's file and returns its argv is named planted_child_argv | `debt/batch-14`, before its merge |
