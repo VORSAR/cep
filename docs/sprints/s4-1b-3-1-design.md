@@ -99,7 +99,7 @@ worse than today.
 Both stand in [the decisions](decisions.md#owner-decisions-2027-01-02--s41b-3s-plan), 16 and 17, with what was rejected.
 
 1. **`ErrClosed` promises nothing about the input, and the documentation says so plainly** (16). Every other refusal
-   still means "not taken". The contract is §7.
+   still means "not taken", but for a table write's own context error. The contract is §7.
 2. **A `Close` with time left ends a start that the router has not taken, already in this part** (17). The start returns
    `ErrClosed` at once. So D4's sentence "in this part a `Close` with time left lets a queued start finish" (plan §3) no
    longer holds, and the row "`Close` withdraws a queued activation", listed for L6 in plan §10, is built here (§4.5).
@@ -745,8 +745,8 @@ The trial's texts of these tests are written on L34's form. For L2 the word is `
 `TestASendHeldOverARemovalIsToldOfIt` is L34's: L2 answers `ErrDrained` there.
 
 **L0's `TestALifecycleCallFromACallsOwnContextReturns` gets a table write** (`Table.Upsert`) among its outer calls: 10
-rows. On `main` they are green, where nobody counts an input; the plant "a table write stays counted until the
-router has answered" is their red run.
+rows; the calls move into a helper, since the linter allows a function 60 lines. On `main` they are green, where nobody
+counts an input; the plant "a table write stays counted until the router has answered" is their red run.
 
 `TestNoSendReturnsNilOnceTheRuntimeHasStopped` of the trial is **not** built: with both looks at the abort bit taken out
 it stays green, so it shows nothing that the forced tests do not.
@@ -935,7 +935,7 @@ tried on the trial's code and red at an assertion:
 | `closing` is closed only after the wait for the calls inside the gate | the same test, the `Add` in flight |
 | `tryStart` does not look at the closed gate | the same test, the start held in its own context: it is told that the app is stopped, and not `ErrClosed` |
 | (1) a stopped app may start again; (2) a removal that gave up after it withdrew a start puts the app back | `TestAnUndeployThatGaveUpAfterItWithdrewAStartLeavesTheAppStopped` |
-| a refusal at the second look is not counted | `TestLifecycleCallsAtOnceAnswerAsTheModelDoes`, a second entry for it |
+| a stopped app may start again: a second entry, which shows that the model test can fail | `TestLifecycleCallsAtOnceAnswerAsTheModelDoes`, "no order of the calls explains their answers": red in 10 of 10 runs at 1 and at 4 CPUs. "A refusal at the second look is not counted" is no entry for it: one run in five at 1 CPU stayed green |
 
 Not planted, since no test can force them: T7 as a store (§3); the plan's "publishes `starting` before it stores the
 attempt" (there is one step now); "T5, then `endRuns`" the other way round: a source could then see its context end
