@@ -149,7 +149,9 @@ func (r *Runtime) startAppGoroutines(a *appState) error {
 }
 
 // Run starts each run on its own goroutine with the app's source context, which Drain cancels first. Only an active
-// app: ErrInactive, ErrDrained, ErrRemoved otherwise. A run's return value is reported by Drain.
+// app: ErrInactive, ErrDrained, ErrRemoved otherwise. A run's return value is reported by Drain: one that starts is
+// among those Drain waits for, and once Drain has listed them Run answers ErrDrained, also where it found the app
+// active just before.
 func (r *Runtime) Run(ctx context.Context, app AppID, runs ...func(ctx context.Context) error) error {
 	a, err := r.gate(app)
 	if err != nil {
@@ -161,6 +163,9 @@ func (r *Runtime) Run(ctx context.Context, app AppID, runs ...func(ctx context.C
 	defer r.inflight.mu.Unlock()
 	if r.isStopped() {
 		return ErrClosed
+	}
+	if a.waited { // a Drain came after the gate above
+		return ErrDrained
 	}
 	for _, run := range runs {
 		rs := &runState{done: make(chan struct{})}
