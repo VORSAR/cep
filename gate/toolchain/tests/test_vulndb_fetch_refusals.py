@@ -16,7 +16,16 @@ from unittest import mock
 
 from gate.runner import vulndb
 from gate.toolchain import vulndb_fetch
-from gate.toolchain.tests.support_vulndb_fetch import GOOD, NOW, NOW_TEXT, OLD_STAMP, OLD_ZIP, URL, database, serving
+from gate.toolchain.tests.support_vulndb_fetch import (
+    EARLIER_STAMP,
+    EARLIER_ZIP,
+    GOOD,
+    NOW,
+    NOW_TEXT,
+    URL,
+    database,
+    serving,
+)
 
 MODIFIED = "2026-11-11T02:51:11Z"
 ENTRY = {
@@ -69,9 +78,9 @@ class StampWriteFailure(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = tmp.name
         with open(os.path.join(self.root, vulndb_fetch.ZIP), "wb") as f:
-            f.write(OLD_ZIP)
+            f.write(EARLIER_ZIP)
         with open(os.path.join(self.root, vulndb_fetch.STAMP), "wb") as f:
-            f.write(OLD_STAMP)
+            f.write(EARLIER_STAMP)
 
     def read(self, name: str) -> bytes | None:
         try:
@@ -84,12 +93,12 @@ class StampWriteFailure(unittest.TestCase):
         # fetch writes stamp.json after it has replaced vulndb.zip. A stamp write that fails there (a full disk, ENOSPC)
         # restores the earlier zip and stamp, writes fetch-error.txt and raises FetchError, so main reports
         # `vulndb: <error>` with exit 2; an interrupt in that window restores them too and propagates. A new zip left
-        # beside the old stamp would red the row with an integrity fault ("the zip's sha256 is not the stamp's") that
-        # the `vulndb` waiver may not silence, until a later fetch succeeded.
+        # beside the earlier stamp would red the row with an integrity fault ("the zip's sha256 is not the stamp's"),
+        # which the `vulndb` waiver may not silence, until a later fetch succeeded.
         get, _ = serving(GOOD)
         with failing_stamp_write(OSError(28, "No space left on device")), self.assertRaises(vulndb_fetch.FetchError):
             vulndb_fetch.fetch(self.root, get=get, now=lambda: NOW)
-        self.assertEqual((self.read(vulndb_fetch.ZIP), self.read(vulndb_fetch.STAMP)), (OLD_ZIP, OLD_STAMP))
+        self.assertEqual((self.read(vulndb_fetch.ZIP), self.read(vulndb_fetch.STAMP)), (EARLIER_ZIP, EARLIER_STAMP))
         self.assertIsNotNone(self.read(vulndb_fetch.ERROR), "fetch-error.txt must name the failure")
 
 
@@ -107,19 +116,19 @@ class FetchRefusals(unittest.TestCase):
         except FileNotFoundError:
             return None
 
-    def plant_old_copy(self) -> None:
+    def plant_earlier_copy(self) -> None:
         with open(os.path.join(self.root, "vulndb.zip"), "wb") as f:
-            f.write(OLD_ZIP)
+            f.write(EARLIER_ZIP)
         with open(os.path.join(self.root, "stamp.json"), "wb") as f:
-            f.write(OLD_STAMP)
+            f.write(EARLIER_STAMP)
 
     def assertRefused(self, get, why: str) -> str:
-        """FetchError holding `why`; the old zip and stamp byte-identical; fetch-error.txt naming it; no temp file."""
-        self.plant_old_copy()
+        """FetchError holding `why`; the earlier zip and stamp unchanged; fetch-error.txt naming it; no temp file."""
+        self.plant_earlier_copy()
         with self.assertRaises(vulndb_fetch.FetchError) as caught:
             vulndb_fetch.fetch(self.root, get=get, now=lambda: NOW)
         self.assertIn(why, str(caught.exception))
-        self.assertEqual((self.read("vulndb.zip"), self.read("stamp.json")), (OLD_ZIP, OLD_STAMP))
+        self.assertEqual((self.read("vulndb.zip"), self.read("stamp.json")), (EARLIER_ZIP, EARLIER_STAMP))
         error = json.loads(self.read("fetch-error.txt"))
         self.assertEqual(error, {"at": NOW_TEXT, "error": str(caught.exception)})
         self.assertEqual(sorted(os.listdir(self.root)), ["fetch-error.txt", "stamp.json", "vulndb.zip"])
@@ -211,22 +220,22 @@ class FetchRefusals(unittest.TestCase):
             sink.write(GOOD[:10])
             raise KeyboardInterrupt
 
-        self.plant_old_copy()
+        self.plant_earlier_copy()
         with self.assertRaises(KeyboardInterrupt):
             vulndb_fetch.fetch(self.root, get=get, now=lambda: NOW)
         self.assertEqual(sorted(os.listdir(self.root)), ["stamp.json", "vulndb.zip"])
-        self.assertEqual((self.read("vulndb.zip"), self.read("stamp.json")), (OLD_ZIP, OLD_STAMP))
+        self.assertEqual((self.read("vulndb.zip"), self.read("stamp.json")), (EARLIER_ZIP, EARLIER_STAMP))
 
     def test_an_interrupt_at_the_stamp_write_restores_the_earlier_zip(self):
         get, _ = serving(GOOD)
-        self.plant_old_copy()
+        self.plant_earlier_copy()
         with failing_stamp_write(KeyboardInterrupt()), self.assertRaises(KeyboardInterrupt):
             vulndb_fetch.fetch(self.root, get=get, now=lambda: NOW)
         self.assertEqual(sorted(os.listdir(self.root)), ["stamp.json", "vulndb.zip"])
-        self.assertEqual((self.read("vulndb.zip"), self.read("stamp.json")), (OLD_ZIP, OLD_STAMP))
+        self.assertEqual((self.read("vulndb.zip"), self.read("stamp.json")), (EARLIER_ZIP, EARLIER_STAMP))
 
     def test_a_success_leaves_no_kept_copy_behind(self):
-        self.plant_old_copy()
+        self.plant_earlier_copy()
         get, _ = serving(GOOD)
         vulndb_fetch.fetch(self.root, get=get, now=lambda: NOW)
         self.assertEqual(sorted(os.listdir(self.root)), ["stamp.json", "vulndb.zip"])

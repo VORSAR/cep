@@ -16,7 +16,16 @@ from unittest import mock
 
 from gate.runner import vulndb
 from gate.toolchain import vulndb_fetch
-from gate.toolchain.tests.support_vulndb_fetch import GOOD, NOW, NOW_TEXT, OLD_STAMP, OLD_ZIP, URL, database, serving
+from gate.toolchain.tests.support_vulndb_fetch import (
+    EARLIER_STAMP,
+    EARLIER_ZIP,
+    GOOD,
+    NOW,
+    NOW_TEXT,
+    URL,
+    database,
+    serving,
+)
 
 NO_DB_JSON = database({"index/modules.json": b"[]", "ID/GO-2099-0001.json": b"{}"})
 
@@ -47,20 +56,20 @@ class Fetch(unittest.TestCase):
         with open(self.path(name), "rb") as f:
             return f.read()
 
-    def plant_old_copy(self) -> None:
+    def plant_earlier_copy(self) -> None:
         with open(self.path("vulndb.zip"), "wb") as f:
-            f.write(OLD_ZIP)
+            f.write(EARLIER_ZIP)
         with open(self.path("stamp.json"), "wb") as f:
-            f.write(OLD_STAMP)
+            f.write(EARLIER_STAMP)
 
     def assertRefused(self, get, why: str) -> None:
-        """FetchError naming `why`; the old zip and stamp byte-identical; fetch-error.txt written; no temp file."""
-        self.plant_old_copy()
+        """FetchError naming `why`; the earlier zip and stamp byte-identical; fetch-error.txt written; no temp file."""
+        self.plant_earlier_copy()
         with self.assertRaises(vulndb_fetch.FetchError) as caught:
             vulndb_fetch.fetch(self.root, get=get, now=lambda: NOW)
         self.assertIn(why, str(caught.exception))
-        self.assertEqual(self.read("vulndb.zip"), OLD_ZIP)
-        self.assertEqual(self.read("stamp.json"), OLD_STAMP)
+        self.assertEqual(self.read("vulndb.zip"), EARLIER_ZIP)
+        self.assertEqual(self.read("stamp.json"), EARLIER_STAMP)
         error = json.loads(self.read("fetch-error.txt"))
         self.assertEqual(set(error), {"at", "error"})
         self.assertEqual(error["at"], NOW_TEXT)
@@ -90,7 +99,7 @@ class Fetch(unittest.TestCase):
         self.assertRefused(get, "connection reset by peer")
 
     def test_a_success_installs_the_zip_and_its_stamp_and_clears_the_error(self):
-        self.plant_old_copy()
+        self.plant_earlier_copy()
         with open(self.path("fetch-error.txt"), "w", encoding="utf-8") as f:
             f.write('{"at":"2026-11-12T00:00:00Z","error":"an earlier failure"}\n')
         get, asked = serving(GOOD, chunk=7)
