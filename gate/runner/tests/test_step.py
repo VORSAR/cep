@@ -103,7 +103,7 @@ class VerdictPrecedence(support.GateTest):
     def leaver(self, w, *leader):
         """A leader that exits only once its grandchild holds the witness, and stdout, and will never exit."""
         ready = self.fifo("ready")
-        return self.good("x", *leader, "spawn", 5, "start", w.path, "start", ready, "block", "wait", ready)
+        return self.covering_row("x", *leader, "spawn", 5, "start", w.path, "start", ready, "block", "wait", ready)
 
     def test_processes_left_running_after_exit_0_are_named(self):
         # The count is right and the leader exits 0.
@@ -128,7 +128,7 @@ class VerdictPrecedence(support.GateTest):
         w.gone()
 
     def test_a_non_zero_exit_reads_exit_and_the_code(self):
-        self.run_rows([self.good("x", "status", 3)])
+        self.run_rows([self.covering_row("x", "status", 3)])
         self.assertEqual(self.reason("x"), "exit 3")
         self.assertEqual(self.record("lint", "x")["exit_code"], 3)
 
@@ -144,7 +144,7 @@ class VerdictPrecedence(support.GateTest):
                 self.run_dir = os.path.join(self.root, f"run-{i}")
                 os.mkdir(self.run_dir)
                 actions = [x for line in printed for x in ("print", line)]
-                self.run_rows([self.good("x", *actions, "status", 1)])
+                self.run_rows([self.covering_row("x", *actions, "status", 1)])
                 self.assertEqual(self.reason("x"), f"exit 1: {want}" if want else "exit 1")
 
     def test_a_row_killed_by_a_signal_reads_the_signal(self):
@@ -187,7 +187,7 @@ class VerdictPrecedence(support.GateTest):
 
 class CollectAll(support.GateTest):
     def test_one_failure_never_stops_the_run(self):
-        rows = [self.row("a"), self.good("b", "status", 1), self.row("c"), self.good("d", "status", 2)]
+        rows = [self.row("a"), self.covering_row("b", "status", 1), self.row("c"), self.covering_row("d", "status", 2)]
         result = self.run_rows(rows)
         self.assertEqual(result.exit_code, 1)
         self.assertEqual([self.reason(r) for r in "abcd"], ["covered 1", "exit 1", "covered 1", "exit 2"])

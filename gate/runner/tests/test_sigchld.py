@@ -15,7 +15,7 @@ class SigchldIgnoredAtEntry(support.GateTest):
         before = signal.getsignal(signal.SIGCHLD)
         self.addCleanup(signal.signal, signal.SIGCHLD, before)
         signal.signal(signal.SIGCHLD, signal.SIG_IGN)
-        registry = self.registry_file([self.good("x", "status", 1)])
+        registry = self.registry_file([self.covering_row("x", "status", 1)])
         code = main.main(["--tier", "T2", "--registry", registry, "--run-dir", self.run_dir], deps=self.deps())
         self.assertEqual(self.reason("x"), "exit 1")
         self.assertEqual(code, 1)

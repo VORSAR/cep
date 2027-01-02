@@ -390,7 +390,7 @@ class GateTest(unittest.TestCase):
         fields.update(over)
         return registry.Row(**fields)
 
-    def good(self, row_id: str, *before: object, **over: object) -> registry.Row:
+    def covering_row(self, row_id: str, *before: object, **over: object) -> registry.Row:
         """A row running `before`, then printing a correct GATE_COVERED."""
         return self.row(row_id, *before, "print", "GATE_COVERED 1", **over)
 
