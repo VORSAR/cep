@@ -56,10 +56,10 @@ class ToolchainLines(support.ToolchainTest):
             shutil.copyfile(os.path.join(self.SOURCE, rel), dest)
         return self.repo
 
-    def assert_agrees(self, repo: str, what: str) -> None:
+    def assert_agrees(self, repo: str, label: str) -> None:
         """Every toolchain line in `repo` names its tools.json's go; a failure's first line names each stale line."""
         if stale := stale_lines(repo):
-            self.fail(f"{what}: {'; '.join(stale)}")
+            self.fail(f"{label}: {'; '.join(stale)}")
 
     def edit(self, repo: str, rel: str, old: str, new: str) -> None:
         path = os.path.join(repo, rel)
