@@ -301,13 +301,16 @@ class RealGo(unittest.TestCase):
         self.assertGreaterEqual(float(m[1]), 0.3333)  # at pairs 2 the smallest two-sided p is 2/6 = 1/3
 
     def test_a_parallel_benchmark_compares_with_itself_at_four_cpus(self):
-        code, out = self.compare("^Benchmark(Parks|Shared)$", "--cpu", "4")
+        # starting the senders allocates a few bytes more or less from run to run: 20,000 operations round that away,
+        # and the two runs of a side agree on B/op because it is the benchmark's own, not by chance
+        code, out = self.compare("^Benchmark(Parks|Shared)$", "--cpu", "4", "--alloc-iters", "20000")
         self.assertEqual(code, 0, out)
         lines = out.splitlines()
         self.assertEqual(lines[-1], "verdict: no cost")
         for line, name in zip(lines[:2], ("BenchmarkParks", "BenchmarkShared"), strict=True):
             self.assertTrue(line.startswith(f"{name}: "), out)  # as the source has it, without the -4 of the run
             self.assertIn("allocs/op 1/1", line)  # the value; what starts the senders is far below 1 per op
+            self.assertIn("B/op 64/64", line)
 
 
 if __name__ == "__main__":
