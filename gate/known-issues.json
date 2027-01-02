@@ -21,8 +21,8 @@
     {
       "id": "S3.3-1-3",
       "first_seen": "S3.3-2",
-      "forward": "S8",
-      "decision": "docs/sprints/decisions.md#owner-decisions-2026-11-09--after-pr-26s-merge",
+      "forward": "S4.1b-3",
+      "decision": "docs/sprints/decisions.md#owner-decisions-2027-01-02--the-lifecycle-before-the-connectors",
       "correctness": false,
       "opened": "2026-11-09"
     },

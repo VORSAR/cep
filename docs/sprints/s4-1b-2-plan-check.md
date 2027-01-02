@@ -45,11 +45,11 @@ Each is on `main` directly and is offered for merge as soon as it is green and i
 | **P2** | F29 | `internal/parser/literal.go` | — | 0.5 | |
 | **P3** | F2 | `internal/runtime/boundary.go`, `internal/runtime/lifecycle.go`; comments in `input.go`, `io/cepio.go` | — | 0.5 | |
 | **P4a** | F15, F35 | `io/inmemory/source.go` | — | 1 | yes |
-| **P4b** | F36 | `io/inmemory/source.go`, `io/cepio.go`, `apphandle.go`, `api/exports.golden`, ADR-0008 | P3, P4a | 1.5 | yes |
+| **P4b** *(not built: moved to S4.1b-4 by [the owner, 2027-01-02](decisions.md#owner-decisions-2027-01-02--the-lifecycle-before-the-connectors), 1 and 6)* | F36 | `io/inmemory/source.go`, `io/cepio.go`, `apphandle.go`, `api/exports.golden`, ADR-0008 | P3, P4a | 1.5 | yes |
 | **P5** | F16, F18, F38 | `internal/runtime/recorder.go` | — | 1 | |
 | **P6a** | F1, F37 | `internal/runtime/shutdown.go`, `inflight.go`, `build.go`, `runtime.go` | — | 1.5 | yes |
 | **P6b** | F17, F22 | `internal/runtime/drain.go`, `app.go`, `lifecycle.go` | P3, P6a | 1.5 | yes |
-| **P6c** | F20, F19, F39 | `internal/runtime/drain.go`, `app.go`, `lifecycle.go`, `runtime.go`, `apphandle.go`, `api/exports.golden`, ADR-0012 | P4b, P6b | 1.5 | yes |
+| **P6c** *(not built: moved to S4.1b-3 by [the owner, 2027-01-02](decisions.md#owner-decisions-2027-01-02--the-lifecycle-before-the-connectors), 2 and 6)* | F20, F19, F39 | `internal/runtime/drain.go`, `app.go`, `lifecycle.go`, `runtime.go`, `apphandle.go`, `api/exports.golden`, ADR-0012 | P4b, P6b | 1.5 | yes |
 | | | | **Sum** | **10** | |
 
 P1, P2, P3, P4a, P5 and P6a share no Go file and are built side by side, by up to six agents (the owner, 1). Then P4b, and P6b beside it; P6c comes last.
@@ -110,6 +110,8 @@ One idea: **a source whose pump has ended is closed.**
 Beside them, `TestEveryPushIsDeliveredOrCounted`: many pushers against `Close`, a failing emit and a cancelled context. `Push` and `EndBatch` after the failure, and with a malformed id. The held push waits on a mutex, where `synctest.Wait` would hang, so these use channels.
 
 ### P4b. `Close` knows that `Open` is coming
+
+*(Annotated 2027-01-02, [the owner, 2027-01-02](decisions.md#owner-decisions-2027-01-02--the-lifecycle-before-the-connectors), 1, 3 and 6: not built. The notice to a source before its `Open` is replaced by a plan and a session for every connector ([ADR-0016](../architecture/adr/ADR-0016-lifecycle.md)); finding F36 is fixed in S4.1b-4. What follows is kept as the record of the design that was reviewed.)*
 
 `Start` launches the goroutine of `Open` and returns. A `Close` right after it finds a source that nobody has opened yet, returns at once, and `Stop` then ends the pump before it has begun.
 
@@ -189,6 +191,8 @@ The public name and its signature: the owner, 2. ADR-0008 §1 gets a note.
 
 ### P6c. One report, and no error lost in it
 
+*(Annotated 2027-01-02, [the owner, 2027-01-02](decisions.md#owner-decisions-2027-01-02--the-lifecycle-before-the-connectors), 2 and 6: not built in this sprint. The report is built in S4.1b-3, on the stop order of [ADR-0016](../architecture/adr/ADR-0016-lifecycle.md), as decided on 2027-01-01, 3 and 6.)*
+
 - `runtime.SaysOnly(err error, want ...error) bool`: every error joined in `err` is one of `want`. It walks at most `maxErrorSteps` (10,000) steps and compares no errors, since joined errors can share parts and need not be comparable. A joined error without parts counts as itself. Past the limit, and when a method of the error panics, the answer is no. That a source's panic ends the process ([2026-11-08](decisions.md#owner-decisions-2026-11-08--s33-1s-review-and-break-it), 2) is about `Open`, and stays.
 - `runReturn` asks it for `context.Canceled`. It is called once, on the source's own goroutine, before `done` closes: what an error's own methods do holds up no caller.
 - F39: the facade's run, after `openUntil` has returned, asks it for `context.Canceled` and `ErrStopped`, and returns nil when the source said nothing else (the owner, 6). Only the facade can, since `mapErr` keeps the engine's error as text. What `Emit` answers stays as it is.
@@ -205,14 +209,14 @@ The public name and its signature: the owner, 2. ADR-0008 §1 gets a note.
 | 1 | a recording replays to the live run's alerts whatever a table's columns are called | P1's tests |
 | 2 | an override and a default are refused and read alike | P2's tests |
 | 3 | no batch id changes in the evidence or ends a recording | P3's tests |
-| 4 | an event the in-memory source accepted is delivered when a `Close` after `Start`, and then `Stop`, follow, and counted otherwise | P4a's and P4b's tests |
+| 4 | an event the in-memory source accepted is delivered when a `Close` after `Start`, and then `Stop`, follow, and counted otherwise | P4a's and P4b's tests *(P4a's part holds; "delivered when a `Close` after `Start`, and then `Stop`, follow" moves with P4b to S4.1b-4: [the owner, 2027-01-02](decisions.md#owner-decisions-2027-01-02--the-lifecycle-before-the-connectors), 6)* |
 | 5 | no error and no panic of a recording's writer ends the process, and `Stats` shows it as long as the runtime is open | P5's tests |
 | 6 | every `Close`, `Stop` and `Undeploy` is answered by its own deadline, except an `Undeploy` the engine has already begun | P6a's and P6b's tests |
 | 7 | every successful `Stop` gives the same report; it names each source's own error, or that the source had not returned, and nothing for a source that only noticed the stop | P6c's tests |
 | 8 | no function is left 5 % slower (rule 13a) | the decoder (P1), `Send` with and without a batch id (P3), `Push` at 1 and 4 CPUs (P4a, P4b), measured before and after and named in each pull request |
 | 9 | the existing tests pass unchanged, but for the calls of changed internal functions; the baselines do not move | every pull request's CI |
 
-**Owner's check.** *By running:* `go test -v -run 'TestCloseAfterStartDeliversEveryRow|TestReplayKeepsATableColumnNamedTextInvisibles' ./io/inmemory ./internal/playback`, which must name both tests. *By reading:* the two additions to `api/exports.golden`, `cepio.OpeningSource` and `StopReport.SourcesRunning`.
+**Owner's check.** *By running:* `go test -v -run 'TestCloseAfterStartDeliversEveryRow|TestReplayKeepsATableColumnNamedTextInvisibles' ./io/inmemory ./internal/playback`, which must name both tests. *By reading:* the two additions to `api/exports.golden`, `cepio.OpeningSource` and `StopReport.SourcesRunning`. *(Annotated 2027-01-02, [the owner, 2027-01-02](decisions.md#owner-decisions-2027-01-02--the-lifecycle-before-the-connectors), 6: `TestCloseAfterStartDeliversEveryRow` and the two additions to `api/exports.golden` go with P4b and P6c. The check runs `TestReplayKeepsATableColumnNamedTextInvisibles` alone.)*
 
 ## 5. Not in this sprint
 
