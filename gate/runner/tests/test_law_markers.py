@@ -59,7 +59,7 @@ class MarkerFormsOnAFixture(unittest.TestCase):
         self.assertEqual(unmatched("prose <!-- an editor's note --> more prose"), [])
 
 
-class Documents(unittest.TestCase):
+class MarkersInTheLawDocuments(unittest.TestCase):
     def test_every_marker_in_the_law_documents_is_counted_apart(self):
         # the fixture's near misses are the witness that a missed form would be named.
         for name in DOCUMENTS:
