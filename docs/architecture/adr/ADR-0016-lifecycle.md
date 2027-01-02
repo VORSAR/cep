@@ -180,7 +180,8 @@ binding's index in option order. (Today `bind` lists the program's annotated sou
       that ends after the commit does not turn a live app into an error.
    3. The launch, in one step that excludes the runtime's abort: the flushers and the recorder start, every run is
       registered and launched, and the gate opens. If the abort got there first, nothing is launched: the start's
-      goroutine hands every session to a cleanup worker and returns `ErrClosed` (I4). That is the end of a
+      goroutine hands every session to a cleanup worker, which calls `Quiesce` and then `Release`, and returns
+      `ErrClosed` (I4). That is the end of a
       committed attempt in a runtime that is closing, not a rollback: the starting rows are applied and their
       records queued, though no recorder has run to write them; the ticks were opened; and no retry is offered.
 5. `Start` returns nil. The app is `live`.
@@ -243,6 +244,11 @@ runs' contexts are cancelled. In steps 5 and 6 nothing is cut: the flusher goes 
 flush, and no output is dropped, as today. A sink's context ends only at `Undeploy` and at `Close` (owner,
 2027-01-02, 5). `Stop` returns its context's error; `Connectors()` names each session that has not returned.
 
+**The runtime's abort ends every wait of a stop as a bound does,** the wait of the stop that leads too, and that call
+returns `ErrClosed`. Today only the calls that wait for the turn see the abort: a `Stop` with no deadline that waits
+for a source stays blocked after `Close` has given up, until the source returns. `Config.Grace` does not cover this,
+since it can be set to none, and a long one can outlast the abort. The source stays tracked until it returns.
+
 **After a bound.** A later `Stop` continues the same stop: it does not wait again for a run that is cut off from the
 intake (as today's repeated drain), and its report, the first successful one, is what every later `Stop` returns; an
 error that arrives later never changes it (2027-01-01, 3). When an outstanding run does return, the release's rule
@@ -293,10 +299,12 @@ type SourceSession struct {
 	// goroutine it started has ended.
 	Run func(ctx context.Context, in Intake) error
 	// Quiesce makes the source take no new work and interrupts its wait for some. It returns once that has taken
-	// effect and waits for nothing else. It is safe before Run has begun, while it runs and after it has returned.
+	// effect and waits for nothing else. It is safe before Run has begun, while it runs, after it has returned, and
+	// when Run is never called. It is called for every committed session, and never in a rollback.
 	Quiesce func(ctx context.Context) error
-	// Release frees what Prepare acquired. It is called once: after Run has returned and its units are settled, or
-	// by the rollback when Run was never called.
+	// Release frees what Prepare acquired. It is called once. After a Quiesce it ends the session for good: Run has
+	// returned and its units are settled, or Run was never launched. Without a Quiesce before it, it is a rollback:
+	// the attempt never went live, and the source may be prepared again.
 	Release func(ctx context.Context) error
 }
 
@@ -374,7 +382,7 @@ path that waits.
 | `Prepare` | a worker the runtime tracks | the attempt's: `Start`'s, cancelled by a stop, a removal or a close | once per attempt, one after the other |
 | `Run` | one per source, the runtime's | the session's own; cancelled at a bound | once, in the commit |
 | `Begin`, `Emit`, `EndBatch`, `Complete` | the connector's | the caller's, for `Emit` and `EndBatch` | `Begin` per unit |
-| `Quiesce` | a worker per source | the stop's bound | once per launched session |
+| `Quiesce` | a worker per source | the stop's bound | once per committed session, also one whose run was never launched; never in a rollback |
 | `Release` | a worker per source, by the rule of section 6; in a rollback, the rollback's worker | the stop's bound; in a rollback or after a bound, `Config.CleanupBudget` | once per prepared session |
 | `Write` | the binding's flusher | the sink's, which ends at the removal and at `Close`, as today | per output |
 | `Finish` | the flusher; in a rollback, the rollback's worker | the session's own, as `Write`'s: no waiting `Stop` ends it. After the sink's context has ended, and in a rollback, `Config.CleanupBudget` | once |
@@ -424,6 +432,9 @@ A transport must say which of these its answer to its own client certifies:
   `Dropped` when it runs, and the session's `Release` after a stop closes the gate for good and counts what is
   left. So every accepted entry ends in one of three ways: handed over, counted in `Dropped`, or, after a rollback,
   kept for the next attempt. No push succeeds once a session is released after a stop.
+- The source tells the two ends of a reserved session apart by `Quiesce`. A `Release` without one is a rollback: the
+  source is idle again and keeps its buffer. A `Release` after one ends the source, also when no pump ever ran (an
+  abort between a commit and its launch): what it holds is counted in `Dropped`, and a `Close` that waits returns.
 - So `Start, Push, Close, Stop` and `Start, Push, Stop` deliver each row once, and so does `Push, Close, Start, Stop`
   on a buffered source. (An unbuffered `Push` before the start waits for a pump, so that order needs a buffer.)
   `Dropped` counts only what a bound or a failure of the pump cut off. A row that is handed over can still be
@@ -566,6 +577,7 @@ producers, each with its own units; a sink that dials a loopback listener in `Pr
 | `TestAStopThatQueuedNothingLeavesTheAppAsItWas` | S4.1b-3 | today's two tests of that meaning still pass; a call whose context has ended cancels no attempt |
 | `TestASenderWaitingForRoomIsWokenByTheSeal` | S4.1b-3 | a full intake, a `SendRow` with a context that does not end, a `Stop`: the call returns `ErrStopped` before the barrier, and the stop does not wait for its context |
 | `TestAStopsBoundDropsNoOutput` | S4.1b-3 | today's `TestUndeployAfterACancelledStopWaitsForTheHeldOutput` and `TestRetriedDrainWaitsForTheSameFlush` still pass |
+| `TestTheAbortEndsALeadingStop` | S4.1b-3 | a source that does not return, a `Stop` with no deadline, then a `Close` that reaches its deadline: the `Stop` returns `ErrClosed` while the source is still held, with `Config.Grace` set to none and with a long one; the source stays tracked |
 | `TestCloseCutsOffEveryAppBeforeItWaitsForAny` | S4.1b-3 | two apps, one with a source that hangs: the other's admitted work is handed over. It replaces `TestCloseStopsAppsInReverseDeployOrder`, which asserts that one app's source has returned before the other's is told |
 | `TestCloseStopsTheTickerBeforeTheCore` | S4.1b-3 | a tick under way when `Close` begins is answered; when the core is told, no tick is in flight |
 | `TestNewReturnsWithEveryLoopRunning` | S4.1b-3 | with the last shard and the ticker held, `New` has not returned |
@@ -586,6 +598,7 @@ producers, each with its own units; a sink that dials a loopback listener in `Pr
 | `TestAHungRunIsNamedAndStaysTracked` | S4.1b-4 | three stops: one that fails at its bound, one that succeeds with `SourcesRunning`, one that gets the same report; `Connectors()` shows `Outstanding`, then `Released` after the late return |
 | `TestASourceThatFailsWhileLiveShowsInItsState` | S4.1b-4 | a listener that fails and one that ends: `Failed` with its cause and `Ended`, before any `Stop`, also while the router is held up |
 | `TestCloseAfterStartDeliversEveryRow` | S4.1b-4 | M1's sequence with the pump forced to enter after the cutoff, and `Push, Close, Start, Stop` buffered: each row at the sink once; no waiter left |
+| `TestACommittedSourceThatNeverRanIsEnded` | S4.1b-4 | one row buffered, the source reserved, the router commits, the launch is held, the program calls `Close` on the source, and the runtime's abort comes: the `Close` returns, `Dropped` is 1, nothing is delivered twice, and the source cannot be prepared again. Paired with the rollback below, after which it can |
 | `TestAFailedStartKeepsTheBuffer` | S4.1b-4 | a `Close` held inside the rollback's `Release`, then a retry with one row: it arrives once |
 | `TestEveryConnectorCallThatIgnoresItsContextIsAnsweredAtTheDeadline` | S4.1b-4 | a table over `Prepare`, `Quiesce`, `Release`, `Finish`, a unit never completed, and `Close` |
 | `TestNoConnectorFunctionRunsUnderALifecycleLock` | S4.1b-4 | each connector function tries the runtime's locks and checks its goroutine |
