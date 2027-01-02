@@ -21,7 +21,6 @@ from gate.canary.tests.support import LINE_NAMES, LINES, pin_tests_text
 from gate.toolchain import manifest
 from gate.toolchain.tests import support
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 GOMODS = ("go.mod", "gate/proofs/go.mod")
 
 
@@ -46,7 +45,8 @@ def stale_lines(repo: str) -> list[str]:
 
 
 class ToolchainLines(support.ToolchainTest):
-    SOURCE = REPO  # the tree whose tools.json and go.mod files the tests read; a subclass points it at a candidate's
+    # The tree whose tools.json and go.mod files the tests read; a subclass points it at a candidate's.
+    SOURCE = support.REPO
     STALE = "go1.0.0"  # a toolchain no pin can be: Go 1.0 predates go.mod
 
     def copy_repo(self) -> str:
@@ -113,7 +113,7 @@ class ToolchainLinesUnderACandidate(unittest.TestCase):
             source = os.path.join(tmp, "candidate")
             for rel in ("tools.json", *GOMODS):
                 os.makedirs(os.path.dirname(os.path.join(source, rel)), exist_ok=True)
-                shutil.copyfile(os.path.join(REPO, rel), os.path.join(source, rel))
+                shutil.copyfile(os.path.join(support.REPO, rel), os.path.join(source, rel))
             path = os.path.join(source, "tools.json")
             with open(path, encoding="utf-8") as f:
                 doc = json.load(f)
