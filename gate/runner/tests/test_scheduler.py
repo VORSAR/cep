@@ -149,7 +149,10 @@ class Exclusive(support.GateTest):
 
     def test_two_exclusive_rows_run_one_at_a_time(self):
         e1, e2 = self.fifo("e1"), self.fifo("e2")
-        rows = [self.good("e1", "wait", e1, exclusive=True), self.good("e2", "wait", e2, exclusive=True)]
+        rows = [
+            self.good("e1", "wait", e1, exclusive=True),
+            self.good("e2", "wait", e2, exclusive=True),
+        ]
         h = self.start(rows, workers=8)
         h.saw("start", "e1")
         self.assertNotIn("e2", h.events("start"))
@@ -188,7 +191,12 @@ class Workers(support.GateTest):
 
     def test_one_worker_and_four_give_the_same_summary(self):
         # ADR-0015 §1.1: parallelism never changes a verdict. Frozen clock, so the bytes match in full.
-        rows = [self.row("a"), self.good("b", "status", 1), self.row("c", needs=("a",)), self.row("d", min_wants=2)]
+        rows = [
+            self.row("a"),
+            self.good("b", "status", 1),
+            self.row("c", needs=("a",)),
+            self.row("d", min_wants=2),
+        ]
         summaries = []
         for workers in (1, 4):
             run_dir = os.path.join(self.root, f"run-{workers}")
@@ -229,7 +237,11 @@ class Warn(support.GateTest):
         self.assertEqual(got, [("parity", True), ("a", True), ("b", False)])
 
     def test_a_blocking_failure_beside_it_still_fails_the_run(self):
-        result = self.run_rows([self.good("a", "status", 1), self.good("b", "status", 1, blocking=False)])
+        rows = [
+            self.good("a", "status", 1),
+            self.good("b", "status", 1, blocking=False),
+        ]
+        result = self.run_rows(rows)
         self.assertEqual(result.exit_code, 1)
 
     def test_a_non_blocking_pass_is_a_plain_pass(self):
