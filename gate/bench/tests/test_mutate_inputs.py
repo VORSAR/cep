@@ -2,7 +2,7 @@
 stale, the changes rule shared with the working-tree reader, the forms a plant and a target take, a batch file and
 its counts, and the package rule.
 
-The fixture Go module and Base, the repository each test owns, are support.py's.
+The fixture Go module and MutateToolTest, the repository each test owns, are support.py's.
 """
 
 import contextlib
@@ -15,10 +15,10 @@ from unittest import mock
 
 from gate.bench import mutate
 from gate.bench.tests import support
-from gate.bench.tests.support import BROKEN, CAUGHT, FIND, IGNORED, NEG, SEP_COMMENT, SOURCE, TAIL, Base
+from gate.bench.tests.support import BROKEN, CAUGHT, FIND, IGNORED, NEG, SEP_COMMENT, SOURCE, TAIL, MutateToolTest
 
 
-class Refusals(Base):
+class Refusals(MutateToolTest):
     """Refused with exit 2 before any go command: a fake go on PATH records every call."""
 
     def test_witness_the_fake_go_records_a_call(self):
@@ -252,7 +252,7 @@ NEG_PATCH = """\
 """
 
 
-class Patch(Base):
+class Patch(MutateToolTest):
     """--patch: a unified diff, each hunk placed by its old lines occurring exactly once in HEAD's file."""
 
     def test_a_two_hunk_patch_applies_each_hunk_once(self):
@@ -352,7 +352,7 @@ class Patch(Base):
                 self.assertIn(reason, out)
 
 
-class Stale(Base):
+class Stale(MutateToolTest):
     """The eight refusals that name a net gone stale (its file, find text, hunk, package or build no longer holds the
     plant) raise mutate.Stale, a Refused, with the message unchanged."""
 
@@ -432,7 +432,7 @@ TWO_FILES = """\
 """
 
 
-class ChangesFrom(Base):
+class ChangesFrom(MutateToolTest):
     """changes_from(spec, read): one pure rule for a plant's changes; the nightly reads at HEAD, the PR check reads
     the working tree, and both give the same changes or the same refusal."""
 
@@ -500,7 +500,7 @@ class ChangesFrom(Base):
         self.assertEqual(str(caught.exception), "x is not tracked")
 
 
-class Forms(Base):
+class Forms(MutateToolTest):
     """Each mode's required keys: one mutation form (file, find and replace, or patch) and one target (test or py)."""
 
     def batch(self, *entries: dict[str, object]) -> str:
@@ -561,7 +561,7 @@ class Forms(Base):
         self.assertEqual(out.splitlines()[-1], "counts: red 1, green 0, timeout 0, invalid 0", out)
 
 
-class Batch(Base):
+class Batch(MutateToolTest):
     def test_an_entry_timeout_replaces_the_runs_timeout_for_that_entry(self):
         hang = {"file": "m/m.go", "find": FIND, "replace": CAUGHT, "test": "TestHang"}
         code, out = self.mutate(
