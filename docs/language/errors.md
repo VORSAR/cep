@@ -171,7 +171,7 @@ Rule: SPEC §6.8 (rev 10) — a block names only streams and tables its rule rea
 Message names the block, the stream or table, the field and the expected type. Fix: name a stream or table the rule reads or writes, and give each field a value of its declared type.
 
 ### E-STR-002 Unknown string escape **[static]**
-Rule: SPEC §2.4 — the escape set is exhaustive: `\\ \' \" \n \t \r \uXXXX`.
+Rule: SPEC §2.4 — the escape set is exhaustive: `\\ \' \" \n \t \r \uXXXX`. A character past U+FFFF, such as an emoji, takes two `\u` codes, its high half and straight after it its low half: `\uD83D\uDE00`. A half without its other one is this error too, at the half; any other fault is at the string (rev 20).
 Fix: use a listed escape, or a triple-quoted raw string.
 
 ### E-SEL-001 Unbound or ill-bound target attribute **[static]**

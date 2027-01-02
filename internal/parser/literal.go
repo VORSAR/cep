@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/alecthomas/participle/v2"
 	"github.com/alecthomas/participle/v2/lexer"
@@ -166,8 +168,9 @@ func (l *lowerer) durationOrParam(d *DurationOrParam) model.DurationOrParam {
 	return model.DurationOrParam{Ms: l.duration(d.Duration), Pos: modelPos(d.Pos)}
 }
 
-func (l *lowerer) timestamp(quoted string, pos Position) int64 {
-	text := l.str(quoted, pos)
+// timestamp is the instant that quoted, the string after the word timestamp at pos, names.
+func (l *lowerer) timestamp(quoted *StrTok, pos Position) int64 {
+	text := l.str(quoted.Value, quoted.Pos)
 	t, err := time.Parse(time.RFC3339Nano, text)
 	if err != nil || t.Location() != time.UTC {
 		l.fail("E-TYPE-001", pos, "timestamp %q is not ISO-8601 in UTC", text)
@@ -176,9 +179,9 @@ func (l *lowerer) timestamp(quoted string, pos Position) int64 {
 	return t.UnixMilli()
 }
 
-// str decodes a string token. A triple-quoted string is raw. A quoted one takes SPEC §2.4's escapes, exhaustively;
-// any other escape is E-STR-002 at the string token (the model keeps decoded text, where an unknown escape
-// could no longer be told from a raw backslash).
+// str decodes the string token quoted, whose first character is at at. A triple-quoted string is raw. A quoted one
+// takes SPEC §2.4's escapes, exhaustively; any other escape is E-STR-002 at the string token, and half of a character
+// at the half (the model keeps decoded text, where an unknown escape could no longer be told from a raw backslash).
 func (l *lowerer) str(quoted string, at Position) string {
 	if isTripleQuoted(quoted) {
 		return quoted[3 : len(quoted)-3]
@@ -207,8 +210,8 @@ func isTripleQuoted(quoted string) bool {
 }
 
 // escape writes to b the escape whose letter is body[i], the character after a backslash in the string token quoted
-// (SPEC §2.4); any other letter, and a \u without four hex digits, is E-STR-002 at the token, written as it stands.
-// It returns how many more characters of body the escape took: 4 after a valid \u, else 0.
+// (SPEC §2.4); any other letter is E-STR-002 at the token, written as it stands. It returns how many more characters of
+// body the escape took: what unicodeEscape says after a \u, else 0.
 func (l *lowerer) escape(b *strings.Builder, quoted, body string, i int, at Position) int {
 	switch body[i] {
 	case '\\', '\'', '"':
@@ -220,18 +223,50 @@ func (l *lowerer) escape(b *strings.Builder, quoted, body string, i int, at Posi
 	case 'r':
 		b.WriteByte('\r')
 	case 'u':
-		if i+4 < len(body) {
-			if v, err := strconv.ParseUint(body[i+1:i+5], 16, 32); err == nil {
-				b.WriteRune(rune(v))
-				return 4
-			}
-		}
-		l.fail("E-STR-002", at, "%s: \\u needs four hex digits", quoted)
-		b.WriteString(`\u`)
+		return l.unicodeEscape(b, quoted, body, i, at)
 	default:
 		l.fail("E-STR-002", at, "%s: \\%c is not an escape", quoted, body[i])
 		b.WriteByte('\\')
 		b.WriteByte(body[i])
 	}
 	return 0
+}
+
+// unicodeEscape writes to b the character of the \u escape whose u is body[i]. A character past U+FFFF is two escapes,
+// a high half, \uD800 to \uDBFF, and straight after it a low half, \uDC00 to \uDFFF, as it is in an event's JSON. An
+// event's half without its other one is read as U+FFFD, which a rule could never have meant, so here it is E-STR-002 at
+// the half; a \u without four hex digits is E-STR-002 at the token, written as it stands. It returns how many more
+// characters of body it took: 4 after one escape, 10 after two, 0 after a bad one.
+func (l *lowerer) unicodeEscape(b *strings.Builder, quoted, body string, i int, at Position) int {
+	code, ok := hexCode(body[i+1:])
+	if !ok {
+		l.fail("E-STR-002", at, "%s: \\u needs four hex digits", quoted)
+		b.WriteString(`\u`)
+		return 0
+	}
+	if !utf16.IsSurrogate(code) {
+		b.WriteRune(code)
+		return 4
+	}
+	if digits, ok := strings.CutPrefix(body[i+5:], `\u`); ok {
+		low, _ := hexCode(digits)
+		if r := utf16.DecodeRune(code, low); r != utf8.RuneError {
+			b.WriteRune(r)
+			return 10
+		}
+	}
+	at.Advance(quoted[:i]) // body starts after quoted's quote, so this is the text before the half's backslash
+	l.fail("E-STR-002", at, `%s: \%s is half of a character: write both codes, `+
+		`\uD800 to \uDBFF and straight after it \uDC00 to \uDFFF`, quoted, body[i:i+5])
+	b.WriteRune(utf8.RuneError)
+	return 4
+}
+
+// hexCode is the code of the four hex digits that text starts with; ok is false when it does not start with four.
+func hexCode(text string) (code rune, ok bool) {
+	if len(text) < 4 {
+		return 0, false
+	}
+	v, err := strconv.ParseUint(text[:4], 16, 16)
+	return rune(v), err == nil
 }
