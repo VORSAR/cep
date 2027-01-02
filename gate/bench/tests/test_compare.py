@@ -219,10 +219,7 @@ MODULE = "module example.com/b\n\ngo 1.27\n"
 BENCH = """\
 package b
 
-import (
-\t"sync"
-\t"testing"
-)
+import "testing"
 
 var sink []int
 
@@ -234,13 +231,13 @@ func BenchmarkGrow(b *testing.B) {
 
 // BenchmarkShared has one sender on each CPU, all behind one lock.
 func BenchmarkShared(b *testing.B) {
-\tvar mu sync.Mutex
+\tlock := make(chan struct{}, 1)
 \tb.RunParallel(func(pb *testing.PB) {
 \t\tfor pb.Next() {
 \t\t\tvalue := make([]int, 8)
-\t\t\tmu.Lock()
+\t\t\tlock <- struct{}{}
 \t\t\tsink = value
-\t\t\tmu.Unlock()
+\t\t\t<-lock
 \t\t}
 \t})
 }
