@@ -41,7 +41,7 @@ class Cli(support.GateTest):
         self.assertEqual(self.output.splitlines()[-2:], ["GATE PASSED", "exit: 0"])
 
     def test_a_failing_run_ends_with_the_contract_lines(self):
-        reg = self.reg(self.good("x", "status", 1))
+        reg = self.reg(self.covering_row("x", "status", 1))
         code = self.cli("--tier", "T2", "--registry", reg, "--run-dir", self.run_dir)
         self.assertEqual(code, 1)
         self.assertEqual(self.output.splitlines()[-2:], ["GATE FAILED", "exit: 1"])
@@ -116,8 +116,8 @@ class Cli(support.GateTest):
         # timeout. 4 workers run 2 rows at once (isqrt 4); 2 workers would run 1.
         f1, f2 = self.fifo("f1"), self.fifo("f2")
         rows = (
-            self.good("x", "openw", f1, "openr", f2, timeout_s=30),
-            self.good("y", "openr", f1, "openw", f2, timeout_s=30),
+            self.covering_row("x", "openw", f1, "openr", f2, timeout_s=30),
+            self.covering_row("y", "openr", f1, "openw", f2, timeout_s=30),
         )
         env = dict(support.base_env(), VORSAR_CEP_WORKERS="4")
         code = self.cli(

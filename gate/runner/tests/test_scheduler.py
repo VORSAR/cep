@@ -15,7 +15,7 @@ class Rendezvous(support.GateTest):
 
     def rows(self):
         f1, f2 = self.fifo("f1"), self.fifo("f2")
-        return [self.good("x", "openw", f1, "openr", f2), self.good("y", "openr", f1, "openw", f2)]
+        return [self.covering_row("x", "openw", f1, "openr", f2), self.covering_row("y", "openr", f1, "openw", f2)]
 
     def test_two_rows_at_once_finish_together(self):
         # 4 CPUs and two rows: both run at once, 2 CPUs each.
@@ -40,7 +40,7 @@ class Needs(support.GateTest):
     def test_y_starts_only_after_x_ends(self):
         # An independent row Z starts and ends while X is held: Y had its chance to start early.
         hold = self.fifo("hold")
-        rows = [self.good("x", "wait", hold), self.row("y", needs=("x",)), self.row("z")]
+        rows = [self.covering_row("x", "wait", hold), self.row("y", needs=("x",)), self.row("z")]
         h = self.start(rows)
         h.saw("end", "z")
         self.assertNotIn("y", h.events("start"))
@@ -52,8 +52,8 @@ class Needs(support.GateTest):
         # The need is killed before writing its artifact.
         artifact = os.path.join(self.run_dir, "rows", "test", "unit", "cover.prof")
         rows = [
-            self.good("unit", "killself", 9, job="test"),
-            self.good("coverage", "needfile", artifact, job="test", needs=("unit",)),
+            self.covering_row("unit", "killself", 9, job="test"),
+            self.covering_row("coverage", "needfile", artifact, job="test", needs=("unit",)),
         ]
         self.run_rows(rows)
         self.assertEqual(self.reason("unit", "test"), "killed by signal 9")
@@ -82,10 +82,10 @@ class Exclusive(support.GateTest):
     def test_nothing_overlaps_an_exclusive_row(self):
         holds = {name: self.fifo(name) for name in ("a", "b", "e")}
         rows = [
-            self.good("a", "wait", holds["a"]),
-            self.good("b", "wait", holds["b"]),
+            self.covering_row("a", "wait", holds["a"]),
+            self.covering_row("b", "wait", holds["b"]),
             self.row("gate-open"),
-            self.good("e", "wait", holds["e"], exclusive=True, needs=("gate-open",)),
+            self.covering_row("e", "wait", holds["e"], exclusive=True, needs=("gate-open",)),
         ]
         h = self.start(rows, workers=16)  # three rows may run beside others, so all three run at once
         h.saw("end", "gate-open")  # E is now ready, with A and B running
@@ -104,11 +104,11 @@ class Exclusive(support.GateTest):
         # C sits AHEAD of E in the registry and becomes ready while E waits. C must not jump the queue.
         holds = {name: self.fifo(name) for name in ("w", "w2", "a", "e")}
         rows = [
-            self.good("w", "wait", holds["w"]),
-            self.good("w2", "wait", holds["w2"]),
-            self.good("a", "wait", holds["a"]),
+            self.covering_row("w", "wait", holds["w"]),
+            self.covering_row("w2", "wait", holds["w2"]),
+            self.covering_row("a", "wait", holds["a"]),
             self.row("c", needs=("w2",)),
-            self.good("e", "wait", holds["e"], exclusive=True, needs=("w",)),
+            self.covering_row("e", "wait", holds["e"], exclusive=True, needs=("w",)),
         ]
         h = self.start(rows, workers=16)  # 4 rows at once: three run side by side
         support.release(holds["w"])
@@ -126,7 +126,7 @@ class Exclusive(support.GateTest):
     def test_an_exclusive_row_ready_at_the_start_runs_before_rows_ahead_of_it(self):
         # "When an exclusive row is ready, no other row starts."
         hold = self.fifo("e")
-        rows = [self.row("a"), self.good("e", "wait", hold, exclusive=True), self.row("b")]
+        rows = [self.row("a"), self.covering_row("e", "wait", hold, exclusive=True), self.row("b")]
         h = self.start(rows, workers=8)
         h.saw("start", "e")
         self.assertEqual(h.events("start"), ["parity", "e"])
@@ -138,7 +138,7 @@ class Exclusive(support.GateTest):
         # The one event that can arrive while an exclusive row runs is its own watchdog. It wakes the scheduler,
         # and the row, ignoring TERM, lives on through its grace period: still running, still alone.
         w = self.witness("start")
-        rows = [self.good("e", "term", w.path, exclusive=True), self.row("after")]
+        rows = [self.covering_row("e", "term", w.path, exclusive=True), self.row("after")]
         h = self.start(rows, workers=8)
         w.started(1)
         self.timers.expect("watchdog:lint/e").fire()
@@ -150,8 +150,8 @@ class Exclusive(support.GateTest):
     def test_two_exclusive_rows_run_one_at_a_time(self):
         e1, e2 = self.fifo("e1"), self.fifo("e2")
         rows = [
-            self.good("e1", "wait", e1, exclusive=True),
-            self.good("e2", "wait", e2, exclusive=True),
+            self.covering_row("e1", "wait", e1, exclusive=True),
+            self.covering_row("e2", "wait", e2, exclusive=True),
         ]
         h = self.start(rows, workers=8)
         h.saw("start", "e1")
@@ -166,7 +166,7 @@ class Workers(support.GateTest):
     def test_never_more_rows_at_once_than_the_split_allows(self):
         # By hand: 4 CPUs and three rows give 2 rows at once (isqrt 4), so the third waits for one of the first two.
         holds = [self.fifo(f"h{i}") for i in range(3)]
-        rows = [self.good(f"r{i}", "wait", holds[i]) for i in range(3)]
+        rows = [self.covering_row(f"r{i}", "wait", holds[i]) for i in range(3)]
         h = self.start(rows, workers=4)
         h.saw("start", "r1")
         support.release(holds[0])  # r0 is holding: release opens its FIFO only once r0 reads it
@@ -180,7 +180,7 @@ class Workers(support.GateTest):
     def test_two_cpus_run_one_row_at_a_time(self):
         # By hand: isqrt 2 is 1, so the two CPUs go to one row and the second row starts only after the first ends.
         holds = [self.fifo(f"h{i}") for i in range(2)]
-        rows = [self.good(f"r{i}", "wait", holds[i]) for i in range(2)]
+        rows = [self.covering_row(f"r{i}", "wait", holds[i]) for i in range(2)]
         h = self.start(rows, workers=2)
         h.saw("start", "r0")
         support.release(holds[0])
@@ -193,7 +193,7 @@ class Workers(support.GateTest):
         # ADR-0015 §1.1: parallelism never changes a verdict. Frozen clock, so the bytes match in full.
         rows = [
             self.row("a"),
-            self.good("b", "status", 1),
+            self.covering_row("b", "status", 1),
             self.row("c", needs=("a",)),
             self.row("d", min_wants=2),
         ]
@@ -219,7 +219,7 @@ class Deadlock(support.GateTest):
 
 class Warn(support.GateTest):
     def test_a_non_blocking_failure_warns_and_the_run_passes(self):
-        result = self.run_rows([self.row("a"), self.good("b", "status", 1, blocking=False)])
+        result = self.run_rows([self.row("a"), self.covering_row("b", "status", 1, blocking=False)])
         self.assertEqual(result.exit_code, 0)
         line = next(x for x in result.summary.splitlines() if " b " in x)
         self.assertEqual(line.split(" | ")[2].strip(), "WARN")
@@ -228,7 +228,7 @@ class Warn(support.GateTest):
 
     def test_every_record_says_whether_its_row_blocks(self):
         # A WARN's record reads "fail", so the record must say it does not block.
-        self.run_rows([self.row("a"), self.good("b", "status", 1, blocking=False)])
+        self.run_rows([self.row("a"), self.covering_row("b", "status", 1, blocking=False)])
         self.assertEqual((self.record("lint", "a")["blocking"], self.record("lint", "b")["blocking"]), (True, False))
         self.assertTrue(self.record("lint", "parity")["blocking"])
         with open(os.path.join(self.run_dir, "run.json"), "rb") as f:
@@ -238,8 +238,8 @@ class Warn(support.GateTest):
 
     def test_a_blocking_failure_beside_it_still_fails_the_run(self):
         rows = [
-            self.good("a", "status", 1),
-            self.good("b", "status", 1, blocking=False),
+            self.covering_row("a", "status", 1),
+            self.covering_row("b", "status", 1, blocking=False),
         ]
         result = self.run_rows(rows)
         self.assertEqual(result.exit_code, 1)
@@ -254,7 +254,7 @@ class CompletionOrder(support.GateTest):
         run_dir = os.path.join(self.root, f"run-{first}")
         os.mkdir(run_dir)
         holds = {name: self.fifo(f"{name}-{first}") for name in ("a", "b")}
-        rows = [self.good("a", "wait", holds["a"]), self.good("b", "wait", holds["b"])]
+        rows = [self.covering_row("a", "wait", holds["a"]), self.covering_row("b", "wait", holds["b"])]
         h = self.start(rows, run_dir=run_dir, clock=clock_, observer=observer)
         support.release(holds[first])
         h.saw("end", first)

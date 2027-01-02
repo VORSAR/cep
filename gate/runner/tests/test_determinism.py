@@ -11,9 +11,9 @@ FROZEN_RUN = os.path.join(support.GATE, "runner", "testdata", "frozen_run.py")
 class HashSeeds(support.GateTest):
     def test_seeds_0_to_7_print_identical_bytes(self):
         rows = [
-            self.good("zeta", job="zulu"),
-            self.good("alpha", "status", 1, job="alpha"),
-            self.good("mid", "status", 2, job="mike", blocking=False),
+            self.covering_row("zeta", job="zulu"),
+            self.covering_row("alpha", "status", 1, job="alpha"),
+            self.covering_row("mid", "status", 2, job="mike", blocking=False),
             self.row("beta", job="alpha", needs=("alpha",)),
         ]
         registry = self.registry_file(rows)
