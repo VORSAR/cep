@@ -132,7 +132,11 @@ class Format(unittest.TestCase):
             "a header that is not JSON": "not json\n" + SAMPLE_TEXT.split("\n", 1)[1],
             "a header without its format": f'{{"file":"{GROUPED_KEYS}","source_sha256":"{SHA_A}","spec_rev":9}}\n',
             "a block line cut short": header + '{"block":1,"counts":{"errored":0\n',
-            "a block line without its key": header + line(block(1, K1, ALICE)).replace(f'"key":"{K1}",', ""),
+            "a block line without its key": header
+            + line(block(1, K1, ALICE)).replace(
+                f'"key":"{K1}",',
+                "",
+            ),
             "a block line that is a list": header + "[1,2]\n",
         }
         for name, bad in cases.items():
@@ -190,7 +194,10 @@ class Classify(unittest.TestCase):
 
     def test_a_gone_key_with_the_source_unchanged_is_refused_as_vanished(self):
         gone = block(2, K2, CAROL)
-        verdicts = self.classify(files(baseline(block(1, K1, ALICE), gone)), files(baseline(block(1, K1, ALICE))))
+        verdicts = self.classify(
+            files(baseline(block(1, K1, ALICE), gone)),
+            files(baseline(block(1, K1, ALICE))),
+        )
         self.assertEqual(verdicts, [verdict(gone, "block-vanished", False)])
 
     def test_another_number_of_outputs_is_refused_as_count_change(self):
@@ -278,7 +285,8 @@ class Classify(unittest.TestCase):
         twin = K1 + "#2"
         new = block(2, twin, ALICE, BOB)
         verdicts = self.classify(
-            files(baseline(block(1, K1, ALICE), block(2, twin, ALICE))), files(baseline(block(1, K1, ALICE), new))
+            files(baseline(block(1, K1, ALICE), block(2, twin, ALICE))),
+            files(baseline(block(1, K1, ALICE), new)),
         )
         self.assertEqual(verdicts, [verdict(new, "count-change", False)])
 
@@ -431,7 +439,10 @@ class Main(unittest.TestCase):
 
     def test_a_spec_rev_is_recorded_only_when_accepted(self):
         old = baseline(block(1, K1, ALICE, BOB), rev=self.rev - 1)
-        new = baseline(block(1, K1, ALICE, out("bob", "2026-01-01T10:01:00Z", scope="admin:all")), rev=self.rev)
+        new = baseline(
+            block(1, K1, ALICE, out("bob", "2026-01-01T10:01:00Z", scope="admin:all")),
+            rev=self.rev,
+        )
         self.store(old)
         self.fresh_files(new)
         before = self.snapshot()
@@ -517,14 +528,20 @@ class MainRefusals(unittest.TestCase):
         # A value change under an unchanged SPEC rev can never be a spec-rev (the rev must be above the header's), yet
         # the tool prints "to accept it as a SPEC revision's change: ACCEPT <token>"; following it refuses again.
         old = baseline(block(1, K1, ALICE, BOB), rev=self.rev, sha=SHA_A)
-        new = baseline(block(1, K1, ALICE, out("bob", "2026-01-01T10:01:00Z", scope="admin:all")), rev=self.rev)
+        new = baseline(
+            block(1, K1, ALICE, out("bob", "2026-01-01T10:01:00Z", scope="admin:all")),
+            rev=self.rev,
+        )
         self.store(old)
         self.fresh_files(new)
         token = f"{GROUPED_KEYS}:{ADMIN_SCOPE_GRANT}:1"
         code, printed = self.main()
         self.assertEqual(code, 1, printed)
         # the witness
-        self.assertIn(f"value-change {GROUPED_KEYS} rule {ADMIN_SCOPE_GRANT} block 1 key {K1[:12]}: REFUSED", printed)
+        self.assertIn(
+            f"value-change {GROUPED_KEYS} rule {ADMIN_SCOPE_GRANT} block 1 key {K1[:12]}: REFUSED",
+            printed,
+        )
         self.assertNotIn(token, printed)
 
 
