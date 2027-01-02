@@ -35,9 +35,9 @@ type appState struct {
 	start     int64              // the stamp of the app's Add: the Ingest's and the header's
 	srcCtx    context.Context    // the source context, made at Add; Drain cancels it
 	cancelSrc context.CancelFunc //
-	runMu     sync.Mutex         // guards runs, waited and holds
+	runMu     sync.Mutex         // guards runs, waited and holds; never held over a wait, a send or a call out
 	runs      []*runState        // Run's goroutines
-	waited    bool               // Drain's caller side: the runs were awaited once
+	waited    bool               // a Drain has listed the runs to wait for them: no run starts any more
 	quiet     bool               // the router's: ticks skip the app
 	batches   []int64            // per stream: StreamStats.Batches (the router's)
 	onRemoved func()             // App.OnRemoved
@@ -45,6 +45,7 @@ type appState struct {
 	activated bool               // the router's: the app was activated (iActivate); ticks reach it, its drain records
 	removing  bool               // the router's: a removal was accepted; a later Activate or Remove is refused
 	holds     int                // under runMu: the Drains holding the phase at draining (in flight, or drain item queued)
+	runTurn   chan struct{}      // one place, taken by the Drain that waits for the runs (takeRunTurn)
 }
 
 // runState is one Run goroutine: err is written before done is closed.
@@ -69,7 +70,7 @@ func (r *Runtime) newAppState(id AppID, app App, start int64) *appState {
 		batches: make([]int64, len(app.Streams)),
 		keyErr:  make([]int64, len(app.Rules)),
 		dec:     make([]*event.Decoder, len(app.Streams)),
-		start:   start, onRemoved: app.OnRemoved,
+		start:   start, onRemoved: app.OnRemoved, runTurn: make(chan struct{}, 1),
 	}
 	a.srcCtx, a.cancelSrc = context.WithCancel(context.Background())
 	for sid, sch := range app.Schemas {

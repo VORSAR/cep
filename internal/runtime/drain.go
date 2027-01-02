@@ -10,8 +10,10 @@ import (
 // through its sink when it returns. For an active app the ticks stop first, then the source context is cancelled
 // and every Run goroutine awaited until ctx's deadline; a run
 // that did not return makes Drain return the stuck count wrapped in ctx.Err() without the barrier (the input is
-// refused from here; a repeated Drain runs the barrier without waiting again). A never-activated app is drained at
-// once: nothing was delivered, nothing is recorded. A second Drain of a drained app returns the same result.
+// refused from here; a repeated Drain runs the barrier without waiting again). A Drain that finds another one at this
+// waits for it, until its own ctx's deadline or, with ErrClosed, until Close has stopped the runtime. A never-activated
+// app is drained at once: nothing was delivered, nothing is recorded. A second Drain of a drained app returns the same
+// result.
 //
 // The app's phase is draining while any Drain of it is in flight, and for good once one has queued an item (the
 // quiet item or the drain item). A Drain that returns an error having queued nothing leaves the app as it is without
@@ -59,9 +61,8 @@ func (a *appState) markDraining() {
 
 // holdDraining begins a Drain: the phase moves to draining at once, before any lock, so the input is refused from
 // here; then the Drain is counted in a.holds under runMu and the phase is moved again, because a releaseDraining
-// that ran between the first move and the lock may have put it back. The wait on runMu lasts while another Drain
-// holds it in awaitRuns, waiting for the runs: until that Drain's deadline, or with no limit for a Drain whose ctx
-// has none. The phase is already draining, so the input is refused meanwhile.
+// that ran between the first move and the lock may have put it back. From then on, whatever this Drain waits for, no
+// other one's releaseDraining moves the phase.
 func (a *appState) holdDraining() {
 	a.markDraining()
 	a.runMu.Lock()
@@ -73,8 +74,8 @@ func (a *appState) holdDraining() {
 // releaseDraining ends a Drain that queued nothing. Once a Drain has queued the quiet item
 // the app is quieted and stays draining. Otherwise this Drain's hold is given up, and when it was the last one the
 // drain flag is cleared and the phase restored. A Drain that queued its drain item never calls this, so its hold
-// keeps the app draining. It reads waited under runMu, which awaitRuns holds while it queues the quiet item and
-// sets waited.
+// keeps the app draining. A Drain that has queued the quiet item and not yet set waited holds the app too, so whoever
+// gives up meanwhile is not the last.
 func (a *appState) releaseDraining() {
 	a.runMu.Lock()
 	defer a.runMu.Unlock()
@@ -134,22 +135,62 @@ func (r *Runtime) awaitRecordingStop(ctx context.Context, a *appState, m chan st
 	}
 }
 
-// awaitRuns quiets the ticks, cancels the source context and waits for every Run goroutine, once per app; a repeated
-// Drain gets the collected returns at once.
-func (r *Runtime) awaitRuns(ctx context.Context, a *appState) ([]error, error) {
+// takeRunTurn waits for the app's one turn at waiting for its runs, until ctx's deadline or until Close has stopped
+// the runtime. Whoever has it gives it back (leaveRunTurn). A free turn is taken whether or not ctx has ended: a
+// repeated Drain then still reports the runs.
+func (r *Runtime) takeRunTurn(ctx context.Context, a *appState) error {
+	select {
+	case a.runTurn <- struct{}{}:
+		return nil
+	default:
+	}
+	select {
+	case a.runTurn <- struct{}{}:
+		return nil
+	case <-r.stopped:
+		return ErrClosed
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (a *appState) leaveRunTurn() { <-a.runTurn }
+
+// quieted says a Drain has queued the quiet item and listed the runs. Only the Drain whose turn it is asks.
+func (a *appState) quieted() bool {
 	a.runMu.Lock()
 	defer a.runMu.Unlock()
-	again := a.waited
-	if !a.waited {
-		if err := r.enqueue(ctx, item{kind: iQuiet, app: a.id}); err != nil {
-			return nil, err // nothing queued: Drain leaves the app live
-		}
-		a.waited = true
-		a.cancelSrc()
+	return a.waited
+}
+
+// endRuns refuses every later Run, asks the runs to end and returns them. Run adds to the list and looks at waited in
+// one step under runMu, so a run is in the list returned, which changes no more, or never starts.
+func (a *appState) endRuns() []*runState {
+	a.runMu.Lock()
+	a.waited = true
+	list := a.runs
+	a.runMu.Unlock()
+	a.cancelSrc()
+	return list
+}
+
+// awaitRuns quiets the ticks, cancels the source context and waits for every Run goroutine, once per app and one Drain
+// at a time: whoever comes meanwhile waits for its turn. A repeated Drain gets the collected returns at once.
+func (r *Runtime) awaitRuns(ctx context.Context, a *appState) ([]error, error) {
+	if err := r.takeRunTurn(ctx, a); err != nil {
+		return nil, err // nothing queued by this Drain
 	}
-	runs := make([]error, len(a.runs))
+	defer a.leaveRunTurn()
+	again := a.quieted()
+	if !again { // the ticks stop before the sources
+		if err := r.enqueue(ctx, item{kind: iQuiet, app: a.id}); err != nil {
+			return nil, err // nothing queued: Drain leaves the app live, or the turn to the next
+		}
+	}
+	list := a.endRuns()
+	runs := make([]error, len(list))
 	stuck := 0
-	for i, rs := range a.runs {
+	for i, rs := range list {
 		if again { // a repeated Drain runs the barrier without waiting for the runs again
 			select {
 			case <-rs.done:
