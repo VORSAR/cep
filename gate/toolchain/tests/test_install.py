@@ -594,7 +594,7 @@ class ExecGate(Exec):
 
     def test_a_missing_interpreter_is_refused_naming_make_tools(self):
         self.pin_python()
-        support.restore_write(self.cache)
+        support.restore_write_permission(self.cache)
         os.unlink(os.path.join(self.cache, f"python-3.15.2-{'ab' * 6}", "bin", "python3.15"))
         calls, execv = self.recorder()
         code, lines = self.run_main("exec", "--", execv=execv)
@@ -603,7 +603,7 @@ class ExecGate(Exec):
 
     def test_an_empty_cache_is_refused_naming_make_tools(self):
         self.pin_python()
-        support.restore_write(self.cache)
+        support.restore_write_permission(self.cache)
         install.clean_tools(self.cache, io.StringIO())
         calls, execv = self.recorder()
         code, lines = self.run_main("exec", "--", execv=execv)
