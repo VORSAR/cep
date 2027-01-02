@@ -288,7 +288,7 @@ class GoDirectives(unittest.TestCase):
             "unterminated quote",
         )
 
-    def test_duplicate_key(self):
+    def test_a_duplicate_key_is_a_fault(self):
         self.assertFault(f"//nolint:errcheck // {META} sprint=S1.1c-2", "duplicate key sprint")
 
     def test_an_unknown_key_is_a_fault(self):
