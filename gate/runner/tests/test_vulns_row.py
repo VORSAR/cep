@@ -307,7 +307,7 @@ class MemberUnreadable(support.GateTest):
         self.assertEqual(vulns.entries_of(vulns.VulndbCopy("/x", zip=mock.Mock(open=open_))), ([], False))
 
 
-class _Row(support.GateTest):
+class VulnsRowWorld(support.GateTest):
     """The row with gomods.load faked (support_rows_vulns' Scan), a register, and the waivers in WAIVERS."""
 
     scan = Scan.scan
@@ -325,7 +325,7 @@ class _Row(support.GateTest):
             json.dump(listed, f)
 
 
-class NoStampBesideAZip(_Row):
+class NoStampBesideAZip(VulnsRowWorld):
     """With a zip present "no stamp" is an integrity fault the `vulndb` waiver never silences."""
 
     WAIVERS = (
@@ -351,7 +351,7 @@ class NoStampBesideAZip(_Row):
         self.assertIn(f"vulns: no stamp.json at {self.copy}: run make vulndb", faults)
 
 
-class CorruptMemberRow(_Row):
+class CorruptMemberRow(VulnsRowWorld):
     """A member that cannot be read, through the row: a deflate stream broken inside a member is one named line and an
     incomplete scan."""
 
@@ -485,7 +485,7 @@ class EntriesReadUnderADecompressionBomb(unittest.TestCase):
         )
 
 
-class HostileCopyRow(_Row):
+class HostileCopyRow(VulnsRowWorld):
     """A corrupt, malformed or old copy, or a replaced module, through the row: each fault is named, none a crash."""
 
     def install(self, body: bytes, fetched: str | None = None) -> None:
